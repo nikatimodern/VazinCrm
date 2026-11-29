@@ -8,7 +8,6 @@
 
     if (Model == null) return;
 
-    var combinedCartable = acceptedCard && passType == 0 && !User.IsCustomer();
     var showInternal = setting?.CrmFactors == true;
     var showSepidar = !User.IsCustomer()
                       && setting?.Sepidar == true
@@ -79,14 +78,13 @@
         <h3><span>فاکتورها</span><i class="fa fa-copy" aria-hidden="true"></i></h3>
     }
 
-    @if (combinedCartable || showInternal || showSepidar)
+    @if (showInternal || showSepidar)
     {
         <div class="@(acceptedCard ? "pf-accepted-card__factor-group" : "factor-group")">
             @if (!acceptedCard) {
                 <div class="factor-group-title">فاکتورها</div>
             }
 
-            @if (!combinedCartable) {
             <div class="@(acceptedCard ? "pf-accepted-card__factor-items" : "factor-group-items")">
 
                 @if (showInternal)
@@ -116,15 +114,7 @@
                 }
 
             </div>
-            }
-            @if (combinedCartable) {
-                <button type="button" class="pf-accepted-card__factor-button w-100 crm-mobile-dense-action"
-                        aria-pressed="false" data-pf-id="@Model.Id" data-pf-serial="@Model.SerialNumber"
-                        disabled="@(Model.CountFactor == 0)"
-                        onclick="showPreFactorInvoices(this)">
-                    <span><i class="fa fa-eye" aria-hidden="true"></i> مشاهده فاکتورها</span>
-                </button>
-            }
+
         </div>
     }
 

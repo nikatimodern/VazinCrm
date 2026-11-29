@@ -2230,3 +2230,26 @@
     overflow-wrap: anywhere;
     text-align: center;
 }
+
+/* Combined invoice action belongs to the Cartable workflow row. */
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--pf-card-background);
+    color: var(--pf-operation-accent);
+    border-color: color-mix(in srgb, var(--pf-card-accent) 20%, var(--pf-border));
+}
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn[aria-pressed="true"] {
+    background: var(--pf-card-accent);
+    border-color: var(--pf-card-accent);
+    color: #fff;
+    font-weight: 700;
+}
+@media (max-width: 767px) {
+    #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
+        min-height: 23px;
+        padding: 1px 5px !important;
+        font-size: 11px !important;
+    }
+}
