@@ -2123,18 +2123,40 @@
 
 
 /* Compact transfer count on the existing financial-link action. */
+.pf-accepted-card__action-list > .factor-transfer-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 30px;
+}
 .pf-accepted-card__action-list .factor-transfer-count {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
+    position: static;
+    flex-shrink: 0;
     min-width: 19px;
     height: 18px;
     padding: 0 4px;
-    border: 1px solid rgb(88 17 180 / 12%);
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
     border-radius: 6px;
-    background: #F3EDFC;
-    color: #5811B4;
+    background: color-mix(in srgb, currentColor 8%, white);
+    color: inherit;
     font: 500 12px/16px IRANSansMedium;
     text-align: center;
     pointer-events: none;
+}
+@container accepted-prefactor (min-width: 992px) {
+    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) {
+        width: auto;
+        max-width: 100%;
+        gap: 0;
+    }
+    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) .pf-accepted-card__action-icon {
+        width: 16px;
+    }
+    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) .factor-transfer-count {
+        min-width: 13px;
+        padding-inline: 1px;
+    }
 }
