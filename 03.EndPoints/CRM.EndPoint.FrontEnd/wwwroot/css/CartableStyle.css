@@ -2231,7 +2231,7 @@
     text-align: center;
 }
 
-/* Combined invoice action belongs to the Cartable workflow row. */
+/* Compact workflow actions use the card theme in every selection state. */
 #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
     display: inline-flex;
     flex: 0 0 auto;
@@ -2239,15 +2239,16 @@
     white-space: nowrap;
     align-items: center;
     gap: 5px;
-    background: var(--pf-card-background);
-    color: var(--pf-operation-accent);
-    border-color: color-mix(in srgb, var(--pf-card-accent) 20%, var(--pf-border));
+    background: var(--pf-operation-accent);
+    border-color: var(--pf-operation-accent);
+    color: #fff;
 }
 #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn[aria-pressed="true"] {
-    background: var(--pf-card-accent);
-    border-color: var(--pf-card-accent);
+    background: var(--pf-operation-accent);
+    border-color: var(--pf-operation-accent);
     color: #fff;
     font-weight: 700;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 60%);
 }
 @media (max-width: 767px) {
     #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
@@ -2257,29 +2258,18 @@
     }
 }
 
-
-/* Compact invoice counter follows the selected card theme. */
-#cartableWorkspace .pf-accepted-card__view-factors-count {
+/* Shared outline-only counter for statement and invoice actions. */
+#cartableWorkspace .pf-accepted-card__workflow .pf-accepted-card__view-factors-count {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    min-width: 19px;
-    height: 18px;
+    min-width: 20px;
+    height: 19px;
     padding-inline: 4px;
-    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border: 1px solid currentColor;
     border-radius: 5px;
-    background: color-mix(in srgb, currentColor 8%, white);
+    background: transparent;
     color: inherit;
-    font: 500 12px/1.4 IRANSansMedium;
-}
-#cartableWorkspace .pf-accepted-card__view-factors-btn[aria-pressed="true"] .pf-accepted-card__view-factors-count {
-    background: rgb(255 255 255 / 16%);
-    border-color: rgb(255 255 255 / 25%);
-}
-
-#cartableWorkspace .pf-accepted-card__deposit-btn .pf-accepted-card__view-factors-count {
-    background: rgb(255 255 255 / 16%);
-    border-color: rgb(255 255 255 / 25%);
-    color: inherit;
+    font: 500 14px/1 IRANSansMedium;
 }
