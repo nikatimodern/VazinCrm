@@ -296,7 +296,12 @@
             return;
         }
         const searchResult = event.target.closest(".menu-search-result");
-        if (searchResult) closeSearch(searchResult.closest("[data-menu-search-row]"));
+        if (searchResult) {
+            const row = searchResult.closest("[data-menu-search-row]");
+            const input = row?.querySelector("[data-menu-search-input]");
+            if (input) input.value = "";
+            closeSearch(row);
+        }
         if (!event.target.closest("[data-menu-search-row]")) {
             document.querySelectorAll("[data-menu-search-row]").forEach(closeSearch);
         }
