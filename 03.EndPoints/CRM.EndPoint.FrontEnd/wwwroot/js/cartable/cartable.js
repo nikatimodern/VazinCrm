@@ -234,7 +234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     initChangeRadio("financeFilter", GetPreFactorPartial);
     
     //////////////////////factor//////////////////////
-    initSearchInput("f_searchId", () => refreshFactorPartial(true, true));
+    initSearchInput("f_searchId", () => refreshFactorPartial(true));
     initChangeRadio("f_type", refreshFactorPartial);
     
     //////////////////////saleAdmin//////////////////////
