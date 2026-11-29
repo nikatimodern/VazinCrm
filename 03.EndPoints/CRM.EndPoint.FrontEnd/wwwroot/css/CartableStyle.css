@@ -2256,3 +2256,24 @@
         font-size: 11px !important;
     }
 }
+
+
+/* Compact invoice counter follows the selected card theme. */
+#cartableWorkspace .pf-accepted-card__view-factors-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: 19px;
+    height: 18px;
+    padding-inline: 4px;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor 8%, white);
+    color: inherit;
+    font: 500 12px/1.4 IRANSansMedium;
+}
+#cartableWorkspace .pf-accepted-card__view-factors-btn[aria-pressed="true"] .pf-accepted-card__view-factors-count {
+    background: rgb(255 255 255 / 16%);
+    border-color: rgb(255 255 255 / 25%);
+}
