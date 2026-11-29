@@ -195,6 +195,10 @@
             return true;
         }
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return false;
+        if (input && event.key === "ArrowUp") {
+            event.preventDefault();
+            return true;
+        }
 
         const results = panel.querySelector("[data-menu-search-results]");
         if (!results) return false;
@@ -211,7 +215,7 @@
         }
         const next = event.key === "ArrowDown"
             ? Math.min(index + 1, links.length - 1)
-            : index < 0 ? links.length - 1 : index - 1;
+            : index - 1;
         links[next].focus({ preventScroll: true });
         links[next].scrollIntoView({ block: "nearest", inline: "nearest" });
         return true;
