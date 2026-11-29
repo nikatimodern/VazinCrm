@@ -149,6 +149,7 @@ public sealed class CartableRepository(CRMContextDb db, IDocumentReadAccess acce
     public async Task<CartableSupplyData> GetSupplyAsync(string? search, int type, CartableReadScope scope, int searchNumber, CancellationToken ct)
     {
         var queryBase = await access.PreFactorsAsync(db.PreFactors.Include(pf => pf.CustomerEntity).AsQueryable(), "View", ct);
+        var visibleOrders = await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var serialVal = searchNumber;
@@ -156,7 +157,7 @@ public sealed class CartableRepository(CRMContextDb db, IDocumentReadAccess acce
                 EF.Functions.Like(s.AgentName, $"%{search}%") ||
                 EF.Functions.Like(s.Customer, $"%{search}%") ||
                 s.SerialNumber == serialVal ||
-                (serialVal > 0 && db.OrderHeads.Any(order => order.Prefactor == s.Id && order.OrderNumber == serialVal)));
+                (serialVal > 0 && visibleOrders.Any(order => order.Prefactor == s.Id && order.OrderNumber == serialVal)));
         }
         else if (!access.IsEnforced("PreFactor") && !scope.SupplyAdmin)
         {
@@ -179,7 +180,7 @@ public sealed class CartableRepository(CRMContextDb db, IDocumentReadAccess acce
         var preFactors = await query.OrderByDescending(f => f.ModifyDate).Take(100).Include(f => f.PreFactorItems).ToListAsync(ct);
         var pfIds = preFactors.Select(f => f.Id).ToList();
         // Fetch all voucher numbers for the displayed pre-factors in one query.
-        var orders = await db.OrderHeads.AsNoTracking()
+        var orders = await visibleOrders
             .Where(order => order.Prefactor.HasValue && pfIds.Contains(order.Prefactor.Value))
             .Select(order => new { PreFactorId = order.Prefactor!.Value, order.OrderNumber })
             .Distinct()

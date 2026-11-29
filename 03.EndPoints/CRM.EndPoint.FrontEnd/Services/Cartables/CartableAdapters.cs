@@ -15,12 +15,13 @@ using CRM.EndPoint.FrontEnd.Models.Factor;
 using CRM.EndPoint.FrontEnd.IServices.ViewRender;
 
 namespace CRM.EndPoint.FrontEnd.Services.Cartables;
-public sealed class CartableEffects(Service service, PreFactorService factors) : ICartableEffects
+public sealed class CartableEffects(Service service, PreFactorService factors, CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy access) : ICartableEffects
 {
     public int ParseNumber(string value) => TextService.convertToInt(value ?? "");
     public Task FillPreFactorDetailsAsync(IList<PreFactor> data, CancellationToken ct) => factors.FillDetailsAsync(data);
     public async Task<object> GetEnvelopeAsync(AppUser user, int chats, CancellationToken ct) => new
     {
+        cartableTab = (await access.GetCartableAccessAsync(ct)).PreferredTab,
         countObj = await service.GetCartableCountObj(user, ct),
         emailsCount = await service.GetEmailsNotSeenCount(Guid.Parse(user.Id)),
         chatsCount = chats

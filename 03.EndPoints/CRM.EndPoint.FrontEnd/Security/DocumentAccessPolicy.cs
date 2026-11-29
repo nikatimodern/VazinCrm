@@ -549,6 +549,8 @@ public sealed class DocumentAccessPolicy(
         var canCheck = IsEnforced("Check") ? await HasViewAsync("Check", ct) : financialLegacy;
         return new CartableAccessState
         {
+            CatalogEnforced = new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Deal", "Transfer" }
+                .Any(entity => configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions")),
             PreFactor = await HasViewAsync("PreFactor", ct),
             Factor = await HasViewAsync("Factor", ct),
             FinancialPreFactor = await Work("PreFactor", "ApproveFinancial", Legacy("مدیر ارشد", "مدیر مالی", "کارشناس مالی")),
@@ -575,6 +577,7 @@ public sealed class DocumentAccessPolicy(
 /// <summary>Permission-driven work queues, shared by navigation, page rendering and live access.</summary>
 public sealed class CartableAccessState
 {
+    public bool CatalogEnforced { get; init; }
     public bool PreFactor { get; init; }
     public bool Factor { get; init; }
     public bool FinancialPreFactor { get; init; }
@@ -590,4 +593,7 @@ public sealed class CartableAccessState
     public bool Supply => SupplyPreFactor || SupplyInvoice;
     public bool Managing => ManagingRequest || ManagingTransfer;
     public bool CanOpen => PreFactor || Factor || SalesPreFactor || Financial || Supply || Managing;
+    public string? PreferredTab => SalesPreFactor ? "TSalesAdminId" :
+        Supply ? "TTaminExpertId" : Financial ? "TFinancialExpertId" :
+        Managing ? "TManagingDirectorId" : PreFactor || Factor ? "TPrefactorFactorId" : null;
 }

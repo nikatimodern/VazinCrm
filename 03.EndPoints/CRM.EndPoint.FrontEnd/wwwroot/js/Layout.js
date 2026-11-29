@@ -1738,18 +1738,9 @@ const checkRoles = (roles) => {
         });
     });
     
-    const roleNames = roles.map(r => r.name);
-    
-    if (roleNames.includes("TaminAdmin") || roleNames.includes("TaminExpert"))
-        locationTabIdEnvelope = "TTaminExpertId";
-    else if (roleNames.includes("Admin") || roleNames.includes("SalesAdmin"))
-        locationTabIdEnvelope = "TSalesAdminId";
-    else if (roleNames.includes("FinancialExpert"))
-        locationTabIdEnvelope = "TFinancialExpertId";
-    else if (roleNames.includes("SalesExpert"))
-        locationTabIdEnvelope = "TSalesExpertId";
-    
-    if (locationTabIdEnvelope) {
+    locationTabIdEnvelope = document.querySelector("[data-cartable-tab]")?.dataset.cartableTab;
+    if (document.getElementById("CountEnvelopeId") || document.getElementById("CountEmailId") ||
+        document.getElementById("CountChatId")) {
         refreshCounterCartable();
     }
 };
@@ -1760,6 +1751,8 @@ function refreshCounterCartable() {
         url: `/Cartable/GetCountEnvelope`,
         showLoading: false,
     }).then((data) => {
+        if (!data) return;
+        locationTabIdEnvelope = data.cartableTab || undefined;
         setCountEnvelope(data.countObj);
         setCountEmail(data.emailsCount);
         setCountChat(data.chatsCount);
@@ -1875,7 +1868,9 @@ const setBadge = (target, count) => {
 };
 
 const GoToCarEnvelope = () => {
-    window.location.href = `/cartable/Index?tab=${locationTabIdEnvelope}`;
+    window.location.href = locationTabIdEnvelope
+        ? `/cartable/Index?tab=${encodeURIComponent(locationTabIdEnvelope)}`
+        : "/cartable/Index";
 };
 
 

@@ -29,6 +29,8 @@ jobs:
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/legacyMappingReport.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/PublicFunction.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/Layout.js
+          node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js
+          node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable-supply.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/File.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/chat.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/report.js
