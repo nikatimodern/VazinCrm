@@ -2265,18 +2265,27 @@
 
 /* Shared outline-only counter for statement and invoice actions. */
 #cartableWorkspace .pf-accepted-card__workflow .pf-accepted-card__view-factors-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-grid;
+    place-items: center;
     flex-shrink: 0;
     min-width: 20px;
     height: 19px;
     box-sizing: border-box;
     padding: 0 4px;
+    vertical-align: middle;
     text-align: center;
     border: 1px solid currentColor;
     border-radius: 5px;
     background: transparent;
     color: inherit;
     font: 500 12px/1 IRANSansMedium;
+}
+
+#cartableWorkspace .pf-accepted-card__counter-value {
+    display: block;
+    line-height: 1;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+    transform: translateY(-1px);
 }

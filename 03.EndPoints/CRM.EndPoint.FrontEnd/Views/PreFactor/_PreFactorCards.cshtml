@@ -173,7 +173,7 @@
                                         onclick="ShowModalListInvoice('@item.Id', 1,'@item.SerialNumber', @invoicePassType, @hideAddInvoiceBtns.ToString().ToLower())">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
                                     صورتحساب
-                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد صورتحساب‌ها">@item.StatementCount</span>
+                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد صورتحساب‌ها"><bdi class="pf-accepted-card__counter-value">@item.StatementCount</bdi></span>
                                 </button>
                             }
                             @if (showCombinedFactors) {
@@ -183,7 +183,7 @@
                                         disabled="@(item.CountFactor == 0)" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>
                                     مشاهده فاکتورها
-                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP">@item.CountFactor</span>
+                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP"><bdi class="pf-accepted-card__counter-value">@item.CountFactor</bdi></span>
                                 </button>
                             }
                         </div>
