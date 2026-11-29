@@ -12,6 +12,11 @@ using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.ExternalSoftwares.Enums;
+using CRM.Core.Domain.ExternalSoftwares;
+using CRM.Core.Domain.Sepidar.Invoices.Entities;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Globalization;
 using CRM.Core.Domain.Supplies.Enums;
 using CRM.Infrastructures.Sql.Accountancies.QueryExtensions;
 using CRM.Infrastructures.Sql.Querying;
@@ -19,7 +24,7 @@ using Microsoft.EntityFrameworkCore;
 using CRM.Core.Domain.Factors.Enum;
 
 namespace CRM.Infrastructures.Sql.Cartables.Repositories;
-public sealed class CartableRepository(CRMContextDb db) : ICartableRepository
+public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first, Sepidar2ContextDb second) : ICartableRepository
 {
     public Task<ASetting?> GetSettingsAsync(CancellationToken ct) => db.ASettings.AsNoTracking().FirstOrDefaultAsync(ct);
     public Task<int> GetUnreadChatsAsync(string userId, CancellationToken ct) => db.MainChats.Where(f => f.ToUserId == userId || f.FromUserId == userId).SumAsync(f => f.Chats.Count(c => !c.Read && c.UserCreatorID != userId), ct);
@@ -94,49 +99,154 @@ public sealed class CartableRepository(CRMContextDb db) : ICartableRepository
 
     public async Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct)
     {
-        var fListQ = db.Factors.AsQueryable();
-        if (!string.IsNullOrWhiteSpace(filter.Search))
-        {
-            var ser = filter.Search;
-            int? serNum = searchNumber;
-            fListQ = fListQ.Where(s => EF.Functions.Like(s.AgentName, "%" + ser + "%") || EF.Functions.Like(s.Customer, "%" + ser + "%") || s.SerialNumber == serNum || s.CustomerCode == serNum || s.SnFinancial == ser);
-        }
+        var query = ApplyFactorSearch(ScopedFactors(filter, customerId, scope), filter.Search, searchNumber)
+            .OrderByDescending(f => f.DateMiladi).ThenByDescending(f => f.CreateDate).AsQueryable();
+        if (!filter.HasFilter && string.IsNullOrWhiteSpace(filter.Search) && string.IsNullOrEmpty(filter.EntityId))
+            query = query.Take(50);
 
+        var factors = await query.AsNoTracking().ToListAsync(ct);
+        await FillExternalFinancialMappingStateAsync(factors, ct);
+        return factors;
+    }
+
+    private IQueryable<Factor> ScopedFactors(QueryFilter filter, Guid? customerId, CartableReadScope scope)
+    {
+        var query = db.Factors.AsNoTracking().AsQueryable();
         if (!scope.ReadAll)
-        {
-            fListQ = fListQ.Where(f => f.SelerId == scope.UserId);
-        }
-
+            query = query.Where(f => f.SelerId == scope.UserId);
         if (filter.HasFilter)
-        {
-            fListQ = fListQ.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.SelerId);
-        }
+            query = query.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.SelerId);
 
-        fListQ = filter.Type switch
+        query = filter.Type switch
         {
-            1 => fListQ.Where(f => f.OfficialType == 1),
-            2 => fListQ.Where(f => f.OfficialType == 0),
-            3 => fListQ.Where(f => f.ParentReturnedId != null),
-            _ => fListQ
+            1 => query.Where(f => f.OfficialType == 1),
+            2 => query.Where(f => f.OfficialType == 0),
+            3 => query.Where(f => f.ParentReturnedId != null),
+            _ => query
         };
         if (!string.IsNullOrEmpty(filter.EntityId))
         {
-            fListQ = fListQ.Where(f => f.PfactorID == Guid.Parse(filter.EntityId)).AsQueryable();
+            if (!Guid.TryParse(filter.EntityId, out var preFactorId))
+                return query.Where(f => false);
+            query = query.Where(f => f.PfactorID == preFactorId);
         }
-        else if (customerId != null)
+        else if (customerId.HasValue)
+            query = query.Where(f => f.CustomerId == customerId);
+
+        return query;
+    }
+
+    private static IQueryable<Factor> ApplyFactorSearch(IQueryable<Factor> query, string? search, int number)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+            return query;
+
+        var term = search.Trim();
+        return query.Where(f =>
+            ((f.Customer ?? "") + " " + (f.AgentName ?? "")).Contains(term)
+            || (number > 0 && (f.CustomerCode == number || f.SerialNumber == number))
+            || f.SnFinancial == term);
+    }
+
+    public async Task<IReadOnlyList<CartableExternalInvoiceGroup>> GetExternalInvoiceGroupsAsync(
+        QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct)
+    {
+        var groups = new List<CartableExternalInvoiceGroup>();
+        var softwares = await db.ExternalSoftwares.AsNoTracking()
+            .Where(s => s.SoftwareType == SoftwareTypeEnum.حسابداری)
+            .OrderBy(s => s.Title)
+            .Select(s => new { s.Id, s.Title })
+            .ToListAsync(ct);
+
+        var eligible = ScopedFactors(filter, customerId, scope);
+        var eligibleIds = eligible.Select(f => f.Id);
+        var matchedIds = ApplyFactorSearch(eligible, filter.Search, searchNumber).Select(f => f.Id);
+
+        foreach (var software in softwares)
         {
-            fListQ = fListQ.Where(f => f.CustomerId == customerId).AsQueryable();
+            ct.ThrowIfCancellationRequested();
+            var mappings = db.ExternalMappings.AsNoTracking().Where(m =>
+                m.ExternalSoftwareId == software.Id
+                && m.EntityName == nameof(Factor)
+                && m.MapType == ExternalMappingTypeEnum.فاکتور
+                && m.ExEntityName == nameof(Invoice)
+                && m.ExEntityId != null && m.ExEntityId != ""
+                && eligibleIds.Contains(m.EntityId));
+
+            if (!await mappings.AnyAsync(ct))
+                continue;
+
+            var external = ResolveAccountingContext(software.Id);
+            if (external == null)
+            {
+                groups.Add(new(software.Id, software.Title, new List<Invoice>(), true));
+                continue;
+            }
+
+            try
+            {
+                // CRM-side matches include the ERP customer code and the ERP invoice number.
+                var localReferences = await mappings.Where(m => matchedIds.Contains(m.EntityId))
+                    .Select(m => m.ExEntityId).Distinct().ToListAsync(ct);
+                var authorizedIds = new HashSet<int>(ParseInvoiceIds(localReferences));
+
+                // Search the actual external invoice Number, not its database primary key.
+                // Intersect external hits with mappings belonging to the actor's scoped factors.
+                if (!string.IsNullOrWhiteSpace(filter.Search))
+                {
+                    var term = filter.Search.Trim();
+                    var externalHits = await external.vwInvoice.AsNoTracking()
+                        .Where(x => (searchNumber > 0 && x.Number == searchNumber)
+                            || (x.CustomerPartyName ?? "").Contains(term))
+                        .Select(x => x.InvoiceId).ToListAsync(ct);
+
+                    foreach (var batch in externalHits.Where(id => !authorizedIds.Contains(id)).Distinct().Chunk(350))
+                    {
+                        var references = batch.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
+                        var mappedReferences = await mappings.Where(m => references.Contains(m.ExEntityId))
+                            .Select(m => m.ExEntityId).Distinct().ToListAsync(ct);
+                        authorizedIds.UnionWith(ParseInvoiceIds(mappedReferences));
+                    }
+                }
+
+                var invoices = new List<Invoice>();
+                foreach (var batch in authorizedIds.Chunk(350))
+                {
+                    invoices.AddRange(await external.vwInvoice.AsNoTracking()
+                        .Where(x => batch.Contains(x.InvoiceId)).ToListAsync(ct));
+                }
+
+                if (invoices.Count > 0)
+                    groups.Add(new(software.Id, software.Title, invoices
+                        .OrderByDescending(x => x.Date).ThenByDescending(x => x.Number).ToList()));
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested
+                && (ex is SqlException or TimeoutException or RetryLimitExceededException))
+            {
+                // A failed accounting connection must not hide ERP or other software results.
+                groups.Add(new(software.Id, software.Title, new List<Invoice>(), true));
+            }
         }
 
-        fListQ = fListQ.OrderByDescending(f => f.DateMiladi).ThenByDescending(f => f.CreateDate);
-        if (!filter.HasFilter)
-        {
-            fListQ = fListQ.Take(50);
-        }
+        return groups;
+    }
 
-        var fList = await fListQ.AsNoTracking().ToListAsync(ct);
-        await FillExternalFinancialMappingStateAsync(fList, ct);
-        return fList;
+    private SepidarContextDbBase? ResolveAccountingContext(Guid softwareId)
+    {
+        if (softwareId == ExternalSoftwareIds.Sepidar1SoftwareId)
+            return first;
+        if (softwareId == ExternalSoftwareIds.Sepidar2SoftwareId)
+            return second;
+        return null;
+    }
+
+    private static IEnumerable<int> ParseInvoiceIds(IEnumerable<string> references)
+    {
+        foreach (var reference in references)
+        {
+            if (int.TryParse(reference, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0)
+                yield return id;
+        }
     }
 
     public async Task<CartableSupplyData> GetSupplyAsync(string? search, int type, CartableReadScope scope, int searchNumber, CancellationToken ct)

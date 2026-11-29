@@ -17,7 +17,7 @@ using CRM.EndPoint.FrontEnd.IServices.ViewRender;
 namespace CRM.EndPoint.FrontEnd.Services.Cartables;
 public sealed class CartableEffects(Service service, PreFactorService factors) : ICartableEffects
 {
-    public int ParseNumber(string value) => TextService.convertToInt(value ?? "");
+    public int ParseNumber(string value) => TextService.convertToInt(TextService.ToEnglishNumber(value ?? ""));
     public Task FillPreFactorDetailsAsync(IList<PreFactor> data, CancellationToken ct) => factors.FillDetailsAsync(data);
     public async Task<object> GetEnvelopeAsync(AppUser user, int chats, CancellationToken ct) => new
     {
@@ -36,8 +36,8 @@ public sealed class CartablePresentation(IViewRenderService views) : ICartablePr
     };
     public async Task<object> FactorsAsync(CartableFactorData data, int passType, CancellationToken ct) => new
     {
-        count = data.Factors?.Count ?? 0,
-        html = await views.RenderToStringAsync("FactorPartial", new FactorsViewModel { Factors = data.Factors, _Setting = data.Setting }, new Dictionary<string, object> { { "PassType", passType } })
+        count = (data.Factors?.Count ?? 0) + (data.ExternalGroups?.Sum(group => group.Invoices.Count) ?? 0),
+        html = await views.RenderToStringAsync("FactorPartial", new FactorsViewModel { Factors = data.Factors, _Setting = data.Setting, ExternalGroups = data.ExternalGroups }, new Dictionary<string, object> { { "PassType", passType } })
     };
     public async Task<object> SupplyAsync(CartableSupplyResult data, CancellationToken ct) => new
     {

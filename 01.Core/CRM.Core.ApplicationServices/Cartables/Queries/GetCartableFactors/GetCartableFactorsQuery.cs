@@ -10,8 +10,8 @@ using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
 
 namespace CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactors;
-public sealed record CartableFactorData(IList<Factor>? Factors, CRM.Core.Domain.ASettings.Entities.ASetting? Setting);
-public sealed record GetCartableFactorsQuery(QueryFilterInput? Filter, Guid? CustomerId) : IQuery<CartableFactorData>;
+public sealed record CartableFactorData(IList<Factor>? Factors, CRM.Core.Domain.ASettings.Entities.ASetting? Setting, IReadOnlyList<CartableExternalInvoiceGroup>? ExternalGroups = null);
+public sealed record GetCartableFactorsQuery(QueryFilterInput? Filter, Guid? CustomerId, bool IncludeExternal = false) : IQuery<CartableFactorData>;
 public sealed class GetCartableFactorsQueryHandler(ICartableRepository repository, CurrentActor actor, IApplicationDates dates, ICartableEffects effects) : IQueryHandler<GetCartableFactorsQuery, CartableFactorData>
 {
     public async Task<CartableFactorData> HandleAsync(GetCartableFactorsQuery request, CancellationToken ct)
@@ -19,6 +19,12 @@ public sealed class GetCartableFactorsQueryHandler(ICartableRepository repositor
         var current = await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
         var scope = new CartableReadScope(current.User.Id, current.HasRole("مدیر ارشد", "مدیر فروش", "مدیر مالی", "کارشناس مالی", "مشتری"), false);
-        return new(await repository.GetFactorsAsync(filter, request.CustomerId, scope, effects.ParseNumber(filter.Search), ct), await repository.GetSettingsAsync(ct));
+        var searchNumber = effects.ParseNumber(filter.Search);
+        var factors = await repository.GetFactorsAsync(filter, request.CustomerId, scope, searchNumber, ct);
+        IReadOnlyList<CartableExternalInvoiceGroup>? groups = null;
+        if (request.IncludeExternal && !current.HasRole("مشتری"))
+            groups = await repository.GetExternalInvoiceGroupsAsync(filter, request.CustomerId, scope, searchNumber, ct);
+
+        return new(factors, await repository.GetSettingsAsync(ct), groups);
     }
 }

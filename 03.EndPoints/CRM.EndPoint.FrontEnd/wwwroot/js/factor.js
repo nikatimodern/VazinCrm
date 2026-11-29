@@ -683,7 +683,8 @@ const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showL
         return await showModalDealFactors(currentDealDocumentData);
     }
     
-    currentFactorContext = { id, serialNumber, passType, customerId };
+    const context = { id, serialNumber, passType, customerId };
+    currentFactorContext = context;
     
     updateFactorUI(element, passType, serialNumber);
     
@@ -705,7 +706,9 @@ const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showL
         showLoading,
         data: model,
         successMsg: null,
-        onSuccess: (res) => renderFactorPartial(res.data, passType),
+        onSuccess: (res) => {
+            if (currentFactorContext === context) renderFactorPartial(res.data, passType);
+        },
     });
 };
 
@@ -953,6 +956,21 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true) {
     const wrapper = document.getElementById("fAcceptedList");
     if (!wrapper) return;
     const request = ++combinedInvoiceRequest;
+    const search = document.getElementById("f_searchId")?.value.trim() ?? "";
+    if (search) {
+        const response = await sendApiRequest({
+            url: "/Cartable/FactorPartial", method: "POST", showLoading,
+            data: { passType: 0, fModel: {
+                EntityId: context.id, serVal: search,
+                _type: Number(document.querySelector("input[name='f_type']:checked")?.value ?? 0),
+                filt: varList2?.filterVar || null
+            } },
+            successMsg: null, returnFullResponse: true
+        });
+        if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected)
+            renderFactorPartial(response.data, 0);
+        return;
+    }
     const sections = [];
     if (context.combined.internal) {
         sections.push({ title: "فاکتورهای داخلی ERP", options: {

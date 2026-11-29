@@ -3,10 +3,13 @@
 @{
     Layout = null;
     var passType = ViewBag.PassType;
+    var softwareId = ViewData["ExternalSoftwareId"] as Guid?;
+    var softwareTitle = ViewData["ExternalSoftwareTitle"] as string;
 }
 
 <div class="pf-accepted-list factor-card-list">
     @foreach (var item in Model) {
+        var previewUrl = softwareId.HasValue ? Url.Action("PreviewFactorSepidarPrint", "Factor", new { id = item.InvoiceId, softwareId = softwareId.Value }) : null;
         <article class="pf-accepted-card">
             <div class="@(item.Tax != 0 ? "InfoDataHead_PrefactorRasmi" : "InfoDataHead_PrefactorNonRasmi")"><label style="writing-mode:vertical-lr">@(item.Tax != 0 ? "رسمی" : "غیررسمی")</label></div>
             <div class="InfoDataItem_Prefactor pf-accepted-card__content factor-card__content">
@@ -14,7 +17,7 @@
                     <div class="pf-accepted-card__fact"><span>سریال فاکتور</span><strong>@item.Number</strong></div>
                     <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong>@item.QuotationNumber</strong></div>
                     <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@item.DateTXT</strong></div>
-                    <div class="pf-accepted-card__fact"><strong>فاکتور سپیداری</strong></div>
+                    <div class="pf-accepted-card__fact"><strong>@(string.IsNullOrWhiteSpace(softwareTitle) ? "فاکتور سپیداری" : $"فاکتور {softwareTitle}")</strong></div>
                 </div>
                 <div class="pf-accepted-card__body">
                     <section class="pf-accepted-card__section pf-accepted-card__customer">
@@ -33,7 +36,7 @@
                     </section>
                 </div>
                 <div class="pf-accepted-card__actions"><div class="pf-accepted-card__action-list">
-                    <button type="button" class="flex-center" aria-label="نمایش فاکتور" data-title-right="نمایش فاکتور" onclick="ShowPreviewFactorSepidar('@item.InvoiceId')"><span class="pf-accepted-card__action-icon" aria-hidden="true"><i class="fa fa-eye"></i></span></button>
+                    <button type="button" class="flex-center" aria-label="نمایش فاکتور" data-title-right="نمایش فاکتور" data-preview-url="@previewUrl" onclick="if (this.dataset.previewUrl) window.open(this.dataset.previewUrl, '_blank', 'noopener'); else ShowPreviewFactorSepidar('@item.InvoiceId');"><span class="pf-accepted-card__action-icon" aria-hidden="true"><i class="fa fa-eye"></i></span></button>
                     @if (passType == 2) {
                         <button type="button" class="buttonBlue" onclick="updateFactorFinancial(@item.InvoiceId)">انتخاب</button>
                     }
