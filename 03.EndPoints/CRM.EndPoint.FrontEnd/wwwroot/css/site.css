@@ -2661,7 +2661,7 @@ html.sidebar-collapsed #mainWrapper {
 	color: #fff;
 	font: 500 10px/1 IRANSansMedium, Tahoma, sans-serif;
 }
-.crm-main-header .header-content .notification-icon-badge { background: #C2185B; }
+.crm-main-header .header-content .notification-icon-badge { background: #A41350; }
 .crm-main-header :is(a, button):focus-visible {
 	outline: 2px solid var(--header-secondary);
 	outline-offset: 2px;
@@ -6178,10 +6178,10 @@ table tr.payment-vosoled > td {
 }
 
 #InvoiceModalId.backward-mode {
-	--invoice-theme: #C2185B;
-	--invoice-theme-action: #C2185B;
+	--invoice-theme: #A41350;
+	--invoice-theme-action: #A41350;
 	--invoice-theme-light: #FCE8F0;
-	--invoice-theme-focus: rgb(194 24 91 / 14%);
+	--invoice-theme-focus: rgb(164 19 80 / 14%);
 }
 
 #InvoiceModalId .invoice-dialog-content {
@@ -9250,7 +9250,7 @@ div:where(.swal2-container) div:where(.swal2-html-container) {
     --color-primary-action: #00665C;
     --color-primary-light: #E7F3F0;
     --color-secondary: #5811B4;
-    --color-danger: #C2185B;
+    --color-danger: #A41350;
     --color-danger-light: #FCE8F0;
     --color-text: #212529;
     --color-text-muted: #545961;
@@ -9263,15 +9263,23 @@ div:where(.swal2-container) div:where(.swal2-html-container) {
 #InvoiceListModalId .invoice-list-close { margin-inline-start:auto; margin-inline-end:0; opacity:.75; }
 #InvoiceListModalId .invoice-list-body { display:flex; flex-direction:column; gap:14px; min-width:0; padding:16px; scrollbar-color:var(--color-primary-action) transparent; }
 #InvoiceListModalId .invoice-list-actions { flex-wrap:wrap; }
-#InvoiceListModalId .invoice-list-actions button { display:inline-flex; min-height:38px; align-items:center; justify-content:center; border-radius:7px; font:500 13px/1.6 IRANSansMedium; }
+#InvoiceListModalId .invoice-list-actions button { display:inline-flex; min-height:34px; align-items:center; justify-content:center; border:1px solid transparent; border-radius:6px; box-shadow:none; font:500 13px/1.6 IRANSansMedium; }
 #InvoiceListModalId .invoice-list-actions .deposit-btn { background:var(--color-primary-action); color:#fff; }
 #InvoiceListModalId .invoice-list-actions .deposit-btn:hover { background:var(--color-primary); }
 #InvoiceListModalId .invoice-list-actions .backward-btn { background:var(--color-danger); color:#fff; }
-#InvoiceListModalId .invoice-list-actions .backward-btn:hover { background:var(--color-danger-light); color:var(--color-danger); }
+#InvoiceListModalId .invoice-list-actions .backward-btn:hover { background:color-mix(in srgb, var(--color-danger) 85%, black); color:#fff; }
 #InvoiceListModalId .invoice-list-table { min-width:0; overflow-x:auto; border:1px solid var(--color-border); border-radius:8px; scrollbar-color:var(--color-primary-action) transparent; }
 #InvoiceListModalId .invoice-list-table .paymentTable { margin-bottom:0; }
 #InvoiceListModalId .invoice-list-table .paymentTable.table > thead:not(caption) > * > * { background:var(--color-primary-light); color:var(--color-primary); border-color:var(--color-border); font:700 13px/1.7 IRANSansBold; }
-#InvoiceListModalId .invoice-list-table .paymentTable td { vertical-align:middle; }
+#InvoiceListModalId .invoice-list-table .paymentTable td { vertical-align:middle; border-color:var(--color-border); }
+#InvoiceListModalId .paymentTable { --bs-table-bg:#fff; --bs-table-striped-bg:#F7F8FA; --bs-table-hover-bg:var(--color-primary-light); border-color:var(--color-border); }
+#InvoiceListModalId :is(.paymentTable, .invoice-list-footer) button:is(.buttonGreen2,.buttonGreen3,.buttonCancel3,.buttonBlue2,.buttonGray) { border:1px solid transparent; border-radius:5px; box-shadow:none; }
+#InvoiceListModalId :is(.paymentTable, .invoice-list-footer) button:is(.buttonGreen2,.buttonGreen3) { background:var(--color-primary-action); color:#fff; }
+#InvoiceListModalId .paymentTable button.buttonCancel3 { background:var(--color-danger); color:#fff; }
+#InvoiceListModalId .paymentTable button.buttonBlue2 { background:var(--color-secondary); color:#fff; }
+#InvoiceListModalId .paymentTable button.buttonGray { background:var(--color-background); border-color:var(--color-border); color:var(--color-text-muted); }
+#InvoiceListModalId :is(.paymentTable, .invoice-list-footer) button:is(.buttonGreen2,.buttonGreen3,.buttonCancel3,.buttonBlue2):hover:not(:disabled) { filter:brightness(.88); }
+#InvoiceListModalId .paymentTable button.buttonGray:hover:not(:disabled) { background:var(--color-primary-light); color:var(--color-primary); }
 #InvoiceListModalId .invoice-list-summary { padding:12px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-background); }
 #InvoiceListModalId .invoice-list-summary label { color:var(--color-text-muted); }
 #InvoiceListModalId .invoice-list-summary label.fbold { color:var(--color-text); }

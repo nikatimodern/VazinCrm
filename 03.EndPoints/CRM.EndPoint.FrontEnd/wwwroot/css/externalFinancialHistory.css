@@ -211,7 +211,7 @@ button.external-pf-related-caption {
 }
 
 .external-pf-missing {
-    border-inline-start-color: var(--color-danger, #C2185B);
+    border-inline-start-color: var(--color-danger, #A41350);
     background: var(--color-danger-light, #FCE8F0);
 }
 
@@ -228,12 +228,12 @@ button.external-pf-related-caption {
     padding: .25rem .5rem;
     border-radius: .35rem;
     background: var(--color-danger-light, #FCE8F0);
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
     overflow-wrap: anywhere;
 }
 
 .external-pf-missing > .external-pf-missing-message {
-    background: color-mix(in srgb, var(--color-danger-light, #FCE8F0) 90%, var(--color-danger, #C2185B));
+    background: color-mix(in srgb, var(--color-danger-light, #FCE8F0) 90%, var(--color-danger, #A41350));
 }
 
 .external-pf-discrepancy {
@@ -242,10 +242,10 @@ button.external-pf-related-caption {
     flex-wrap: wrap;
     gap: .4rem .75rem;
     padding: .45rem .55rem;
-    border-inline-start: 2px solid var(--color-danger, #C2185B);
+    border-inline-start: 2px solid var(--color-danger, #A41350);
     border-radius: .4rem;
     background: var(--color-danger-light, #FCE8F0);
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
     font-size: 12px;
     line-height: 1.65;
 }
@@ -270,24 +270,24 @@ button.external-pf-related-caption {
 
 .external-pf-discrepancy .external-pf-sync-action {
     margin-inline-start: auto;
-    border-color: var(--color-danger, #C2185B);
+    border-color: var(--color-danger, #A41350);
     background: var(--color-surface, #fff);
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
 }
 
 .external-pf-discrepancy .external-pf-sync-action:hover:not(:disabled) {
-    background: var(--color-danger, #C2185B);
+    background: var(--color-danger, #A41350);
     color: var(--color-surface, #fff);
 }
 
 .external-pf-sync-action:focus-visible {
-    outline: 2px solid var(--color-danger, #C2185B);
+    outline: 2px solid var(--color-danger, #A41350);
     outline-offset: 2px;
 }
 
 .external-pf-remove,
 .external-pf-remove:hover:not(:disabled) {
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
 }
 
 .external-pf-remove:hover:not(:disabled) {

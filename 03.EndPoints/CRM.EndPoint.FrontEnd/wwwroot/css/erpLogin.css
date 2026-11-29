@@ -8,7 +8,7 @@
     --erp-text: #212529;
     --erp-muted: #545961;
     --erp-border: #dde1e8;
-    --erp-danger: #c2185b;
+    --erp-danger: #A41350;
     font-family: IRANSans, Tahoma, sans-serif;
     font-size: 13px;
     color: var(--erp-text);
@@ -529,7 +529,7 @@
     background: #fce8f0;
     border-radius: 8px;
     padding: 9px 10px;
-    border: 1px solid rgba(194,24,91,.12);
+    border: 1px solid rgba(164,19,80,.12);
     margin-top: 11px;
     text-align: right;
 }

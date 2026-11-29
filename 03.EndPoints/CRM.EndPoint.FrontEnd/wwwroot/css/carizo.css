@@ -624,7 +624,7 @@ p[contenteditable]:empty:before {
 #carizoWorkspace [data-task-id] > div:first-child { flex-wrap:wrap; }
 #carizoWorkspace [data-task-id] p { line-height:1.8; font-size:13px; }
 #carizoWorkspace .tasks-container .buttonGreen2 { background:#00665C; color:#fff; border-radius:5px; box-shadow:none; font-size:12px; }
-#carizoWorkspace .tasks-container .buttonCancel3 { background:#C2185B; color:#fff; box-shadow:none; }
+#carizoWorkspace .tasks-container .buttonCancel3 { background:#A41350; color:#fff; box-shadow:none; }
 #carizoWorkspace .taskForm-container, #carizoWorkspace .addTaskPlus { background:#F0F1F7; color:#004944; border-radius:7px; }
 #carizoWorkspace .taskForm-container { border:1px solid #DDE1E8; }
 #carizoWorkspace #finishedTaskId [data-task-id] { background:#F0F1F7 !important; border-color:#DDE1E8 !important; border-right-color:#838E98 !important; }

@@ -26,7 +26,7 @@
 #settingsUsersWorkspace .user-card-actions { padding-top:8px; border-top:1px solid #DDE1E8; gap:6px; flex-wrap:wrap; }
 #settingsUsersWorkspace .user-action { border:1px solid #DDE1E8; border-radius:6px; background:#E7F3F0; color:#004944; box-shadow:none; font:500 13px/1.7 IRANSansMedium; }
 #settingsUsersWorkspace .user-action-roles { background:#F3EDFC; color:#5811B4; }
-#settingsUsersWorkspace .user-action-delete { background:#FCE8F0; color:#C2185B; }
+#settingsUsersWorkspace .user-action-delete { background:#FCE8F0; color:#A41350; }
 #settingsUsersWorkspace .user-status-active { background:#E7F3F0; color:#004944; }
 #settingsUsersWorkspace .user-role-picker-button { background:#F3EDFC; color:#5811B4; border:1px solid #DDE1E8; border-radius:6px; }
 #settingsUsersWorkspace .user-pagination button.active { background:#5811B4; border-color:#5811B4; color:#fff; }
@@ -170,7 +170,7 @@
     font-size:12px;
 }
 #settingsConnectionsWorkspace .esw-feedback:empty { display:none; }
-#settingsConnectionsWorkspace .esw-feedback.is-error { color:#C2185B; }
+#settingsConnectionsWorkspace .esw-feedback.is-error { color:#A41350; }
 #settingsConnectionsWorkspace .esw-grid {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -424,7 +424,7 @@
     cursor:pointer;
     font-size:11px;
 }
-.esw-add-modal .esw-clear-field input { accent-color:#C2185B;width:13px;height:13px; }
+.esw-add-modal .esw-clear-field input { accent-color:#A41350;width:13px;height:13px; }
 .esw-add-modal .esw-modal-feedback {
     padding:9px 11px;
     margin-top:12px;
@@ -465,7 +465,7 @@
     font:500 12px/1.6 IRANSansMedium,sans-serif;
     cursor:pointer;
 }
-.esw-add-modal .esw-delete-check input { width:16px;height:16px;accent-color:#C2185B; }
+.esw-add-modal .esw-delete-check input { width:16px;height:16px;accent-color:#A41350; }
 .esw-add-modal .esw-btn-danger:disabled { opacity:.5;cursor:not-allowed; }
 #settingsConnectionsWorkspace .esw-card-footer .esw-btn { min-height:32px; }
 @media(max-width:580px) {
