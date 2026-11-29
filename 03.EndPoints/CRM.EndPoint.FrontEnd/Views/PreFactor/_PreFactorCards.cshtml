@@ -18,7 +18,7 @@
             var hasAccess = !isDealClosed && (User.IsAdmin() || User.IsSalesAdmin() || item.UserCreatorID == User.GetUserId());
             var hideAddInvoiceBtns = isInvalid || !hasAccess;
             var currency = item.CurrencyTypeTxt ?? "ريال";
-            var showFactors = Model._Setting?.CrmFactors == true
+            var showFactors = (!isDealView && !User.IsCustomer()) || Model._Setting?.CrmFactors == true
                 || (!User.IsCustomer() && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null);
 
             <article class="pf-accepted-card @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">

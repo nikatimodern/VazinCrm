@@ -32,7 +32,7 @@ public class PreFactorService(
             .ThenByDescending(x => x.CreateDate);
     }
 
-    public async Task FillDetailsAsync(IList<PreFactor> data)
+    public async Task FillDetailsAsync(IList<PreFactor> data, bool combinedCartable = false)
     {
         if (data == null || data.Count == 0)
             return;
@@ -58,7 +58,7 @@ public class PreFactorService(
         // Factor Counts
         Dictionary<Guid, int> factorCounts = new();
 
-        if (setting?.CrmFactors == true)
+        if (combinedCartable || setting?.CrmFactors == true)
         {
             factorCounts = await db.Factors
                 .AsNoTracking()
@@ -73,7 +73,7 @@ public class PreFactorService(
 
         // Sepidar
         Dictionary<Guid, int> sepidarCounts = null;
-        if (setting?.Sepidar == true)
+        if (!combinedCartable && setting?.Sepidar == true)
         {
             var serialNumbers = data
                 .Select(x => x.SerialNumber)
@@ -100,14 +100,14 @@ public class PreFactorService(
 
             item.SumTotalAmountTax = item.SumTotalAmount + item.TotalTax - item.Discount;
 
-            if (setting?.Sepidar == true && sepidarCounts is not null)
+            if (!combinedCartable && setting?.Sepidar == true && sepidarCounts is not null)
             {
                 sepidarCounts.TryGetValue(item.Id, out var count);
 
                 item.CountFactorSepidar = count;
             }
 
-            if (setting?.CrmFactors == true)
+            if (combinedCartable || setting?.CrmFactors == true)
             {
                 factorCounts.TryGetValue(item.Id, out var count);
 

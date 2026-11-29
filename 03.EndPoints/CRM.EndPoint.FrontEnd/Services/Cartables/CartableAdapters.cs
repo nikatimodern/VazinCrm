@@ -18,7 +18,7 @@ namespace CRM.EndPoint.FrontEnd.Services.Cartables;
 public sealed class CartableEffects(Service service, PreFactorService factors) : ICartableEffects
 {
     public int ParseNumber(string value) => TextService.convertToInt(TextService.ToEnglishNumber(value ?? ""));
-    public Task FillPreFactorDetailsAsync(IList<PreFactor> data, CancellationToken ct) => factors.FillDetailsAsync(data);
+    public Task FillPreFactorDetailsAsync(IList<PreFactor> data, CancellationToken ct) => factors.FillDetailsAsync(data, combinedCartable: true);
     public async Task<object> GetEnvelopeAsync(AppUser user, int chats, CancellationToken ct) => new
     {
         countObj = await service.GetCartableCountObj(user),
