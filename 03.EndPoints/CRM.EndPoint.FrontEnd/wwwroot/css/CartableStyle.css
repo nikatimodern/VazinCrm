@@ -658,12 +658,12 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	background: var(--pf-action);
-	border-color: var(--pf-action);
+	background: var(--pf-operation-accent);
+	border-color: var(--pf-operation-accent);
 }
 .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:hover {
-	background: var(--pf-primary);
-	border-color: var(--pf-primary);
+	background: color-mix(in srgb, var(--pf-operation-accent) 88%, black);
+	border-color: var(--pf-operation-accent);
 }
 @media (max-width: 767px) {
 	.pf-accepted-card__workflow > .pf-accepted-card__deposit-btn {
@@ -2234,6 +2234,9 @@
 /* Combined invoice action belongs to the Cartable workflow row. */
 #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
     display: inline-flex;
+    flex: 0 0 auto;
+    width: auto !important;
+    white-space: nowrap;
     align-items: center;
     gap: 5px;
     background: var(--pf-card-background);
