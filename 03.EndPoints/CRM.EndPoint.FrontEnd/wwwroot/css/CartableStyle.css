@@ -2212,3 +2212,21 @@
 #cartableWorkspace #allFactorTab-pane .cartable-filter-chips:has(> #f_ContentFilterId:not(:empty)) {
     padding-bottom: 5px;
 }
+
+
+/* Accounting connection names must fit without clipping in split Cartable panes. */
+.pf-accepted-card__facts.factor-card__external-facts {
+    --pf-wide-fact-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, .85fr) minmax(0, 1.45fr);
+}
+.factor-card__external-facts > .factor-card__software-title {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+.factor-card__external-facts > .factor-card__software-title > strong {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+}

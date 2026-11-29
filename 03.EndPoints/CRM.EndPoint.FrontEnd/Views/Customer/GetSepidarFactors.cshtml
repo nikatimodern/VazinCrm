@@ -13,11 +13,11 @@
         <article class="pf-accepted-card">
             <div class="@(item.Tax != 0 ? "InfoDataHead_PrefactorRasmi" : "InfoDataHead_PrefactorNonRasmi")"><label style="writing-mode:vertical-lr">@(item.Tax != 0 ? "رسمی" : "غیررسمی")</label></div>
             <div class="InfoDataItem_Prefactor pf-accepted-card__content factor-card__content">
-                <div class="pf-accepted-card__facts" aria-label="مشخصات فاکتور">
+                <div class="pf-accepted-card__facts factor-card__external-facts" aria-label="مشخصات فاکتور">
                     <div class="pf-accepted-card__fact"><span>سریال فاکتور</span><strong>@item.Number</strong></div>
                     <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong>@item.QuotationNumber</strong></div>
                     <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@item.DateTXT</strong></div>
-                    <div class="pf-accepted-card__fact"><strong>@(string.IsNullOrWhiteSpace(softwareTitle) ? "فاکتور سپیداری" : $"فاکتور {softwareTitle}")</strong></div>
+                    <div class="pf-accepted-card__fact factor-card__software-title"><strong>@(string.IsNullOrWhiteSpace(softwareTitle) ? "فاکتور سپیداری" : $"فاکتور {softwareTitle}")</strong></div>
                 </div>
                 <div class="pf-accepted-card__body">
                     <section class="pf-accepted-card__section pf-accepted-card__customer">
