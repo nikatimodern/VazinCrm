@@ -72,7 +72,6 @@
                                  model="item"
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["HasAccess"] = hasAccess, ["AcceptedCard"] = true }' />
                     </div>
-                    @if (isDealView || item.CustomerId.HasValue || showCombinedFactors) {
                         <div class="pf-accepted-card__workflow" aria-label="عملیات پیش‌فاکتور">
                             @if (isDealView) {
                                 if (!isInvalid) {
@@ -168,14 +167,14 @@
                                         break;
                                 }
                             }
-                            @if (item.CustomerId.HasValue) {
-                                <button type="button" class="pf-accepted-card__deposit-btn @(item.StatementCount == 0 ? "pf-accepted-card__deposit-btn--empty" : "")"
+                                <button type="button" class="pf-accepted-card__deposit-btn @(item.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
+                                        disabled="@(!item.CustomerId.HasValue)"
+                                        title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : "صورتحساب")"
                                         onclick="ShowModalListInvoice('@item.Id', 1,'@item.SerialNumber', @invoicePassType, @hideAddInvoiceBtns.ToString().ToLower())">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
                                     صورتحساب
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد صورتحساب‌ها"><bdi class="pf-accepted-card__counter-value">@item.StatementCount</bdi></span>
                                 </button>
-                            }
                             @if (showCombinedFactors) {
                                 <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"
@@ -187,7 +186,6 @@
                                 </button>
                             }
                         </div>
-                    }
                     @if ((!isDealView || !User.IsCustomer()) && (!string.IsNullOrEmpty(item.CommentText) || isDealClosed)) {
                         <div class="pf-accepted-card__description">
                             <partial name="~/Views/PreFactor/_PreFactorDescription.cshtml"
