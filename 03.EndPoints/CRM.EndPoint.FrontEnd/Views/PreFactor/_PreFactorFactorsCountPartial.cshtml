@@ -116,7 +116,7 @@
             </div>
             @if (acceptedCard && passType == 0 && !User.IsCustomer()) {
                 <button type="button" class="pf-accepted-card__factor-button w-100 mt-1 crm-mobile-dense-action"
-                        data-pf-id="@Model.Id" data-pf-serial="@Model.SerialNumber"
+                        aria-pressed="false" data-pf-id="@Model.Id" data-pf-serial="@Model.SerialNumber"
                         data-internal="@(showInternal ? "true" : "false")" data-sepidar="@(showSepidar ? "true" : "false")"
                         disabled="@(!(showInternal && Model.CountFactor > 0 || showSepidar && Model.CountFactorSepidar > 0))"
                         onclick="showPreFactorInvoices(this)">
