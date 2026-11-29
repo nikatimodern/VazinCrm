@@ -239,6 +239,23 @@
         input?.focus();
         renderSearch(row.querySelector("[data-menu-search-panel]"));
     }
+    function focusMenuSearch() {
+        const mobile = window.matchMedia("(max-width: 767.98px)").matches;
+        const sidebar = document.querySelector(mobile ? "#mobileDrawer.show" : "#desktopSidebar");
+        const row = sidebar?.querySelector("[data-menu-search-row]");
+        const input = row?.querySelector("[data-menu-search-input]");
+        if (!input) return false;
+
+        if (!mobile && document.documentElement.classList.contains("sidebar-collapsed") &&
+            !row.classList.contains("is-search-open")) {
+            const toggle = row.querySelector("[data-menu-search-toggle]");
+            if (!toggle) return false;
+            toggleSearch(toggle);
+        } else {
+            input.focus();
+        }
+        return document.activeElement === input;
+    }
     function initSortable() {
         if (!window.Sortable) return;
         document.querySelectorAll("[data-favorites-list]").forEach(list => {
@@ -317,21 +334,18 @@
     document.addEventListener("keydown", event => {
         if (event.defaultPrevented || event.isComposing) return;
         if (handleSearchKeyboard(event)) return;
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-            event.preventDefault();
-            const mobile = window.matchMedia("(max-width: 767.98px)").matches;
-            const sidebar = document.querySelector(mobile ? "#mobileDrawer" : "#desktopSidebar");
-            const row = sidebar?.querySelector("[data-menu-search-row]");
-            if (!row) return;
-            if (!mobile && document.documentElement.classList.contains("sidebar-collapsed")) {
-                if (!row.classList.contains("is-search-open")) {
-                    toggleSearch(row.querySelector("[data-menu-search-toggle]"));
-                } else {
-                    row.querySelector("[data-menu-search-input]")?.focus();
-                }
-            } else {
-                row.querySelector("[data-menu-search-input]")?.focus();
+        if (event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            const active = document.activeElement;
+            const atPageStart = active === document.body || active === document.documentElement ||
+                active?.matches("[data-page-root]");
+            if (atPageStart && !document.querySelector(".modal.show, .offcanvas.show, dialog[open], .swal2-container") &&
+                focusMenuSearch()) {
+                event.preventDefault();
+                return;
             }
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+            if (focusMenuSearch()) event.preventDefault();
         } else if (event.key === "Escape") {
             document.querySelectorAll("[data-menu-search-row]").forEach(closeSearch);
             document.activeElement?.blur?.();
