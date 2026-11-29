@@ -170,7 +170,7 @@
                                 <button type="button" class="pf-accepted-card__deposit-btn @(item.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
                                         disabled="@(!item.CustomerId.HasValue)"
                                         title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : "صورتحساب")"
-                                        onclick="ShowModalListInvoice('@item.Id', 1,'@item.SerialNumber', @invoicePassType, @hideAddInvoiceBtns.ToString().ToLower())">
+                                        onclick="@(item.CustomerId.HasValue ? $"ShowModalListInvoice('{item.Id}', 1,'{item.SerialNumber}', {invoicePassType}, {hideAddInvoiceBtns.ToString().ToLower()})" : null)">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
                                     صورتحساب
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد صورتحساب‌ها"><bdi class="pf-accepted-card__counter-value">@item.StatementCount</bdi></span>

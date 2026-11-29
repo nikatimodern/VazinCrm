@@ -502,7 +502,8 @@
 	font-family: IRANSansBold;
 	white-space: nowrap;
 }
-.pf-accepted-card__factor-button:disabled {
+.pf-accepted-card__factor-button:disabled,
+.pf-accepted-card__deposit-btn:disabled {
 	cursor: not-allowed;
 	opacity: .65;
 }
@@ -661,7 +662,7 @@
 	background: var(--pf-operation-accent);
 	border-color: var(--pf-operation-accent);
 }
-.pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:hover {
+.pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--pf-operation-accent) 88%, black);
 	border-color: var(--pf-operation-accent);
 }
@@ -2303,7 +2304,16 @@
     color: var(--pf-operation-accent);
     border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
 }
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty:hover {
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty:hover:not(:disabled) {
     background: color-mix(in srgb, var(--pf-operation-accent) 8%, transparent);
     border-color: var(--pf-operation-accent);
+}
+
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:disabled {
+    background: transparent;
+    color: var(--pf-operation-accent);
+    border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
+    box-shadow: none;
+    cursor: not-allowed;
+    opacity: .65;
 }
