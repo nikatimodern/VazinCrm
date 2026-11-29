@@ -2243,12 +2243,11 @@
     border-color: var(--pf-operation-accent);
     color: #fff;
 }
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn[aria-pressed="true"] {
-    background: var(--pf-operation-accent);
-    border-color: var(--pf-operation-accent);
-    color: #fff;
-    font-weight: 700;
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 60%);
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__invoice-selected-label {
+    order: -1;
+    margin-inline-end: auto;
+    color: var(--pf-operation-accent);
+    font: 12px/1.5 IRANSansMedium;
 }
 @media (max-width: 767px) {
     #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {

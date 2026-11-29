@@ -737,6 +737,7 @@ function openMatchedExternalFactor(data, search) {
 
 
 const updateFactorUI = (element, passType, serialNumber) => {
+    document.querySelectorAll("#cartableWorkspace .pf-accepted-card__invoice-selected-label").forEach(label => label.classList.add("d-none"));
     document.querySelectorAll("#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed=\"true\"]")
         .forEach(button => button.setAttribute("aria-pressed", "false"));
     if (!element) {
@@ -957,7 +958,6 @@ async function showPreFactorInvoices(button) {
     if (button.disabled) return;
     const { pfId, pfSerial } = button.dataset;
     updateFactorUI(button, 0, pfSerial);
-    button.setAttribute("aria-pressed", "true");
     currentFactorContext = {
         id: pfId, serialNumber: pfSerial, passType: 0, customerId: null,
         combined: true
@@ -990,6 +990,12 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true, openEx
     });
     if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected) {
         renderFactorPartial(response.data, 0);
+        const selectedButton = Array.from(document.querySelectorAll("#PfAcceptedList .pf-accepted-card__view-factors-btn"))
+            .find(button => button.dataset.pfId === context.id);
+        if (selectedButton) {
+            selectedButton.setAttribute("aria-pressed", "true");
+            selectedButton.closest(".pf-accepted-card__workflow")?.querySelector(".pf-accepted-card__invoice-selected-label")?.classList.remove("d-none");
+        }
         if (openExternalMatch) openMatchedExternalFactor(response.data, search);
     }
 }

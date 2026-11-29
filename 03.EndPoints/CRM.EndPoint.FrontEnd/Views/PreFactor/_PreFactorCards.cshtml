@@ -177,6 +177,7 @@
                                 </button>
                             }
                             @if (showCombinedFactors) {
+                                <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"
                                         aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber"
                                         disabled="@(item.CountFactor == 0)" onclick="showPreFactorInvoices(this)">
