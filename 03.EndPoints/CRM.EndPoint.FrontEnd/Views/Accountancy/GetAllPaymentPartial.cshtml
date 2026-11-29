@@ -103,9 +103,11 @@
                                 }
                                 
                                 @if (canEdit) {
-                                    <button hidden="@(!canDelete)" data-document-permission="Accountancy.Delete" class="inline-flex-center" data-title-right="حذف" style="color:var(--DarkColor)" onclick="delPayment('@item.Id')">
-                                        <i class="fa fa-trash"></i>
-                                    </button>
+                                    if (canDelete) {
+                                        <button data-document-permission="Accountancy.Delete" class="inline-flex-center" data-title-right="حذف" style="color:var(--DarkColor)" onclick="delPayment('@item.Id')">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    }
 
                                     <button class="inline-flex-center" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="ShowEditModalInvoice('@item.Id')">
                                         <i class="fa fa-pencil"></i>
@@ -152,8 +154,8 @@
 
                             switch (item.Status) {
                                 case AccStatusEnum.ثبت_اولیه:
-                                    if (canManage) {
-                                        <button hidden="@(!canSend)" data-document-permission="Accountancy.ChangeStatus" class="buttonGreen2" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
+                                    if (canManage && canSend) {
+                                        <button data-document-permission="Accountancy.ChangeStatus" class="buttonGreen2" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     } else {
                                         <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
                                     }
@@ -204,8 +206,8 @@
                                     break;
                                 case AccStatusEnum.رد_شده:
                                     <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
-                                    if (canManage) {
-                                        <button hidden="@(!canSend)" data-document-permission="Accountancy.ChangeStatus" class="buttonGreen2" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
+                                    if (canManage && canSend) {
+                                        <button data-document-permission="Accountancy.ChangeStatus" class="buttonGreen2" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     }
 
                                     break;

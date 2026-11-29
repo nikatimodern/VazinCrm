@@ -286,7 +286,7 @@
 
 
 @if (await DocumentAccess.HasViewAsync("SupplyFactor", Context.RequestAborted)) {
-    @if (await DocumentAccess.HasAnyAsync("SupplyFactor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("SupplyFactor", "Edit", Context.RequestAborted)) {
+    if (await DocumentAccess.HasAnyAsync("SupplyFactor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("SupplyFactor", "Edit", Context.RequestAborted)) {
         <partial name="~/Views/Supply/Modals/_SupplyFactorModal.cshtml" />
         <partial name="~/Views/Supply/Modals/_SupplyFactorItemModal.cshtml" />
     }

@@ -59,8 +59,8 @@
                     <button data-title="مشاهده" class="icon-button icon-button--gray" onclick="PreviewOrderPrint('@item.Id')">
                         <i class="fa fa-eye"></i>
                     </button>
-                    @if (passType == 2) {
-                        <button hidden="@(!canChange)" data-document-permission="OrderHead.ChangeStatus" class="buttonGreen2" onclick="changeStatusHd('@item.Id', 4, 3, 2)">تحویل شد</button>
+                    @if (passType == 2 && canChange) {
+                        <button data-document-permission="OrderHead.ChangeStatus" class="buttonGreen2" onclick="changeStatusHd('@item.Id', 4, 3, 2)">تحویل شد</button>
                     }
                 </div>
             </label>
