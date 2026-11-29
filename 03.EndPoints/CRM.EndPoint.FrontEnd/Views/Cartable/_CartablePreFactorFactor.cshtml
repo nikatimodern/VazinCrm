@@ -166,9 +166,7 @@
                         }
                     </div>
 
-                    <div id="HideFactorPartialId" class="flex-center d-none" onclick="hideSelectedFactor()">
-                        <i class="fas fa-times" style="font-size:22px"></i>
-                    </div>
+
                 </div>
                 <div class="cartable-filter-chips">
 
@@ -184,6 +182,11 @@
                                     <button class="chip" data-value="3" data-group="f_status">در دست تایید</button>
                                 </div>*@
 
+                    <button type="button" id="HideFactorPartialId" class="cartable-prefactor-filter-chip d-none"
+                            onclick="hideSelectedFactor()" aria-label="حذف فیلتر پیش‌فاکتور">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                        <span>فاکتورهای مرتبط با پیش‌فاکتور <bdi id="SelectedFactorPrefactorSerial"></bdi></span>
+                    </button>
                     <div id="f_ContentFilterId" class="ContentFilter"></div>
                 </div>
 

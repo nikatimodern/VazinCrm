@@ -2160,3 +2160,34 @@
         padding-inline: 1px;
     }
 }
+
+
+/* Selected pre-factor is a removable filter chip, not a toolbar action. */
+#cartableWorkspace .cartable-prefactor-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin-block: 0 5px;
+    padding: 3px 9px;
+    border: 1px solid #b8c0ca;
+    border-radius: 16px;
+    background: #e9edf2;
+    color: #344454;
+    font: 500 11px/1.6 IRANSansMedium;
+    cursor: pointer;
+}
+#cartableWorkspace .cartable-prefactor-filter-chip:hover {
+    background: #dce2ea;
+}
+#cartableWorkspace .cartable-prefactor-filter-chip i {
+    font-size: 11px;
+}
+@media (max-width: 1399.98px) {
+    #cartableWorkspace #CPrefactorFactorId .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)) {
+        display: flex;
+    }
+}
+#cartableWorkspace .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)) {
+    display: flex !important;
+}

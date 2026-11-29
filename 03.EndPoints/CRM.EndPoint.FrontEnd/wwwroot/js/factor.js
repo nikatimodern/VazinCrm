@@ -739,14 +739,20 @@ function openMatchedExternalFactor(data, search) {
 const updateFactorUI = (element, passType, serialNumber) => {
     document.querySelectorAll("#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed=\"true\"]")
         .forEach(button => button.setAttribute("aria-pressed", "false"));
-    if (!element) return;
+    if (!element) {
+        if (passType === 0 && !serialNumber)
+            document.getElementById("HideFactorPartialId")?.classList.add("d-none");
+        return;
+    }
     
     document.querySelector(".SelectedPf")?.classList.remove("SelectedPf");
     element.closest(".InfoDataItem_Prefactor")?.classList.add("SelectedPf");
     
     if (passType === 0) {
         document.getElementById("f_all").checked = true;
-        document.getElementById("HideFactorPartialId").classList.remove("d-none");
+        const chip = document.getElementById("HideFactorPartialId");
+        document.getElementById("SelectedFactorPrefactorSerial").textContent = serialNumber ?? "";
+        chip.classList.toggle("d-none", !serialNumber);
         document.getElementById("f_searchId").value = "";
     } else {
         toggleFactorTitle(serialNumber);
@@ -838,6 +844,7 @@ const updateFactorFinancial = async (sepidarId) => {
 
 const hideSelectedFactor = async () => {
     document.getElementById("HideFactorPartialId").classList.add("d-none");
+    document.getElementById("SelectedFactorPrefactorSerial").textContent = "";
     document.querySelector(".SelectedPf")?.classList.remove("SelectedPf");
     
     await GetFactorPartial();
