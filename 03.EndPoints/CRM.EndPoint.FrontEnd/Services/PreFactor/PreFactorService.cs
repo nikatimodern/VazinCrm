@@ -46,14 +46,15 @@ public class PreFactorService(
         var accountancyData = await db.Accountancies
             .AsNoTracking()
             .ForPreFactor()
-            .NotVosoled()
             .Where(x => x.pfid.HasValue && preFactorIds.Contains(x.pfid.Value))
             .GroupBy(x => x.pfid)
             .Select(g => new {
                 PreFactorId = g.Key,
-                ReciveAmount = g.Sum(x => x.AccType == AcEnum.واریزی ? x.credit : -x.BackWard)
+                StatementCount = g.Count(),
+                ReciveAmount = g.Where(x => (x.PayType != PayTypeEnum.اعتباری && x.PayType != PayTypeEnum.چکی) || !x.Vosoled)
+                    .Sum(x => x.AccType == AcEnum.واریزی ? x.credit : -x.BackWard)
             })
-            .ToDictionaryAsync(x => x.PreFactorId!.Value, x => x.ReciveAmount ?? 0);
+            .ToDictionaryAsync(x => x.PreFactorId!.Value);
 
         // Factor Counts
         Dictionary<Guid, int> factorCounts = new();
@@ -92,9 +93,10 @@ public class PreFactorService(
 
         foreach (var item in data)
         {
-            accountancyData.TryGetValue(item.Id, out var receiveAmount);
+            accountancyData.TryGetValue(item.Id, out var statement);
 
-            item.ReciveAmount = receiveAmount;
+            item.ReciveAmount = statement?.ReciveAmount ?? 0;
+            item.StatementCount = statement?.StatementCount ?? 0;
 
             item.PaymentAmount = item.SumTotalAmount + item.TotalTax - item.Discount - item.ReciveAmount;
 

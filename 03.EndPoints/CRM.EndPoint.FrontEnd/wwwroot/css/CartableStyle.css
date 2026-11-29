@@ -2277,3 +2277,9 @@
     background: rgb(255 255 255 / 16%);
     border-color: rgb(255 255 255 / 25%);
 }
+
+#cartableWorkspace .pf-accepted-card__deposit-btn .pf-accepted-card__view-factors-count {
+    background: rgb(255 255 255 / 16%);
+    border-color: rgb(255 255 255 / 25%);
+    color: inherit;
+}
