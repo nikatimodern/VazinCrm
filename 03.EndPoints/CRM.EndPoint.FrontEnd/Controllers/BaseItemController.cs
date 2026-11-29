@@ -89,7 +89,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             db.CompanyFile.RemoveRange(company.CompanyFiles ?? Array.Empty<CompanyFile>());
             company.CompanyFiles = files.Select(item => new CompanyFile {
                 Id = Guid.NewGuid(), Filename = item.Filename,
-                fileExten = item.fileExten.ToLowerInvariant(), filetype = item.filetype,
+                fileExten = item.fileExten.ToLowerInvariant(), Filetype = item.Filetype,
                 file = item.file,
                 FileUrl = fileSaver.SaveBaseItemImage(item.file, item.Filename, item.fileExten.ToLowerInvariant())
             }).ToList();
