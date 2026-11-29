@@ -1237,10 +1237,11 @@ const FilterAccepted = async (filConfig = null) => {
             window[filterVarConfig].filterVar = null;
         }
         
+        ModalToggle("FilterModal");
+        
         // Callback
         await executeFilterCallback(window[filterVarConfig].filterCallBack);
         
-        ModalToggle("FilterModal");
         
     } catch (error) {
         console.error("FilterAccepted error:", error);
@@ -2329,9 +2330,14 @@ async function submitAddBankAccount() {
 }
 
 
+const taminDropdownContainers = new WeakSet();
+
 function showTaminDropdown() {
+    const container = window.PageRuntime?.current?.document ?? document;
+    if (taminDropdownContainers.has(container)) return;
+
     Dropdown.setupDelegate({
-        container: document,
+        container,
         toggleSelector: ".taminDropdownToggle",
         
         options: {
@@ -2350,6 +2356,7 @@ function showTaminDropdown() {
             });
         },
     });
+    taminDropdownContainers.add(container);
 }
 /////////
 
