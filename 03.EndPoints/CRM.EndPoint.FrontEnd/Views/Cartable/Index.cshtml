@@ -1,19 +1,17 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @{
-    var ct = Context.RequestAborted;
-    var canViewPreFactor = await DocumentAccess.HasViewAsync("PreFactor", ct);
-    var canViewFactor = await DocumentAccess.HasViewAsync("Factor", ct);
-    var enforcePreFactor = DocumentAccess.IsEnforced("PreFactor");
-    var canFinancialPreFactor = canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ApproveFinancial", ct);
-    var canTaminPreFactor = canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ApproveTamin", ct);
-    var canSalesPreFactor = canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ApproveSales", ct);
-    var canAccessFinancialExpert = User.IsAdmin() || User.IsFinancialExpert() || (enforcePreFactor && canFinancialPreFactor);
-    var canAccessFinancialAdmin = false; //User.IsAdmin() || User.IsFinancialAdmin();
-    var canAccessSalesExpert = User.IsAdmin() || User.IsSalesExpert();
-    var showSalesExpertCartableTab = false; // Temporarily disabled on all viewport sizes.
-    var canAccessSalesAdmin = enforcePreFactor ? canSalesPreFactor : User.IsAdmin() || User.IsSalesAdmin();
-    var canAccessTaminExpert = User.IsAdmin() || User.IsTamin() || User.IsManagingDirector() || (enforcePreFactor && canTaminPreFactor);
-    var canAccessManagingDirector = User.IsAdmin() || User.IsManagingDirector();
+    var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
+    var canViewPreFactor = access.PreFactor;
+    var canViewFactor = access.Factor;
+    var canFinancialPreFactor = access.FinancialPreFactor;
+    var canTaminPreFactor = access.SupplyPreFactor;
+    var canAccessFinancialExpert = access.Financial;
+    var canAccessFinancialAdmin = false; // Temporarily disabled.
+    var canAccessSalesExpert = false; // Temporarily disabled on all viewport sizes.
+    var showSalesExpertCartableTab = false;
+    var canAccessSalesAdmin = access.SalesPreFactor;
+    var canAccessTaminExpert = access.Supply;
+    var canAccessManagingDirector = access.Managing;
 }
 
 

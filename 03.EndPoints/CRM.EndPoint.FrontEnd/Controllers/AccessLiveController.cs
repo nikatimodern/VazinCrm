@@ -21,7 +21,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AccessLiveController(
     UserManager<AppUser> users, SignInManager<AppUser> signInManager,
-    IAccessScopeService scopes, IConfiguration configuration) : Controller
+    IAccessScopeService scopes, IConfiguration configuration, CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy documentAccess) : Controller
 {
     [HttpGet]
     public Task<IActionResult> State(string? module, CancellationToken ct) => ReadStateAsync(module, ct);
@@ -182,8 +182,8 @@ public sealed class AccessLiveController(
         var dashboardEnforced = configuration.GetValue<bool>("AccessCatalog:EnforceDashboardPermissions");
         var dashboard = await DocumentState("Dashboard", dashboardEnforced, ["View", "ViewSales", "ViewSalesDetails", "ViewOrders", "ViewCustomers", "ViewReportCount", "ViewReports", "ViewBankBalance", "ViewReceivables", "ViewPayables", "ViewTasks", "ViewLogs", "ViewLogDetails"]);
         var sms = new { view = (byte)(sentsms["view"] > 0 || receivedsms["view"] > 0 ? 2 : 0) };
-        var independentCartable = User.IsInRole("مدیر ارشد") || User.IsInRole("کارشناس مالی") || User.IsInRole("مدیر تامین") || User.IsInRole("کارشناس تامین") || User.IsInRole("مدیر عامل");
-        var cartable = new { view = (byte)(preFactor["view"] > 0 || factor["view"] > 0 || independentCartable ? 2 : 0) };
+        var cartableAccess = await documentAccess.GetCartableAccessAsync(ct);
+        var cartable = new { view = (byte)(cartableAccess.CanOpen ? 2 : 0) };
 
         // The role list is read from the database, never from stale cookie claims.
         var roles = (await users.GetRolesAsync(user)).OrderBy(x => x, StringComparer.Ordinal).ToArray();

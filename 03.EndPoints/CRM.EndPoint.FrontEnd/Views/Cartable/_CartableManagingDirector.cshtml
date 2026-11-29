@@ -1,13 +1,17 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@{
+    var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
+}
 <div class="cartable-pane col-12 p-2 d-none" id="CManagingDirectorId">
     <div class="d-flex flex-column w-100">
         <ul class="nav nav-pills" id="ManagingDirectorTabs" role="tablist">
-            <li class="nav-item" role="presentation">
+            <li class="nav-item @(!access.ManagingRequest ? "d-none" : "")" role="presentation">
                 <button class="nav-link active position-relative" onclick="GetRequestManagingDirector()" id="MDRequestAmountTab" data-bs-target="#MDRequestAmountTab-pane" type="button" role="tab">
                     درخواست ها
                     <span class="badge-count cartable-tab-count d-none"></span>
                 </button>
             </li>
-            <li class="nav-item" role="presentation">
+            <li class="nav-item @(!access.ManagingTransfer ? "d-none" : "")" role="presentation">
                 <button class="nav-link position-relative" onclick="GetTransferManagingDirector()" id="MDTransferTab" data-bs-target="#MDTransferTab-pane" type="button" role="tab">
                     نقل و انتقال
                     <span class="badge-count cartable-tab-count d-none"></span>
@@ -15,7 +19,7 @@
             </li>
         </ul>
         <div class="tab-content p-2 px-1 px-sm-2 col-12" id="tabContentManagingDirector">
-            <div class="tab-pane fade show active border-0" id="MDRequestAmountTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
+            <div class="tab-pane @(!access.ManagingRequest ? "d-none" : "") fade show active border-0" id="MDRequestAmountTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
 
                 <div class="d-flex flex-column align-items-center w-100 gap-3">
                     <div class="cartable-list-toolbar">
@@ -70,7 +74,7 @@
                     </div>
                 </div>
             </div>
-            <div class="tab-pane fade border-0" id="MDTransferTab-pane" role="tabpanel" tabindex="0">
+            <div class="tab-pane @(!access.ManagingTransfer ? "d-none" : "") fade border-0" id="MDTransferTab-pane" role="tabpanel" tabindex="0">
 
                 <div class="d-flex flex-column align-items-center w-100 gap-3">
                     <div class="cartable-list-toolbar">

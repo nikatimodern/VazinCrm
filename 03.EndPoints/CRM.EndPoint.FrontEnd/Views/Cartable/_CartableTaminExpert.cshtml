@@ -1,14 +1,18 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@{
+    var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
+}
 <style>#cartableWorkspace[data-pf-tamin="false"] #TaminPrefactorTab, #cartableWorkspace[data-pf-tamin="false"] #TaminPrefactorTab-pane {display:none!important;}</style>
 <div class="cartable-pane flex-center flex-column col-12 p-2 d-none" id="CTaminExpertId">
     <div class="cartable-tamin-nav-row">
         <ul class="nav nav-pills" id="taminExpertsTabs" role="tablist">
-        <li class="nav-item" role="presentation">
+        <li class="nav-item @(!access.SupplyInvoice ? "d-none" : "")" role="presentation">
             <button class="nav-link position-relative" onclick="GetInvoicesTaminExpert()" id="TaminInvoiceTab" data-bs-target="#TaminInvoiceTab-pane" type="button" role="tab">
                 صورتحساب ها
                 <span class="badge-count cartable-tab-count d-none"></span>
             </button>
         </li>
-        <li class="nav-item" role="presentation">
+        <li class="nav-item @(!access.SupplyPreFactor ? "d-none" : "")" role="presentation">
             <button class="nav-link active position-relative" onclick="GetPreFactorTaminExpert()" id="TaminPrefactorTab" data-bs-target="#TaminPrefactorTab-pane" type="button" role="tab">
                 پیش‌فاکتور ها
                 <span class="badge-count cartable-tab-count d-none"></span>
@@ -20,7 +24,7 @@
     <div class="tab-content p-2 px-1 px-sm-2 col-12" id="tabContentTaminExperts">
 
 
-        <div class="tab-pane fade border-0" id="TaminInvoiceTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
+        <div class="tab-pane @(!access.SupplyInvoice ? "d-none" : "") fade border-0" id="TaminInvoiceTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
             <div class="w-100">
                 <div class="cartable-list-toolbar">
 
@@ -72,7 +76,7 @@
             </div>
         </div>
 
-        <div class="tab-pane fade show active border-0w w-100 flex-column" id="TaminPrefactorTab-pane" role="tabpanel" tabindex="0">
+        <div class="tab-pane @(!access.SupplyPreFactor ? "d-none" : "") fade show active border-0w w-100 flex-column" id="TaminPrefactorTab-pane" role="tabpanel" tabindex="0">
 
             <div class="d-flex flex-column align-items-center w-100 gap-3">
                 <div class="cartable-list-toolbar">

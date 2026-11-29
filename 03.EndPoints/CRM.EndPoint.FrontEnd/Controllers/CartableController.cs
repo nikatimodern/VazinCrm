@@ -35,8 +35,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     [Authorize(Policy = "NotCustomerOnly")]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        if (!await documentAccess.HasViewAsync("PreFactor", ct) && !await documentAccess.HasViewAsync("Factor", ct) &&
-            !User.IsInRole("مدیر ارشد") && !User.IsInRole("کارشناس مالی") && !User.IsInRole("مدیر تامین") && !User.IsInRole("کارشناس تامین") && !User.IsInRole("مدیر عامل")) return Forbid();
+        if (!(await documentAccess.GetCartableAccessAsync(ct)).CanOpen) return Forbid();
         var data = await dispatcher.QueryAsync(new GetWorkspacePageQuery("Cartable"), ct);
         ViewBag.SubTitle = "کارتابل من";
         ViewBag.Head = "Cartable";
@@ -194,17 +193,13 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     [HttpGet, Authorize]
     public async Task<IActionResult> GetPreFactorTaminExpert(string serVal, int type, CancellationToken ct)
     {
-        if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
-        if (!documentAccess.IsEnforced("PreFactor") && !"مدیر ارشد , کارشناس تامین , مدیر تامین".Split(',').Any(role => User.IsInRole(role.Trim()))) return Forbid();
-        if (documentAccess.IsEnforced("PreFactor") && !await documentAccess.HasAnyAsync("PreFactor", "ApproveTamin", ct)) return Forbid();
+        if (!(await documentAccess.GetCartableAccessAsync(ct)).SupplyPreFactor) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCartableSupplyHtmlQuery(serVal, type), ct));
     }
     [HttpGet, Authorize]
     public async Task<IActionResult> GetPreFactorFinancialExpert(string serVal, int type = 1, CancellationToken ct = default)
     {
-        if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
-        if (!documentAccess.IsEnforced("PreFactor") && !"مدیر ارشد , مدیر مالی, کارشناس مالی".Split(',').Any(role => User.IsInRole(role.Trim()))) return Forbid();
-        if (documentAccess.IsEnforced("PreFactor") && !await documentAccess.HasAnyAsync("PreFactor", "ApproveFinancial", ct)) return Forbid();
+        if (!(await documentAccess.GetCartableAccessAsync(ct)).FinancialPreFactor) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCartableFinancialHtmlQuery(serVal, type), ct));
     }
     [HttpGet]
@@ -216,9 +211,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     [HttpGet, Authorize]
     public async Task<IActionResult> GetPreFactorSalesAdmin(string serVal, int type, CancellationToken ct)
     {
-        if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
-        if (!documentAccess.IsEnforced("PreFactor") && !"مدیر ارشد , مدیر فروش".Split(',').Any(role => User.IsInRole(role.Trim()))) return Forbid();
-        if (documentAccess.IsEnforced("PreFactor") && !await documentAccess.HasAnyAsync("PreFactor", "ApproveSales", ct)) return Forbid();
+        if (!(await documentAccess.GetCartableAccessAsync(ct)).SalesPreFactor) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCartableSalesHtmlQuery(serVal, type), ct));
     }
     [HttpPost]

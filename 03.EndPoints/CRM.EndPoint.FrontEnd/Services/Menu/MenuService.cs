@@ -109,13 +109,12 @@ public class MenuService(
             }
 
 
-            if (settings.GetValue<bool>("AccessCatalog:EnforcePreFactorPermissions") &&
-                settings.GetValue<bool>("AccessCatalog:EnforceFactorPermissions") &&
-                await scopes.GetEffectiveScopeAsync(userId, "PreFactor.View", default) == AccessScopes.None &&
-                await scopes.GetEffectiveScopeAsync(userId, "Factor.View", default) == AccessScopes.None &&
-                !user.IsInRole("مدیر ارشد") && !user.IsInRole("کارشناس مالی") && !user.IsInRole("مدیر تامین") &&
-                !user.IsInRole("کارشناس تامین") && !user.IsInRole("مدیر عامل"))
-                catalogViews["/Cartable/Index"] = false;
+            if (new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Deal", "Transfer" }
+                .Any(entity => settings.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions")))
+            {
+                var cartableAccess = serviceProvider.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
+                catalogViews["/Cartable/Index"] = (await cartableAccess.GetCartableAccessAsync(default)).CanOpen;
+            }
         }
 
         var menus = MenuAccessFilter.Filter(definitions.BuildMenus(user, roles), roles, catalogViews);

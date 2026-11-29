@@ -397,6 +397,17 @@ const exportExcelFactors = async () => {
     }
 };*/
 
+const canCartableSubTab = (id) => {
+    const tab = document.getElementById(id);
+    return !!tab && !tab.closest("li")?.classList.contains("d-none");
+};
+
+const openCartableSubTab = async (requested, options) => {
+    const selected = options.find(([id]) => id === requested && canCartableSubTab(id))
+        ?? options.find(([id]) => canCartableSubTab(id));
+    if (selected) await selected[1]();
+};
+
 const GetCartable = (tabId, subId) => {
     if (!tabId || !document.getElementById(tabId) || document.getElementById(tabId).classList.contains("d-none")) return;
     setUrlParams({ tab: tabId, sub: subId });
@@ -429,15 +440,12 @@ const GetCartable = (tabId, subId) => {
                 
                 case "TFinancialExpertId":
                     document.getElementById("CFinancialExpertId")?.classList.remove("d-none");
-                    if (subId === "FinancialInvoiceTab" || (document.getElementById("cartableWorkspace")?.dataset.pfFinancial === "false" && (!subId || subId === "FinancialPrefactorTab"))) {
-                        await GetInvoicesFinancialExpert();
-                    } else if (subId === "FinancialRequestTab") {
-                        await GetRequestFinancialExpert();
-                    } else if (subId === "FinancialDealTab") {
-                        await GetDealFinancialExpert();
-                    } else {
-                        await GetPreFactorFinancialExpert();
-                    }
+                    await openCartableSubTab(subId, [
+                        ["FinancialPrefactorTab", GetPreFactorFinancialExpert],
+                        ["FinancialInvoiceTab", GetInvoicesFinancialExpert],
+                        ["FinancialRequestTab", GetRequestFinancialExpert],
+                        ["FinancialDealTab", GetDealFinancialExpert]
+                    ]);
                     break;
                 
                 case "TFinancialAdminId":
@@ -456,20 +464,18 @@ const GetCartable = (tabId, subId) => {
                 
                 case "TTaminExpertId":
                     document.getElementById("CTaminExpertId")?.classList.remove("d-none");
-                    if (subId === "TaminInvoiceTab" || document.getElementById("cartableWorkspace")?.dataset.pfTamin === "false") {
-                        await GetInvoicesTaminExpert();
-                    } else {
-                        await GetPreFactorTaminExpert();
-                    }
+                    await openCartableSubTab(subId, [
+                        ["TaminPrefactorTab", GetPreFactorTaminExpert],
+                        ["TaminInvoiceTab", GetInvoicesTaminExpert]
+                    ]);
                     break;
                 
                 case "TManagingDirectorId":
                     document.getElementById("CManagingDirectorId")?.classList.remove("d-none");
-                    if (subId === "MDTransferTab") {
-                        await GetTransferManagingDirector();
-                    } else {
-                        await GetRequestManagingDirector();
-                    }
+                    await openCartableSubTab(subId, [
+                        ["MDRequestAmountTab", GetRequestManagingDirector],
+                        ["MDTransferTab", GetTransferManagingDirector]
+                    ]);
                     break;
             }
         } else {
@@ -540,6 +546,7 @@ const GetPreFactorSalesAdmin = async () => {
 
 
 const GetPreFactorTaminExpert = async () => {
+    if (!canCartableSubTab("TaminPrefactorTab")) return;
     if (document.getElementById("cartableWorkspace")?.dataset.pfTamin === "false") return;
     const val = document.getElementById("TSearchId")?.value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='TFilter']:checked")?.value;
@@ -591,6 +598,7 @@ const GetPreFactorTaminExpert = async () => {
 
 
 const GetInvoicesTaminExpert = async () => {
+    if (!canCartableSubTab("TaminInvoiceTab")) return;
     const val = document.getElementById("taminInvoiceSearchId")?.value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='taminInvoiceFilter']:checked")?.value;
     if (type === undefined) return;
@@ -623,6 +631,7 @@ const GetInvoicesTaminExpert = async () => {
 
 
 const GetRequestManagingDirector = async () => {
+    if (!canCartableSubTab("MDRequestAmountTab")) return;
     const val = document.getElementById("MDRequestAmountSearchId")?.value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='MDRequestAmountFilter']:checked")?.value;
     if (type === undefined) return;
@@ -653,6 +662,7 @@ const GetRequestManagingDirector = async () => {
 
 
 const GetTransferManagingDirector = async () => {
+    if (!canCartableSubTab("MDTransferTab")) return;
     const val = document.getElementById("MDTransferSearchId")?.value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='MDTransferFilter']:checked")?.value;
     if (type === undefined) return;
@@ -672,6 +682,7 @@ const GetTransferManagingDirector = async () => {
 
 
 const GetPreFactorFinancialExpert = async () => {
+    if (!canCartableSubTab("FinancialPrefactorTab")) return;
     if (document.getElementById("cartableWorkspace")?.dataset.pfFinancial === "false") return;
     const val = document.getElementById("FinancialExpertSearchId")?.value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='financialExpertFilter']:checked")?.value;
@@ -702,6 +713,7 @@ const GetPreFactorFinancialExpert = async () => {
 
 
 const GetInvoicesFinancialExpert = async () => {
+    if (!canCartableSubTab("FinancialInvoiceTab")) return;
     const val = document.getElementById("FinancialExpertInvoiceSearchId")?.value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='financialExpertInvoiceFilter']:checked")?.value;
     if (type === undefined) return;
@@ -734,6 +746,7 @@ const GetInvoicesFinancialExpert = async () => {
 const financialRequestContentElm = document.getElementById("FinancialRequestContentId");
 let requestSelection;
 const GetRequestFinancialExpert = async () => {
+    if (!canCartableSubTab("FinancialRequestTab")) return;
     const val = document.getElementById("FinancialRequestSearchId")?.value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='FinancialRequestFilter']:checked")?.value;
     if (type === undefined) return;
@@ -766,6 +779,7 @@ const GetRequestFinancialExpert = async () => {
 let dealTbl;
 let dealModel = { filt: null, serVal: null };
 const GetDealFinancialExpert = async () => {
+    if (!canCartableSubTab("FinancialDealTab")) return;
     setUrlParams({ sub: "FinancialDealTab" });
     ShowTab("#FinancialDealTab");
     

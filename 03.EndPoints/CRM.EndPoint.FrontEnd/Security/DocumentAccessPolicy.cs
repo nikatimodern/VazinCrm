@@ -518,10 +518,76 @@ public sealed class DocumentAccessPolicy(
         };
     }
 
+    private Task<CartableAccessState>? cartableAccess;
+    public Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct) =>
+        cartableAccess ??= ResolveCartableAccessAsync(ct);
+
+    private async Task<CartableAccessState> ResolveCartableAccessAsync(CancellationToken ct)
+    {
+        var principal = context.HttpContext?.User;
+        if (principal?.Identity?.IsAuthenticated != true || principal.IsInRole("مشتری"))
+            return new CartableAccessState();
+
+        bool Legacy(params string[] roles) => roles.Any(principal.IsInRole);
+        var financialLegacy = Legacy("مدیر ارشد", "کارشناس مالی");
+        var taminLegacy = Legacy("مدیر ارشد", "کارشناس تامین", "مدیر تامین", "مدیر عامل");
+        var managingLegacy = Legacy("مدیر ارشد", "مدیر عامل");
+
+        // In a mixed deployment retain the relevant legacy gate until its replacement is enabled.
+        async Task<bool> Work(string entity, string action, bool legacy)
+        {
+            if (!configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions"))
+                return legacy;
+            if (entity == "Deal")
+                return await scopes.GetEffectiveScopeAsync(UserId, "Deal.View", ct) != AccessScopes.None &&
+                       await scopes.GetEffectiveScopeAsync(UserId, "Deal." + action, ct) != AccessScopes.None;
+            return await HasViewAsync(entity, ct) && await HasAnyAsync(entity, action, ct);
+        }
+
+        var canAccountancy = await Work("Accountancy", "Approve", financialLegacy);
+        var canSupplyAccountancy = await Work("Accountancy", "Approve", taminLegacy);
+        var canCheck = IsEnforced("Check") ? await HasViewAsync("Check", ct) : financialLegacy;
+        return new CartableAccessState
+        {
+            PreFactor = await HasViewAsync("PreFactor", ct),
+            Factor = await HasViewAsync("Factor", ct),
+            FinancialPreFactor = await Work("PreFactor", "ApproveFinancial", Legacy("مدیر ارشد", "مدیر مالی", "کارشناس مالی")),
+            SupplyPreFactor = await Work("PreFactor", "ApproveTamin", Legacy("مدیر ارشد", "مدیر تامین", "کارشناس تامین")),
+            SalesPreFactor = await Work("PreFactor", "ApproveSales", Legacy("مدیر ارشد", "مدیر فروش")),
+            FinancialInvoice = canAccountancy && canCheck,
+            SupplyInvoice = canSupplyAccountancy,
+            FinancialRequest = await Work("RequestAmount", "Pay", financialLegacy),
+            FinancialDeal = await Work("Deal", "ApproveFinancial", financialLegacy),
+            ManagingRequest = await Work("RequestAmount", "Approve", managingLegacy),
+            ManagingTransfer = await Work("Transfer", "Approve", managingLegacy)
+        };
+    }
+
     public async Task<bool> HasViewAsync(string entity, CancellationToken ct)
     {
         if (!IsEnforced(entity)) return true;
         return await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.None ||
                ((entity is "PreFactor" or "Factor") && await ExternalPersonAsync(ct) != null);
     }
+}
+
+
+/// <summary>Permission-driven work queues, shared by navigation, page rendering and live access.</summary>
+public sealed class CartableAccessState
+{
+    public bool PreFactor { get; init; }
+    public bool Factor { get; init; }
+    public bool FinancialPreFactor { get; init; }
+    public bool SupplyPreFactor { get; init; }
+    public bool SalesPreFactor { get; init; }
+    public bool FinancialInvoice { get; init; }
+    public bool SupplyInvoice { get; init; }
+    public bool FinancialRequest { get; init; }
+    public bool FinancialDeal { get; init; }
+    public bool ManagingRequest { get; init; }
+    public bool ManagingTransfer { get; init; }
+    public bool Financial => FinancialPreFactor || FinancialInvoice || FinancialRequest || FinancialDeal;
+    public bool Supply => SupplyPreFactor || SupplyInvoice;
+    public bool Managing => ManagingRequest || ManagingTransfer;
+    public bool CanOpen => PreFactor || Factor || SalesPreFactor || Financial || Supply || Managing;
 }

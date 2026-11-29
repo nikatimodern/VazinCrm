@@ -1,26 +1,30 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@{
+    var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
+}
 <style>#cartableWorkspace[data-pf-financial="false"] #FinancialPrefactorTab, #cartableWorkspace[data-pf-financial="false"] #FinancialPrefactorTab-pane {display:none!important;}</style>
 <div class="cartable-pane col-12 p-2 d-none" id="CFinancialExpertId">
     <div class="d-flex flex-column w-100">
         <ul class="nav nav-pills" id="financialExpertsTabs" role="tablist">
-            <li class="nav-item" role="presentation">
+            <li class="nav-item @(!access.FinancialInvoice ? "d-none" : "")" role="presentation">
                 <button class="nav-link position-relative" onclick="GetInvoicesFinancialExpert()" id="FinancialInvoiceTab" data-bs-target="#FinancialInvoiceTab-pane" type="button" role="tab">
                     صورتحساب ها
                     <span class="badge-count cartable-tab-count d-none"></span>
                 </button>
             </li>
-            <li class="nav-item" role="presentation">
+            <li class="nav-item @(!access.FinancialPreFactor ? "d-none" : "")" role="presentation">
                 <button class="nav-link active position-relative" onclick="GetPreFactorFinancialExpert()" id="FinancialPrefactorTab" data-bs-target="#FinancialPrefactorTab-pane" type="button" role="tab">
                     پیش‌فاکتور ها
                     <span class="badge-count cartable-tab-count d-none"></span>
                 </button>
             </li>
-            <li class="nav-item" role="presentation">
+            <li class="nav-item @(!access.FinancialRequest ? "d-none" : "")" role="presentation">
                 <button class="nav-link position-relative" onclick="GetRequestFinancialExpert()" id="FinancialRequestTab" data-bs-target="#FinancialRequestTab-pane" type="button" role="tab">
                     درخواست ها
                     <span class="badge-count cartable-tab-count d-none"></span>
                 </button>
             </li>
-            <li class="nav-item" role="presentation">
+            <li class="nav-item @(!access.FinancialDeal ? "d-none" : "")" role="presentation">
                 <button class="nav-link position-relative" onclick="GetDealFinancialExpert()" id="FinancialDealTab" data-bs-target="#FinancialDealTab-pane" type="button" role="tab">
                     سفارشات
                     <span class="badge-count cartable-tab-count d-none"></span>
@@ -29,7 +33,7 @@
         </ul>
         <div class="parent-all-financialExperts tab-content p-2 px-1 px-sm-2 col-12" id="tabContentFinancialExperts">
 
-            <div class="tab-pane fade border-0" id="FinancialInvoiceTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
+            <div class="tab-pane @(!access.FinancialInvoice ? "d-none" : "") fade border-0" id="FinancialInvoiceTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
                 <div class="w-100">
                     <div class="cartable-list-toolbar cartable-invoice-toolbar">
 
@@ -91,7 +95,7 @@
                 </div>
             </div>
 
-            <div class="tab-pane fade show active border-0" id="FinancialPrefactorTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
+            <div class="tab-pane @(!access.FinancialPreFactor ? "d-none" : "") fade show active border-0" id="FinancialPrefactorTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
 
                 <div class="d-flex flex-column align-items-center w-100 gap-1">
                     <div class="cartable-list-toolbar">
@@ -145,7 +149,7 @@
 
             </div>
 
-            <div class="tab-pane fade border-0" id="FinancialRequestTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
+            <div class="tab-pane @(!access.FinancialRequest ? "d-none" : "") fade border-0" id="FinancialRequestTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
 
                 <div class="w-100">
                     <div class="cartable-list-toolbar">
@@ -236,7 +240,7 @@
                 </div>
             </div>
 
-            <div class="tab-pane fade border-0" id="FinancialDealTab-pane" role="tabpanel" tabindex="0">
+            <div class="tab-pane @(!access.FinancialDeal ? "d-none" : "") fade border-0" id="FinancialDealTab-pane" role="tabpanel" tabindex="0">
                 <div class="w-100">
                     <div id="FinancialDealContentId">
                         <table class="table table-bordered table-hover table-striped nowrap w-100" id="DealTable">

@@ -140,70 +140,63 @@ namespace CRM.EndPoint.FrontEnd.Services {
             }
         }
 
-        public async Task<CartableCountObjVModel> GetCartableCountObj(AppUser user)
+        public async Task<CartableCountObjVModel> GetCartableCountObj(AppUser user, CancellationToken ct = default)
         {
+            var countObj = new CartableCountObjVModel();
+            var permissions = await documentAccess.GetCartableAccessAsync(ct);
+            if (!permissions.CanOpen) return countObj;
+
+            var pf = await documentAccess.PreFactorsAsync(db.PreFactors.AsNoTracking(), "View", ct);
+            var accPf = await documentAccess.ApplyAsync(db.Accountancies.AsNoTracking().ForPreFactor(), "View", ct);
+            var requests = await documentAccess.ApplyAsync(db.RequestAmounts.AsNoTracking(), "View", ct);
+            var transfers = await documentAccess.ApplyAsync(db.Transfers.AsNoTracking(), "View", ct);
             var roles = (await userManager.GetRolesAsync(user)).ToHashSet();
 
-            var pf = db.PreFactors.AsNoTracking();
-            var accPf = db.Accountancies.AsNoTracking().ForPreFactor();
+            if (permissions.SalesPreFactor)
+                countObj.SalesAdmin = await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);
 
-            var countObj = new CartableCountObjVModel();
-
-            // Sales Admin
-            if (roles.Contains("مدیر ارشد") || roles.Contains("مدیر فروش"))
+            if (permissions.Supply)
             {
-                countObj.SalesAdmin = await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش);
-            }
-
-            // Tamin
-            if (roles.Contains("مدیر ارشد") || roles.Contains("مدیر تامین") || roles.Contains("کارشناس تامین"))
-            {
-                int pfCount;
-                if (roles.Contains("مدیر ارشد") || roles.Contains("مدیر تامین"))
-                {
-                    pfCount = await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین);
-                } else
+                var supplyPf = pf;
+                if (!documentAccess.IsEnforced("PreFactor") && !roles.Contains("مدیر ارشد") && !roles.Contains("مدیر تامین"))
                 {
                     var userId = Guid.Parse(user.Id);
-                    pfCount = await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین && f.UserTaminId == userId);
+                    supplyPf = supplyPf.Where(f => f.UserTaminId == userId);
                 }
 
-                var invoiceCount = await accPf.OnlyTamin()
-                    .CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه);
-
-                countObj.Tamin = new SubCartableCountVModel {
-                    InvoiceCount = invoiceCount,
-                    PreFactorCount = pfCount,
+                countObj.Tamin = new SubCartableCountVModel
+                {
+                    PreFactorCount = permissions.SupplyPreFactor
+                        ? await supplyPf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین, ct) : 0,
+                    InvoiceCount = permissions.SupplyInvoice
+                        ? await accPf.OnlyTamin().CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0
                 };
             }
 
-            // Financial
-            if (roles.Contains("مدیر ارشد") || roles.Contains("کارشناس مالی"))
+            if (permissions.Financial)
             {
-                var financialPfCount = await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial == null);
-
-                var pendingAccCount = await accPf.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه);
-
-                var reqCount = await db.RequestAmounts.CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت);
-
-                countObj.Financial = new SubCartableCountVModel {
-                    InvoiceCount = pendingAccCount,
-                    PreFactorCount = financialPfCount,
-                    RequestCount = reqCount
+                // Match the financial invoice queue's existing received-check filter.
+                var checks = await documentAccess.ReceivedChecksAsync(accPf.Where(a => a.PayType == PayTypeEnum.چکی), ct);
+                countObj.Financial = new SubCartableCountVModel
+                {
+                    PreFactorCount = permissions.FinancialPreFactor
+                        ? await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial == null, ct) : 0,
+                    InvoiceCount = permissions.FinancialInvoice
+                        ? await checks.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
+                    RequestCount = permissions.FinancialRequest
+                        ? await requests.CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct) : 0
                 };
             }
 
-            // Managing Director
-            if (roles.Contains("مدیر ارشد") || roles.Contains("مدیر عامل"))
-            {
-                var reqCount = await db.RequestAmounts.CountAsync(f =>
-                    f.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل || f.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی);
-                var transferCount = await db.Transfers.CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید);
-                countObj.ManagingDirector = new SubCartableCountVModel {
-                    RequestCount = reqCount,
-                    TransferCount = transferCount
+            if (permissions.Managing)
+                countObj.ManagingDirector = new SubCartableCountVModel
+                {
+                    RequestCount = permissions.ManagingRequest
+                        ? await requests.CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل ||
+                            f.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی, ct) : 0,
+                    TransferCount = permissions.ManagingTransfer
+                        ? await transfers.CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید, ct) : 0
                 };
-            }
 
             return countObj;
         }
