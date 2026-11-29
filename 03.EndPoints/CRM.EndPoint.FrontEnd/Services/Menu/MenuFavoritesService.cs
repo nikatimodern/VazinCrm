@@ -30,23 +30,31 @@ public sealed class MenuFavoritesService(UserContextDb db)
         var visible = favorites.Where(f => links.ContainsKey(f.MenuId)).Select(f => {
             var (source, icon) = links[f.MenuId];
             return new MenuItem {
-                Id = "favorite-" + source.Id, FavoriteTargetId = source.Id,
+                Id = "favorite-" + source.Id,
+                FavoriteTargetId = source.Id,
                 DisplayType = MenuDisplayType.Link,
-                Title = source.Title, Url = source.Url, IconHtml = icon,
-                IsFavorite = true, DisplayOrder = f.SortOrder
+                Title = source.Title,
+                Url = source.Url,
+                IconHtml = icon,
+                IsFavorite = true,
+                DisplayOrder = f.SortOrder
             };
         }).ToList();
         if (visible.Count == 0) return;
 
         menus.Add(new MenuItem {
-            Id = "favorites", DisplayType = MenuDisplayType.Group, Title = "علاقه‌مندی‌ها", IconHtml = MenuIcons.Tasks,
-            DisplayOrder = 0, IsFavoritesGroup = true, SubItems = visible
+            Id = "favorites",
+            DisplayType = MenuDisplayType.Group,
+            Title = "علاقه‌مندی‌ها",
+            IconHtml = MenuIcons.Tasks,
+            DisplayOrder = 0,
+            IsFavoritesGroup = true,
+            SubItems = visible
         });
         menus.Sort((a, b) => a.DisplayOrder.CompareTo(b.DisplayOrder));
     }
 
-    private static void CollectLinks(IEnumerable<MenuItem> nodes,
-        Dictionary<string, (MenuItem Item, string Icon)> links, string parentIcon = "")
+    private static void CollectLinks(IEnumerable<MenuItem> nodes, Dictionary<string, (MenuItem Item, string Icon)> links, string parentIcon = "")
     {
         foreach (var item in nodes)
         {
