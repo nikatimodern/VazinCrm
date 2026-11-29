@@ -19,7 +19,6 @@
 @if (passType == 0 && Model.ExternalGroups != null) {
     <div class="cartable-combined-invoices">
         <section>
-            <h6 class="fbold mb-2">فاکتورهای ERP (@(Model.Factors?.Count ?? 0))</h6>
             @if (Model.Factors?.Count > 0) {
                 <partial name="~/Views/Factor/_FactorCards.cshtml" model="Model" />
             } else {
@@ -28,9 +27,8 @@
         </section>
         @foreach (var group in Model.ExternalGroups) {
             <section>
-                <h6 class="fbold mb-2">@group.Title (@group.Invoices.Count)</h6>
                 @if (group.Unavailable) {
-                    <div class="text-center py-2">جستجو در این نرم‌افزار انجام نشد.</div>
+                    <div class="text-center py-2">جستجو در @group.Title انجام نشد.</div>
                 } else {
                     <partial name="~/Views/Customer/GetSepidarFactors.cshtml" model="group.Invoices"
                              view-data='new ViewDataDictionary(ViewData) { ["ExternalSoftwareId"] = group.SoftwareId, ["ExternalSoftwareTitle"] = group.Title }' />
