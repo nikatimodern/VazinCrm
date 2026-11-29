@@ -1216,10 +1216,11 @@ const FilterAccepted = async (filConfig = null) => {
             window[filterVarConfig].filterVar = null;
         }
         
+        ModalToggle("FilterModal");
+        
         // Callback
         await executeFilterCallback(window[filterVarConfig].filterCallBack);
         
-        ModalToggle("FilterModal");
         
     } catch (error) {
         console.error("FilterAccepted error:", error);
