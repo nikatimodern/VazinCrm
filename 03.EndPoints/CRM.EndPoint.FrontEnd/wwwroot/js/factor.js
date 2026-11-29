@@ -719,6 +719,8 @@ const refreshFactorPartial = async (showLoading = true) => {
 
 
 const updateFactorUI = (element, passType, serialNumber) => {
+    document.querySelectorAll("#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed=\"true\"]")
+        .forEach(button => button.setAttribute("aria-pressed", "false"));
     if (!element) return;
     
     document.querySelector(".SelectedPf")?.classList.remove("SelectedPf");
@@ -930,6 +932,7 @@ async function showPreFactorInvoices(button) {
     if (button.disabled) return;
     const { pfId, pfSerial, internal, sepidar } = button.dataset;
     updateFactorUI(button, 0, pfSerial);
+    button.setAttribute("aria-pressed", "true");
     currentFactorContext = {
         id: pfId, serialNumber: pfSerial, passType: 0, customerId: null,
         combined: { internal: internal === "true", sepidar: sepidar === "true" }
@@ -972,11 +975,11 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true) {
         response: await sendApiRequest({ ...section.options, showLoading, returnFullResponse: true })
     })));
     if (request !== combinedInvoiceRequest || currentFactorContext !== context || !wrapper.isConnected) return;
-    const fragment = document.createDocumentFragment();
+    const groups = document.createElement("div");
+    groups.className = "cartable-combined-invoices";
     let total = 0;
     for (const result of results) {
         const section = document.createElement("section");
-        section.className = "mb-2";
         const heading = document.createElement("h6");
         heading.className = "fbold mb-2";
         const data = result.response?.data;
@@ -991,9 +994,9 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true) {
             body.textContent = result.response ? "فاکتوری برای نمایش وجود ندارد." : "دریافت اطلاعات ناموفق بود.";
         }
         section.append(heading, body);
-        fragment.append(section);
+        groups.append(section);
     }
-    wrapper.replaceChildren(fragment);
+    wrapper.replaceChildren(groups);
     document.getElementById("fCountId").textContent = total;
     document.getElementById("fCountMobileId").textContent = total;
 }
