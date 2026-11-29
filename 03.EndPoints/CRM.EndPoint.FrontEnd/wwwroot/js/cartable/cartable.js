@@ -275,7 +275,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     //////////////////////////////////////////////////
     
     const fFilterFromDash = JSON.parse(sessionStorage.getItem("fFilterFromDash"));
-    if (fFilterFromDash) {
+    if (fFilterFromDash && document.getElementById("allFactorTab-pane")) {
         sessionStorage.removeItem("fFilterFromDash");
         filConfigSession = {
             ContentFilterDiv: "f_ContentFilterId",
@@ -291,8 +291,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (warningDetailsObj) {
         fromWarning = true;
         localStorage.removeItem("warningDetails");
-        await showPrefac(warningDetailsObj.pFactorSerialNumber.toString());
-        await showFac(warningDetailsObj.factorSerialNumber.toString());
+        if (warningDetailsObj.pFactorSerialNumber != null) await showPrefac(warningDetailsObj.pFactorSerialNumber.toString());
+        if (warningDetailsObj.factorSerialNumber != null) await showFac(warningDetailsObj.factorSerialNumber.toString());
     }
     
     
@@ -305,6 +305,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 const exportExcelPreFactors = async () => {
+    if (!document.getElementById("allPreFactorTab-pane")) return;
     const model = {
         serVal: document.getElementById("searchId")?.value.trim() ?? "",
         _type: Number(document.querySelector("input[type='radio'][name='financeFilter']:checked")?.value ?? 0),
@@ -327,6 +328,7 @@ const exportExcelPreFactors = async () => {
 };
 
 const exportExcelFactors = async () => {
+    if (!document.getElementById("allFactorTab-pane")) return;
     const model = {
         fModel: {
             serVal: document.getElementById("f_searchId")?.value.trim() ?? "",
@@ -399,7 +401,7 @@ const exportExcelFactors = async () => {
 
 const canCartableSubTab = (id) => {
     const tab = document.getElementById(id);
-    return !!tab && !tab.closest("li")?.classList.contains("d-none");
+    return !!tab && !!document.getElementById(`${id}-pane`);
 };
 
 const openCartableSubTab = async (requested, options) => {
@@ -419,18 +421,18 @@ const GetCartable = (tabId, subId) => {
                 case "TPrefactorFactorId":
                     document.getElementById("CPrefactorFactorId")?.classList.remove("d-none");
                     removeTabAllFactorsDesktop();
-                    if (document.getElementById("cartableWorkspace")?.dataset.pfView === "false") ShowTab("allFactorTab");
+                    if (!document.getElementById("allPreFactorTab") && document.getElementById("allFactorTab")) ShowTab("allFactorTab");
                     const promises = [];
-                    if (filConfigSession?.filterVar) {
+                    if (document.getElementById("allFactorTab-pane") && filConfigSession?.filterVar) {
                         promises.push(FilterAccepted(filConfigSession));
                         if (window.innerWidth < 1400) {
                             ShowTab("allFactorTab");
                         }
-                    } else if (!fromWarning) {
+                    } else if (!fromWarning && document.getElementById("allFactorTab-pane")) {
                         promises.push(GetFactorPartial({ showLoading: false }));
                     }
                     
-                    if (!fromWarning) {
+                    if (!fromWarning && document.getElementById("allPreFactorTab-pane")) {
                         promises.push(GetPreFactorPartial(false));
                     }
                     
@@ -519,6 +521,7 @@ const GetSelesExpertPartial = async () => {
 };
 
 const GetPreFactorSalesAdmin = async () => {
+    if (!document.getElementById("TSalesAdminId")) return;
     const val = document.getElementById("SalesAdminSearchId").value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='SalesAdminFilter']:checked").value;
     if (type === undefined) return;
@@ -1112,6 +1115,7 @@ const acceptSalesAdmin = async (id) => {
 };
 
 const showPrefac = async (pfNumber) => {
+    if (!document.getElementById("allPreFactorTab-pane")) return;
     document.getElementById("f0").checked = true;
     document.getElementById("searchId").value = pfNumber;
     await GetPreFactorPartial();
@@ -1122,6 +1126,7 @@ const showPrefac = async (pfNumber) => {
 };
 
 const showFac = async (pfNumber) => {
+    if (!document.getElementById("allFactorTab-pane")) return;
     document.getElementById("f_all").checked = true;
     document.getElementById("f_searchId").value = pfNumber;
     await refreshFactorPartial();

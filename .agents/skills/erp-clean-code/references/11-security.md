@@ -14,3 +14,7 @@ Good: filter the query by authorized Scope before projection and use LINQ parame
 ## Review checklist
 - [ ] Trace caller-to-data paths; test unauthorized role, scope, indirect route, ID tampering, XSS/CSRF and export isolation.
 - [ ] Record relevant evidence and justified deviations; do not claim an unexecuted check.
+
+## Permission-based UI rendering
+
+For denied effective grants or record Scope, do not render the protected element, tab pane, action, modal or partial in server HTML or AJAX/JS-created markup. Use server-side Razor conditions and authorized response data, not CSS hiding or disabled controls as access enforcement. Keep normal responsive and transient UI visibility unchanged; guard initialization against absent elements. Re-evaluate authorization on live changes and always enforce permissions and Scope at the server and query boundary.

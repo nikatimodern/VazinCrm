@@ -17,9 +17,11 @@
 
 <div id="cartableWorkspace" data-pf-view="@canViewPreFactor.ToString().ToLowerInvariant()" data-factor-view="@canViewFactor.ToString().ToLowerInvariant()" data-pf-financial="@canFinancialPreFactor.ToString().ToLowerInvariant()" data-pf-tamin="@canTaminPreFactor.ToString().ToLowerInvariant()">
     <div id="CartableTabs" class="d-flex justify-content-center flex-wrap-reverse">
-        <div class="TCar @(!canViewPreFactor && !canViewFactor ? "d-none" : "")" id="TPrefactorFactorId" onclick="GetCartable('TPrefactorFactorId')">
-            <p>پیش فاکتور و فاکتور</p>
-        </div>
+        @if (canViewPreFactor || canViewFactor) {
+            <div class="TCar" id="TPrefactorFactorId" onclick="GetCartable('TPrefactorFactorId')">
+                <p>پیش فاکتور و فاکتور</p>
+            </div>
+        }
         @if (canAccessFinancialExpert) {
             <div class="TCar" id="TFinancialExpertId" onclick="GetCartable('TFinancialExpertId')">
                 <span class="badge-count cartable-tab-count d-none"></span>
@@ -58,7 +60,9 @@
     </div>
     <div class="CartableContent mx-auto">
 
-        <partial name="_CartablePreFactorFactor" /> @*کارتابل پیش فاکتور و فاکتور*@
+        @if (canViewPreFactor || canViewFactor) {
+            <partial name="_CartablePreFactorFactor" /> @*کارتابل پیش فاکتور و فاکتور*@
+        }
 
         @if (canAccessFinancialExpert) {
             <partial name="_CartableFinancialExpert" /> @*کارتابل کارشناس مالی*@
@@ -89,29 +93,65 @@
 
 
 
-<partial name="~/Views/PreFactor/Modals/_PreFactorModal.cshtml" />
-<partial name="~/Views/PreFactor/Modals/_PreFactorExpireDescriptionModal.cshtml" />
-<partial name="~/Views/PreFactor/Modals/_PreFactorAttachmentsModal.cshtml" />
-<partial name="~/Views/PreFactor/Modals/_PreFactorContainerModal.cshtml" />
-<partial name="~/Views/PreFactor/Modals/_PreFactorChangeUsersModal.cshtml" />
-<partial name="~/Views/PreFactor/Modals/_SendPreFactorToExternalSoftwareModal.cshtml" />
-<partial name="~/Views/PreFactor/Modals/_DeliverModal.cshtml" />
+@if (canViewPreFactor && (await DocumentAccess.HasAnyAsync("PreFactor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("PreFactor", "Edit", Context.RequestAborted))) {
+    <partial name="~/Views/PreFactor/Modals/_PreFactorModal.cshtml" />
+}
+@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ChangeStatus", Context.RequestAborted)) {
+    <partial name="~/Views/PreFactor/Modals/_PreFactorExpireDescriptionModal.cshtml" />
+}
+@if (canViewPreFactor) {
+    <partial name="~/Views/PreFactor/Modals/_PreFactorAttachmentsModal.cshtml" />
+}
+@if (canViewPreFactor) {
+    <partial name="~/Views/PreFactor/Modals/_PreFactorContainerModal.cshtml" />
+}
+@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "AssignTamin", Context.RequestAborted)) {
+    <partial name="~/Views/PreFactor/Modals/_PreFactorChangeUsersModal.cshtml" />
+}
+@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ExportExternal", Context.RequestAborted)) {
+    <partial name="~/Views/PreFactor/Modals/_SendPreFactorToExternalSoftwareModal.cshtml" />
+}
+@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ChangeStatus", Context.RequestAborted)) {
+    <partial name="~/Views/PreFactor/Modals/_DeliverModal.cshtml" />
+}
 
-<partial name="~/Views/Factor/Modals/_FactorContainerModal.cshtml" />
+@if (canViewFactor) {
+    <partial name="~/Views/Factor/Modals/_FactorContainerModal.cshtml" />
+}
 
-<partial name="~/Views/Accountancy/Modals/_InvoiceListModal.cshtml" />
-<partial name="~/Views/Accountancy/Modals/_ShowPreFactorsListModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted)) {
+    <partial name="~/Views/Accountancy/Modals/_InvoiceListModal.cshtml" />
+}
+@if (canViewPreFactor) {
+    <partial name="~/Views/Accountancy/Modals/_ShowPreFactorsListModal.cshtml" />
+}
 
-<partial name="~/Views/Order/Modals/_CreateOrderModal.cshtml" />
-<partial name="~/Views/Order/Modals/_OrderHeadsContainerModal.cshtml" />
-<partial name="~/Views/Order/Modals/_UndeliveredOrderHeadsModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted) && await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted)) {
+    <partial name="~/Views/Order/Modals/_CreateOrderModal.cshtml" />
+}
+@if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
+    <partial name="~/Views/Order/Modals/_OrderHeadsContainerModal.cshtml" />
+}
+@if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
+    <partial name="~/Views/Order/Modals/_UndeliveredOrderHeadsModal.cshtml" />
+}
 
-<partial name="~/Views/RequestAmount/Modals/_AddRequestAmountModal.cshtml" />
-<partial name="~/Views/RequestAmount/Modals/_PaymentListModal.cshtml" />
-<partial name="~/Views/RequestAmount/Modals/_RequestAmountAttachModal.cshtml" />
-<partial name="~/Views/RequestAmount/Modals/_RequestAmountPaymentModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted) && (await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("RequestAmount", "Edit", Context.RequestAborted))) {
+    <partial name="~/Views/RequestAmount/Modals/_AddRequestAmountModal.cshtml" />
+}
+@if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted) && await DocumentAccess.HasViewAsync("Payment", Context.RequestAborted)) {
+    <partial name="~/Views/RequestAmount/Modals/_PaymentListModal.cshtml" />
+}
+@if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted)) {
+    <partial name="~/Views/RequestAmount/Modals/_RequestAmountAttachModal.cshtml" />
+}
+@if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted) && await DocumentAccess.HasAnyAsync("RequestAmount", "Pay", Context.RequestAborted)) {
+    <partial name="~/Views/RequestAmount/Modals/_RequestAmountPaymentModal.cshtml" />
+}
 
-<partial name="~/Views/Report/Modals/_ReportContainerModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("Report", Context.RequestAborted)) {
+    <partial name="~/Views/Report/Modals/_ReportContainerModal.cshtml" />
+}
 
 
 @section Scripts {

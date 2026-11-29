@@ -59,13 +59,15 @@
                         }
                         <div class="pf-finance-card__controls supply-card__controls">
                             @if (canEditSupply && item.Pftype > (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین && Model.Setting.SetAmountByRoleType != SetAmountRoleEnum.فروش) {
-                                <button type="button" class="px-2 py-0 btn @(item.SupplyMismatch ? "btn-outline-danger" : item.NoSupply ? "btn-outline-secondary" : "btn-success")" style="min-width: 90px"
-                                        hidden="@(!canViewSupply)" data-document-permission="Supply.View" onclick="showSetSupplyModal('@item.Id', @Model.Setting.SetSupplyAmountByTamin.ToString().ToLower(), @Model.Setting.SetSupplyByTamin.ToString().ToLower())">
-                                    @if (!item.SupplyMismatch && !item.NoSupply) {
-                                        <i class="fa fa-check me-1" aria-hidden="true"></i>
-                                    }
-                                    بهای تامین
-                                </button>
+                                @if (canViewSupply) {
+                                    <button type="button" class="px-2 py-0 btn @(item.SupplyMismatch ? "btn-outline-danger" : item.NoSupply ? "btn-outline-secondary" : "btn-success")" style="min-width: 90px"
+                                            data-document-permission="Supply.View" onclick="showSetSupplyModal('@item.Id', @Model.Setting.SetSupplyAmountByTamin.ToString().ToLower(), @Model.Setting.SetSupplyByTamin.ToString().ToLower())">
+                                        @if (!item.SupplyMismatch && !item.NoSupply) {
+                                            <i class="fa fa-check me-1" aria-hidden="true"></i>
+                                        }
+                                        بهای تامین
+                                    </button>
+                                }
                                 <button type="button" class="px-2 py-0 btn btn-outline-secondary" style="min-width: 90px" onclick="showModalSetAmount('@item.Id', false)">
                                     بهای فروش
                                 </button>
