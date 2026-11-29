@@ -19,7 +19,7 @@
 @if (passType == 0 && Model.ExternalGroups != null) {
     <div class="cartable-combined-invoices">
         <section>
-            <h6 class="fbold mb-2">فاکتورهای داخلی ERP (@(Model.Factors?.Count ?? 0))</h6>
+            <h6 class="fbold mb-2">فاکتورهای ERP (@(Model.Factors?.Count ?? 0))</h6>
             @if (Model.Factors?.Count > 0) {
                 <partial name="~/Views/Factor/_FactorCards.cshtml" model="Model" />
             } else {

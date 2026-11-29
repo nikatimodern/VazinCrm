@@ -948,12 +948,12 @@ async function openSalesFactorAllocationWorkspace(button, id) {
 // Display both invoice sources in the existing Cartable factor column.
 async function showPreFactorInvoices(button) {
     if (button.disabled) return;
-    const { pfId, pfSerial, internal, sepidar } = button.dataset;
+    const { pfId, pfSerial } = button.dataset;
     updateFactorUI(button, 0, pfSerial);
     button.setAttribute("aria-pressed", "true");
     currentFactorContext = {
         id: pfId, serialNumber: pfSerial, passType: 0, customerId: null,
-        combined: { internal: internal === "true", sepidar: sepidar === "true" }
+        combined: true
     };
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
@@ -972,66 +972,17 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true, openEx
     if (!wrapper) return;
     const request = ++combinedInvoiceRequest;
     const search = document.getElementById("f_searchId")?.value.trim() ?? "";
-    if (search) {
-        const response = await sendApiRequest({
-            url: "/Cartable/FactorPartial", method: "POST", showLoading,
-            data: { passType: 0, fModel: {
-                EntityId: context.id, serVal: search,
-                _type: Number(document.querySelector("input[name='f_type']:checked")?.value ?? 0),
-                filt: varList2?.filterVar || null
-            } },
-            successMsg: null, returnFullResponse: true
-        });
-        if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected) {
-            renderFactorPartial(response.data, 0);
-            if (openExternalMatch) openMatchedExternalFactor(response.data, search);
-        }
-        return;
+    const response = await sendApiRequest({
+        url: "/Cartable/FactorPartial", method: "POST", showLoading,
+        data: { passType: 0, includeExternal: true, fModel: {
+            EntityId: context.id, serVal: search,
+            _type: Number(document.querySelector("input[name='f_type']:checked")?.value ?? 0),
+            filt: varList2?.filterVar || null
+        } },
+        successMsg: null, returnFullResponse: true
+    });
+    if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected) {
+        renderFactorPartial(response.data, 0);
+        if (openExternalMatch) openMatchedExternalFactor(response.data, search);
     }
-    const sections = [];
-    if (context.combined.internal) {
-        sections.push({ title: "فاکتورهای داخلی ERP", options: {
-            url: "/Cartable/FactorPartial", method: "POST",
-            data: { passType: 0, fModel: {
-                EntityId: context.id,
-                _type: 0,
-                serVal: ""
-            } },
-            successMsg: null
-        } });
-    }
-    if (context.combined.sepidar) {
-        sections.push({ title: "فاکتورهای سپیدار", options: {
-            url: "/Customer/GetSepidarFactors", params: { pfSerialNumber: context.serialNumber }
-        } });
-    }
-    const results = await Promise.all(sections.map(async section => ({
-        title: section.title,
-        response: await sendApiRequest({ ...section.options, showLoading, returnFullResponse: true })
-    })));
-    if (request !== combinedInvoiceRequest || currentFactorContext !== context || !wrapper.isConnected) return;
-    const groups = document.createElement("div");
-    groups.className = "cartable-combined-invoices";
-    let total = 0;
-    for (const result of results) {
-        const section = document.createElement("section");
-        const heading = document.createElement("h6");
-        heading.className = "fbold mb-2";
-        const data = result.response?.data;
-        const count = Number(data?.count) || 0;
-        total += count;
-        heading.textContent = result.title + (result.response ? " (" + count + ")" : "");
-        const body = document.createElement("div");
-        if (count > 0 && typeof data.html === "string") {
-            body.innerHTML = data.html;
-        } else {
-            body.className = "text-center py-2";
-            body.textContent = result.response ? "فاکتوری برای نمایش وجود ندارد." : "دریافت اطلاعات ناموفق بود.";
-        }
-        section.append(heading, body);
-        groups.append(section);
-    }
-    wrapper.replaceChildren(groups);
-    document.getElementById("fCountId").textContent = total;
-    document.getElementById("fCountMobileId").textContent = total;
 }

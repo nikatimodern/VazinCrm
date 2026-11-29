@@ -5,5 +5,6 @@ namespace CRM.EndPoint.FrontEnd.Models.Cartable {
         public FilterVModel FModel { get; set; }
         public Guid? CustomerId { get; set; }
         public int PassType { get; set; }
+        public bool IncludeExternal { get; set; }
     }
 }
