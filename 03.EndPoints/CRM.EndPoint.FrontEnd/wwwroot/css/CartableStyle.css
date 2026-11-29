@@ -2191,3 +2191,24 @@
 #cartableWorkspace .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)) {
     display: flex !important;
 }
+
+
+/* Align the selected pre-factor and ordinary invoice filters in one centered row. */
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips {
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips > #f_ContentFilterId {
+    display: contents;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-prefactor-filter-chip {
+    margin: 0;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips > #f_ContentFilterId > * {
+    margin-block: 0;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)),
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips:has(> #f_ContentFilterId:not(:empty)) {
+    padding-bottom: 5px;
+}
