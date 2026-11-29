@@ -296,7 +296,7 @@
                     },
                 ],
                 columns: [
-                    { data: null, render: (data, type, row, meta) => meta.settings._iDisplayStart + meta.row + 1 },
+                    { data: null, render: (data, type, row, meta) => new DataTable.Api(meta.settings).page.info().start + meta.row + 1 },
                     {
                         data: null,
                         name: "Customer",
