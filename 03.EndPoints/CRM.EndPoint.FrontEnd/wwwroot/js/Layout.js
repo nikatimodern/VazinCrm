@@ -2306,9 +2306,14 @@ async function submitAddBankAccount() {
 }
 
 
+const taminDropdownContainers = new WeakSet();
+
 function showTaminDropdown() {
+    const container = window.PageRuntime?.current?.document ?? document;
+    if (taminDropdownContainers.has(container)) return;
+
     Dropdown.setupDelegate({
-        container: document,
+        container,
         toggleSelector: ".taminDropdownToggle",
         
         options: {
@@ -2327,6 +2332,7 @@ function showTaminDropdown() {
             });
         },
     });
+    taminDropdownContainers.add(container);
 }
 /////////
 
