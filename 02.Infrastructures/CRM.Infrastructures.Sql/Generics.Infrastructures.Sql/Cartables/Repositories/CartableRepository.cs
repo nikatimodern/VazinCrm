@@ -144,8 +144,18 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         var term = search.Trim();
         return query.Where(f =>
             ((f.Customer ?? "") + " " + (f.AgentName ?? "")).Contains(term)
-            || (number > 0 && (f.CustomerCode == number || f.SerialNumber == number))
-            || f.SnFinancial == term);
+            || (number > 0 && (f.CustomerCode == number || f.SerialNumber == number)));
+    }
+
+    private static IQueryable<Factor> ApplyExternalCustomerSearch(IQueryable<Factor> query, string? search, int number)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+            return query;
+
+        var term = search.Trim();
+        return query.Where(f =>
+            ((f.Customer ?? "") + " " + (f.AgentName ?? "")).Contains(term)
+            || (number > 0 && f.CustomerCode == number));
     }
 
     public async Task<IReadOnlyList<CartableExternalInvoiceGroup>> GetExternalInvoiceGroupsAsync(
@@ -160,7 +170,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
 
         var eligible = ScopedFactors(filter, customerId, scope);
         var eligibleIds = eligible.Select(f => f.Id);
-        var matchedIds = ApplyFactorSearch(eligible, filter.Search, searchNumber).Select(f => f.Id);
+        var matchedIds = ApplyExternalCustomerSearch(eligible, filter.Search, searchNumber).Select(f => f.Id);
 
         foreach (var software in softwares)
         {
@@ -185,7 +195,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
 
             try
             {
-                // CRM-side matches include the ERP customer code and the ERP invoice number.
+                // Only customer matches are shared across systems; invoice numbers are source-specific.
                 var localReferences = await mappings.Where(m => matchedIds.Contains(m.EntityId))
                     .Select(m => m.ExEntityId).Distinct().ToListAsync(ct);
                 var authorizedIds = new HashSet<int>(ParseInvoiceIds(localReferences));
