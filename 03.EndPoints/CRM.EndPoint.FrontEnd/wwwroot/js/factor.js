@@ -678,7 +678,7 @@ let currentFactorContext = {
     customerId: null,
 };
 
-const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showLoading = true, customerId = null } = {}) => {
+const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showLoading = true, customerId = null, openExternalMatch = false } = {}) => {
     if (passType === 4) {
         return await showModalDealFactors(currentDealDocumentData);
     }
@@ -707,18 +707,33 @@ const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showL
         data: model,
         successMsg: null,
         onSuccess: (res) => {
-            if (currentFactorContext === context) renderFactorPartial(res.data, passType);
+            if (currentFactorContext !== context) return;
+            renderFactorPartial(res.data, passType);
+            if (openExternalMatch && passType === 0)
+                openMatchedExternalFactor(res.data, model.fModel.serVal);
         },
     });
 };
 
 
-const refreshFactorPartial = async (showLoading = true) => {
+const refreshFactorPartial = async (showLoading = true, openExternalMatch = false) => {
     if (currentFactorContext.combined) {
-        return await loadCombinedPreFactorInvoices(currentFactorContext, showLoading);
+        return await loadCombinedPreFactorInvoices(currentFactorContext, showLoading, openExternalMatch === true);
     }
-    await GetFactorPartial({ ...currentFactorContext, showLoading });
+    await GetFactorPartial({ ...currentFactorContext, showLoading, openExternalMatch: openExternalMatch === true });
 };
+
+function openMatchedExternalFactor(data, search) {
+    if (!data?.autoOpenFactorId || !search ||
+        document.getElementById("f_searchId")?.value.trim() !== search) return;
+
+    const modal = document.getElementById("externalSoftwareFactorsModal");
+    if (!modal || modal.classList.contains("show")) return;
+
+    const button = Array.from(document.querySelectorAll("#fAcceptedList [data-factor-transfer-id]"))
+        .find(item => item.dataset.factorTransferId.toLowerCase() === String(data.autoOpenFactorId).toLowerCase());
+    if (button && !button.disabled) button.click();
+}
 
 
 const updateFactorUI = (element, passType, serialNumber) => {
@@ -952,7 +967,7 @@ async function showPreFactorInvoices(button) {
 
 let combinedInvoiceRequest = 0;
 
-async function loadCombinedPreFactorInvoices(context, showLoading = true) {
+async function loadCombinedPreFactorInvoices(context, showLoading = true, openExternalMatch = false) {
     const wrapper = document.getElementById("fAcceptedList");
     if (!wrapper) return;
     const request = ++combinedInvoiceRequest;
@@ -967,8 +982,10 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true) {
             } },
             successMsg: null, returnFullResponse: true
         });
-        if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected)
+        if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected) {
             renderFactorPartial(response.data, 0);
+            if (openExternalMatch) openMatchedExternalFactor(response.data, search);
+        }
         return;
     }
     const sections = [];

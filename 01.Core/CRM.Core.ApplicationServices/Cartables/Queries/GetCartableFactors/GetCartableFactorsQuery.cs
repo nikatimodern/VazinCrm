@@ -10,7 +10,7 @@ using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
 
 namespace CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactors;
-public sealed record CartableFactorData(IList<Factor>? Factors, CRM.Core.Domain.ASettings.Entities.ASetting? Setting, IReadOnlyList<CartableExternalInvoiceGroup>? ExternalGroups = null);
+public sealed record CartableFactorData(IList<Factor>? Factors, CRM.Core.Domain.ASettings.Entities.ASetting? Setting, IReadOnlyList<CartableExternalInvoiceGroup>? ExternalGroups = null, Guid? AutoOpenFactorId = null);
 public sealed record GetCartableFactorsQuery(QueryFilterInput? Filter, Guid? CustomerId, bool IncludeExternal = false) : IQuery<CartableFactorData>;
 public sealed class GetCartableFactorsQueryHandler(ICartableRepository repository, CurrentActor actor, IApplicationDates dates, ICartableEffects effects) : IQueryHandler<GetCartableFactorsQuery, CartableFactorData>
 {
@@ -22,9 +22,26 @@ public sealed class GetCartableFactorsQueryHandler(ICartableRepository repositor
         var searchNumber = effects.ParseNumber(filter.Search);
         var factors = await repository.GetFactorsAsync(filter, request.CustomerId, scope, searchNumber, ct);
         IReadOnlyList<CartableExternalInvoiceGroup>? groups = null;
+        Guid? autoOpenFactorId = null;
         if (request.IncludeExternal && !current.HasRole("مشتری"))
+        {
             groups = await repository.GetExternalInvoiceGroupsAsync(filter, request.CustomerId, scope, searchNumber, ct);
+            if (searchNumber > 0)
+            {
+                var mappedFactors = await repository.GetMappedFactorsByInvoiceNumberAsync(
+                    filter, request.CustomerId, scope, searchNumber, groups, ct);
+                var directMatches = factors.ToList();
+                factors = mappedFactors.Concat(directMatches)
+                    .DistinctBy(f => f.Id).ToList();
 
-        return new(factors, await repository.GetSettingsAsync(ct), groups);
+                // Open only an unambiguous external-number match; retain all competing search results.
+                if (mappedFactors.Count == 1
+                    && directMatches.All(f => f.Id == mappedFactors[0].Id)
+                    && !groups.Any(g => g.Unavailable))
+                    autoOpenFactorId = mappedFactors[0].Id;
+            }
+        }
+
+        return new(factors, await repository.GetSettingsAsync(ct), groups, autoOpenFactorId);
     }
 }

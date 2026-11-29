@@ -39,6 +39,7 @@ public interface ICartableRepository
     Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct);
     Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct);
     Task<IReadOnlyList<CartableExternalInvoiceGroup>> GetExternalInvoiceGroupsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct);
+    Task<IList<Factor>> GetMappedFactorsByInvoiceNumberAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int number, IReadOnlyList<CartableExternalInvoiceGroup> groups, CancellationToken ct);
     Task<CartableSupplyData> GetSupplyAsync(string? search, int type, CartableReadScope scope, int searchNumber, CancellationToken ct);
     Task<CartableFinancialData> GetFinancialAsync(string? search, int type, int searchNumber, CancellationToken ct);
     Task<CartableSalesData> GetSalesAsync(string? search, int type, int searchNumber, CancellationToken ct);

@@ -37,6 +37,7 @@ public sealed class CartablePresentation(IViewRenderService views) : ICartablePr
     public async Task<object> FactorsAsync(CartableFactorData data, int passType, CancellationToken ct) => new
     {
         count = (data.Factors?.Count ?? 0) + (data.ExternalGroups?.Sum(group => group.Invoices.Count) ?? 0),
+        autoOpenFactorId = data.AutoOpenFactorId,
         html = await views.RenderToStringAsync("FactorPartial", new FactorsViewModel { Factors = data.Factors, _Setting = data.Setting, ExternalGroups = data.ExternalGroups }, new Dictionary<string, object> { { "PassType", passType } })
     };
     public async Task<object> SupplyAsync(CartableSupplyResult data, CancellationToken ct) => new

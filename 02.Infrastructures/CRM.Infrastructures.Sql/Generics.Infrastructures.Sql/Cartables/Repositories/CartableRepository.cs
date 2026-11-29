@@ -251,6 +251,42 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         return groups;
     }
 
+    public async Task<IList<Factor>> GetMappedFactorsByInvoiceNumberAsync(
+        QueryFilter filter, Guid? customerId, CartableReadScope scope, int number,
+        IReadOnlyList<CartableExternalInvoiceGroup> groups, CancellationToken ct)
+    {
+        var factorIds = new HashSet<Guid>();
+        if (number <= 0)
+            return new List<Factor>();
+
+        var eligible = ScopedFactors(filter, customerId, scope);
+        var eligibleIds = eligible.Select(f => f.Id);
+        foreach (var group in groups.Where(g => !g.Unavailable))
+        {
+            var references = group.Invoices.Where(x => x.Number == number)
+                .Select(x => x.InvoiceId.ToString(CultureInfo.InvariantCulture)).Distinct();
+            foreach (var batch in references.Chunk(350))
+            {
+                var ids = await db.ExternalMappings.AsNoTracking()
+                    .Where(m => m.ExternalSoftwareId == group.SoftwareId
+                        && m.EntityName == nameof(Factor)
+                        && m.MapType == ExternalMappingTypeEnum.فاکتور
+                        && m.ExEntityName == nameof(Invoice)
+                        && batch.Contains(m.ExEntityId)
+                        && eligibleIds.Contains(m.EntityId))
+                    .Select(m => m.EntityId).Distinct().ToListAsync(ct);
+                factorIds.UnionWith(ids);
+            }
+        }
+
+        var factors = new List<Factor>();
+        foreach (var batch in factorIds.Chunk(350))
+            factors.AddRange(await eligible.Where(f => batch.Contains(f.Id)).ToListAsync(ct));
+
+        await FillExternalFinancialMappingStateAsync(factors, ct);
+        return factors;
+    }
+
     private SepidarContextDbBase? ResolveAccountingContext(Guid softwareId)
     {
         if (softwareId == ExternalSoftwareIds.Sepidar1SoftwareId)
