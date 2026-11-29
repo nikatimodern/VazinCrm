@@ -418,7 +418,7 @@
 	margin: 0 0 4px;
 	padding-bottom: 6px;
 	border-bottom: 1px solid var(--pf-border);
-	color: var(--pf-primary);
+	color: var(--pf-operation-accent);
 	font: 13px/1.5 IRANSansBold;
 }
 .pf-accepted-card__section h3 i {
@@ -458,7 +458,7 @@
 	padding: 0;
 	border: 0;
 	background: none;
-	color: var(--pf-action);
+	color: var(--pf-operation-accent);
 	text-decoration: underline;
 	cursor: pointer;
 }
@@ -658,12 +658,12 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	background: var(--pf-action);
-	border-color: var(--pf-action);
+	background: var(--pf-operation-accent);
+	border-color: var(--pf-operation-accent);
 }
 .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:hover {
-	background: var(--pf-primary);
-	border-color: var(--pf-primary);
+	background: color-mix(in srgb, var(--pf-operation-accent) 88%, black);
+	border-color: var(--pf-operation-accent);
 }
 @media (max-width: 767px) {
 	.pf-accepted-card__workflow > .pf-accepted-card__deposit-btn {
@@ -2095,4 +2095,204 @@
     #cartableWorkspace .cartable-pane .search-group.cartable-mobile-search {
         transition: none;
     }
+}
+
+
+/* Keep the two invoice source groups stacked at the full Cartable column width. */
+#cartableWorkspace #fAcceptedList > .cartable-combined-invoices {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+}
+#cartableWorkspace .cartable-combined-invoices > section {
+    width: 100%;
+    min-width: 0;
+}
+#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed="true"] {
+    background: var(--pf-card-accent);
+    border-color: var(--pf-card-accent);
+    color: #fff;
+    font-weight: 700;
+}
+#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed="true"]:disabled {
+    opacity: 1;
+}
+
+
+/* Compact transfer count on the existing financial-link action. */
+.pf-accepted-card__action-list > .factor-transfer-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 30px;
+}
+.pf-accepted-card__action-list .factor-transfer-count {
+    position: static;
+    flex-shrink: 0;
+    min-width: 19px;
+    height: 18px;
+    padding: 0 4px;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, currentColor 8%, white);
+    color: inherit;
+    font: 500 12px/16px IRANSansMedium;
+    text-align: center;
+    pointer-events: none;
+}
+@container accepted-prefactor (min-width: 992px) {
+    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) {
+        width: auto;
+        max-width: 100%;
+        gap: 0;
+    }
+    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) .pf-accepted-card__action-icon {
+        width: 16px;
+    }
+    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) .factor-transfer-count {
+        min-width: 13px;
+        padding-inline: 1px;
+    }
+}
+
+
+/* Selected pre-factor is a removable filter chip, not a toolbar action. */
+#cartableWorkspace .cartable-prefactor-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin-block: 0 5px;
+    padding: 3px 9px;
+    border: 1px solid #b8c0ca;
+    border-radius: 16px;
+    background: #e9edf2;
+    color: #344454;
+    font: 500 11px/1.6 IRANSansMedium;
+    cursor: pointer;
+}
+#cartableWorkspace .cartable-prefactor-filter-chip:hover {
+    background: #dce2ea;
+}
+#cartableWorkspace .cartable-prefactor-filter-chip i {
+    font-size: 11px;
+}
+@media (max-width: 1399.98px) {
+    #cartableWorkspace #CPrefactorFactorId .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)) {
+        display: flex;
+    }
+}
+#cartableWorkspace .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)) {
+    display: flex !important;
+}
+
+
+/* Align the selected pre-factor and ordinary invoice filters in one centered row. */
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips {
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips > #f_ContentFilterId {
+    display: contents;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-prefactor-filter-chip {
+    margin: 0;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips > #f_ContentFilterId > * {
+    margin-block: 0;
+}
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)),
+#cartableWorkspace #allFactorTab-pane .cartable-filter-chips:has(> #f_ContentFilterId:not(:empty)) {
+    padding-bottom: 5px;
+}
+
+
+/* Accounting connection names must fit without clipping in split Cartable panes. */
+.pf-accepted-card__facts.factor-card__external-facts {
+    --pf-wide-fact-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, .85fr) minmax(0, 1.45fr);
+}
+.factor-card__external-facts > .factor-card__software-title {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+.factor-card__external-facts > .factor-card__software-title > strong {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+/* Compact workflow actions use the card theme in every selection state. */
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto !important;
+    white-space: nowrap;
+    align-items: center;
+    gap: 5px;
+    background: var(--pf-operation-accent);
+    border-color: var(--pf-operation-accent);
+    color: #fff;
+}
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:disabled {
+    background: transparent;
+    color: var(--pf-operation-accent);
+    border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
+    box-shadow: none;
+}
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__invoice-selected-label {
+    order: -1;
+    margin-inline-end: auto;
+    color: var(--pf-operation-accent);
+    font: 12px/1.5 IRANSansMedium;
+}
+@media (max-width: 767px) {
+    #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
+        min-height: 23px;
+        padding: 1px 5px !important;
+        font-size: 11px !important;
+    }
+}
+
+/* Shared outline-only counter for statement and invoice actions. */
+#cartableWorkspace .pf-accepted-card__workflow .pf-accepted-card__view-factors-count {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    min-width: 20px;
+    height: 19px;
+    box-sizing: border-box;
+    padding: 0 4px;
+    vertical-align: middle;
+    text-align: center;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: 500 12px/1 IRANSansMedium;
+}
+
+#cartableWorkspace .pf-accepted-card__counter-value {
+    display: block;
+    line-height: 1;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+    font-family: IRANSansMedium;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    line-height: 1;
+    height: auto;
+    align-self: center;
+    justify-self: center;
+    transform: none;
 }

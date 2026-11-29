@@ -18,8 +18,9 @@
             var hasAccess = !isDealClosed && (User.IsAdmin() || User.IsSalesAdmin() || item.UserCreatorID == User.GetUserId());
             var hideAddInvoiceBtns = isInvalid || !hasAccess;
             var currency = item.CurrencyTypeTxt ?? "ريال";
-            var showFactors = Model._Setting?.CrmFactors == true
-                || (!User.IsCustomer() && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null);
+            var showCombinedFactors = !isDealView && !User.IsCustomer();
+            var showFactors = !showCombinedFactors && (Model._Setting?.CrmFactors == true
+                || (!User.IsCustomer() && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null));
 
             <article class="pf-accepted-card @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
                 @if (isDealView && item.IsDeleted) { <div class="pf-accepted-card__deleted-overlay"><span>حذف شده</span></div> }
@@ -71,7 +72,7 @@
                                  model="item"
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["HasAccess"] = hasAccess, ["AcceptedCard"] = true }' />
                     </div>
-                    @if (isDealView || item.CustomerId.HasValue) {
+                    @if (isDealView || item.CustomerId.HasValue || showCombinedFactors) {
                         <div class="pf-accepted-card__workflow" aria-label="عملیات پیش‌فاکتور">
                             @if (isDealView) {
                                 if (!isInvalid) {
@@ -172,6 +173,17 @@
                                         onclick="ShowModalListInvoice('@item.Id', 1,'@item.SerialNumber', @invoicePassType, @hideAddInvoiceBtns.ToString().ToLower())">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
                                     صورتحساب
+                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد صورتحساب‌ها"><bdi class="pf-accepted-card__counter-value">@item.StatementCount</bdi></span>
+                                </button>
+                            }
+                            @if (showCombinedFactors) {
+                                <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
+                                <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"
+                                        aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber"
+                                        disabled="@(item.CountFactor == 0)" onclick="showPreFactorInvoices(this)">
+                                    <i class="fa fa-eye" aria-hidden="true"></i>
+                                    مشاهده فاکتورها
+                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP"><bdi class="pf-accepted-card__counter-value">@item.CountFactor</bdi></span>
                                 </button>
                             }
                         </div>
