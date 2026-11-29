@@ -291,6 +291,8 @@
 }
 .pf-accepted-list {
 	display: grid;
+	align-content: start;
+	grid-auto-rows: max-content;
 	gap: 8px;
 	width: 100%;
 	min-width: 0;
