@@ -22,6 +22,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             filterVarConfig: "filterDashboardConfig",
         };
         document.getElementById("DateFilterChk").setAttribute("disabled", "true");
+        currentDateTypeFilter = 2;
+        document.querySelectorAll("#dateFilterBtnId button").forEach(el => el.classList.remove("bgGreen2"));
         document.querySelector("#dateFilterBtnId .monthBtn").classList.add("bgGreen2");
         await FilterAccepted(filConfigCurrentMonth);
         await tasks;
