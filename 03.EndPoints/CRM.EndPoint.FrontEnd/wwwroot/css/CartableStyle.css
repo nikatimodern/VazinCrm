@@ -2096,3 +2096,27 @@
         transition: none;
     }
 }
+
+
+/* Keep the two invoice source groups stacked at the full Cartable column width. */
+#cartableWorkspace #fAcceptedList > .cartable-combined-invoices {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+}
+#cartableWorkspace .cartable-combined-invoices > section {
+    width: 100%;
+    min-width: 0;
+}
+#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed="true"] {
+    background: var(--pf-card-accent);
+    border-color: var(--pf-card-accent);
+    color: #fff;
+    font-weight: 700;
+}
+#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed="true"]:disabled {
+    opacity: 1;
+}
