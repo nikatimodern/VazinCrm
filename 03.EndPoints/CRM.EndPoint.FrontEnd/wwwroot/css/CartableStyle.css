@@ -2287,5 +2287,10 @@
     margin: 0;
     padding: 0;
     text-align: center;
-    transform: translateY(-1px);
+    font-family: Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    line-height: 19px;
+    height: 19px;
+    transform: none;
 }
