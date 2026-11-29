@@ -175,6 +175,47 @@
             results.append(link);
         }
     }
+    function handleSearchKeyboard(event) {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+        if (!["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) return false;
+        const input = event.target.closest("[data-menu-search-input]");
+        const result = event.target.closest(".menu-search-result");
+        if (!input && !result) return false;
+        const panel = event.target.closest("[data-menu-search-panel]");
+        if (!panel) return false;
+
+        if (result && event.key === "Escape") {
+            event.preventDefault();
+            panel.querySelector("[data-menu-search-input]")?.focus();
+            return true;
+        }
+        if (result && event.key === "Enter") {
+            event.preventDefault();
+            if (!event.repeat) result.click();
+            return true;
+        }
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return false;
+
+        const results = panel.querySelector("[data-menu-search-results]");
+        if (!results) return false;
+        if (input && results.hidden) renderSearch(panel);
+        if (results.hidden) return false;
+        const links = Array.from(results.querySelectorAll(".menu-search-result"));
+        if (!links.length) return false;
+
+        event.preventDefault();
+        const index = links.indexOf(result);
+        if (event.key === "ArrowUp" && index === 0) {
+            panel.querySelector("[data-menu-search-input]")?.focus();
+            return true;
+        }
+        const next = event.key === "ArrowDown"
+            ? Math.min(index + 1, links.length - 1)
+            : index < 0 ? links.length - 1 : index - 1;
+        links[next].focus({ preventScroll: true });
+        links[next].scrollIntoView({ block: "nearest", inline: "nearest" });
+        return true;
+    }
     function closeSearch(row) {
         if (!row) return;
         row.classList.remove("is-search-open");
@@ -265,6 +306,8 @@
         if (input) renderSearch(input.closest("[data-menu-search-panel]"));
     });
     document.addEventListener("keydown", event => {
+        if (event.defaultPrevented || event.isComposing) return;
+        if (handleSearchKeyboard(event)) return;
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
             event.preventDefault();
             const mobile = window.matchMedia("(max-width: 767.98px)").matches;
