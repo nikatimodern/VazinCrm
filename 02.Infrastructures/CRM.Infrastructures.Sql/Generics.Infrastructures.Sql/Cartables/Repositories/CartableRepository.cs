@@ -12,6 +12,7 @@ using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.ExternalSoftwares.Enums;
+using CRM.Core.Domain.ExternalSoftwares.Entites;
 using CRM.Core.Domain.ExternalSoftwares;
 using CRM.Core.Domain.Sepidar.Invoices.Entities;
 using Microsoft.Data.SqlClient;
@@ -49,18 +50,27 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             return;
 
         var factorIds = factors.Select(x => x.Id).ToArray();
-        var mappedIds = await db.ExternalMappings.AsNoTracking()
+        var mappings = await db.ExternalMappings.AsNoTracking()
             .Where(x => factorIds.Contains(x.EntityId)
                 && x.EntityName == nameof(Factor)
                 && x.MapType == ExternalMappingTypeEnum.فاکتور
                 && x.ExEntityId != null && x.ExEntityId != "")
-            .Select(x => x.EntityId)
-            .Distinct()
+            .Select(x => new { x.EntityId, x.ExternalSoftwareId, x.ExEntityId })
             .ToListAsync(ct);
 
-        var mappedSet = mappedIds.ToHashSet();
+        var mappedSet = mappings.Select(x => x.EntityId).ToHashSet();
+        var transferCounts = mappings
+            .Where(x => !string.IsNullOrWhiteSpace(x.ExEntityId)
+                && !x.ExEntityId.StartsWith(ExternalMapping.PendingIdPrefix, StringComparison.Ordinal))
+            .Distinct()
+            .GroupBy(x => x.EntityId)
+            .ToDictionary(x => x.Key, x => x.Count());
+
         foreach (var factor in factors)
+        {
             factor.HasExternalFinancialMapping = mappedSet.Contains(factor.Id);
+            factor.ExternalTransferCount = transferCounts.GetValueOrDefault(factor.Id);
+        }
     }
     public async Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct)
     {

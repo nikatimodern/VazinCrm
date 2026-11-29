@@ -2120,3 +2120,21 @@
 #cartableWorkspace .pf-accepted-card__factor-button[aria-pressed="true"]:disabled {
     opacity: 1;
 }
+
+
+/* Compact transfer count on the existing financial-link action. */
+.pf-accepted-card__action-list .factor-transfer-count {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    min-width: 13px;
+    height: 13px;
+    padding-inline: 3px;
+    border-radius: 8px;
+    background: var(--pf-operation-accent);
+    color: #fff;
+    font: 10px/13px IRANSansMedium;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 0 0 1px #fff;
+}

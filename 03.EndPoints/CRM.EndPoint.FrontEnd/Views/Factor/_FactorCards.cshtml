@@ -126,11 +126,15 @@
                     }
 
                     @if (passType != 8 && (User.IsAdmin() || User.IsFinancial() || User.IsInRole("مدیر عامل"))) {
-                        <button type="button" class="flex-center" aria-label="ارتباط مالی" data-title-right="ارتباط مالی"
+                        <button type="button" class="flex-center factor-transfer-action"
+                                data-factor-transfer-id="@item.Id"
+                                aria-label="ارتباط مالی، @item.ExternalTransferCount انتقال"
+                                data-title-right="ارتباط مالی (@item.ExternalTransferCount)"
                                 onclick="showFactorExternalSoftwaresModal('@item.Id', '@item.SerialNumber')">
                             <span class="pf-accepted-card__action-icon" aria-hidden="true">
                                 <i class="fa fa-link"></i>
                             </span>
+                            <span class="factor-transfer-count @(item.ExternalTransferCount == 0 ? "d-none" : "")" aria-hidden="true">@item.ExternalTransferCount</span>
                         </button>
                     }
 
