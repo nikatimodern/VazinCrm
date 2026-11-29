@@ -711,6 +711,9 @@ const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showL
 
 
 const refreshFactorPartial = async (showLoading = true) => {
+    if (currentFactorContext.combined) {
+        return await loadCombinedPreFactorInvoices(currentFactorContext, showLoading);
+    }
     await GetFactorPartial({ ...currentFactorContext, showLoading });
 };
 
@@ -765,6 +768,7 @@ const showSepidarFactors = async (pfSerialNumber, element, passType) => { // Pas
     if (passType === 4) {
         return await showModalDealFactors(currentDealDocumentData, pfSerialNumber);
     }
+    currentFactorContext = { serialNumber: pfSerialNumber, passType };
     updateFactorUI(element, passType, pfSerialNumber);
     
     await sendApiRequest({
@@ -921,58 +925,75 @@ async function openSalesFactorAllocationWorkspace(button, id) {
 }
 
 
-// Read-only combined invoice view for the Cartable pre-factor card.
+// Display both invoice sources in the existing Cartable factor column.
 async function showPreFactorInvoices(button) {
     if (button.disabled) return;
-    const wrapper = document.getElementById("factorsBodyModal");
-    const title = document.getElementById("factorsTitleModal");
-    if (!wrapper || !title) return;
+    const { pfId, pfSerial, internal, sepidar } = button.dataset;
+    updateFactorUI(button, 0, pfSerial);
+    currentFactorContext = {
+        id: pfId, serialNumber: pfSerial, passType: 0, customerId: null,
+        combined: { internal: internal === "true", sepidar: sepidar === "true" }
+    };
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     try {
-        const { pfId, pfSerial, internal, sepidar } = button.dataset;
-        const sections = [];
-        if (internal === "true") {
-            sections.push({ title: "فاکتورهای داخلی ERP", request: {
-                url: "/Cartable/FactorPartial", method: "POST",
-                data: { passType: 8, fModel: { EntityId: pfId, _type: 0, serVal: "" } },
-                successMsg: null
-            } });
-        }
-        if (sepidar === "true") {
-            sections.push({ title: "فاکتورهای سپیدار", request: {
-                url: "/Customer/GetSepidarFactors", params: { pfSerialNumber: pfSerial }
-            } });
-        }
-        const results = await Promise.all(sections.map(async section => ({
-            title: section.title,
-            data: await sendApiRequest({ ...section.request, returnFullResponse: true })
-        })));
-        if (!button.isConnected) return;
-        title.textContent = "پیش‌فاکتور " + pfSerial;
-        wrapper.replaceChildren();
-        wrapper.style.removeProperty("background");
-        for (const result of results) {
-            const section = document.createElement("section");
-            section.className = "mb-3";
-            const heading = document.createElement("h6");
-            heading.className = "fbold mb-2";
-            const data = result.data?.data;
-            heading.textContent = result.title + (data?.count != null ? " (" + data.count + ")" : "");
-            const body = document.createElement("div");
-            if (data?.count > 0 && typeof data.html === "string") {
-                body.innerHTML = data.html;
-            } else {
-                body.className = "text-center py-2";
-                body.textContent = result.data ? "فاکتوری برای نمایش وجود ندارد." : "دریافت اطلاعات ناموفق بود.";
-            }
-            section.append(heading, body);
-            wrapper.append(section);
-        }
-        ModalToggle("FactorsModal", "show");
-        if (typeof enableMomentumScroll === "function") enableMomentumScroll(wrapper);
+        await loadCombinedPreFactorInvoices(currentFactorContext);
     } finally {
         button.disabled = false;
         button.removeAttribute("aria-busy");
     }
+}
+
+let combinedInvoiceRequest = 0;
+
+async function loadCombinedPreFactorInvoices(context, showLoading = true) {
+    const wrapper = document.getElementById("fAcceptedList");
+    if (!wrapper) return;
+    const request = ++combinedInvoiceRequest;
+    const sections = [];
+    if (context.combined.internal) {
+        sections.push({ title: "فاکتورهای داخلی ERP", options: {
+            url: "/Cartable/FactorPartial", method: "POST",
+            data: { passType: 0, fModel: {
+                EntityId: context.id,
+                _type: 0,
+                serVal: ""
+            } },
+            successMsg: null
+        } });
+    }
+    if (context.combined.sepidar) {
+        sections.push({ title: "فاکتورهای سپیدار", options: {
+            url: "/Customer/GetSepidarFactors", params: { pfSerialNumber: context.serialNumber }
+        } });
+    }
+    const results = await Promise.all(sections.map(async section => ({
+        title: section.title,
+        response: await sendApiRequest({ ...section.options, showLoading, returnFullResponse: true })
+    })));
+    if (request !== combinedInvoiceRequest || currentFactorContext !== context || !wrapper.isConnected) return;
+    const fragment = document.createDocumentFragment();
+    let total = 0;
+    for (const result of results) {
+        const section = document.createElement("section");
+        section.className = "mb-2";
+        const heading = document.createElement("h6");
+        heading.className = "fbold mb-2";
+        const data = result.response?.data;
+        const count = Number(data?.count) || 0;
+        total += count;
+        heading.textContent = result.title + (result.response ? " (" + count + ")" : "");
+        const body = document.createElement("div");
+        if (count > 0 && typeof data.html === "string") {
+            body.innerHTML = data.html;
+        } else {
+            body.className = "text-center py-2";
+            body.textContent = result.response ? "فاکتوری برای نمایش وجود ندارد." : "دریافت اطلاعات ناموفق بود.";
+        }
+        section.append(heading, body);
+        fragment.append(section);
+    }
+    wrapper.replaceChildren(fragment);
+    document.getElementById("fCountId").textContent = total;
+    document.getElementById("fCountMobileId").textContent = total;
 }
