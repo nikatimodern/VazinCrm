@@ -2243,6 +2243,12 @@
     border-color: var(--pf-operation-accent);
     color: #fff;
 }
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:disabled {
+    background: transparent;
+    color: var(--pf-operation-accent);
+    border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
+    box-shadow: none;
+}
 #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__invoice-selected-label {
     order: -1;
     margin-inline-end: auto;
