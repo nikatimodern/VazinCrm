@@ -169,7 +169,7 @@
                                 }
                             }
                             @if (item.CustomerId.HasValue) {
-                                <button type="button" class="pf-accepted-card__deposit-btn"
+                                <button type="button" class="pf-accepted-card__deposit-btn @(item.StatementCount == 0 ? "pf-accepted-card__deposit-btn--empty" : "")"
                                         onclick="ShowModalListInvoice('@item.Id', 1,'@item.SerialNumber', @invoicePassType, @hideAddInvoiceBtns.ToString().ToLower())">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
                                     صورتحساب

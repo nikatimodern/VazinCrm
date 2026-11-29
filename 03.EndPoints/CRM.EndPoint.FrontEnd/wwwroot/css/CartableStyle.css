@@ -2296,3 +2296,14 @@
     justify-self: center;
     transform: none;
 }
+
+/* Empty statements remain actionable so users can register their first payment. */
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty {
+    background: transparent;
+    color: var(--pf-operation-accent);
+    border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
+}
+#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty:hover {
+    background: color-mix(in srgb, var(--pf-operation-accent) 8%, transparent);
+    border-color: var(--pf-operation-accent);
+}
