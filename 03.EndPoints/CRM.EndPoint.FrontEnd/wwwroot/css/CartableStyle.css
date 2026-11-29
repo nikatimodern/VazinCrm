@@ -418,7 +418,7 @@
 	margin: 0 0 4px;
 	padding-bottom: 6px;
 	border-bottom: 1px solid var(--pf-border);
-	color: var(--pf-primary);
+	color: var(--pf-operation-accent);
 	font: 13px/1.5 IRANSansBold;
 }
 .pf-accepted-card__section h3 i {
@@ -458,7 +458,7 @@
 	padding: 0;
 	border: 0;
 	background: none;
-	color: var(--pf-action);
+	color: var(--pf-operation-accent);
 	text-decoration: underline;
 	cursor: pointer;
 }
