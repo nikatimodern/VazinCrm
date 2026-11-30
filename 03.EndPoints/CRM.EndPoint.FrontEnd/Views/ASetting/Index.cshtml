@@ -51,6 +51,14 @@
                 <label style="cursor:pointer;" for="FactorTowStep">صدور فاکتور دو مرحله ای</label>
             </div>
 
+            <div class="d-flex align-items-start gap-1">
+                <input type="checkbox" id="enforceExternalFactorApproval" name="enforceExternalFactorApproval" value="true" aria-describedby="externalFactorApprovalHelp" />
+                <div>
+                    <label for="enforceExternalFactorApproval" style="cursor:pointer">الزام تأیید فاکتورهای مرتبط با نرم‌افزارهای حسابداری</label>
+                    <div id="externalFactorApprovalHelp" class="text-muted small">پس از انتقال موفق، فاکتور ERP خودکار تأیید می‌شود. تا تعیین تکلیف فاکتورهای مرتبط، لغو تأیید یا ابطال مجاز نیست.</div>
+                </div>
+            </div>
+
             <div class="d-flex align-items-center gap-1">
                 <input type="checkbox" id="customerCanChooseInvoiceType" name="customerCanChooseInvoiceType" value="true" />
                 <label style="cursor:pointer;" for="customerCanChooseInvoiceType">انتخاب نوع فاکتور توسط مشتری</label>

@@ -189,6 +189,17 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             await db.SaveChangesAsync();
         }
 
+        private const string ExternalFactorStatusLockedMessage = "این فاکتور دارای فاکتور مرتبط در نرم‌افزارهای حسابداری است. ابتدا وضعیت فاکتورهای مرتبط را تعیین تکلیف کنید.";
+
+        private async Task<bool> IsExternalFactorStatusLockedAsync(Guid factorId, CancellationToken ct = default)
+        {
+            if (!await db.ASettings.AsNoTracking().AnyAsync(x => x.EnforceExternalFactorApproval, ct))
+                return false;
+            return await db.ExternalMappings.AsNoTracking().AnyAsync(x =>
+                x.EntityId == factorId && x.EntityName == nameof(Factor)
+                && x.MapType == ExternalMappingTypeEnum.فاکتور, ct);
+        }
+
         [Authorize]
         [HttpGet]
         public async Task<IActionResult> AcceptFactor(Guid id, int type)
@@ -197,8 +208,16 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
 
+                if (user == null || !(User.IsInRole("مدیر ارشد") || User.IsInRole("مدیر مالی") || User.IsInRole("کارشناس مالی")))
+                    return Forbid();
+                if (type is not (1 or 2 or 3)) return BadRequest();
+                await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 var oldFac = await db.Factors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
                 var fac = await db.Factors.Where(f => f.Id == id).FirstOrDefaultAsync();
+
+                if (fac == null) return NotFound("فاکتور پیدا نشد.");
+                if (type != 2 && await IsExternalFactorStatusLockedAsync(id))
+                    return Conflict(ExternalFactorStatusLockedMessage);
 
                 switch (type)
                 {
@@ -247,6 +266,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 await _logSystemService.LogChange(oldFac, fac, action, user);
 
                 await db.SaveChangesAsync();
+                await transaction.CommitAsync();
                 return Ok();
             }
             catch (Exception e)
@@ -2582,6 +2602,11 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         .Include(f => f.Descriptions)
                         .FirstOrDefaultAsync();
 
+                    if (oldModel == null) return NotFound("فاکتور پیدا نشد.");
+                    if (model.status != oldModel.status && model.status != FactorStatus.تایید_شده
+                        && await IsExternalFactorStatusLockedAsync(model.Id))
+                        return Conflict(ExternalFactorStatusLockedMessage);
+
                     model.UserModifyID = user.Id;
                     model.UserModify = user.FullName;
 
@@ -2873,6 +2898,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             AppUser user = await userManager.GetUserAsync(HttpContext.User);
             var item = await db.Factors.Where(f => f.Id == id).FirstOrDefaultAsync();
 
+            if (item == null) return NotFound("فاکتور پیدا نشد.");
+            if (await IsExternalFactorStatusLockedAsync(id))
+                return Conflict(ExternalFactorStatusLockedMessage);
             await _logSystemService.LogChange(item, null, LogActionEnum.حذف, user);
 
             item.IsDeleted = true;
@@ -3739,6 +3767,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             try
             {
+                await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
                 Factor factor;
                 PreFactor preFactor = null;
                 var quotationId = 0;
@@ -3775,13 +3804,18 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (request.IncludeBroker && request.PreviewBrokerPartyId != brokerPartyId)
                     throw new InvalidOperationException("شخص مربوط به کارشناس فروش پس از پیش‌نمایش تغییر کرده است. دوباره پیش‌نمایش فاکتور را بررسی کنید.");
                 var creator = await sepidarUsers.GetCurrentExternalUserIdAsync(request.ExternalSoftwareId, sepidarService, ct);
+                var user = await userManager.GetUserAsync(HttpContext.User);
+                if (user == null) return Forbid();
+                var enforceApproval = await db.ASettings.AsNoTracking().AnyAsync(x => x.EnforceExternalFactorApproval, ct);
+                var parent = await db.Factors.SingleOrDefaultAsync(x => x.Id == factor.Id, ct);
+                if (parent == null || parent.status == FactorStatus.ابطال_شده || parent.Returned || parent.ParentReturnedId.HasValue)
+                    return Conflict("وضعیت فاکتور تغییر کرده است؛ انتقال امکان‌پذیر نیست.");
                 var invoiceId = await sepidarService.AddInvoiceAsync(factor, preview, creator,
                     request.InvoiceNumber, ct, brokerPartyId: brokerPartyId);
 
 
                 // The Sepidar insert commits before the CRM mapping is saved.
                 // If CRM mapping save fails, review the Sepidar invoice before retrying to avoid duplication.
-                var user = await userManager.GetUserAsync(HttpContext.User);
                 db.ExternalMappings.Add(new ExternalMapping {
                     ExternalSoftwareId = request.ExternalSoftwareId,
                     EntityName = nameof(Factor),
@@ -3793,8 +3827,33 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     ExEntityName = nameof(Invoice),
                     ExEntityId = invoiceId.ToString()
                 });
+                var approved = enforceApproval && parent.status != FactorStatus.تایید_شده;
+                if (approved)
+                {
+                    var oldParent = (Factor)db.Entry(parent).CurrentValues.ToObject();
+                    parent.status = FactorStatus.تایید_شده;
+                    parent.statusTxt = nameof(FactorStatus.تایید_شده).Replace("_", " ");
+                    parent.UserModify = user.FullName;
+                    parent.UserModifyID = user.Id;
+                    parent.ModifyDate = DateTime.Now;
+                    parent.ModifyDateTxt = dtService.GetDateTimePersian();
+                    var log = await _logSystemService.LogChange(oldParent, parent, LogActionEnum.تایید_و_تغییر_وضعیت, user,
+                        null, "تأیید خودکار پس از انتقال موفق به نرم‌افزار حسابداری");
+                    if (log == null) throw new InvalidOperationException("ثبت تاریخچه تأیید انجام نشد؛ وضعیت فاکتور مقصد را بررسی کنید.");
+                }
                 await db.SaveChangesAsync(ct);
-                return Ok(new { invoiceId });
+                if (approved && parent.CustomerId.HasValue)
+                {
+                    var customer = await db.Customers.FirstOrDefaultAsync(x => x.Id == parent.CustomerId, ct);
+                    if (customer != null)
+                    {
+                        customer.Success = await genService.IsCustomerActive(parent.CustomerId);
+                        customer.Export = await genService.IsCustomerExport(parent.CustomerId);
+                        await db.SaveChangesAsync(ct);
+                    }
+                }
+                await transaction.CommitAsync(ct);
+                return Ok(new { invoiceId, approved });
             }
             catch (InvalidOperationException ex)
             {
