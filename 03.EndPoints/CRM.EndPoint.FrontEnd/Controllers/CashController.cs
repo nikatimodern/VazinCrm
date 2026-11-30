@@ -365,7 +365,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
             };
         return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, result.Data, permissions });
     }
-    [Authorize(Roles = "مدیر ارشد, مدیر مالی, کارشناس مالی")]
+    [Authorize]
     public async Task<IActionResult> SendCashesToExternalSoftware([FromBody] SendToExternalSoftwaresDto model, CancellationToken ct)
     {
         if (model == null)

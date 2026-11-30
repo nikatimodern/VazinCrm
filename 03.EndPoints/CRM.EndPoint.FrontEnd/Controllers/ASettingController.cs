@@ -52,13 +52,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
-        [Authorize(Roles = "مدیر ارشد")]
+        [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ViewRecycleBin")]
         public async Task<IActionResult> RecycleBin()
         {
             return View();
         }
 
-        [Authorize(Roles = "مدیر ارشد")]
+        [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ViewRecycleBin")]
         [HttpPost]
         public async Task<IActionResult> GetAllDeleted()
         {
@@ -174,7 +174,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
-        [Authorize(Roles = "مدیر ارشد")]
+        [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ViewRecycleBin")]
         public async Task<ActionResult> GetRecycleItems(int skip = 0, int take = 10, string search = "", int recycleType = -1)
         {
             try
@@ -436,7 +436,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
-        [Authorize(Roles = "مدیر ارشد")]
+        [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "RestoreRecycleBin")]
         [HttpGet]
         public async Task<IActionResult> RestoreEntity(Guid eId, EntityTypeEnum eType)
         {

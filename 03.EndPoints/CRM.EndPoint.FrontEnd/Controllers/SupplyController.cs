@@ -184,9 +184,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
         if (!await documentAccess.HasViewAsync("Payment", cancellationToken)) return Forbid();
         return View(await requests.QueryAsync(new GetWorkspacePageQuery("Supply/Payment"), cancellationToken));
     }
-    [Authorize(Roles = "مدیر ارشد, مدیر اجرایی")]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("Supply", "ViewProfit")]
     public async Task<IActionResult> Profit(CancellationToken cancellationToken) => View(await requests.QueryAsync(new GetWorkspacePageQuery("Supply/Profit"), cancellationToken));
-    [Authorize(Roles = "مدیر ارشد, مدیر اجرایی, مدیر مالی, کارشناس مالی")]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("Supply", "ViewDemand")]
     public async Task<IActionResult> Demand(CancellationToken cancellationToken) => View(await requests.QueryAsync(new GetWorkspacePageQuery("Supply/Demand"), cancellationToken));
     [HttpGet]
     public async Task<IActionResult> GetSupplyFactorAllocations(Guid id, CancellationToken cancellationToken = default)
@@ -281,6 +281,7 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
     }
 
     [HttpPost]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("Supply", "ViewProfit")]
     public async Task<IActionResult> GetSuppliesProfitDt(CancellationToken cancellationToken = default)
     {
         if (!await documentAccess.HasAsync("SupplyFactor", "View", cancellationToken) || !await documentAccess.HasAsync("Supply", "View", cancellationToken) || !await documentAccess.HasAsync("Accountancy", "View", cancellationToken)) return Forbid();
@@ -295,6 +296,7 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
         }
     }
 
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("Supply", "ViewDemand")]
     public async Task<IActionResult> GetSuppliesDemandsDt(CancellationToken cancellationToken = default)
     {
         if (!await documentAccess.HasAsync("SupplyFactor", "View", cancellationToken) || !await documentAccess.HasAsync("Supply", "View", cancellationToken) || !await documentAccess.HasAsync("Accountancy", "View", cancellationToken)) return Forbid();

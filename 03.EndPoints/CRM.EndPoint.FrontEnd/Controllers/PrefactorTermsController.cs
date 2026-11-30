@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Linq;
 using System.Security.Claims;
@@ -10,7 +11,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
 
-[Authorize(Roles = "مدیر ارشد")]
+[Authorize]
+[CRM.EndPoint.FrontEnd.Security.CatalogPermission("BaseDescription", "View")]
 [AutoValidateAntiforgeryToken]
 public sealed class PrefactorTermsController(IPrefactorTermsRepository repository) : Controller
 {
@@ -36,6 +38,8 @@ public sealed class PrefactorTermsController(IPrefactorTermsRepository repositor
     [HttpPost]
     public async Task<IActionResult> Save([Bind(Prefix = "Input")] PrefactorTermInput input, CancellationToken ct)
     {
+        var access = HttpContext.RequestServices.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
+        if (!await access.HasAsync("BaseDescription", input.Id == 0 ? "Create" : "Edit", ct)) return Forbid();
         if (!ModelState.IsValid)
             return View("Index", new PrefactorTermsPageModel { Terms = await repository.GetAsync(ct), Input = input });
 
@@ -50,6 +54,7 @@ public sealed class PrefactorTermsController(IPrefactorTermsRepository repositor
     }
 
     [HttpPost]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("BaseDescription", "Edit")]
     public async Task<IActionResult> Reorder([FromBody] PrefactorTermsReorderInput input, CancellationToken ct)
     {
         if (input?.OriginalIds == null || input.OrderedIds == null ||
@@ -65,6 +70,7 @@ public sealed class PrefactorTermsController(IPrefactorTermsRepository repositor
     }
 
     [HttpGet]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("BaseDescription", "Delete")]
     public async Task<IActionResult> ConfirmDelete(int id, CancellationToken ct)
     {
         var term = (await repository.GetAsync(ct)).FirstOrDefault(x => x.Id == id);
@@ -72,6 +78,7 @@ public sealed class PrefactorTermsController(IPrefactorTermsRepository repositor
     }
 
     [HttpPost]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("BaseDescription", "Delete")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         if (!await repository.DeleteAsync(id, ct)) return NotFound();

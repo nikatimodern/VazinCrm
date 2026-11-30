@@ -41,7 +41,8 @@ using CRM.Core.ApplicationServices.Taxation.Commands.SetTaxProductMapping;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
 
-[ApiController, Route("api/taxation"), Authorize(Roles = AppRoles.Admin), AutoValidateAntiforgeryToken]
+[ApiController, Route("api/taxation"), Authorize, AutoValidateAntiforgeryToken]
+[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageTaxation")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ServiceFilter(typeof(TaxationAuditFilter))]
 public sealed class TaxationController(ICqrsDispatcher dispatcher, IWebHostEnvironment environment, IConfiguration config, ITaxSandboxAccess access = null) : ControllerBase

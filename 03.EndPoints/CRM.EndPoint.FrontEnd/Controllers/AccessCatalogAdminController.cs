@@ -17,7 +17,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 public sealed record AccessHistoryManualDraft(string? Title);
 public sealed record AccessHistoryRestoreDraft(Guid Id, string? Mode, string? Revision);
 
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize]
+[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AccessCatalogAdminController(
     AccessCatalogAdministration administration, IAccessHistoryService history,

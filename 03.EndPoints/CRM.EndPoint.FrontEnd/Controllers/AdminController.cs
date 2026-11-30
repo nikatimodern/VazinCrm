@@ -24,7 +24,8 @@ using CRM.Core.ApplicationServices.Administration.Commands.RemoveAdminUserRole;
 using CRM.Core.ApplicationServices.Administration.Commands.UpdateAdminUserRoles;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
-[Authorize(Roles = "مدیر ارشد")]
+[Authorize]
+[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
 public class AdminController(ICqrsDispatcher dispatcher) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken ct)

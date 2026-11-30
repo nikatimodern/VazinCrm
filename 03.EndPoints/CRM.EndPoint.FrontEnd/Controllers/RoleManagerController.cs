@@ -6,7 +6,8 @@ using System.Linq;
 
 namespace CRM.EndPoint.FrontEnd.Controllers
 {
-    [Authorize(Roles = "مدیر ارشد")]
+    [Authorize]
+[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public class RoleManagerController : Controller
     {
         private readonly RoleManager<IdentityRole> roleManager;
