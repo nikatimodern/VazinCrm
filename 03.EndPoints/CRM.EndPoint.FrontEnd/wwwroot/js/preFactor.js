@@ -1419,9 +1419,12 @@ function renderExternalSoftwarePreFactors(items = [], sourceId = externalSotware
                 card.operations = [
                     ui.action("ویرایش انتقال", { icon: "fa-pencil-alt",
                         onClick: event => openPreFactorDestinationEdit(event.currentTarget, key, history.modal) }),
-                    ui.action("حذف از مقصد", { icon: "fa-trash-alt", danger: true,
-                        onClick: event => deletePreFactorDestination(event.currentTarget, key, history.modal) }),
                 ];
+            }
+            if (item.canDeleteDestination && !item.isMissing) {
+                card.operations ??= [];
+                card.operations.push(ui.action("حذف از مقصد", { icon: "fa-trash-alt", danger: true,
+                    onClick: event => deletePreFactorDestination(event.currentTarget, key, history.modal) }));
             }
             return card;
         },

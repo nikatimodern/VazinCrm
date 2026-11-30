@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using System.Data;
 using CRM.Core.Domain.Taxation;
 using System;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.Taxation;
 
-public sealed partial class TaxationRepository(CRMContextDb db, ITaxPreviewProtector protection) : ITaxationRepository, ITaxMemorySettingsRepository
+public sealed partial class TaxationRepository(CRMContextDb db, ITaxPreviewProtector protection, IDocumentReadAccess access) : ITaxationRepository, ITaxMemorySettingsRepository
 {
     public async Task<IReadOnlyList<TaxMemory>> ListMemoriesAsync(CancellationToken ct) =>
         await db.TaxMemories.AsNoTracking().OrderByDescending(x => x.IsActive).ThenBy(x => x.FiscalId).ToListAsync(ct);
@@ -74,7 +75,8 @@ public sealed partial class TaxationRepository(CRMContextDb db, ITaxPreviewProte
 
     private async Task<TaxPreviewSource> ReadSourceAsync(Guid factorId, CancellationToken ct, Guid? memoryId = null)
     {
-        var factor = await db.Factors.AsNoTracking().Include(x => x.FactorItems)
+        var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
+        var factor = await visibleFactors.Include(x => x.FactorItems)
             .SingleOrDefaultAsync(x => x.Id == factorId && !x.IsDeleted, ct) ?? throw new KeyNotFoundException();
         var ids = factor.FactorItems.Where(x => x.ProductCode.HasValue).Select(x => x.ProductCode.Value).Distinct().ToArray();
         var mappings = await db.TaxProductMappings.AsNoTracking().Where(x => x.IsDefault && ids.Contains(x.ProductId)).ToListAsync(ct);
@@ -109,7 +111,8 @@ public sealed partial class TaxationRepository(CRMContextDb db, ITaxPreviewProte
 
     public async Task<string> ReadSnapshotAsync(Guid id, CancellationToken ct)
     {
-        var payload = await db.TaxInvoiceSnapshots.AsNoTracking().Where(x => x.Id == id)
+        var factors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
+        var payload = await db.TaxInvoiceSnapshots.AsNoTracking().Where(x => x.Id == id && factors.Any(factor => factor.Id == x.FactorId))
             .Select(x => x.ProtectedPreview).SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
         return protection.Unprotect(payload);
     }

@@ -250,6 +250,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             return Ok(10);
         }
 
+        [NonAction]
         public async Task UpdateAllCustomerSuccess()
         {
             var customers = await db.Customers.ToListAsync();
@@ -264,6 +265,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             await db.SaveChangesAsync();
         }
 
+        [NonAction]
         public async Task UpdateAllCustomerExport()
         {
             var customers = await db.Customers.ToListAsync();
@@ -2091,13 +2093,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
-
-        public async Task<IActionResult> PreviewPfactor(Guid id)
-        {
-            var data = await db.OrderHeads.Where(f => f.Id == id).Include(f => f.Orders).FirstOrDefaultAsync();
-
-            return View(data);
-        }
 
         [Authorize]
         private async Task<Guid?> regAccountancy(Accountancy model, AppUser user)
@@ -4638,7 +4633,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> PrepareExternalUnits([FromBody] SendToExternalSoftwaresDto request)
         {
-            if (!await CanExportAnyDocumentAsync()) return Forbid();
+            if (!await HasDocument("Product", "View") || !await HasDocument("Product", "ExportExternal")) return Forbid();
             try
             {
                 if (request.ExternalSoftwareIds == null || request.ExternalSoftwareIds.Count == 0)
@@ -4668,7 +4663,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> GetLastSepidarItemCode([FromBody] SendToExternalSoftwaresDto request)
         {
-            if (!await CanExportAnyDocumentAsync()) return Forbid();
+            if (!await HasDocument("Product", "View") || !await HasDocument("Product", "ExportExternal")) return Forbid();
             try
             {
                 if (request.ExternalSoftwareIds == null || request.ExternalSoftwareIds.Count == 0)
@@ -4700,7 +4695,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendItemToExternalSoftware([FromBody] ExternalSoftwareAddItemRequest request, CancellationToken ct)
         {
-            if (!await CanExportAnyDocumentAsync()) return Forbid();
+            if (!await HasDocument("Product", "View") || !await HasDocument("Product", "ExportExternal")) return Forbid();
             if (request == null)
                 return BadRequest("اطلاعات ارسال نشده است.");
 
@@ -4800,8 +4795,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     mapping.ExternalSoftwareId,
                     mapping.MappingId,
                     IsMissing = invoice == null,
-                    CanDeleteMissing = await CanF("ExportExternal", factorId),
+                    CanDeleteMissing = await HasDocument("ExternalMapping", "View") && await HasDocument("ExternalMapping", "Delete"),
                     CanMaintainDestination = invoice != null,
+                    CanDeleteDestination = invoice != null && await CanF("DeleteExternal", factorId),
                     RequiresSynchronization = requiresSynchronization,
                     ExternalSoftwareTitle = mapping.SoftwareTitle,
                     ExternalFactorNumber = invoice?.Number.ToString() ?? "—",
@@ -4825,7 +4821,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             [FromServices] ISalesInvoiceDestinationRepository repository, CancellationToken ct) =>
             RespondToExternalFactorDeletionAsync(async () =>
             {
-                if (key == null || !await CanF("ExportExternal", key.SourceId)) return Forbid();
+                if (key == null || !await CanF("DeleteExternal", key.SourceId)) return Forbid();
                 return Ok(await repository.PreviewAsync(key, ct));
             });
 
@@ -4838,7 +4834,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (!ModelState.IsValid || request?.Key == null || string.IsNullOrWhiteSpace(request.Token))
                 return BadRequest("تأیید حذف فاکتور معتبر نیست.");
-            if (!await CanF("ExportExternal", request.Key.SourceId)) return Forbid();
+            if (!await CanF("DeleteExternal", request.Key.SourceId)) return Forbid();
             var destination = GetSepidarService(request.Key.ExternalSoftwareId);
             if (destination == null)
                 return BadRequest("نرم‌افزار مالی مقصد معتبر نیست.");
@@ -4890,7 +4886,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 request.ExternalSoftwareId == Guid.Empty || request.MappingId == Guid.Empty)
                 return BadRequest("شناسه سابقه ارسال معتبر نیست.");
 
-            if (!await documentAccess.CanAsync(entityName, "ExportExternal", request.SourceId, ct)) return Forbid();
+            if (!await documentAccess.CanAsync(entityName, "View", request.SourceId, ct) ||
+                !await HasDocument("ExternalMapping", "View") || !await HasDocument("ExternalMapping", "Delete")) return Forbid();
             var service = GetSepidarService(request.ExternalSoftwareId);
             if (service == null)
                 return BadRequest("نرم‌افزار مالی این سابقه قابل بررسی نیست.");
@@ -4959,6 +4956,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 var result = new List<ExternalSoftwarePreFactorDto>();
                 var canMaintain = await CanPf("ExportExternal", preFactorId);
+                var canDeleteDestination = await CanPf("DeleteExternal", preFactorId);
 
                 foreach (var mapping in mappings)
                 {
@@ -4986,8 +4984,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     result.Add(new ExternalSoftwarePreFactorDto {
                         MappingId = mapping.MappingId,
                         IsMissing = externalPreFactor == null,
-                        CanDeleteMissing = canMaintain,
-                        CanMaintainDestination = canMaintainDestination,
+                        CanDeleteMissing = await HasDocument("ExternalMapping", "View") && await HasDocument("ExternalMapping", "Delete"),
+                        CanDeleteDestination = canDeleteDestination && mapping.ExEntityName == nameof(Quotation) && externalPreFactor != null,
+                        CanMaintainDestination = canMaintainDestination && externalPreFactor != null,
                         RequiresSynchronization = requiresSynchronization,
                         ExternalSoftwareId = mapping.ExternalSoftwareId,
                         ExternalSoftwareTitle = mapping.SoftwareTitle,

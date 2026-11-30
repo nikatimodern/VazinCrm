@@ -146,7 +146,9 @@
             await Promise.all([getAllTask(0, systematicTask), getAllTask(1, systematicTask), getAllTask(2, systematicTask)]);
             if (!__page.isActive) return;
 
-            users = await CrmSer.getUsers(1);
+            if (canCarizoAction("Assign")) {
+                users = await sendApiRequest({ url: "/Carizo/AssignmentUsers", showLoading: false }) ?? [];
+            }
             if (!__page.isActive) return;
             users = users.filter(u => !u.target && u.text !== "مدیر ارشد");
 
@@ -192,6 +194,7 @@
                 const finishProgress = beginTaskCardUpdate(id);
                 try {
                     const model = await getTask(id);
+                    model.taskUsers = null;
                     if (model.date === newDate) return;
                     model.date = newDate;
 
@@ -655,7 +658,13 @@
 
             editSelectedUsers = dataTask.taskUsers;
 
-            showAssigmentUser(true);
+            const assignmentHost = document.getElementById("editTaskAssignmentHost");
+            assignmentHost.replaceChildren();
+            if (dataTask.canAssign && canCarizoAction("Assign")) {
+                const markup = await sendApiRequest({ url: "/Carizo/AssignmentEditor", params: { id }, showLoading: false });
+                if (markup) assignmentHost.innerHTML = markup;
+                showAssigmentUser(true);
+            }
             const taskTypeRadio = document.querySelector(`#editAssignList input[name="taskType"][value='${dataTask.taskType !== 1 ? dataTask.taskType : 2}']`);
             if (taskTypeRadio) taskTypeRadio.checked = true;
         }
@@ -682,6 +691,7 @@
                                 return;
                             }
                             const model = await getTask(id);
+                            model.taskUsers = null;
                             model[updatedFieldName] = elm.innerText;
 
                             const res = await fetch(baseUrl + "Carizo/AddTask", {
@@ -704,6 +714,7 @@
                     } else if (updatedFieldName === "date" && elm.value.length === 10) {
                         try {
                             const model = await getTask(id);
+                            model.taskUsers = null;
                             if (model.date === elm.value) return;
                             model.date = elm.value;
 

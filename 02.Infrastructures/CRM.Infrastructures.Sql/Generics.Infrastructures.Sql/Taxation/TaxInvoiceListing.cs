@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Factors.Enum;
 using CRM.Core.Domain.Taxation;
 using Microsoft.EntityFrameworkCore;
@@ -10,12 +11,13 @@ using System.Threading.Tasks;
 
 namespace CRM.Infrastructures.Sql.Taxation;
 
-public sealed class TaxInvoiceListing(CRMContextDb db, ITaxPreviewProtector protection = null) : ITaxInvoiceListing
+public sealed class TaxInvoiceListing(CRMContextDb db, IDocumentReadAccess access, ITaxPreviewProtector protection = null) : ITaxInvoiceListing
 {
     public async Task<TaxDispatchDetails> ReadDispatchAsync(Guid id, CancellationToken ct, long? historyBefore = null)
     {
         var now = DateTime.UtcNow;
-        var dispatch = await db.TaxDispatches.AsNoTracking().Where(x => x.Id == id)
+        var visible = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
+        var dispatch = await db.TaxDispatches.AsNoTracking().Where(x => x.Id == id && visible.Any(factor => factor.Id == x.FactorId))
             .Select(x => new
             {
                 x.Id, x.SnapshotId, x.MemoryId, x.Kind, x.AuthorityProtocol, x.TaxId, x.AttemptId, x.AuthorityReference, x.QueuedUtc,
@@ -52,7 +54,7 @@ public sealed class TaxInvoiceListing(CRMContextDb db, ITaxPreviewProtector prot
     public async Task<TaxInvoicePage> ListAsync(TaxInvoiceFilter filter, CancellationToken ct)
     {
         var dispatches = db.TaxDispatches.AsNoTracking();
-        var factors = db.Factors.AsNoTracking();
+        var factors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
         var candidates = factors.Where(factor => !factor.IsDeleted &&
             ((factor.OfficialType == 1 && factor.status == FactorStatus.تایید_شده &&
                 factor.ParentReturnedId == null) || dispatches.Any(x => x.FactorId == factor.Id)));

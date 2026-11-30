@@ -36,8 +36,7 @@ public class PushBackgroundService : BackgroundService {
                 var path = item.Url?.Split('?', '#')[0]?.TrimEnd('/') ?? "";
                 var entity = path.Equals("/Chat/Main", StringComparison.OrdinalIgnoreCase) ? "Chat" :
                     path.Equals("/Carizo/Index", StringComparison.OrdinalIgnoreCase) ? "Carizo" : null;
-                var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-                if (entity != null && configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions"))
+                if (entity != null)
                 {
                     if (item.SendToAll || !string.IsNullOrEmpty(item.RoleName) || string.IsNullOrEmpty(item.UserId)) continue;
                     var access = scope.ServiceProvider.GetRequiredService<IAccessScopeService>();

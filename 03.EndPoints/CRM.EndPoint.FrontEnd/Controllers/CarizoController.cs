@@ -55,6 +55,21 @@ public class CarizoController(ICqrsDispatcher dispatcher, DocumentAccessPolicy a
         if (!await access.CanAsync("Carizo", "View", id, ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetTaskQuery(id), ct));
     }
+    [HttpGet]
+    public async Task<IActionResult> AssignmentEditor(Guid id, CancellationToken ct)
+    {
+        var task = await dispatcher.QueryAsync(new GetTaskQuery(id), ct);
+        if (task?.CanAssign != true || !await access.CanAsync("Carizo", "Edit", id, ct)) return Forbid();
+        return PartialView("Modals/_TaskAssignmentEditor");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> AssignmentUsers(CancellationToken ct)
+    {
+        if (!await access.HasViewAsync("Carizo", ct) || !await access.HasAnyAsync("Carizo", "Assign", ct)) return Forbid();
+        return Ok(await dispatcher.QueryAsync(new CRM.Core.ApplicationServices.Accounts.Queries.GetAccountUsers.GetAccountUsersQuery(1), ct));
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AddTask([FromBody] Carizo _model, CancellationToken ct)
     {

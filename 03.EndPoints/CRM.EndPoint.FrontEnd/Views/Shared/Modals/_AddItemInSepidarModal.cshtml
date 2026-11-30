@@ -1,3 +1,5 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy ProductAccess
+@if (await ProductAccess.HasAsync("Product", "View", Context.RequestAborted) && await ProductAccess.HasAsync("Product", "ExportExternal", Context.RequestAborted)) {
 <!-- Modal addItemInSepidar -->
 <div class="modal fade" id="addItemInSepidarModal" tabindex="-1" role="dialog" aria-labelledby="addSepidarItemTitle" data-bs-focus="false">
     <div class="modal-dialog modal-dialog-centered modal-md">
@@ -49,3 +51,5 @@
         </div>
     </div>
 </div>
+
+}

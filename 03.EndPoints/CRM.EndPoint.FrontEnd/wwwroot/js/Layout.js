@@ -2508,8 +2508,7 @@ const showTaskModal = async (entityId, entityType) => {
     document.getElementById("editTaskDescription").value = descText;
     
     document.getElementById("editTimeRemind").value = "";
-    const assignWrapper = document.getElementById("editTaskAssignWrapper");
-    if (assignWrapper) assignWrapper.style.display = "none";
+    document.getElementById("editTaskAssignmentHost")?.replaceChildren();
     document.getElementById("submitEditTaskModal").innerText = "ثبت فعالیت";
     document.getElementById("editTaskModalTitle").innerText = "فعالیت";
     
@@ -2554,17 +2553,18 @@ async function updateTask() {
     
     if (dataTask) {
         model.id = dataTask.id;
-        model.taskUsers = editSelectedUsers;
+        model.taskUsers = dataTask.canAssign && canCarizoAction("Assign") ? editSelectedUsers : null;
         
         model.entityType = dataTask.entityType;
         model.entityId = dataTask.entityId;
         model.systematic = dataTask.systematic;
         model.shareTaskId = dataTask.shareTaskId;
+        if (!dataTask.canAssign) model.taskType = dataTask.taskType;
         
         const indexId = taskList.findIndex(f => f === dataTask.id);
         if (indexId !== -1) taskList.splice(indexId, 1);
         
-        if (model.taskUsers.length > 0) {
+        if (model.taskUsers?.length > 0) {
             model.taskType = Number(document.querySelector("#editAssignList input[name=\"taskType\"]:checked").value);
         }
     } else {

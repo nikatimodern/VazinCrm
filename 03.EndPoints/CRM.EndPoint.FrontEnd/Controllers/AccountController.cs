@@ -147,6 +147,8 @@ public class AccountController(ICqrsDispatcher requests) : Controller
         var notified = await requests.CommandAsync(new HandleAccountAccessDeniedCommand(showNotifyOnly), cancellationToken);
         return notified ? Ok() : RedirectToAction("Login", "Account", new { returnUrl = ReturnUrl, accesDenid = true });
     }
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ChangeUserStatus")]
     public async Task<IActionResult> ToggleUserLockout(string userId, CancellationToken cancellationToken)
     {
         var result = await requests.CommandAsync(new ToggleAccountLockoutCommand(userId), cancellationToken);

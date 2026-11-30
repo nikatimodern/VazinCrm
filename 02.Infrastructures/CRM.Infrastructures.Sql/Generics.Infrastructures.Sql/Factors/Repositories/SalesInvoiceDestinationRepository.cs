@@ -21,7 +21,7 @@ using static CRM.Core.Domain.ExternalSoftwares.ExternalSoftwareIds;
 
 namespace CRM.Infrastructures.Sql.Factors.Repositories;
 
-public sealed partial class SalesInvoiceDestinationRepository(CRMContextDb crm, Sepidar1ContextDb first, Sepidar2ContextDb second)
+public sealed partial class SalesInvoiceDestinationRepository(CRMContextDb crm, Sepidar1ContextDb first, Sepidar2ContextDb second, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess access)
     : ISalesInvoiceDestinationRepository
 {
     private const int OpenFiscalYear = 1;
@@ -40,6 +40,8 @@ public sealed partial class SalesInvoiceDestinationRepository(CRMContextDb crm, 
 
     public async Task<SalesInvoiceDeletionPreview> PreviewAsync(SalesInvoiceDestinationKey key, CancellationToken ct)
     {
+        if (key == null || !await access.CanAsync("Factor", "DeleteExternal", key.SourceId, ct))
+            throw new SalesInvoiceDestinationException("مجوز حذف سند مقصد را ندارید.");
         var (db, mapping, id) = await ResolveAsync(key, ct);
         var plan = await BuildPlanAsync(db, id, lockInvoice: false, ct)
             ?? throw new SalesInvoiceDestinationException("فاکتور در نرم‌افزار مقصد پیدا نشد.");
@@ -50,6 +52,8 @@ public sealed partial class SalesInvoiceDestinationRepository(CRMContextDb crm, 
 
     public async Task DeleteAsync(SalesInvoiceDestinationKey key, string token, string userId, string userName, CancellationToken ct)
     {
+        if (key == null || !await access.CanAsync("Factor", "DeleteExternal", key.SourceId, ct))
+            throw new SalesInvoiceDestinationException("مجوز حذف سند مقصد را ندارید.");
         await using var mappingTransaction = await crm.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var (db, mapping, id) = await ResolveAsync(key, ct);
         await using var destinationTransaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

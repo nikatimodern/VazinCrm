@@ -103,7 +103,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (request?.Key == null || !ModelState.IsValid)
                 return BadRequest("اطلاعات حذف پیش‌فاکتور معتبر نیست.");
-            if (!await access.CanAsync("PreFactor", "ExportExternal", request.Key.SourceId, ct)) return Forbid();
+            if (!await access.CanAsync("PreFactor", "DeleteExternal", request.Key.SourceId, ct)) return Forbid();
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();

@@ -31,7 +31,10 @@ INSERT INTO @Entities VALUES (N'QualityControl',N'کنترل کیفیت',N'CRM.C
 (N'ReceivedSms',N'پیامک‌های دریافتی',N'CRM.Core.Domain.Sms.Entities.ReceivedSms'),
 (N'Dashboard',N'داشبورد',N'CRM.Core.Domain.AccessCatalog.Modules.Dashboard');
 DECLARE @Permissions TABLE(EntityKey nvarchar(128), PermissionKey nvarchar(128), Title nvarchar(256), SupportsScope bit, PRIMARY KEY(EntityKey,PermissionKey));
-INSERT INTO @Permissions VALUES (N'QualityControl',N'View',N'مشاهده',0),
+INSERT INTO @Permissions VALUES
+(N'ASetting',N'ChangeUserStatus',N'قفل و بازکردن حساب کاربران',0),
+(N'Product',N'ExportExternal',N'ثبت کالا در نرم‌افزار مقصد',0),
+(N'Carizo',N'Assign',N'واگذاری فعالیت و مشاهده افراد واگذارشده',1), (N'QualityControl',N'View',N'مشاهده',0),
 (N'QualityControl',N'Create',N'ایجاد',0),
 (N'QualityControl',N'Edit',N'ویرایش',0),
 (N'QualityControl',N'Delete',N'حذف',0),
@@ -137,7 +140,14 @@ INSERT INTO @Permissions VALUES (N'QualityControl',N'View',N'مشاهده',0),
 (N'Dashboard',N'ViewLogs',N'مشاهده تاریخچه عملکرد کاربران',0),
 (N'Dashboard',N'ViewLogDetails',N'مشاهده جزئیات عملکرد کاربران',0);
 DECLARE @Grants TABLE(RoleName nvarchar(256), EntityKey nvarchar(128), PermissionKey nvarchar(128), Scope tinyint, PRIMARY KEY(RoleName,EntityKey,PermissionKey));
-INSERT INTO @Grants VALUES (N'مدیر ارشد',N'QualityControl',N'View',2),
+INSERT INTO @Grants VALUES
+(N'مدیر ارشد',N'ASetting',N'ChangeUserStatus',2),
+(N'مدیر ارشد',N'Product',N'ExportExternal',2),
+(N'مدیر ارشد',N'Carizo',N'Assign',1),
+(N'مدیر فروش',N'Carizo',N'Assign',1),
+(N'مدیر تامین',N'Carizo',N'Assign',1),
+(N'مدیر مالی',N'Carizo',N'Assign',1),
+(N'مدیر عامل',N'Carizo',N'Assign',1), (N'مدیر ارشد',N'QualityControl',N'View',2),
 (N'مدیر ارشد',N'QualityControl',N'Create',2),
 (N'مدیر ارشد',N'QualityControl',N'Edit',2),
 (N'مدیر ارشد',N'QualityControl',N'Delete',2),

@@ -57,6 +57,7 @@ public sealed class CashRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalo
     public Task<List<Cash>> GetByIdsAsync(List<Guid> ids, CancellationToken ct) => db.Cashes.Where(c => ids.Contains(c.Id)).ToListAsync(ct);
     public Task<Accountancy?> GetDebitAsync(Guid id, CancellationToken ct) => db.Accountancies.FirstOrDefaultAsync(a => a.CashId == id, ct);
     public async Task<List<CashOption<Guid>>> GetCentersAsync(CancellationToken ct) => await (await access.ApplyAsync(db.BaseCenterCashes.AsNoTracking(), "View", ct)).Select(c => new CashOption<Guid>(c.Id, c.Title)).ToListAsync(ct);
+    public async Task<bool> CanViewSupplyTitlesAsync(CancellationToken ct) => await (await access.ApplyAsync(db.BaseCashes.AsNoTracking(), "View", ct)).AnyAsync(row => row.BaseCashType == BaseCashTypeEnum.تامین, ct);
     public async Task<List<CashOption<Guid>>> GetTitlesAsync(bool supply, CancellationToken ct) => await (await access.ApplyAsync(db.BaseCashes.AsNoTracking(), "View", ct)).Where(c => supply ? c.BaseCashType == BaseCashTypeEnum.تامین || c.BaseCashType == BaseCashTypeEnum.عمومی : c.BaseCashType == BaseCashTypeEnum.عمومی).Select(c => new CashOption<Guid>(c.Id, c.CostTitle)).ToListAsync(ct);
     public async Task<List<CashOption<Guid>>> GetOwnCashiersAsync(string userId, CancellationToken ct)
     {

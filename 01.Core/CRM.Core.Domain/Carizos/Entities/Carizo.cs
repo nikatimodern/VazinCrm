@@ -8,6 +8,9 @@ namespace CRM.Core.Domain.Carizos.Entities
 {
     public class Carizo : BaseEntity
     {
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool CanAssign { get; set; }
+
         public string Title { get; set; }
         public string Date { get; set; }
         public DateTime? DateMiladi { get; set; }

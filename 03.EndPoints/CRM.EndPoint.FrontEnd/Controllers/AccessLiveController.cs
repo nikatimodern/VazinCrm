@@ -91,14 +91,14 @@ public sealed class AccessLiveController(
             return values;
         }
         // These documents are embedded in Cartable, Deal and Customer pages.
-        var preFactor = await DocumentState("PreFactor", pfEnforced, ["View", "Create", "Edit", "Delete", "AssignTamin", "ApproveTamin", "ApproveSales", "ApproveFinancial", "SendToCustomer", "ApproveCustomerManual", "ChangeStatus", "EditSupply", "ExportExternal", "ExportExcel", "ChangeSalesExpert", "ChangeSupplyExpert"]);
-        var factor = await DocumentState("Factor", factorEnforced, ["View", "Create", "Edit", "Delete", "Approve", "Cancel", "EditFinancial", "ExportExternal", "ExportExcel", "ViewExternal"]);
+        var preFactor = await DocumentState("PreFactor", pfEnforced, ["View", "Create", "Edit", "Delete", "AssignTamin", "ApproveTamin", "ApproveSales", "ApproveFinancial", "SendToCustomer", "ApproveCustomerManual", "ChangeStatus", "EditSupply", "ExportExternal", "DeleteExternal", "ExportExcel", "ChangeSalesExpert", "ChangeSupplyExpert"]);
+        var factor = await DocumentState("Factor", factorEnforced, ["View", "Create", "Edit", "Delete", "Approve", "Cancel", "EditFinancial", "ExportExternal", "DeleteExternal", "ExportExcel", "ViewExternal"]);
         var orderheadEnforced = true;
         var orderhead = await DocumentState("OrderHead", orderheadEnforced, ["View", "Create", "Edit", "Delete", "ChangeStatus"]);
         var supplyEnforced = true;
         var supply = await DocumentState("Supply", supplyEnforced, ["View", "Create", "Edit", "Delete"]);
         var supplyfactorEnforced = true;
-        var supplyfactor = await DocumentState("SupplyFactor", supplyfactorEnforced, ["View", "Create", "Edit", "Delete", "ManageAllocations", "ExportExternal"]);
+        var supplyfactor = await DocumentState("SupplyFactor", supplyfactorEnforced, ["View", "Create", "Edit", "Delete", "ManageAllocations", "ExportExternal", "DeleteExternal"]);
         var accountancyEnforced = true;
         var accountancy = await DocumentState("Accountancy", accountancyEnforced, ["View", "Create", "Edit", "Delete", "Approve", "ChangeStatus", "Settle", "Transfer", "UseWallet", "ExportExternal"]);
         var requestamountEnforced = true;
@@ -136,7 +136,7 @@ public sealed class AccessLiveController(
         var qualitycontrolquestionEnforced = true;
         var qualitycontrolquestion = await DocumentState("QualityControlQuestion", qualitycontrolquestionEnforced, ["View", "Create", "Edit", "Delete"]);
         var productEnforced = true;
-        var product = await DocumentState("Product", productEnforced, ["View", "Create", "Edit", "Delete"]);
+        var product = await DocumentState("Product", productEnforced, ["ExportExternal", "View", "Create", "Edit", "Delete"]);
         var productgroupEnforced = true;
         var productgroup = await DocumentState("ProductGroup", productgroupEnforced, ["View", "Create", "Edit", "Delete"]);
         var productamountEnforced = true;
@@ -144,7 +144,7 @@ public sealed class AccessLiveController(
         var contractEnforced = true;
         var contract = await DocumentState("Contract", contractEnforced, ["View", "Create", "Edit", "Delete"]);
         var carizoEnforced = true;
-        var carizo = await DocumentState("Carizo", carizoEnforced, ["View", "Create", "Edit", "Delete", "ChangeStatus"]);
+        var carizo = await DocumentState("Carizo", carizoEnforced, ["Assign", "View", "Create", "Edit", "Delete", "ChangeStatus"]);
         var reportEnforced = true;
         var report = await DocumentState("Report", reportEnforced, ["View", "Create", "Edit", "Delete", "Export"]);
         var callrecordingEnforced = true;
@@ -166,7 +166,7 @@ public sealed class AccessLiveController(
         var companyEnforced = true;
         var company = await DocumentState("Company", companyEnforced, ["View", "Create", "Edit", "Delete"]);
         var asettingEnforced = true;
-        var asetting = await DocumentState("ASetting", asettingEnforced, ["View", "Edit"]);
+        var asetting = await DocumentState("ASetting", asettingEnforced, ["View", "Edit", "ChangeUserStatus"]);
         var baseitemEnforced = true;
         var baseitem = await DocumentState("BaseItem", baseitemEnforced, ["View", "Create", "Edit", "Delete"]);
         var basedescriptionEnforced = true;

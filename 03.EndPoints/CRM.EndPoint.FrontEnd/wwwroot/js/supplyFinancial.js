@@ -23,6 +23,7 @@ async function openSupplyFinancial(sourceId) {
     });
     let version = 0, fieldId = 0, busy = false, choosing = false, closing = false;
     let destinations = [], position = 0;
+    let canDeleteDestination = false;
     let onBack, onConfirm, canConfirm;
 
     const make = (tag, text, classes) => {
@@ -169,9 +170,9 @@ async function openSupplyFinancial(sourceId) {
                 if (receipt?.requiresSynchronization) return toastifyError("ابتدا رسید انبار را همگام‌سازی کنید.");
                 return receipt ? openReceiptEdit(software, key) : openPurchaseEdit(software, key);
             } });
-        const remove = historyCard.action("حذف از مقصد", { icon: "fa-trash-alt", danger: true,
-            onClick: event => deleteDestination(event.currentTarget, software, key) });
-        return [edit, remove];
+        const remove = canDeleteDestination ? historyCard.action("حذف از مقصد", { icon: "fa-trash-alt", danger: true,
+            onClick: event => deleteDestination(event.currentTarget, software, key) }) : null;
+        return [edit, remove].filter(Boolean);
     };
 
     const discrepancy = (software, purchase, receipt) => ({
@@ -505,6 +506,7 @@ async function openSupplyFinancial(sourceId) {
             return;
         }
         historyModal.querySelector(".modal-title").textContent = "مدیریت ارسال فاکتور تأمین " + (result.serialNumber ?? "");
+        canDeleteDestination = result.canDeleteDestination === true;
         const records = result.softwares.filter(row => row.purchase || row.receipts.length);
         historyUi.render(records, {
             emptyText: "این فاکتور خرید هنوز در نرم‌افزار مالی ثبت نشده است.",

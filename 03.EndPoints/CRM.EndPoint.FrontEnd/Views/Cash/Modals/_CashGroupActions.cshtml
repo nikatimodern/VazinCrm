@@ -1,0 +1,14 @@
+﻿@model (bool CanApprove, bool CanReject)
+@if (Model.CanReject) {
+<button type="button" class="buttonCancel3 d-flex align-items-center gap-2" style="padding-block: 4px !important" id="btnRejectGroup" onclick="rejectCashGroup()">
+    بازگشت / ارسال به تنخواه‌دار
+    <svg style="width:16px;height:16px;transform: scaleX(-1)" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" /></svg>
+</button>
+
+}
+@if (Model.CanApprove) {
+<button type="button" class="buttonGreen2 d-flex align-items-center gap-2" style="padding-block: 4px !important" id="btnApproveGroup" onclick="approveCashGroup()">
+    تایید کل گروه
+    <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+</button>
+}

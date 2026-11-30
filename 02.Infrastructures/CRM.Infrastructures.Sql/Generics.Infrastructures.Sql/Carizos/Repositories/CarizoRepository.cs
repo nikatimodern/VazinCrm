@@ -57,6 +57,23 @@ public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access
             .ToDictionary(u => Guid.Parse(u.Id), u => (u.FirstName + " " + u.LastName).Trim());
     }
 
+    private async Task<IQueryable<Carizo>> WithVisibleParticipantsAsync(IQueryable<Carizo> query, string userId, CancellationToken ct)
+    {
+        var ownId = Guid.TryParse(userId, out var parsed) ? parsed : Guid.Empty;
+        var assignable = await access.ApplyAsync(db.Carizos.AsNoTracking(), "Assign", ct);
+        return query.Include(task => task.TaskUsers.Where(member => !member.IsDeleted &&
+            (member.UserId == ownId || assignable.Any(row => row.Id == member.TaskId))));
+    }
+
+    public async Task<Carizo?> GetReadableAsync(Guid id, string userId, CancellationToken ct)
+    {
+        var query = await access.ApplyAsync(db.Carizos.AsNoTracking().Where(task => task.Id == id && !task.IsDeleted), "View", ct);
+        query = await WithVisibleParticipantsAsync(query, userId, ct);
+        var task = await query.SingleOrDefaultAsync(ct);
+        if (task != null) task.CanAssign = task.UserCreatorID == userId && !task.Systematic && await CanAccessAsync(id, "Assign", ct);
+        return task;
+    }
+
     public async Task<Carizo?> GetAsync(Guid? id, bool tracking, CancellationToken ct)
     {
         var query = tracking ? db.Carizos.AsQueryable() : db.Carizos.AsNoTracking();
@@ -64,11 +81,15 @@ public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access
     }
     public Task<List<Carizo>> GetSharedAsync(Guid? id, Guid? except, CancellationToken ct) => db.Carizos.Include(t => t.TaskUsers.Where(u => !u.IsDeleted)).Where(t => id.HasValue && id != Guid.Empty && !t.IsDeleted && t.ShareTaskId == id && (!except.HasValue || t.Id != except)).ToListAsync(ct);
     public Task<Carizo?> GetAssignedAsync(Guid? id, string userId, CancellationToken ct) => db.Carizos.FirstOrDefaultAsync(t => t.ShareTaskId == id && t.AssignUserId == userId, ct);
-    public async Task<List<Carizo>> GetRemindersAsync(string userId, DateTime now, CancellationToken ct) =>
-        await (await access.ApplyAsync(db.Carizos.AsNoTracking(), "View", ct)).Include(t => t.TaskUsers).Where(t => t.AssignUserId == userId && !t.TaskStatus && t.Remind == true && t.DateMiladi <= now).ToListAsync(ct);
+    public async Task<List<Carizo>> GetRemindersAsync(string userId, DateTime now, CancellationToken ct)
+    {
+        var query = await access.ApplyAsync(db.Carizos.AsNoTracking(), "View", ct);
+        query = await WithVisibleParticipantsAsync(query, userId, ct);
+        return await query.Where(task => task.AssignUserId == userId && !task.TaskStatus && task.Remind == true && task.DateMiladi <= now).ToListAsync(ct);
+    }
     public async Task<List<Carizo>> GetTasksAsync(string userId, int type, int systematic, DateTime now, CancellationToken ct)
     {
-        var query = (await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted), "View", ct)).Include(t => t.TaskUsers.Where(u => !u.IsDeleted)).AsQueryable();
+        var query = await WithVisibleParticipantsAsync(await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted), "View", ct), userId, ct);
         if (!access.IsEnforced("Carizo")) query = query.Where(t => t.AssignUserId == userId);
         if (systematic == 1)
             query = query.Where(t => t.Systematic);
@@ -92,7 +113,7 @@ public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access
         var roots = await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && t.Id == id), "View", ct);
         var root = await roots.Select(t => new { t.Id, t.ShareTaskId }).FirstOrDefaultAsync(ct);
         var group = root?.ShareTaskId is Guid share && share != Guid.Empty ? share : id;
-        var query = (await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted), "View", ct)).Include(t => t.TaskUsers.Where(u => !u.IsDeleted)).Where(t => t.Id == id || t.Id == group || t.ShareTaskId == group);
+        var query = (await WithVisibleParticipantsAsync(await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted), "View", ct), userId, ct)).Where(t => t.Id == id || t.Id == group || t.ShareTaskId == group);
         if (!access.IsEnforced("Carizo")) query = query.Where(t => t.AssignUserId == userId);
         var tasks = await query.ToListAsync(ct);
         return new(group, tasks);

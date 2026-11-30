@@ -24,6 +24,6 @@ public sealed class GetCashTitlesQueryHandler(ICashRepository repository, Curren
     public async Task<List<CashOption<Guid>>> HandleAsync(GetCashTitlesQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        return await repository.GetTitlesAsync(current.HasRole("مدیر تامین", "کارشناس تامین"), ct);
+        return await repository.GetTitlesAsync(await repository.CanViewSupplyTitlesAsync(ct), ct);
     }
 }

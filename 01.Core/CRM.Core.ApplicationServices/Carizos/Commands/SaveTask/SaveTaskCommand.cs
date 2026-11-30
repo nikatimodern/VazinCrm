@@ -12,7 +12,7 @@ using CRM.Core.ApplicationServices.Carizos.Services;
 
 namespace CRM.Core.ApplicationServices.Carizos.Commands.SaveTask;
 public sealed record SaveTaskCommand(Carizo Task) : ICommand<object>;
-public sealed class SaveTaskCommandHandler(ICarizoRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, ICarizoEffects effects, IDocumentReadAccess access) : ICommandHandler<SaveTaskCommand, object>
+public sealed class SaveTaskCommandHandler(ICarizoRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, ICarizoEffects effects, IDocumentAccess access, IAccessScopeService scopes) : ICommandHandler<SaveTaskCommand, object>
 {
     public async Task<object> HandleAsync(SaveTaskCommand request, CancellationToken ct)
     {
@@ -27,6 +27,8 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
                 {
                     if (!await access.HasAsync("Carizo", "Create", ct))
                         return 403;
+                    if ((_model.TaskUsers?.Count > 0 || _model.TaskType != TaskTypeEnum.تکی) &&
+                        !(await scopes.GetDocumentOwnerAccessAsync(_user.Id, "Carizo.Assign", ct)).Allows(_user.Id)) return 403;
                     if (!Enum.IsDefined(_model.TaskType)) return 400;
                     if (_model.TaskUsers?.Any(u => u.Id != Guid.Empty || u.IsDeleted) == true) return 400;
                     _model.IsDeleted = false;
@@ -44,11 +46,18 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
                         return 403;
                     var original = await repository.GetAsync(_model.Id, false, ct);
                     if (original == null) return 404;
+                    var canAssign = original.UserCreatorID == _user.Id && !original.Systematic &&
+                        await repository.CanAccessAsync(original.Id, "Assign", ct);
+                    if (!canAssign)
+                    {
+                        if (_model.TaskUsers != null && (_model.TaskUsers.Any(member => member.IsDeleted || member.Id == Guid.Empty) ||
+                            !_model.TaskUsers.Select(member => member.UserId).OrderBy(id => id)
+                                .SequenceEqual((original.TaskUsers ?? []).Select(member => member.UserId).OrderBy(id => id)))) return 403;
+                        _model.TaskUsers = original.TaskUsers;
+                        _model.TaskType = original.TaskType;
+                    }
                     if (original.TaskType != TaskTypeEnum.تکی && original.UserCreatorID == _user.Id &&
                         !await repository.CanMutateSharedAsync(original.ShareTaskId ?? original.Id, "Edit", ct))
-                        return 403;
-                    if (original.UserCreatorID != _user.Id &&
-                        (_model.TaskUsers?.Count > 0 || _model.TaskType != original.TaskType))
                         return 403;
                     _model.IsDeleted = original.IsDeleted;
                     _model.Systematic = original.Systematic;

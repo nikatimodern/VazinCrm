@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Factors.Enum;
 using CRM.Core.Domain.PreFactors.Enum;
 using CRM.Core.Domain.Taxation;
@@ -9,12 +10,12 @@ using System.Threading.Tasks;
 
 namespace CRM.Infrastructures.Sql.Taxation;
 
-public sealed class TaxReportRepository(CRMContextDb db) : ITaxReportRepository
+public sealed class TaxReportRepository(CRMContextDb db, IDocumentReadAccess access) : ITaxReportRepository
 {
     public async Task<TaxReportData> ReadAsync(TaxReportFilter filter, int pageSize, bool export, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var factors = db.Factors.AsNoTracking().AsQueryable();
+        var factors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
         if (filter.From is { } from)
             factors = factors.Where(x => x.DateMiladi >= from.Date);
         if (filter.Through is { } through)

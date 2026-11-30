@@ -91,16 +91,16 @@ public partial class SupplyController
 
     [HttpGet, Authorize]
     public Task<IActionResult> PreviewFinancialDeletion([FromQuery] SupplyDestinationKey key, CancellationToken ct) =>
-        FinancialDestinationAsync(key, () => requests.QueryAsync(new PreviewSupplyDestinationDeletionQuery(key), ct));
+        FinancialDestinationAsync(key, () => requests.QueryAsync(new PreviewSupplyDestinationDeletionQuery(key), ct), "DeleteExternal");
 
     [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> DeleteFinancialDocument([FromBody] DeleteSupplyDestinationCommand input, CancellationToken ct) =>
         input == null ? Task.FromResult<IActionResult>(BadRequest("سابقه ارسال معتبر نیست."))
-            : FinancialDestinationAsync(input.Key, () => requests.CommandAsync(input, ct));
+            : FinancialDestinationAsync(input.Key, () => requests.CommandAsync(input, ct), "DeleteExternal");
 
-    private async Task<IActionResult> FinancialDestinationAsync(SupplyDestinationKey key, Func<Task<SupplyResult>> run)
+    private async Task<IActionResult> FinancialDestinationAsync(SupplyDestinationKey key, Func<Task<SupplyResult>> run, string action = "ExportExternal")
     {
-        if (key == null || !await documentAccess.CanAsync("SupplyFactor", "ExportExternal", key.SourceId, HttpContext.RequestAborted)) return Forbid();
+        if (key == null || !await documentAccess.CanAsync("SupplyFactor", action, key.SourceId, HttpContext.RequestAborted)) return Forbid();
         return await FinancialResponseAsync(run);
     }
 
@@ -123,6 +123,7 @@ public partial class SupplyController
                 SupplyResultKind.Succeeded => Ok(result.Data),
                 SupplyResultKind.Missing => NotFound(result.Error),
                 SupplyResultKind.Unauthorized => Unauthorized(),
+                SupplyResultKind.Forbidden => Forbid(),
                 _ => BadRequest(result.Error)
             };
         }

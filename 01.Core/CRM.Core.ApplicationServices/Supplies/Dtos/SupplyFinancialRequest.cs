@@ -3,7 +3,10 @@ using CRM.Core.Domain.Supplies.Models;
 namespace CRM.Core.ApplicationServices.Supplies.Dtos;
 
 public sealed record SupplyFinancialRow(Guid SupplyFactorItemId, int ItemId, string? Description);
-public sealed record SupplyFinancialHistory(string? SerialNumber, IReadOnlyList<SupplyFinancialDestination> Softwares);
+public sealed record SupplyFinancialHistory(string? SerialNumber, IReadOnlyList<SupplyFinancialDestination> Softwares)
+{
+    public bool CanDeleteDestination { get; init; }
+}
 public sealed record SupplyFinancialDestination(Guid Id, string Title,
     SupplyFinancialDocumentHistory? Purchase, IReadOnlyList<SupplyFinancialDocumentHistory> Receipts)
 {

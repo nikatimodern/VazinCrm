@@ -103,6 +103,7 @@ public sealed partial class SupplyFinancialIntegration
 
     public async Task<SupplyResult> PreviewDestinationDeletionAsync(SupplyDestinationKey key, CancellationToken ct)
     {
+        if (key == null || !await access.CanAsync("SupplyFactor", "DeleteExternal", key.SourceId, ct)) return SupplyResult.Denied();
         var (_, document, _) = await ResolveMaintenanceAsync(key, true, ct);
         return SupplyResult.Success(await maintenance.PreviewDeletionAsync(document, ct));
     }
@@ -112,6 +113,7 @@ public sealed partial class SupplyFinancialIntegration
         if (key == null || key.SourceId == Guid.Empty || string.IsNullOrEmpty(token))
             return SupplyResult.Invalid("اطلاعات حذف سند معتبر نیست.");
 
+        if (!await access.CanAsync("SupplyFactor", "DeleteExternal", key.SourceId, ct)) return SupplyResult.Denied();
         await using var guard = await repository.LockAsync(key.SourceId, ct);
         var (_, document, mapping) = await ResolveMaintenanceAsync(key, true, ct);
         await maintenance.DeleteAsync(document, token, ct);

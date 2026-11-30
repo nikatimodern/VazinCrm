@@ -1,9 +1,11 @@
-﻿@model AppUser
+﻿@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
+@model AppUser
 @{
     ViewData["Title"] = "Create";
     //Layout = "~/Views/Shared/_AdminLayout.cshtml";
     //Layout = "~/Views/Shared/_LoginLayout.cshtml";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var canChangeStatus = await Access.HasAsync("ASetting", "View", Context.RequestAborted) && await Access.HasAsync("ASetting", "ChangeUserStatus", Context.RequestAborted);
     var isLock = Model.LockoutEnd.HasValue && Model.LockoutEnd.Value > DateTime.UtcNow;
 }
 
@@ -15,10 +17,12 @@
         <div class="card-body position-relative" dir="rtl" style="text-align:start">
             <div asp-validation-summary=" All" class="text-danger"></div>
             <form asp-action="Edit" method="post" class="d-flex flex-column gap-2" autocomplete="off">
-                <button id="toggleUserLockoutBtn" type="button" class="position-absolute @(isLock ? "buttonGreen2" : "buttonCancel3")" style="top: 10px; left: 14px;"
+                @if (canChangeStatus) {
+                <button id="toggleUserLockoutBtn" data-document-permission="ASetting.ChangeUserStatus" type="button" class="position-absolute @(isLock ? "buttonGreen2" : "buttonCancel3")" style="top: 10px; left: 14px;"
                         onclick="ToggleUserLockout()">
                     @(isLock ? "فعال‌سازی حساب" : "غیرفعال‌سازی حساب")
                 </button>
+                }
 
                 <div style="display:none">
                     <label asp-for="Id"></label>
@@ -126,19 +130,14 @@
         });
 
         async function ToggleUserLockout() {
-            const userId = '@Model.Id';
-            try {
-                FLshowLoading();
-                const res = await axios(`/Account/ToggleUserLockout?userId=${userId}`);
-                if (res.status === 200) {
-                    window.location.reload();
-                    FLshowLoading(false);
-                }
-            } catch (err) {
-                toastifyError("عملیات با خطا مواجه شد.");
-                console.log(err);
-                FLshowLoading(false);
-            }
+            if (!document.getElementById("toggleUserLockoutBtn")) return;
+            await sendApiRequest({
+                url: "/Account/ToggleUserLockout",
+                method: "POST",
+                params: { userId: '@Model.Id' },
+                headers: { RequestVerificationToken: document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? "" },
+                onSuccess: () => window.location.reload()
+            });
         }
 
     </script>

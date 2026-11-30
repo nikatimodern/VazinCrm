@@ -85,8 +85,8 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     {
         await using var left = Open();
         await using var right = Open();
-        var a = new TaxationRepository(left, protection);
-        var b = new TaxationRepository(right, protection);
+        var a = new TaxationRepository(left, protection, TaxationFixtureAccess.Instance);
+        var b = new TaxationRepository(right, protection, TaxationFixtureAccess.Instance);
         var first = await a.SaveMemoryAsync(null, "ABC123", "First", Ct);
         var second = await b.SaveMemoryAsync(null, "DEF123", "Second", Ct);
         await Task.WhenAll(a.ActivateAsync(first, Ct), b.ActivateAsync(second, Ct));
@@ -97,7 +97,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         async Task<bool> InsertDuplicateCandidate()
         {
             await using var writer = Open();
-            try { await new TaxationRepository(writer, protection).SaveMemoryAsync(null, "DUP123", "Duplicate", Ct); return true; }
+            try { await new TaxationRepository(writer, protection, TaxationFixtureAccess.Instance).SaveMemoryAsync(null, "DUP123", "Duplicate", Ct); return true; }
             catch (ArgumentException) { return false; }
         }
         var results = await Task.WhenAll(InsertDuplicateCandidate(), InsertDuplicateCandidate());
@@ -113,7 +113,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     {
         await using var db = Open();
         var (factor, _) = await SeedAsync(db, FactorStatus.تایید_شده);
-        var repo = new TaxationRepository(db, protection);
+        var repo = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var handler = new SaveTaxPreviewCommandHandler(repo);
         var original = await PreviewVersion(repo, factor);
         await using var editor = Open();
@@ -147,7 +147,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     {
         await using var firstProcess = Open();
         var (factor, memory) = await SeedAsync(firstProcess, FactorStatus.در_دست_تایید);
-        var repo = new TaxationRepository(firstProcess, protection);
+        var repo = new TaxationRepository(firstProcess, protection, TaxationFixtureAccess.Instance);
         var enqueue = new EnqueueTaxInvoiceCommandHandler(repo);
         var pendingVersion = await PreviewVersion(repo, factor);
         await Assert.ThrowsAsync<ArgumentException>(() => enqueue.HandleAsync(new(factor, "tester", pendingVersion), Ct));
@@ -157,7 +157,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.status, FactorStatus.تایید_شده));
         var version = await PreviewVersion(repo, factor);
         await using var secondProcess = Open();
-        var other = new TaxationRepository(secondProcess, protection);
+        var other = new TaxationRepository(secondProcess, protection, TaxationFixtureAccess.Instance);
         var ids = await Task.WhenAll(
             enqueue.HandleAsync(new(factor, "tester", version), Ct),
             new EnqueueTaxInvoiceCommandHandler(other).HandleAsync(new(factor, "tester", version), Ct));
@@ -197,7 +197,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     {
         await using var db = Open();
         var (factor, _) = await SeedAsync(db, FactorStatus.تایید_شده);
-        var repo = new TaxationRepository(db, protection);
+        var repo = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var version = await PreviewVersion(repo, factor);
         await db.Database.ExecuteSqlRawAsync("""
             ALTER TABLE [TaxDispatches] ADD CONSTRAINT [CK_TestRejectQueue] CHECK ([Status] <> 0);
@@ -210,7 +210,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         Assert.Empty(await verify.TaxDispatches.ToListAsync());
         Assert.Empty(await verify.TaxInvoiceSnapshots.ToListAsync());
         await verify.Database.ExecuteSqlRawAsync("ALTER TABLE [TaxDispatches] DROP CONSTRAINT [CK_TestRejectQueue]");
-        await new EnqueueTaxInvoiceCommandHandler(new TaxationRepository(verify, protection))
+        await new EnqueueTaxInvoiceCommandHandler(new TaxationRepository(verify, protection, TaxationFixtureAccess.Instance))
             .HandleAsync(new(factor, "tester", version), Ct);
         var invalidState = await Assert.ThrowsAsync<SqlException>(() => verify.TaxDispatches
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TaxDispatchStatus.InFlight)));
@@ -233,7 +233,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     {
         await using var db = Open();
         var (factor, _) = await SeedAsync(db, FactorStatus.تایید_شده);
-        var repo = new TaxationRepository(db, protection);
+        var repo = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var version = await PreviewVersion(repo, factor);
         var originalId = await new EnqueueTaxInvoiceCommandHandler(repo).HandleAsync(new(factor, "tester", version), Ct);
         var original = await db.TaxDispatches.AsNoTracking().SingleAsync();
@@ -262,7 +262,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         await using (var db = Open())
         {
             var (factor, _) = await SeedAsync(db, FactorStatus.تایید_شده);
-            var repo = new TaxationRepository(db, protection);
+            var repo = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
             dispatchId = await new EnqueueTaxInvoiceCommandHandler(repo)
                 .HandleAsync(new(factor, "tester", await PreviewVersion(repo, factor)), Ct);
         }
@@ -350,7 +350,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         Assert.StartsWith("test:", stored.ProtectedAcknowledgement);
         Assert.StartsWith("test:", stored.ProtectedProcessingEvidence);
         Assert.StartsWith("test:", stored.ProtectedWorkFolderEvidence);
-        var details = await new TaxInvoiceListing(right, protection).ReadDispatchAsync(id, Ct);
+        var details = await new TaxInvoiceListing(right, TaxationFixtureAccess.Instance, protection).ReadDispatchAsync(id, Ct);
         Assert.True(details.HasAcknowledgement);
         Assert.Equal("REJECTED", details.WorkFolderStatus);
         Assert.Equal("SUCCESS", details.ProcessingStatus);
@@ -440,7 +440,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         var reference = await SetupReferenceAsync(db, "APPROVED");
         var wrong = await AddCandidateAsync(db, reference.FactorId, 0.5m, Guid.NewGuid());
         var valid = await AddCandidateAsync(db, reference.FactorId, 0.5m, reference.FactorId);
-        var operations = new TaxationRepository(db, protection);
+        var operations = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var replacement = await operations.SaveMemoryAsync(null, "XYZ123", "Other", Ct);
         await operations.ActivateAsync(replacement, Ct);
         var handler = ReferenceHandler(db);
@@ -475,7 +475,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         var corrected = await db.TaxDispatches.AsNoTracking().SingleAsync(x => x.Id == id);
         Assert.Equal(TaxDispatchKind.Correction, corrected.Kind);
         Assert.Equal(reference.Id, corrected.ReferencedDispatchId);
-        var operations = new TaxationRepository(db, protection);
+        var operations = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var version = await PreviewVersion(operations, factor);
         await Assert.ThrowsAsync<ArgumentException>(() => new EnqueueTaxInvoiceCommandHandler(operations)
             .HandleAsync(new(factor, "tester", version), Ct));
@@ -506,7 +506,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         var (factorId, memoryId) = await SeedAsync(db, FactorStatus.تایید_شده);
         var filing = Filing() with { BuyerType = 0 };
         var details = await SetExportFixtureAsync(db, factorId, filing.IssuedAt.AddDays(-1));
-        var operations = new TaxationRepository(db, protection);
+        var operations = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var preview = await new PreviewTaxInvoiceQueryHandler(operations).HandleAsync(new(factorId, details), Ct);
         Assert.Empty(preview.Errors);
         var enqueue = new EnqueueTaxInvoiceCommandHandler(operations);
@@ -516,7 +516,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         Assert.Empty(await db.TaxInvoiceSnapshots.ToListAsync());
         var request = new EnqueueTaxInvoiceCommand(factorId, "tester", preview.Version, details);
         var ids = await Task.WhenAll(enqueue.HandleAsync(request, Ct),
-            new EnqueueTaxInvoiceCommandHandler(new TaxationRepository(other, protection)).HandleAsync(request, Ct));
+            new EnqueueTaxInvoiceCommandHandler(new TaxationRepository(other, protection, TaxationFixtureAccess.Instance)).HandleAsync(request, Ct));
         Assert.Equal(ids[0], ids[1]);
         var queued = await db.TaxDispatches.AsNoTracking().SingleAsync();
         var saved = JsonSerializer.Deserialize<InvoicePreview>(await operations.ReadSnapshotAsync(queued.SnapshotId, Ct));
@@ -572,7 +572,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     }
 
     private EnqueueTaxReferenceCommandHandler ReferenceHandler(CRMContextDb db, ITaxPreviewProtector protector = null) =>
-        new(new TaxationRepository(db, protector ?? protection), new TestBindings(), TimeProvider.System);
+        new(new TaxationRepository(db, protector ?? protection, TaxationFixtureAccess.Instance), new TestBindings(), TimeProvider.System);
 
     private async Task<TaxDispatch> SetupReferenceAsync(CRMContextDb db, string workFolder, ITaxPreviewProtector protector = null)
     {
@@ -729,7 +729,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         await new EnqueueTaxPaymentCommandHandler(new TaxPaymentRepository(db, protection), TimeProvider.System).HandleAsync(
             new(invoice.Id, "tester", new(receipt.Id, TaxReceiptMethod.Transfer, paidAt, "report-1", null)), Ct);
 
-        var query = new GetTaxReportQueryHandler(new TaxReportRepository(db));
+        var query = new GetTaxReportQueryHandler(new TaxReportRepository(db, TaxationFixtureAccess.Instance));
         var filter = new TaxReportFilter(DateTime.Today, DateTime.Today, "", null, null, null, TaxReportScope.Local);
         var local = await query.HandleAsync(new(filter), Ct);
         Assert.Equal(TaxReportStatus.NeedsData, Assert.Single(local.Rows).Status);
@@ -755,7 +755,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         await using var db = Open();
         var (valid, memory) = await SeedAsync(db, FactorStatus.تایید_شده);
         var invalid = await AddCandidateAsync(db, valid, 1, null, FactorStatus.در_دست_تایید);
-        var repository = new TaxationRepository(db, protection);
+        var repository = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var handler = new EnqueueTaxInvoiceBatchCommandHandler(repository);
         var command = new EnqueueTaxInvoiceBatchCommand([valid, invalid, valid], "tester");
         var first = await handler.HandleAsync(command, Ct);
@@ -783,7 +783,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         await db.Products.Where(x => x.Id == product).ExecuteUpdateAsync(s => s.SetProperty(x => x.Title, "Tax product"), Ct);
         db.ProductAmounts.Add(new ProductAmount { Id = Guid.NewGuid(), ProductId = product, Unit = 2, UnitTxt = "کیلوگرم" });
         await db.SaveChangesAsync(Ct);
-        var repository = new TaxationRepository(db, protection);
+        var repository = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var listing = new ListTaxProductsQueryHandler(repository);
         var row = Assert.Single((await listing.HandleAsync(new("Tax product", true), Ct)).Items);
         Assert.Contains(row.Units, x => x.Code == 0 && x.GoodsId == "1234567890123");
@@ -823,7 +823,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
                 status = FactorStatus.تایید_شده });
         await db.SaveChangesAsync(Ct);
 
-        var listing = new ListTaxInvoicesQueryHandler(new TaxInvoiceListing(db));
+        var listing = new ListTaxInvoicesQueryHandler(new TaxInvoiceListing(db, TaxationFixtureAccess.Instance));
         var first = await listing.HandleAsync(new(), Ct);
         Assert.Equal(26, first.Total);
         Assert.Equal(2, first.PageCount);
@@ -870,7 +870,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
             var protector = new TaxPreviewProtector(DataProtectionProvider.Create(keyRing));
             original = await SetupReferenceAsync(before, "AWAITING_REACTION", protector);
             originalId = original.Id;
-            var taxation = new TaxationRepository(before, protector);
+            var taxation = new TaxationRepository(before, protector, TaxationFixtureAccess.Instance);
             originalSnapshot = await taxation.ReadSnapshotAsync(original.SnapshotId, Ct);
             relatedId = await ReferenceHandler(before, protector).HandleAsync(new(originalId, "tester",
                 new(null, TaxDispatchKind.Cancellation, 2, Filing().IssuedAt.AddMinutes(2), null, false,
@@ -890,7 +890,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
         Assert.Equal(original.ProtectedProcessingEvidence, reloaded.ProtectedProcessingEvidence);
         Assert.Equal(original.ProtectedWorkFolderEvidence, reloaded.ProtectedWorkFolderEvidence);
         var restartedProtector = new TaxPreviewProtector(DataProtectionProvider.Create(keyRing));
-        var taxationAfter = new TaxationRepository(after, restartedProtector);
+        var taxationAfter = new TaxationRepository(after, restartedProtector, TaxationFixtureAccess.Instance);
         Assert.Equal(originalSnapshot, await taxationAfter.ReadSnapshotAsync(reloaded.SnapshotId, Ct));
         var related = await after.TaxDispatches.AsNoTracking().SingleAsync(x => x.Id == relatedId, Ct);
         Assert.Equal(TaxDispatchKind.Cancellation, related.Kind);
@@ -920,7 +920,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     private async Task<Guid> QueueSubmissionAsync(CRMContextDb db, ITaxPreviewProtector protector = null)
     {
         var (factor, _) = await SeedAsync(db, FactorStatus.تایید_شده);
-        var repo = new TaxationRepository(db, protector ?? protection);
+        var repo = new TaxationRepository(db, protector ?? protection, TaxationFixtureAccess.Instance);
         return await new EnqueueTaxInvoiceCommandHandler(repo)
             .HandleAsync(new(factor, "tester", await PreviewVersion(repo, factor)), Ct);
     }
@@ -995,7 +995,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
 
     private async Task<(Guid Factor, Guid Memory)> SeedAsync(CRMContextDb db, FactorStatus status)
     {
-        var repo = new TaxationRepository(db, protection);
+        var repo = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var memory = await repo.SaveMemoryAsync(null, "ABC123", "Original", Ct);
         await repo.ActivateAsync(memory, Ct);
         var product = new Product { Id = Guid.NewGuid() };

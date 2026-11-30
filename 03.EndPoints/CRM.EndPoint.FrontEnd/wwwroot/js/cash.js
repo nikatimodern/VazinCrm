@@ -627,26 +627,9 @@ function switchCashView(viewType) {
     }
 }
 
-function updateCashModalActionButtons(items) {
-    const btnApprove = document.getElementById("btnApproveGroup");
-    const btnReject = document.getElementById("btnRejectGroup");
-    
-    if (!window.isAdminOrFinancial) {
-        btnApprove?.remove();
-        btnReject?.remove();
-        return;
-    }
-    
-    if (!items || items.length === 0 || window.AccessLive?.can("CashGroup", "approve") === false || !items.every(item => item.actionRights?.canApprove)) {
-        btnApprove?.classList.add("d-none");
-        btnReject?.classList.add("d-none");
-        return;
-    }
-    
-    const isAllApproved = items.every(item => item.status === 2);
-    
-    btnReject?.classList.remove("d-none");
-    btnApprove?.classList.toggle("d-none", isAllApproved);
+function updateCashModalActionButtons(markup) {
+    const host = document.getElementById("cashGroupActions");
+    if (host) host.innerHTML = markup || "";
 }
 
 function getAllCashesGroupDt() {
@@ -721,6 +704,7 @@ function getAllCashesGroupDt() {
 
 function cashGroupModal(groupId, groupNumber, userCreator, sendDate, itemsCount, totalAmount) {
     currentCashGroupId = groupId;
+    document.getElementById("cashGroupActions")?.replaceChildren();
     
     cashGroupDetailModal.querySelector("#modalGroupNumber").textContent = groupNumber || "-";
     cashGroupDetailModal.querySelector("#modalGroupUser").textContent = userCreator || "-";
@@ -875,7 +859,7 @@ function getAllCashesModalDt() {
         },
         drawCallback: function () {
             const json = this.api()?.ajax.json();
-            updateCashModalActionButtons(json?.data?.map(row => ({ ...row, actionRights: json.permissions?.[row.id] })));
+            updateCashModalActionButtons(json?.groupActions);
         },
     });
     

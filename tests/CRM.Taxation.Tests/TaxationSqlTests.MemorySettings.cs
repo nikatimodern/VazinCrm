@@ -14,7 +14,7 @@ public sealed partial class TaxationSqlTests
     {
         await using var db = Open();
         var dispatchId = await QueueSubmissionAsync(db);
-        var repo = new TaxationRepository(db, protection);
+        var repo = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var memory = await db.TaxMemories.AsNoTracking().SingleAsync(x => x.IsActive, Ct);
         Assert.Equal(TaxAuthorityEnvironment.Sandbox, memory.Environment);
         Assert.Equal(TaxAuthorityProtocol.V2, memory.Protocol);

@@ -33,7 +33,7 @@ public sealed partial class TaxationSqlTests
             }));
             await db.SaveChangesAsync(Ct);
 
-            var listing = new TaxInvoiceListing(db, protector);
+            var listing = new TaxInvoiceListing(db, TaxationFixtureAccess.Instance, protector);
             var latest = await listing.ReadDispatchAsync(reference.Id, Ct);
             Assert.Equal(50, latest.History.Count);
             Assert.Equal(latest.History[^1].Id, latest.OlderHistoryBefore);
@@ -93,7 +93,7 @@ public sealed partial class TaxationSqlTests
         await using var db = Open();
         var (factor, _) = await SeedAsync(db, CRM.Core.Domain.Factors.Enum.FactorStatus.تایید_شده);
         var mapping = await db.TaxProductMappings.AsNoTracking().SingleAsync(Ct);
-        var repo = new TaxationRepository(db, protection);
+        var repo = new TaxationRepository(db, protection, TaxationFixtureAccess.Instance);
         var update = new SetTaxProductMappingCommandHandler(repo);
         foreach (var code in new[] { "17", "164 ", "１６４" })
         {

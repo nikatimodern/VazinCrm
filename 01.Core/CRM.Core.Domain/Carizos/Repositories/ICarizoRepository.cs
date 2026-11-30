@@ -9,6 +9,8 @@ namespace CRM.Core.Domain.Carizos.Repositories;
 public sealed record TaskCardChanges(Guid GroupId, List<Carizo> Tasks);
 public interface ICarizoRepository
 {
+    Task<Carizo?> GetReadableAsync(Guid id, string userId, CancellationToken ct);
+
     Task<bool> CanAccessAsync(Guid id, string action, CancellationToken ct);
     Task<bool> CanMutateSharedAsync(Guid? shareId, string action, CancellationToken ct);
     Task<bool> CanPropagateStatusAsync(Guid shareId, string actorId, CancellationToken ct);

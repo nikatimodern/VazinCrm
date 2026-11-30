@@ -24,6 +24,6 @@ public sealed class GetCashierBalanceQueryHandler(ICashRepository repository, Cu
     public async Task<CashierBalanceDto?> HandleAsync(GetCashierBalanceQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        return current.HasRole("تنخواه دار") ? await repository.GetBalanceAsync(Guid.Parse(current.User.Id), ct) : null;
+        return (await repository.GetOwnCashiersAsync(current.User.Id, ct)).Count > 0 ? await repository.GetBalanceAsync(Guid.Parse(current.User.Id), ct) : null;
     }
 }

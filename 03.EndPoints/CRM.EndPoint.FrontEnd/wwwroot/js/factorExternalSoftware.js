@@ -71,8 +71,8 @@ function renderExternalSoftwareFactors(items = []) {
             registration: { date: item.creationDate, by: item.registeredBy },
             view: !item.isMissing && item.viewUrl
                 ? ui.action("مشاهده سند", { href: item.viewUrl, icon: "fa-eye" }) : null,
-            operations: !item.isMissing && item.canMaintainDestination && item.mappingId
-                ? factorDestinationOperations(history, { sourceId, externalSoftwareId: item.externalSoftwareId, mappingId: item.mappingId }, item.requiresSynchronization)
+            operations: !item.isMissing && item.mappingId
+                ? factorDestinationOperations(history, { sourceId, externalSoftwareId: item.externalSoftwareId, mappingId: item.mappingId }, item)
                 : [],
             action: item.isMissing && item.mappingId && item.canDeleteMissing
                 ? ui.missingMappingAction({
@@ -88,14 +88,14 @@ function renderExternalSoftwareFactors(items = []) {
     });
 }
 
-function factorDestinationOperations(history, key, requiresSynchronization) {
+function factorDestinationOperations(history, key, item) {
     const ui = ExternalFinancialHistory;
-    const edit = ui.action("ویرایش انتقال", { icon: "fa-pencil-alt",
-        onClick: event => requiresSynchronization ? toastifyError("ابتدا فاکتور را با ERP همگام‌سازی کنید.")
-            : openFactorDestinationEdit(event.currentTarget, key, history.modal) });
-    const remove = ui.action("حذف از مقصد", { icon: "fa-trash-alt", danger: true,
-        onClick: event => deleteFactorDestination(event.currentTarget, key, history.modal) });
-    return [edit, remove];
+    const edit = item.canMaintainDestination ? ui.action("ویرایش انتقال", { icon: "fa-pencil-alt",
+        onClick: event => item.requiresSynchronization ? toastifyError("ابتدا فاکتور را با ERP همگام‌سازی کنید.")
+            : openFactorDestinationEdit(event.currentTarget, key, history.modal) }) : null;
+    const remove = item.canDeleteDestination ? ui.action("حذف از مقصد", { icon: "fa-trash-alt", danger: true,
+        onClick: event => deleteFactorDestination(event.currentTarget, key, history.modal) }) : null;
+    return [edit, remove].filter(Boolean);
 }
 
 async function openFactorDestinationSync(button, key, historyModal) {

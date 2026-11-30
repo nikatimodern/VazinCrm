@@ -11,11 +11,11 @@ using CRM.Core.ApplicationServices.Carizos.Services;
 
 namespace CRM.Core.ApplicationServices.Carizos.Queries.GetTask;
 public sealed record GetTaskQuery(Guid Id) : IQuery<Carizo?>;
-public sealed class GetTaskQueryHandler(ICarizoRepository repository) : IQueryHandler<GetTaskQuery, Carizo?>
+public sealed class GetTaskQueryHandler(ICarizoRepository repository, CurrentActor actor) : IQueryHandler<GetTaskQuery, Carizo?>
 {
     public async Task<Carizo?> HandleAsync(GetTaskQuery request, CancellationToken ct)
     {
         if (!await repository.CanAccessAsync(request.Id, "View", ct)) return null;
-        return await repository.GetAsync(request.Id, false, ct);
+        return await repository.GetReadableAsync(request.Id, (await actor.GetAsync(ct)).User.Id, ct);
     }
 }

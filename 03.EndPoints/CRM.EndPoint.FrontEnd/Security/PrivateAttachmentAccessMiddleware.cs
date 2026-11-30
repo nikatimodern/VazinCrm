@@ -2,9 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using CRM.Core.Domain.Attachments.Enum;
-using CRM.Infrastructures.Sql;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 
 namespace CRM.EndPoint.FrontEnd.Security;
 
@@ -13,11 +11,12 @@ namespace CRM.EndPoint.FrontEnd.Security;
 public sealed class PrivateAttachmentAccessMiddleware(RequestDelegate next)
 {
     public static bool Matches(PathString path) =>
-        path.StartsWithSegments("/Uploaded/Chat", StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWithSegments("/Uploaded/ContractAttach", StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWithSegments("/Uploaded/ContractAtt", StringComparison.OrdinalIgnoreCase);
+        Enum.GetNames<_AttachType>().Any(folder => path.StartsWithSegments("/Uploaded/" + folder, StringComparison.OrdinalIgnoreCase)) ||
+        path.StartsWithSegments("/Uploaded/ContractAtt", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/Uploaded/AcceptedPreFactorImg", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/Uploaded/DocFile", StringComparison.OrdinalIgnoreCase);
 
-    public async Task InvokeAsync(HttpContext context, CRMContextDb db, DocumentAccessPolicy access)
+    public async Task InvokeAsync(HttpContext context, DocumentAccessPolicy access)
     {
         context.Response.Headers["Cache-Control"] = "private, no-store";
         if (context.User.Identity?.IsAuthenticated != true)
@@ -26,18 +25,7 @@ public sealed class PrivateAttachmentAccessMiddleware(RequestDelegate next)
             return;
         }
 
-        var path = context.Request.Path.Value ?? "";
-        var isChat = context.Request.Path.StartsWithSegments("/Uploaded/Chat", StringComparison.OrdinalIgnoreCase);
-        var type = isChat ? _AttachType.Chat : _AttachType.ContractAttach;
-        var ct = context.RequestAborted;
-        var candidates = await db.Attachments.AsNoTracking()
-            .Where(x => !x.IsDeleted && x._AttachType == type && x.EntityId.HasValue && x.Url != null &&
-                (x.Url.Replace("\\", "/") == path || x.Url.Replace("\\", "/") == path.Substring(1)))
-            .Select(x => x.EntityId.Value).Distinct().Take(2).ToListAsync(ct);
-        var permitted = candidates.Count == 1 && (isChat
-            ? await access.CanChatAsync(candidates[0], ct)
-            : await access.CanAsync("Contract", "View", candidates[0], ct)
-                && await db.Contracts.AsNoTracking().AnyAsync(c => c.Id == candidates[0] && !c.IsDeleted, ct));
+        var permitted = await access.CanReadAttachmentPathAsync(context.Request.Path.Value ?? "", context.RequestAborted);
         if (!permitted)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;

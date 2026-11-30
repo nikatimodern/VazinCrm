@@ -27,7 +27,7 @@ namespace CRM.EndPoint.FrontEnd.Services;
 public sealed partial class SupplyFinancialIntegration(ISupplyFinancialRepository repository,
     Sepidar1Service first, Sepidar2Service second, UserManager<AppUser> users,
     IHttpContextAccessor http, DateTimeServices dates, SepidarUserResolver sepidarUsers,
-    ISupplyDestinationMaintenanceRepository maintenance) : ISupplyFinancialIntegration
+    ISupplyDestinationMaintenanceRepository maintenance, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess access) : ISupplyFinancialIntegration
 {
     private sealed record FinancialPreview(string PreviewToken, string DateText, string SupplierTxt,
         string Stock, string SerialNumber, string Description, decimal? TotalPrice,
@@ -78,7 +78,7 @@ public sealed partial class SupplyFinancialIntegration(ISupplyFinancialRepositor
             results.Add(new SupplyFinancialDestination(software.Id, software.Title,
                 ToHistory(purchase, purchaseMapping, status.PurchaseChanged), receiptHistory));
         }
-        return SupplyResult.Success(new SupplyFinancialHistory(source.SerialNumber, results));
+        return SupplyResult.Success(new SupplyFinancialHistory(source.SerialNumber, results) { CanDeleteDestination = await access.CanAsync("SupplyFactor", "DeleteExternal", sourceId, ct) });
 
         SupplyFinancialDocumentHistory? ToHistory(SepidarService.PurchaseDocument? document, ExternalMapping? mapping,
             bool requiresSynchronization = false) =>

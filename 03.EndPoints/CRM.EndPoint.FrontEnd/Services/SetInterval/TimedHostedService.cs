@@ -182,8 +182,6 @@ namespace CRM.EndPoint.FrontEnd.Services.SetInterval {
                 var hub = scope.ServiceProvider.GetRequiredService<IHubContext<TaskHub>>();
                 var pushQueue = scope.ServiceProvider.GetRequiredService<IPushQueue>();
                 var accessScopes = scope.ServiceProvider.GetRequiredService<IAccessScopeService>();
-                var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-                var enforce = configuration.GetValue<bool>("AccessCatalog:EnforceCarizoPermissions");
                 var _data = await db.Carizos.AsNoTracking().Where(f =>
                     f.TaskStatus == false
                     && f.Remind == true
@@ -193,18 +191,10 @@ namespace CRM.EndPoint.FrontEnd.Services.SetInterval {
                 foreach (var item in _data)
                 {
                     if (string.IsNullOrWhiteSpace(item.AssignUserId)) continue;
-                    if (enforce)
-                    {
-                        var owners = await accessScopes.GetDocumentOwnerAccessAsync(item.AssignUserId, "Carizo.View", CancellationToken.None);
-                        if (owners.AllowedOwnerIds != null && !owners.AllowedOwnerIds.Contains(item.AssignUserId) ||
-                            owners.ExcludedOwnerIds.Contains(item.AssignUserId)) continue;
-                        // Linked descriptions can contain data from a different document scope.
-                        // Send only an invalidation; the recipient fetches authorized reminders through Carizo/GetRemind.
-                        await hub.Clients.User(item.AssignUserId).SendAsync("RefreshTasks");
-                        continue;
-                    }
-                    item.ElapsTime = dts.ElapsTime(item.DateMiladi.Value);
-                    await hub.Clients.User(item.AssignUserId).SendAsync("ReceiveNotification", item);
+                    var owners = await accessScopes.GetDocumentOwnerAccessAsync(item.AssignUserId, "Carizo.View", CancellationToken.None);
+                    if (!owners.Allows(item.AssignUserId)) continue;
+                    // Fetch task details only through the recipient's authorized endpoints.
+                    await hub.Clients.User(item.AssignUserId).SendAsync("RefreshTasks");
                 }
 
                 /*if (_data.Count > 0)

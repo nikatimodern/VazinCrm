@@ -38,20 +38,18 @@ namespace CRM.EndPoint.FrontEnd.Services {
     public class Service : Controller {
         private readonly CRMContextDb db;
         private readonly IAccessScopeService accessScopes;
-        private readonly IConfiguration configuration;
         private readonly UserManager<AppUser> userManager;
         private readonly TimedHostedService hostService;
         private readonly DateTimeServices dtService;
         private readonly DocumentAccessPolicy documentAccess;
 
-        public Service(CRMContextDb db, UserManager<AppUser> userManager, TimedHostedService hostService, DateTimeServices dtService, IAccessScopeService accessScopes, IConfiguration configuration, DocumentAccessPolicy documentAccess)
+        public Service(CRMContextDb db, UserManager<AppUser> userManager, TimedHostedService hostService, DateTimeServices dtService, IAccessScopeService accessScopes, DocumentAccessPolicy documentAccess)
         {
             this.db = db;
             this.userManager = userManager;
             this.hostService = hostService;
             this.dtService = dtService;
             this.accessScopes = accessScopes;
-            this.configuration = configuration;
             this.documentAccess = documentAccess;
         }
 
@@ -78,8 +76,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
 
         public async Task<int> GetEmailsNotSeenCount(Guid userId)
         {
-            if (configuration.GetValue<bool>("AccessCatalog:EnforceEmailPermissions") &&
-                await accessScopes.GetEffectiveScopeAsync(userId.ToString(), "Email.View", CancellationToken.None) != AccessScopes.All) return 0;
+            if (await accessScopes.GetEffectiveScopeAsync(userId.ToString(), "Email.View", CancellationToken.None) != AccessScopes.All) return 0;
             var emailsCount = await db.Emails.AsNoTracking().Where(e => !e.IsDeleted && e.ToId == userId && !e.Seen).CountAsync();
             return emailsCount;
         }

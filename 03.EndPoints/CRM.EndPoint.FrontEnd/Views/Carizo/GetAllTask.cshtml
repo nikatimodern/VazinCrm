@@ -5,6 +5,7 @@
     Layout = null;
 }
 @foreach (var item in Model.Data) {
+    var canAssign = item.UserCreatorID == Model.CurrentUser.Id && await Access.CanAsync("Carizo", "Assign", item.Id, Context.RequestAborted);
     var canEdit = await Access.AllowsRowAsync(item, "Edit", Context.RequestAborted);
     var canDelete = await Access.AllowsRowAsync(item, "Delete", Context.RequestAborted);
     var canStatus = await Access.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
@@ -55,7 +56,7 @@
             <div class="d-flex justify-content-between align-items-end" style="margin-bottom: -3px;">
                 <div class="d-flex gap-2 gap-lg-3 align-items-center" style="font-size:clamp(11px, 2vw, 12px);">
                     <span>دراختیار: <span class="fbold"> @item.UserCreator </span></span>
-                    @if (item.TaskType != TaskTypeEnum.تکی) {
+                    @if (canAssign && item.TaskType != TaskTypeEnum.تکی) {
                         <div>
                             <div class="@(item.TaskUsers.Count > 0 ? "taskUsers-dropdown__toggle" : "") d-flex align-items-center justify-content-center" style="@((item.TaskUsers.Count > 0 && item.TaskType == TaskTypeEnum.اختصاصی) ? (item.TaskUsers.All(t => t?.completed == true) ? "color:#04857c;transform:scale(1.2)" : "color:#6c757d") : "color:#6c757d");" tabindex="0">
                                 <svg style="width: 18px; height: 18px" viewBox="0 0 20 20" fill="currentColor"><path d="M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM1.49 15.326a.78.78 0 0 1-.358-.442 3 3 0 0 1 4.308-3.516 6.484 6.484 0 0 0-1.905 3.959c-.023.222-.014.442.025.654a4.97 4.97 0 0 1-2.07-.655ZM16.44 15.98a4.97 4.97 0 0 0 2.07-.654.78.78 0 0 0 .357-.442 3 3 0 0 0-4.308-3.517 6.484 6.484 0 0 1 1.907 3.96 2.32 2.32 0 0 1-.026.654ZM18 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5.304 16.19a.844.844 0 0 1-.277-.71 5 5 0 0 1 9.947 0 .843.843 0 0 1-.277.71A6.975 6.975 0 0 1 10 18a6.974 6.974 0 0 1-4.696-1.81Z" /></svg>

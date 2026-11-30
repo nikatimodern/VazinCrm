@@ -25,7 +25,7 @@ public sealed class GetCashPageQueryHandler(ICashRepository repository, CurrentA
     public async Task<CashPageData> HandleAsync(GetCashPageQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        var supply = current.HasRole("مدیر تامین", "کارشناس تامین");
+        var supply = await repository.CanViewSupplyTitlesAsync(ct);
         return new(supply, await repository.GetCentersAsync(ct), await repository.GetTitlesAsync(supply, ct), await repository.GetOwnCashiersAsync(current.User.Id, ct));
     }
 }

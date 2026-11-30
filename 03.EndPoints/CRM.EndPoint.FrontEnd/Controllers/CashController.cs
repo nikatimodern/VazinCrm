@@ -229,6 +229,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
     [CatalogViewRequired("Cash")]
     public async Task<IActionResult> RejectCashGroup(Guid groupId, CancellationToken ct) {
         if (!await CanGroup(groupId, "Approve", "Approve", ct)) return Forbid();
+        if (!await access.CanAsync("CashGroup", "Delete", groupId, ct)) return Forbid();
         return Map(await dispatcher.CommandAsync(new RejectCashGroupCommand(groupId), ct));
     }
     public async Task<IActionResult> DeleteCash(Guid id, CancellationToken ct) {
@@ -315,7 +316,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
         if (!await access.HasViewAsync("BaseCash", ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCashTitlesQuery(), ct));
     }
-    public async Task<IActionResult> GetAllCashesDt(CancellationToken ct)
+    public async Task<IActionResult> GetAllCashesDt([FromServices] CRM.EndPoint.FrontEnd.IServices.ViewRender.IViewRenderService views, CancellationToken ct)
     {
         if (!await access.HasViewAsync("Cash", ct)) return Forbid();
         var form = await Request.ReadFormAsync(ct);
@@ -333,7 +334,13 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
                 canApprove = await access.AllowsRowAsync(row, "Approve", ct),
                 canExport = await access.AllowsRowAsync(row, "ExportExternal", ct)
             };
-        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, result.Data, result.IsExported, result.CashierBalance, permissions });
+        var groupRights = Guid.TryParse(filter?.EntityId, out var rightsGroupId) ? new {
+            canApprove = await CanGroup(rightsGroupId, "Approve", "Approve", ct),
+            canReject = await CanGroup(rightsGroupId, "Approve", "Approve", ct) && await access.CanAsync("CashGroup", "Delete", rightsGroupId, ct)
+        } : null;
+        var groupActions = groupRights == null ? "" : await views.RenderToStringAsync("~/Views/Cash/Modals/_CashGroupActions.cshtml",
+            (groupRights.canApprove && result.Data.Any() && result.Data.Any(row => row.Status != CashStatusEnum.تایید_شده), groupRights.canReject));
+        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, result.Data, result.IsExported, result.CashierBalance, permissions, groupActions });
     }
 
     [HttpPost]

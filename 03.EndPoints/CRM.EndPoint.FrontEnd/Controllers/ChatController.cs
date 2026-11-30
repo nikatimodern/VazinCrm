@@ -40,12 +40,11 @@ public class ChatController : Controller {
     private readonly IPushQueue pushQueue;
     private readonly DocumentAccessPolicy access;
     private readonly IAccessScopeService scopes;
-    private readonly IConfiguration configuration;
     private static readonly HashSet<string> AllowedAttachmentExtensions = new(StringComparer.OrdinalIgnoreCase)
     { "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "jpg", "jpeg", "png", "gif", "webp", "jfif", "zip", "rar", "7z", "sql", "csv" };
 
     public ChatController(DateTimeServices dtService, CRMContextDb db, UserContextDb udb, UserManager<AppUser> userManager, FileSaver fileSaver,
-        IHubContext<TaskHub> hub, IPushQueue pushQueue, DocumentAccessPolicy access, IAccessScopeService scopes, IConfiguration configuration)
+        IHubContext<TaskHub> hub, IPushQueue pushQueue, DocumentAccessPolicy access, IAccessScopeService scopes)
     {
         this.dtService = dtService;
         this.db = db;
@@ -56,7 +55,6 @@ public class ChatController : Controller {
         this.pushQueue = pushQueue;
         this.access = access;
         this.scopes = scopes;
-        this.configuration = configuration;
     }
 
 
@@ -226,7 +224,7 @@ public class ChatController : Controller {
 
         var fromUser = await userManager.GetUserAsync(HttpContext.User);
         if (fromUser == null) return Unauthorized();
-        if (configuration.GetValue<bool>("AccessCatalog:EnforceChatPermissions") &&
+        if (true &&
             (user == null || await scopes.GetEffectiveScopeAsync(user.Id, "Chat.View", HttpContext.RequestAborted) != AccessScopes.All)) return Forbid();
         if (string.IsNullOrEmpty(toUserTxt))
             toUserTxt = toUserId;
@@ -379,8 +377,8 @@ public class ChatController : Controller {
         if (mainChat == null) return;
         var notifUserId = mainChat.FromUserId == fromUser?.Id ? mainChat.ToUserId : mainChat.FromUserId;
 
-        if (string.IsNullOrWhiteSpace(notifUserId) || (configuration.GetValue<bool>("AccessCatalog:EnforceChatPermissions") &&
-            await scopes.GetEffectiveScopeAsync(notifUserId, "Chat.View", HttpContext.RequestAborted) != AccessScopes.All)) return;
+        if (string.IsNullOrWhiteSpace(notifUserId) ||
+            await scopes.GetEffectiveScopeAsync(notifUserId, "Chat.View", HttpContext.RequestAborted) != AccessScopes.All) return;
 
         const int maxLength = 50;
         var displayText = "";
@@ -394,13 +392,12 @@ public class ChatController : Controller {
 
         await hub.Clients.User(notifUserId).SendAsync("NotifChat", mainChat.Id, $"{fromUser?.FullName}: {displayText}".Trim());
 
-        var enforced = configuration.GetValue<bool>("AccessCatalog:EnforceChatPermissions");
         pushQueue?.Enqueue(new PushQueueItem {
             UserId = notifUserId,
-            Title = enforced ? "پیام‌رسان" : fromUser?.FullName ?? "پیام رسان",
-            Body = enforced ? "پیام جدیدی دارید." : displayText,
+            Title = "پیام‌رسان",
+            Body = "پیام جدیدی دارید.",
             Url = "/Chat/Main",
-            Tag = enforced ? "chat" : "chat" + fromUser?.FullName
+            Tag = "chat"
         });
     }
 

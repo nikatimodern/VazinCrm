@@ -169,7 +169,6 @@ public class AsteriskAmiListener : BackgroundService {
             if (dest.StartsWith("1"))
             {
                 var notificationId = !string.IsNullOrEmpty(destUid) ? destUid : uniqueId;
-                if (_config.GetValue<bool>("AccessCatalog:EnforceCallRecordingPermissions"))
                 {
                     using var scope = _serviceScopeFactory.CreateScope();
                     var access = scope.ServiceProvider.GetRequiredService<IAccessScopeService>();

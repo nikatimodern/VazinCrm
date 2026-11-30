@@ -20,7 +20,7 @@ using static CRM.Core.Domain.ExternalSoftwares.ExternalSoftwareIds;
 
 namespace CRM.Infrastructures.Sql.PreFactors.Repositories;
 
-public sealed partial class PreFactorDestinationRepository(CRMContextDb crm, Sepidar1ContextDb first, Sepidar2ContextDb second)
+public sealed partial class PreFactorDestinationRepository(CRMContextDb crm, Sepidar1ContextDb first, Sepidar2ContextDb second, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess access)
     : IPreFactorDestinationRepository
 {
     private const string OpenFiscalYearMessage = "سال مالی این پیش‌فاکتور در نرم‌افزار مقصد فعال نیست.";
@@ -270,6 +270,8 @@ public sealed partial class PreFactorDestinationRepository(CRMContextDb crm, Sep
 
     public async Task DeleteAsync(PreFactorDestinationDelete request, string userId, string userName, CancellationToken ct)
     {
+        if (request?.Key == null || !await access.CanAsync("PreFactor", "DeleteExternal", request.Key.SourceId, ct))
+            throw new PreFactorDestinationException("مجوز حذف سند مقصد را ندارید.");
         await using var mappingTransaction = await crm.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var (destination, mapping, id, sourceNumber) = await ResolveAsync(request.Key, ct);
         await using var transaction = await destination.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

@@ -283,7 +283,8 @@ function createExternalItemMatching() {
     const refreshLabel = document.createElement("span");
     refreshLabel.textContent = "بروزرسانی کالاها";
     refresh.append(refreshIcon, refreshLabel);
-    toolbar.append(refresh, add);
+    toolbar.append(refresh);
+    if (document.getElementById("addItemInSepidarModal") && window.AccessLive?.can("Product", "ExportExternal") !== false) toolbar.append(add);
 
     const list = document.createElement("div");
     list.className = "external-item-match-list";

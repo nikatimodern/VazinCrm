@@ -1,3 +1,4 @@
+﻿using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
@@ -19,11 +20,13 @@ using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Commands.RejectCashGroup;
 public sealed record RejectCashGroupCommand(Guid GroupId) : ICommand<CashOutcome>;
-public sealed class RejectCashGroupCommandHandler(ICashRepository repository, CurrentActor actor, CashWorkflow workflow) : ICommandHandler<RejectCashGroupCommand, CashOutcome>
+public sealed class RejectCashGroupCommandHandler(ICashRepository repository, CurrentActor actor, CashWorkflow workflow, IDocumentAccess access) : ICommandHandler<RejectCashGroupCommand, CashOutcome>
 {
     public async Task<CashOutcome> HandleAsync(RejectCashGroupCommand request, CancellationToken ct)
     {
         var groupId = request.GroupId;
+        if (!await access.CanAsync("CashGroup", "Approve", groupId, ct) ||
+            !await access.CanAsync("CashGroup", "Delete", groupId, ct)) return new(403);
         await repository.BeginAsync(ct);
         try
         {
@@ -32,6 +35,12 @@ public sealed class RejectCashGroupCommandHandler(ICashRepository repository, Cu
             var cashes = await repository.GetGroupItemsAsync(groupId, false, ct);
             if (cashes.Count == 0 && group == null)
                 return new(404, "گروه مورد نظر یافت نشد.");
+            foreach (var cash in cashes)
+                if (!await access.CanAsync("Cash", "Approve", cash.Id, ct))
+                {
+                    await repository.RollbackAsync(ct);
+                    return new(403);
+                }
             foreach (var cash in cashes)
             {
                 await workflow.ChangeCashStatus(CashStatusEnum.ثبت_موقت, cash, user, ct);

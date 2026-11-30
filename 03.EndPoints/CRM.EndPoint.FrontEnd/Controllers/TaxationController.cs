@@ -45,6 +45,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageTaxation")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ServiceFilter(typeof(TaxationAuditFilter))]
+[ServiceFilter(typeof(TaxationRecordAccessFilter))]
 public sealed class TaxationController(ICqrsDispatcher dispatcher, IWebHostEnvironment environment, IConfiguration config, ITaxSandboxAccess access = null) : ControllerBase
 {
     [HttpGet("memories")]

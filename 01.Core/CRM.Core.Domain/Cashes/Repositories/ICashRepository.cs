@@ -68,6 +68,7 @@ public interface ICashRepository
     Task<List<Cash>> GetByIdsAsync(List<Guid> ids, CancellationToken ct);
     Task<Accountancy?> GetDebitAsync(Guid cashId, CancellationToken ct);
     Task<List<CashOption<Guid>>> GetCentersAsync(CancellationToken ct);
+    Task<bool> CanViewSupplyTitlesAsync(CancellationToken ct);
     Task<List<CashOption<Guid>>> GetTitlesAsync(bool supply, CancellationToken ct);
     Task<List<CashOption<Guid>>> GetOwnCashiersAsync(string userId, CancellationToken ct);
     Task<List<CashierOption>> GetCashierOptionsAsync(string userId, bool useEntityId, CancellationToken ct);

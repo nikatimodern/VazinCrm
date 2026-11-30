@@ -103,8 +103,15 @@ public sealed partial class DocumentAccessService
                 (t.EntityType == "Deal" && deals.Any(d => d.Id == t.EntityId.Value)) ||
                 (t.EntityType == "Report" && reports.Any(r => r.Id == t.EntityId.Value)) ||
                 (t.EntityType == "Acc" && deposits.Any(a => a.Id == t.EntityId.Value)));
-            if (allowed != null) rows = rows.Where(x => allowed.Contains(x.AssignUserId));
-            if (excluded.Length > 0) rows = rows.Where(x => !excluded.Contains(x.AssignUserId));
+            if (action == "Assign")
+                return (IQueryable<T>)(object)rows.Where((await OwnerRuleAsync<Carizo>(action, ct)).Filter);
+            var managesCreated = action is "View" or "Edit" or "Delete";
+            var assignments = await OwnersAsync("Carizo.Assign", ct);
+            var assignable = db.Carizos.AsNoTracking().Where(DocumentOwnerAccessRules.For<Carizo>(assignments));
+            if (allowed != null) rows = rows.Where(row => allowed.Contains(row.AssignUserId) ||
+                (managesCreated && allowed.Contains(row.UserCreatorID) && assignable.Any(task => task.Id == row.Id)));
+            if (excluded.Length > 0) rows = rows.Where(row => !excluded.Contains(row.AssignUserId) &&
+                (!managesCreated || !excluded.Contains(row.UserCreatorID)));
             return (IQueryable<T>)(object)rows;
         }
         if (typeof(T) == typeof(Supply))

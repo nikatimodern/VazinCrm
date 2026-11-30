@@ -1,4 +1,4 @@
-# چک لیست قوانین
+﻿# چک لیست قوانین
 
 Status tracks written governance, not application-wide compliance. A checked section means its reference is documented. Operational enforcement, build and tooling activation are tracked separately.
 
@@ -53,3 +53,13 @@ Status tracks written governance, not application-wide compliance. A checked sec
 - [ ] Review branch and merge after explicit authorization.
 
 No production code or database changes are authorized by this checklist.
+
+
+### Access hardening handoff — 2026-11-30
+
+- Implementation: account lock permission, internal-only customer maintenance, Factor scope in taxation, private financial attachments, destination deletion permissions, product export, Carizo assignment and CashGroup rejection safeguards implemented on AccLevel.
+- Catalog SQL: `03.EndPoints/CRM.EndPoint.FrontEnd/Deployment/RegisterAccessHardeningPermissions.sql`; consolidated registration updated. Preview against SimuUserDb succeeded without writes: seven missing permissions, four grant-copy mappings. Existing grants, user overrides and exclusions remain authoritative.
+- SQL application: pending user execution and confirmation. Effective grants after application: not yet verified.
+- Verification: solution/Razor build, taxation fixture project compilation, JavaScript syntax checks and direct Onion project references passed. No unit tests, comprehensive simulation, external financial writes or browser authorization tests were run in this task, per the requested verification scope.
+- Activation: no configuration flags changed in this handoff. Production and main unchanged. Runtime permission acceptance remains pending SQL application.
+- Role audit: 86 candidate lines remain for semantic review; the inventory is not proof of completed authorization migration.
