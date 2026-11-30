@@ -42,7 +42,7 @@
                                 @if (Model._Setting?.FactorTowStep == true && !isReturnFactor && !item.Returned) {
                                     if (item.status == FactorStatus.در_دست_تایید) {
                                         if (isAdminOrFinancial) {
-                                            @if (Model._Setting?.EnforceExternalFactorApproval != true) {
+                                            if (Model._Setting?.EnforceExternalFactorApproval != true) {
                                                 <button type="button" class="buttonGray" style="font-size: 13px;"
                                                         disabled="@(!item.HasExternalFinancialMapping)"
                                                         title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
