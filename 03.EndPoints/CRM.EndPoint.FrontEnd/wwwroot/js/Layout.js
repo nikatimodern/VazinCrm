@@ -1680,18 +1680,20 @@ function ShowModalUserSetting() {
     ModalToggle(profileModal);
 }
 
-initProfilePasswordForm(profileModal);
+initProfilePasswordForm(document.getElementById("profilePasswordModal"));
 
 function initProfilePasswordForm(modal) {
     const form = modal?.querySelector("#profilePasswordForm");
     if (!form) return;
 
-    const section = form.closest(".collapse");
-    const disclosure = modal.querySelector('[aria-controls="profilePasswordSection"]');
+    const disclosure = profileModal.querySelector("#openProfilePasswordModal");
+    if (!disclosure) return;
     const error = form.querySelector("#profilePasswordError");
     const submit = form.querySelector('button[type="submit"]');
     const { currentPassword, newPassword, confirmPassword, __RequestVerificationToken } = form.elements;
     let pending = false;
+    let switching = false;
+    let loginUrl = null;
     let formVersion = 0;
 
     const eyes = Array.from(form.querySelectorAll("[data-password-toggle]"), button => {
@@ -1723,15 +1725,32 @@ function initProfilePasswordForm(modal) {
         showError();
     }
 
+    enableMomentumScrollScope(profileModal);
     enableMomentumScrollScope(modal);
-    section.addEventListener("hide.bs.collapse", reset);
-    modal.addEventListener("hide.bs.modal", () => {
+    disclosure.addEventListener("click", () => {
+        if (switching || pending || loginUrl) return;
+        switching = true;
+        profileModal.addEventListener("hidden.bs.modal", () => ModalToggle(modal, "show"), { once: true });
+        ModalToggle(profileModal, "hide");
+    });
+    modal.addEventListener("shown.bs.modal", () => {
+        switching = false;
+        currentPassword.focus();
+    });
+    modal.addEventListener("hide.bs.modal", event => {
+        if (pending && !loginUrl) {
+            event.preventDefault();
+            return;
+        }
         reset();
-        const collapse = bootstrap.Collapse.getOrCreateInstance(section, { toggle: false });
-        if (section.classList.contains("collapsing") && disclosure.getAttribute("aria-expanded") === "true")
-            section.addEventListener("shown.bs.collapse", () => collapse.hide(), { once: true });
-        else
-            collapse.hide();
+    });
+    modal.addEventListener("hidden.bs.modal", () => {
+        if (loginUrl) {
+            showPasswordChangedAlert(loginUrl);
+            return;
+        }
+        profileModal.addEventListener("shown.bs.modal", () => disclosure.focus(), { once: true });
+        ModalToggle(profileModal, "show");
     });
     form.addEventListener("input", () => showError());
 
@@ -1777,9 +1796,8 @@ function initProfilePasswordForm(modal) {
             if (!result?.url) return;
 
             signedOut = true;
-            reset();
+            loginUrl = result.url;
             ModalToggle(modal, "hide");
-            showPasswordChangedAlert(result.url);
         } finally {
             if (!signedOut) {
                 pending = false;

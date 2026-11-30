@@ -2871,12 +2871,8 @@ html.sidebar-collapsed #mainWrapper {
 	white-space: pre-line;
 }
 
-#UserSetting .profile-modal:has(#profilePasswordSection.show, #profilePasswordSection.collapsing) {
-	max-height: calc(100dvh - var(--bs-modal-margin) * 2);
-}
-
-#UserSetting .profile-modal:has(#profilePasswordSection.show, #profilePasswordSection.collapsing) .profile-modal-body {
-	overflow-y: auto;
+#profilePasswordModal {
+	--bs-modal-width: 400px;
 }
 
 
