@@ -44,7 +44,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             this.documentAccess = documentAccess;
         }
 
-        [LegacyCatalogRoles("ASetting", "مدیر ارشد")]
+        [CatalogViewRequired("ASetting")]
         [CatalogPermission("ASetting", "View")]
         public IActionResult Index()
         {
@@ -593,7 +593,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
-        [LegacyCatalogRoles("ASetting", "مدیر ارشد")]
+        [CatalogViewRequired("ASetting")]
         [CatalogPermission("ASetting", "Edit")]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> upSetting(ASetting model)
@@ -627,7 +627,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
         [HttpGet]
-        [LegacyCatalogRoles("ASetting", "مدیر ارشد")]
+        [CatalogViewRequired("ASetting")]
         [CatalogPermission("ASetting", "View")]
         public async Task<IActionResult> GetSetting()
         {

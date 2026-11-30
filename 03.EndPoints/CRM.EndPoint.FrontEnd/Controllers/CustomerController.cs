@@ -90,7 +90,7 @@ public sealed class CustomerController(
         return pf?.CustomerId.HasValue == true && await CanAccessAsync("View", pf.CustomerId.Value, ct);
     }
 
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly)]
+    [Authorize]
     public async Task<IActionResult> Index(int roleType = -1, CancellationToken cancellationToken = default)
     {
         var viewScope = await ScopeAsync("View", cancellationToken);
@@ -104,7 +104,7 @@ public sealed class CustomerController(
         ViewBag.DirectorySubtitle = roleType == 1 ? "فهرست مشتریان" : roleType == 2 ? "فهرست تأمین‌کنندگان" : "مشتریان و تأمین‌کنندگان";
         return View(user);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> RemoveUserCustomer([FromBody] UserCustomer model, CancellationToken cancellationToken)
     {
         if (model is null || model.CustomerId == Guid.Empty) return BadRequest();
@@ -112,7 +112,7 @@ public sealed class CustomerController(
             !await CanAccessAsync("View", model.CustomerId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new RemoveCustomerExpertCommand(model.CustomerId, model.UserId), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> AddSelsToCustomers([FromBody] SelsCustomerVModel model, CancellationToken cancellationToken)
     {
         if (model is null || model.customerId == Guid.Empty) return BadRequest();
@@ -120,7 +120,7 @@ public sealed class CustomerController(
             !await CanAccessAsync("View", model.customerId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new AssignCustomerExpertsCommand(model.customerId, model.selExperts), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpGet]
+    [Authorize, HttpGet]
     public async Task<IActionResult> GetCustomerOp(string search, int? roleType, CancellationToken cancellationToken)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -129,7 +129,7 @@ public sealed class CustomerController(
         return Ok(await requests.QueryAsync(new SearchCustomerOptionsQuery(search, roleType,
             filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken));
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpGet]
+    [Authorize, HttpGet]
     public async Task<IActionResult> GetSuppliers(CancellationToken cancellationToken)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -138,7 +138,7 @@ public sealed class CustomerController(
         return Ok(await requests.QueryAsync(new GetCustomerSuppliersQuery(
             filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken));
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpGet]
+    [Authorize, HttpGet]
     public async Task<IActionResult> GetCustomerRel(Guid Id, CancellationToken cancellationToken)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -161,7 +161,7 @@ public sealed class CustomerController(
             _ => View(new CustomerPanelVModel { CustomerId = result.Id, CustomerName = result.Name, SelExpertRel = result.SalesExperts })
         };
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.Managers), HttpGet]
+    [Authorize, HttpGet]
     public async Task<IActionResult> CustomerDetail(Guid id, CancellationToken cancellationToken)
     {
         if (!await CanAccessAsync("View", id, cancellationToken)) return Forbid();
@@ -171,7 +171,7 @@ public sealed class CustomerController(
         ViewBag.CanManageExperts = await HasPermissionAsync("ManageExperts", cancellationToken);
         return View(data);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost, ValidateAntiForgeryToken]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AbortCustomer(Guid id, CancellationToken cancellationToken)
     {
         if (!await CanAccessAsync("Delete", id, cancellationToken)) return Forbid();
@@ -190,13 +190,13 @@ public sealed class CustomerController(
         }
         return await Mutation(requests.CommandAsync(new DeleteCustomerCommand(id), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.Managers), HttpPost, ValidateAntiForgeryToken]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AcceptCustomer(Guid id, CancellationToken cancellationToken)
     {
         if (!await CanAccessAsync("Approve", id, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new AcceptCustomerCommand(id), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost, ValidateAntiForgeryToken]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AddToMyCustomer(Guid id, CancellationToken cancellationToken)
     {
         // Self-assignment is a separate privileged operation; without unrestricted
@@ -206,7 +206,7 @@ public sealed class CustomerController(
             !await CanAccessAsync("View", id, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new AddCustomerToCurrentUserCommand(id), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> CheckCus(Customer model, CancellationToken cancellationToken)
     {
         if (model is null) return BadRequest();
@@ -217,7 +217,7 @@ public sealed class CustomerController(
         var exists = await requests.QueryAsync(new CheckCustomerRegistrationQuery(model), cancellationToken);
         return exists.HasValue ? Ok(new { Status = exists.Value ? 500 : 200, error = exists.Value ? "مشتری قبلا در سیستم ثبت شده است" : "" }) : Ok();
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> CheckDuplicate([FromBody] Customer model, CancellationToken cancellationToken)
     {
         if (model == null) return BadRequest();
@@ -230,21 +230,21 @@ public sealed class CustomerController(
             filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken);
         return data.Count == 0 ? Ok(null) : PartialView("DuplicatePartial", data);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> UpCustomer([FromBody] Customer model, CancellationToken cancellationToken)
     {
         if (model is null || model.Id == Guid.Empty) return BadRequest();
         if (!await CanAccessAsync("Edit", model.Id, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new UpdateCustomerCommand(model), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> AddCustomer([FromBody] Customer model, CancellationToken cancellationToken)
     {
         if (model is null) return BadRequest();
         if (await ScopeAsync("Create", cancellationToken) == AccessScopes.None) return Forbid();
         return await Mutation(requests.CommandAsync(new CreateCustomerCommand(model), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> GetAllCustomerJuridical(CancellationToken cancellationToken)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -254,7 +254,7 @@ public sealed class CustomerController(
             AllowedOwnerIds = filter.AllowedOwnerIds, ExcludedOwnerIds = filter.ExcludedOwnerIds };
         return Ok(await requests.QueryAsync(new GetJuridicalCustomerTableQuery(request), cancellationToken));
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpPost]
+    [Authorize, HttpPost]
     public async Task<IActionResult> GetAllCustomerNonJuridical(CancellationToken cancellationToken)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -264,7 +264,7 @@ public sealed class CustomerController(
             AllowedOwnerIds = filter.AllowedOwnerIds, ExcludedOwnerIds = filter.ExcludedOwnerIds };
         return Ok(await requests.QueryAsync(new GetIndividualCustomerTableQuery(request), cancellationToken));
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly)]
+    [Authorize]
     public async Task<IActionResult> GetAllCustomerPartial(int skip = 0, int take = 10, int roleType = -1, int juridical = -1, CancellationToken cancellationToken = default)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -296,7 +296,7 @@ public sealed class CustomerController(
         await requests.CommandAsync(new NormalizeCustomersCommand(), cancellationToken);
         return Ok();
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly)]
+    [Authorize]
     public async Task<IActionResult> SearchAllCustomerPartial(string val, int roleType = -1, int juridical = -1, CancellationToken cancellationToken = default)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -318,7 +318,7 @@ public sealed class CustomerController(
         ViewBag.ScopeEnforced = Enforce;
         return PartialView("GetAllCustomerPartial", result.Customers);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly)]
+    [Authorize]
     public async Task<IActionResult> GetCustomersList(CancellationToken cancellationToken)
     {
         var scope = await ScopeAsync("View", cancellationToken);
@@ -327,13 +327,13 @@ public sealed class CustomerController(
         return Ok(await requests.QueryAsync(new GetCustomerSummariesQuery(
             filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken));
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly)]
+    [Authorize]
     public async Task<IActionResult> GetCustomer(Guid id, CancellationToken cancellationToken)
     {
         if (!await CanAccessAsync("View", id, cancellationToken)) return Forbid();
         return Ok(await requests.QueryAsync(new GetCustomerQuery(id), cancellationToken));
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly)]
+    [Authorize]
     public async Task<IActionResult> GetCustomerByMobile(string mobile, CancellationToken cancellationToken)
     {
         if (await ScopeAsync("View", cancellationToken) == AccessScopes.None) return Forbid();
@@ -341,7 +341,7 @@ public sealed class CustomerController(
         if (person is null) return Enforce ? NotFound() : Ok(null);
         return await CanAccessAsync("View", person.Id, cancellationToken) ? Ok(person) : Forbid();
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.Managers), HttpGet]
+    [Authorize, HttpGet]
     public async Task<IActionResult> GetCustomerSelRelation(Guid id, CancellationToken cancellationToken)
     {
         if (!await CanAccessAsync("View", id, cancellationToken)) return Forbid();
@@ -402,7 +402,7 @@ public sealed class CustomerController(
         if (!await documentAccess.CanReassignPreFactorExpertsAsync(pfId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new ChangePreFactorUsersCommand(pfId, userId, taminUserId), cancellationToken), cancellationToken);
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpGet]
+    [Authorize, HttpGet]
     public async Task<IActionResult> GetPhonebook(string search = "", CancellationToken cancellationToken = default)
     {
         var scope = await ScopeAsync("View", cancellationToken);

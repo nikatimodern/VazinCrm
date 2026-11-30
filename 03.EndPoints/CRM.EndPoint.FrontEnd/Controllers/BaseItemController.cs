@@ -34,14 +34,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             this.access = access;
         }
 
-        [LegacyCatalogRoles("BaseItem", "مدیر ارشد, مدیر فروش, مدیر تامین, مدیر مالی")]
+        [CatalogViewRequired("BaseItem")]
         [CatalogPermission("BaseItem", "View")]
         public IActionResult Index()
         {
             return View();
         }
 
-        [LegacyCatalogRoles("BaseCash", "مدیر ارشد, مدیر مالی, کارشناس مالی")]
+        [CatalogViewRequired("BaseCash")]
         public async Task<IActionResult> Financial(CancellationToken ct)
         {
             if (!await access.HasViewAsync("BaseCash", ct)) return Forbid();
