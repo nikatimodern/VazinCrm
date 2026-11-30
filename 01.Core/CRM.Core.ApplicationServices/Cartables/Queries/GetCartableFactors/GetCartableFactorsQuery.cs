@@ -8,22 +8,23 @@ using CRM.Core.Domain.Querying;
 using CRM.Core.ApplicationServices.Cartables.Abstractions;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 
 namespace CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactors;
 public sealed record CartableFactorData(IList<Factor>? Factors, CRM.Core.Domain.ASettings.Entities.ASetting? Setting, IReadOnlyList<CartableExternalInvoiceGroup>? ExternalGroups = null, Guid? AutoOpenFactorId = null);
 public sealed record GetCartableFactorsQuery(QueryFilterInput? Filter, Guid? CustomerId, bool IncludeExternal = false, bool ExportExcel = false) : IQuery<CartableFactorData>;
-public sealed class GetCartableFactorsQueryHandler(ICartableRepository repository, CurrentActor actor, IApplicationDates dates, ICartableEffects effects) : IQueryHandler<GetCartableFactorsQuery, CartableFactorData>
+public sealed class GetCartableFactorsQueryHandler(ICartableRepository repository, CurrentActor actor, IApplicationDates dates, ICartableEffects effects, IDocumentReadAccess access) : IQueryHandler<GetCartableFactorsQuery, CartableFactorData>
 {
     public async Task<CartableFactorData> HandleAsync(GetCartableFactorsQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
-        var scope = new CartableReadScope(current.User.Id, current.HasRole("مدیر ارشد", "مدیر فروش", "مدیر مالی", "کارشناس مالی", "مشتری"), false, request.ExportExcel);
+        var scope = new CartableReadScope(current.User.Id, false, false, request.ExportExcel);
         var searchNumber = effects.ParseNumber(filter.Search);
         var factors = await repository.GetFactorsAsync(filter, request.CustomerId, scope, searchNumber, ct);
         IReadOnlyList<CartableExternalInvoiceGroup>? groups = null;
         Guid? autoOpenFactorId = null;
-        if (request.IncludeExternal && !current.HasRole("مشتری"))
+        if (request.IncludeExternal && await access.HasAsync("Factor", "ViewExternal", ct))
         {
             groups = await repository.GetExternalInvoiceGroupsAsync(filter, request.CustomerId, scope, searchNumber, ct);
             if (searchNumber > 0)

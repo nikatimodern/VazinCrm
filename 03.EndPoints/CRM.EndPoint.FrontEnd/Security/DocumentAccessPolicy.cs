@@ -557,44 +557,31 @@ public sealed class DocumentAccessPolicy(
 
     private async Task<CartableAccessState> ResolveCartableAccessAsync(CancellationToken ct)
     {
-        var principal = context.HttpContext?.User;
-        if (principal?.Identity?.IsAuthenticated != true || principal.IsInRole("مشتری"))
+        if (context.HttpContext?.User.Identity?.IsAuthenticated != true)
             return new CartableAccessState();
 
-        bool Legacy(params string[] roles) => roles.Any(principal.IsInRole);
-        var financialLegacy = Legacy("مدیر ارشد", "کارشناس مالی");
-        var taminLegacy = Legacy("مدیر ارشد", "کارشناس تامین", "مدیر تامین", "مدیر عامل");
-        var managingLegacy = Legacy("مدیر ارشد", "مدیر عامل");
-
-        // In a mixed deployment retain the relevant legacy gate until its replacement is enabled.
-        async Task<bool> Work(string entity, string action, bool legacy)
+        async Task<bool> Work(string entity, string action)
         {
-            if (!configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions"))
-                return legacy;
-            if (entity == "Deal")
-                return await scopes.GetEffectiveScopeAsync(UserId, "Deal.View", ct) != AccessScopes.None &&
-                       await scopes.GetEffectiveScopeAsync(UserId, "Deal." + action, ct) != AccessScopes.None;
-            return await HasViewAsync(entity, ct) && await HasAnyAsync(entity, action, ct);
+            return await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.None &&
+                   await scopes.GetEffectiveScopeAsync(UserId, entity + "." + action, ct) != AccessScopes.None;
         }
-
-        var canAccountancy = await Work("Accountancy", "Approve", financialLegacy);
-        var canSupplyAccountancy = await Work("Accountancy", "Approve", taminLegacy);
-        var canCheck = IsEnforced("Check") ? await HasViewAsync("Check", ct) : financialLegacy;
+        var canAccountancy = await Work("Accountancy", "Approve");
+        var canCheck = await scopes.GetEffectiveScopeAsync(UserId, "Check.View", ct) != AccessScopes.None;
         return new CartableAccessState
         {
-            CatalogEnforced = new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Deal", "Transfer" }
-                .Any(entity => configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions")),
-            PreFactor = await HasViewAsync("PreFactor", ct),
-            Factor = await HasViewAsync("Factor", ct),
-            FinancialPreFactor = await Work("PreFactor", "ApproveFinancial", Legacy("مدیر ارشد", "مدیر مالی", "کارشناس مالی")),
-            SupplyPreFactor = await Work("PreFactor", "ApproveTamin", Legacy("مدیر ارشد", "مدیر تامین", "کارشناس تامین")),
-            SalesPreFactor = await Work("PreFactor", "ApproveSales", Legacy("مدیر ارشد", "مدیر فروش")),
+            CatalogEnforced = true,
+            PreFactor = await scopes.GetEffectiveScopeAsync(UserId, "PreFactor.View", ct) != AccessScopes.None,
+            Factor = await scopes.GetEffectiveScopeAsync(UserId, "Factor.View", ct) != AccessScopes.None ||
+                await CanViewExternalInvoicesAsync(ct),
+            FinancialPreFactor = await Work("PreFactor", "ApproveFinancial"),
+            SupplyPreFactor = await Work("PreFactor", "ApproveTamin"),
+            SalesPreFactor = await Work("PreFactor", "ApproveSales"),
             FinancialInvoice = canAccountancy && canCheck,
-            SupplyInvoice = canSupplyAccountancy,
-            FinancialRequest = await Work("RequestAmount", "Pay", financialLegacy),
-            FinancialDeal = await Work("Deal", "ApproveFinancial", financialLegacy),
-            ManagingRequest = await Work("RequestAmount", "Approve", managingLegacy),
-            ManagingTransfer = await Work("Transfer", "Approve", managingLegacy)
+            SupplyInvoice = canAccountancy,
+            FinancialRequest = await Work("RequestAmount", "Pay"),
+            FinancialDeal = await Work("Deal", "ApproveFinancial"),
+            ManagingRequest = await Work("RequestAmount", "Approve"),
+            ManagingTransfer = await Work("Transfer", "Approve")
         };
     }
 

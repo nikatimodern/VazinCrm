@@ -188,72 +188,102 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             .Select(s => new { s.Id, s.Title })
             .ToListAsync(ct);
 
-        var eligible = await ScopedFactorsAsync(filter, customerId, scope, ct);
-        var eligibleIds = eligible.Select(f => f.Id);
-        var matchedIds = ApplyExternalCustomerSearch(eligible, filter.Search, searchNumber).Select(f => f.Id);
+        if (!await access.HasAsync("Factor", "ViewExternal", ct)) return groups;
+
+        // External viewing is a single permission. Mappings are used only to resolve
+        // optional ERP-specific filters, not as a prerequisite for viewing an invoice.
+        var local = db.Factors.AsNoTracking();
+        if (filter.HasFilter) local = local.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.SelerId);
+        local = filter.Type switch
+        {
+            1 => local.Where(f => f.OfficialType == 1),
+            2 => local.Where(f => f.OfficialType == 0),
+            3 => local.Where(f => f.ParentReturnedId != null),
+            _ => local
+        };
+        int? quotationNumber = null;
+        if (!string.IsNullOrEmpty(filter.EntityId))
+        {
+            if (!Guid.TryParse(filter.EntityId, out var pfId)) return groups;
+            local = local.Where(f => f.PfactorID == pfId);
+            quotationNumber = await db.PreFactors.AsNoTracking().Where(p => p.Id == pfId)
+                .Select(p => (int?)p.SerialNumber).FirstOrDefaultAsync(ct);
+        }
+        else if (customerId.HasValue) local = local.Where(f => f.CustomerId == customerId);
+        var localIds = local.Select(f => f.Id);
+        var localMatches = ApplyExternalCustomerSearch(local, filter.Search, searchNumber).Select(f => f.Id);
+        var requestedCustomer = customerId ?? (filter.HasFilter && filter.FilterCustomer ? filter.CustomerId : null);
+        var filterOwner = filter.HasFilter && filter.FilterUser;
+        var sourceSpecific = filterOwner || filter.Type == 3;
 
         foreach (var software in softwares)
         {
             ct.ThrowIfCancellationRequested();
-            var mappings = db.ExternalMappings.AsNoTracking().Where(m =>
-                m.ExternalSoftwareId == software.Id
-                && m.EntityName == nameof(Factor)
-                && m.MapType == ExternalMappingTypeEnum.فاکتور
-                && m.ExEntityName == nameof(Invoice)
-                && m.ExEntityId != null && m.ExEntityId != ""
-                && eligibleIds.Contains(m.EntityId));
-
-            if (!await mappings.AnyAsync(ct))
-                continue;
-
             var external = ResolveAccountingContext(software.Id);
             if (external == null)
             {
                 groups.Add(new(software.Id, software.Title, new List<Invoice>(), true));
                 continue;
             }
-
             try
             {
-                // Only customer matches are shared across systems; invoice numbers are source-specific.
-                var localReferences = await mappings.Where(m => matchedIds.Contains(m.EntityId))
-                    .Select(m => m.ExEntityId).Distinct().ToListAsync(ct);
-                var authorizedIds = new HashSet<int>(ParseInvoiceIds(localReferences));
+                var mappings = db.ExternalMappings.AsNoTracking().Where(m =>
+                    m.ExternalSoftwareId == software.Id && m.EntityName == nameof(Factor)
+                    && m.MapType == ExternalMappingTypeEnum.فاکتور && m.ExEntityName == nameof(Invoice)
+                    && localIds.Contains(m.EntityId));
+                var mappedIds = ParseInvoiceIds(await mappings.Where(m => localMatches.Contains(m.EntityId))
+                    .Select(m => m.ExEntityId).Distinct().ToListAsync(ct)).ToHashSet();
+                var invoices = new Dictionary<int, Invoice>();
+                foreach (var batch in mappedIds.Chunk(350))
+                    foreach (var invoice in await external.vwInvoice.AsNoTracking().Where(x => batch.Contains(x.InvoiceId)).ToListAsync(ct))
+                        invoices[invoice.InvoiceId] = invoice;
 
-                // Search the actual external invoice Number, not its database primary key.
-                // Intersect external hits with mappings belonging to the actor's scoped factors.
-                if (!string.IsNullOrWhiteSpace(filter.Search))
+                // ERP owner/return filters have no equivalent in external invoices without
+                // an association. All other searches can query the accounting source itself.
+                if (!sourceSpecific)
                 {
-                    var term = filter.Search.Trim();
-                    var externalHits = await external.vwInvoice.AsNoTracking()
-                        .Where(x => (searchNumber > 0 && x.Number == searchNumber)
-                            || (x.CustomerPartyName ?? "").Contains(term))
-                        .Select(x => x.InvoiceId).ToListAsync(ct);
-
-                    foreach (var batch in externalHits.Where(id => !authorizedIds.Contains(id)).Distinct().Chunk(350))
+                    var direct = external.vwInvoice.AsNoTracking().AsQueryable();
+                    if (filter.HasFilter && filter.FilterDate)
+                        direct = direct.Where(x => x.Date >= filter.From && x.Date <= filter.To);
+                    if (filter.Type == 1) direct = direct.Where(x => x.Tax != null && x.Tax != 0);
+                    if (filter.Type == 2) direct = direct.Where(x => x.Tax == null || x.Tax == 0);
+                    if (!string.IsNullOrEmpty(filter.EntityId))
+                        direct = quotationNumber.HasValue ? direct.Where(x => x.QuotationNumber == quotationNumber.Value) : direct.Where(x => false);
+                    if (requestedCustomer.HasValue)
                     {
-                        var references = batch.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
-                        var mappedReferences = await mappings.Where(m => references.Contains(m.ExEntityId))
-                            .Select(m => m.ExEntityId).Distinct().ToListAsync(ct);
-                        authorizedIds.UnionWith(ParseInvoiceIds(mappedReferences));
+                        var customerRefs = ParseInvoiceIds(await db.ExternalMappings.AsNoTracking()
+                            .Where(m => m.ExternalSoftwareId == software.Id && m.EntityId == requestedCustomer.Value
+                                && m.EntityName == "Customer" && m.MapType == ExternalMappingTypeEnum.مشتری)
+                            .Select(m => m.ExEntityId).ToListAsync(ct)).ToArray();
+                        direct = direct.Where(x => x.CustomerPartyRef.HasValue && customerRefs.Contains(x.CustomerPartyRef.Value));
                     }
+                    if (!string.IsNullOrWhiteSpace(filter.Search))
+                    {
+                        var term = filter.Search.Trim();
+                        direct = direct.Where(x => (searchNumber > 0 && x.Number == searchNumber)
+                            || (x.CustomerPartyName ?? "").Contains(term));
+                    }
+                    if (!string.IsNullOrWhiteSpace(filter.Search) || quotationNumber.HasValue || requestedCustomer.HasValue)
+                        foreach (var invoice in await direct.OrderByDescending(x => x.Date).ThenByDescending(x => x.Number).Take(100).ToListAsync(ct))
+                            invoices[invoice.InvoiceId] = invoice;
                 }
-
-                var invoices = new List<Invoice>();
-                foreach (var batch in authorizedIds.Chunk(350))
+                // Numeric searches must also find mapped external invoice numbers, even
+                // when they differ from the ERP number. Respect explicit ERP-only filters.
+                if (searchNumber > 0 && sourceSpecific)
                 {
-                    invoices.AddRange(await external.vwInvoice.AsNoTracking()
-                        .Where(x => batch.Contains(x.InvoiceId)).ToListAsync(ct));
+                    var hits = await external.vwInvoice.AsNoTracking().Where(x => x.Number == searchNumber).ToListAsync(ct);
+                    var references = hits.Select(x => x.InvoiceId.ToString(CultureInfo.InvariantCulture)).ToArray();
+                    var allowed = ParseInvoiceIds(await mappings.Where(m => references.Contains(m.ExEntityId)).Select(m => m.ExEntityId).ToListAsync(ct)).ToHashSet();
+                    foreach (var invoice in hits.Where(x => allowed.Contains(x.InvoiceId))) invoices[invoice.InvoiceId] = invoice;
                 }
 
                 if (invoices.Count > 0)
-                    groups.Add(new(software.Id, software.Title, invoices
+                    groups.Add(new(software.Id, software.Title, invoices.Values
                         .OrderByDescending(x => x.Date).ThenByDescending(x => x.Number).ToList()));
             }
             catch (Exception ex) when (!ct.IsCancellationRequested
                 && (ex is SqlException or TimeoutException or RetryLimitExceededException))
             {
-                // A failed accounting connection must not hide ERP or other software results.
                 groups.Add(new(software.Id, software.Title, new List<Invoice>(), true));
             }
         }

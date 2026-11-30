@@ -1,7 +1,9 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @model IList<Invoice>
 
 @{
     Layout = null;
+    if (!await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted)) return;
     var passType = ViewBag.PassType;
     var softwareId = ViewData["ExternalSoftwareId"] as Guid?;
     var softwareTitle = ViewData["ExternalSoftwareTitle"] as string;

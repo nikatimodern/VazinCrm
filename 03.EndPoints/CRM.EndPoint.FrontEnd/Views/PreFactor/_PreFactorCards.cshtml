@@ -32,9 +32,10 @@
                 ? await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted) : hasAccess);
             var currency = item.CurrencyTypeTxt ?? "ريال";
             var factorVisible = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
-            var showCombinedFactors = factorVisible && !isDealView && !User.IsCustomer();
-            var showFactors = factorVisible && !showCombinedFactors && (Model._Setting?.CrmFactors == true
-                || (!User.IsCustomer() && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null));
+            var externalVisible = await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted);
+            var showCombinedFactors = (factorVisible || externalVisible) && !isDealView;
+            var showFactors = !showCombinedFactors && ((factorVisible && Model._Setting?.CrmFactors == true)
+                || (externalVisible && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null));
 
             <article class="pf-accepted-card @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
                 @if (isDealView && item.IsDeleted) { <div class="pf-accepted-card__deleted-overlay"><span>حذف شده</span></div> }
@@ -197,7 +198,7 @@
                                 <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"
                                         aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber"
-                                        disabled="@(item.CountFactor == 0)" onclick="showPreFactorInvoices(this)">
+                                        disabled="@(item.CountFactor == 0 && !externalVisible)" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>
                                     مشاهده فاکتورها
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP"><bdi class="pf-accepted-card__counter-value">@item.CountFactor</bdi></span>

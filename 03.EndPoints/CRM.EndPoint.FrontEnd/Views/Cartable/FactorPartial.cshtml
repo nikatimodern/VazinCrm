@@ -17,7 +17,7 @@
     @Html.AntiForgeryToken()
 }
 
-@if (passType == 0 && Model.ExternalGroups != null) {
+@if (Model.ExternalGroups != null && await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted)) {
     <div class="cartable-combined-invoices">
         <section>
             @if (Model.Factors?.Count > 0) {

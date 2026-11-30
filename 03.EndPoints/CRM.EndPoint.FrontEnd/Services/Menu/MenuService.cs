@@ -109,8 +109,6 @@ public class MenuService(
             }
 
 
-            if (new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Deal", "Transfer" }
-                .Any(entity => settings.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions")))
             {
                 var cartableAccess = serviceProvider.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
                 catalogViews["/Cartable/Index"] = (await cartableAccess.GetCartableAccessAsync(default)).CanOpen;

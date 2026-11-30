@@ -48,7 +48,6 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     public async Task<IActionResult> PreFactorAcceptedPartial([FromBody] FilterVModel model, CancellationToken ct)
     {
         if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
-        if (!documentAccess.IsEnforced("PreFactor") && !"کارشناس فروش ,مدیر ارشد ,مدیر مالی, کارشناس مالی,مدیر فروش,کارشناس تامین".Split(',').Any(role => User.IsInRole(role.Trim()))) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCartablePreFactorsHtmlQuery(model.ToApplicationFilter()), ct));
     }
     [HttpPost, Authorize]
@@ -217,7 +216,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     [HttpPost]
     public async Task<IActionResult> FactorPartial([FromBody] FactorVModel model, CancellationToken ct)
     {
-        if (!await documentAccess.HasViewAsync("Factor", ct)) return Forbid();
+        if (!await documentAccess.HasViewAsync("Factor", ct) && !await documentAccess.CanViewExternalInvoicesAsync(ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(model.FModel.ToApplicationFilter(), model.CustomerId, model.PassType, model.IncludeExternal), ct));
     }
     [HttpGet]

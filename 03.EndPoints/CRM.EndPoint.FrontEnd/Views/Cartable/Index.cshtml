@@ -2,7 +2,7 @@
 @{
     var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
     var canViewPreFactor = access.PreFactor;
-    var canViewFactor = access.Factor;
+    var canViewFactor = access.Factor; // Includes the independent external invoice read grant.
     var canFinancialPreFactor = access.FinancialPreFactor;
     var canTaminPreFactor = access.SupplyPreFactor;
     var canAccessFinancialExpert = access.Financial;

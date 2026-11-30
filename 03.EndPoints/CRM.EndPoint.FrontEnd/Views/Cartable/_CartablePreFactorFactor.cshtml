@@ -1,7 +1,7 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @{
     var pfVisible = await DocumentAccess.HasViewAsync("PreFactor", Context.RequestAborted);
-    var factorVisible = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
+    var factorVisible = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted) || await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted);
 }
 <style>
     #cartableWorkspace[data-pf-view="false"] #tabContentAllFactors,
