@@ -42,12 +42,16 @@
                                 @if (Model._Setting?.FactorTowStep == true && !isReturnFactor && !item.Returned) {
                                     if (item.status == FactorStatus.در_دست_تایید) {
                                         if (isAdminOrFinancial) {
-                                            <button type="button" class="buttonGray" style="font-size: 13px;"
-                                                    disabled="@(!item.HasExternalFinancialMapping)"
-                                                    title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
-                                                    onclick="acceptFactor('@item.Id', 2, @passType)">
-                                                تایید
-                                            </button>
+                                            @if (Model._Setting?.EnforceExternalFactorApproval != true) {
+                                                <button type="button" class="buttonGray" style="font-size: 13px;"
+                                                        disabled="@(!item.HasExternalFinancialMapping)"
+                                                        title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
+                                                        onclick="acceptFactor('@item.Id', 2, @passType)">
+                                                    تایید
+                                                </button>
+                                            } else {
+                                                <div class="fbold factor-card__state--pending">در دست تایید</div>
+                                            }
 
                                             <button type="button" class="buttonCancel3" style="font-size: 13px;" onclick="acceptFactor('@item.Id', 3, @passType)">
                                                 ابطال
