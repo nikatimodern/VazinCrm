@@ -78,3 +78,10 @@ No production code or database changes are authorized by this checklist.
 - User reported local AccessCatalogAdmin changes applying after manual refresh but not live. The save/publish handler and browser access-event listener remain present. The exact failing browser connection was not available for inspection.
 - Fixed a confirmed client recovery gap: failed initial TaskHub starts and final disconnects now schedule one retry every five seconds. Successful recovery invalidates access state, including edits missed during disconnection. Intentional role reconnects share the same starter.
 - Verification: JavaScript syntax and diff checks passed. A lightweight mocked connection check passed for initial failure, exhausted reconnect recovery, duplicate-close deduplication, intentional role reconnect and access-event forwarding. The running local server was confirmed to serve the updated script. End-to-end permission editing in the user's browser still requires confirmation; no database writes or backend changes were made.
+
+
+### Cartable invoice column visibility — 2026-11-30
+
+- The invoice column now requires Factor.View. The independent Factor.ViewExternal grant no longer keeps an empty internal-invoice column or its Cartable entry open after Factor.View is revoked.
+- The page and its column partial reuse the central CartableAccessState. Cartable/FactorPartial also requires Factor.View, matching its JavaScript guard and the scoped invoice query. Existing server omission and single-column CSS are preserved; no visual redesign or client-side hiding was added.
+- Verification: direct Onion project-reference and diff checks passed. The direct FrontEnd project/Razor build in Release passed with zero errors (warnings remain). Browser checks for live revocation and mobile/desktop layouts remain pending. No permission registration, SQL execution, migration, commit or push was performed in this fix.

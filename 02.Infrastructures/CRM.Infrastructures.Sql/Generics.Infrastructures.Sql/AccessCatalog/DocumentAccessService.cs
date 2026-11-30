@@ -262,8 +262,7 @@ public sealed partial class DocumentAccessService(
         {
             CatalogEnforced = true,
             PreFactor = await scopes.GetEffectiveScopeAsync(UserId, "PreFactor.View", ct) != AccessScopes.None,
-            Factor = await scopes.GetEffectiveScopeAsync(UserId, "Factor.View", ct) != AccessScopes.None ||
-                await CanViewExternalInvoicesAsync(ct),
+            Factor = await scopes.GetEffectiveScopeAsync(UserId, "Factor.View", ct) != AccessScopes.None,
             FinancialPreFactor = await Work("PreFactor", "ApproveFinancial"),
             SupplyPreFactor = await Work("PreFactor", "ApproveTamin"),
             SalesPreFactor = await Work("PreFactor", "ApproveSales"),
