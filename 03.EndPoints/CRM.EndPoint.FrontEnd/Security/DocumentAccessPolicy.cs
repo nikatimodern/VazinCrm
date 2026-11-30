@@ -521,8 +521,12 @@ public sealed class DocumentAccessPolicy(
     public async Task<bool> CanChangePreFactorExpertAsync(Guid id, string action, CancellationToken ct)
     {
         if (action is not ("ChangeSalesExpert" or "ChangeSupplyExpert")) return false;
-        if (IsEnforced("PreFactor")) return await CanAsync("PreFactor", action, id, ct);
-        return context.HttpContext?.User.IsInRole("مدیر ارشد") == true;
+        var allowed = IsEnforced("PreFactor")
+            ? await CanAsync("PreFactor", action, id, ct)
+            : context.HttpContext?.User.IsInRole("مدیر ارشد") == true;
+        if (!allowed) return false;
+        return await db.PreFactors.AsNoTracking().AnyAsync(p => p.Id == id &&
+            (p.Deal == null || p.Deal.FinancialStatus != CRM.Core.Domain.Deals.Enums.DealFinancialStausEnum.تایید_شده), ct);
     }
 
     public async Task<bool> CanOpenPreFactorExpertEditorAsync(CancellationToken ct) =>

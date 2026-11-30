@@ -1,4 +1,5 @@
 async function openDepositFinancial(id) {
+    if (window.AccessLive?.can("Accountancy", "ExportExternal") === false) return;
     const history = document.getElementById("depositFinancialHistory");
     if (!history || history.dataset.active) return;
     history.dataset.active = "true";

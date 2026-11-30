@@ -89,7 +89,7 @@
 
     const hasOpenEditor = () =>
         formDirty ||
-        !!document.querySelector(".modal.show form, #dealModal.show, #updateCustomerModal.show, #qcCustomerNotesModal.show, #qcContactHistoryModal.show, #editTaskModal.show, #ModalReport.show, #chatInputWrapper textarea:focus") ||
+        !!document.querySelector(".modal.show form, #dealModal.show, #updateCustomerModal.show, #changeUserPfModal.show, #depositFinancialWizard.show, #depositFinancialHistory.show, #qcCustomerNotesModal.show, #qcContactHistoryModal.show, #editTaskModal.show, #ModalReport.show, #chatInputWrapper textarea:focus") ||
         (document.getElementById("formAddCustom")?.style.display !== "none" &&
          !!document.getElementById("formAddCustom"));
 

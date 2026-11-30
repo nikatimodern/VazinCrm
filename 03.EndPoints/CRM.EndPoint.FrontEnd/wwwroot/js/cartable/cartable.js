@@ -305,7 +305,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 const exportExcelPreFactors = async () => {
-    if (!document.getElementById("allPreFactorTab-pane")) return;
+    if (!document.getElementById("allPreFactorTab-pane") || window.AccessLive?.can("PreFactor", "ExportExcel") === false) return;
     const model = {
         serVal: document.getElementById("searchId")?.value.trim() ?? "",
         _type: Number(document.querySelector("input[type='radio'][name='financeFilter']:checked")?.value ?? 0),
@@ -328,7 +328,7 @@ const exportExcelPreFactors = async () => {
 };
 
 const exportExcelFactors = async () => {
-    if (!document.getElementById("allFactorTab-pane")) return;
+    if (!document.getElementById("allFactorTab-pane") || window.AccessLive?.can("Factor", "ExportExcel") === false) return;
     const model = {
         fModel: {
             serVal: document.getElementById("f_searchId")?.value.trim() ?? "",

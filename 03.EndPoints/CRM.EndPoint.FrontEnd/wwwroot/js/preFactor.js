@@ -831,7 +831,7 @@ const deletePreFactor = async (id, type) => {
 let pfIdChangeUser;
 async function showModalChangeUsersPf(pfId, cusId) {
     const fields = document.getElementById("changeUserPfFields");
-    if (!fields) return;
+    if (!fields || window.AccessLive?.isEditingLocked()) return;
     fields.replaceChildren();
     const data = await sendApiRequest({
         url: "/Customer/GetUsersForPreFactor",
@@ -853,6 +853,7 @@ async function showModalChangeUsersPf(pfId, cusId) {
         wrapper.append(label, select);
         fields.append(wrapper);
         createOption(select, options, addDefault, "انتخاب", true);
+        select.dataset.originalValue = select.value;
     };
     if (data.canChangeSales) addField("selectOptUserPf", "کارشناس فروش", data.salesUsers, false);
     if (data.canChangeSupply) addField("selectOptTaminPf", "کارشناس تأمین", data.taminUsers, true);
@@ -862,12 +863,12 @@ async function showModalChangeUsersPf(pfId, cusId) {
 async function submitChangeUsersPf() {
     const modal = document.getElementById("changeUserPfModal");
     const token = modal?.querySelector('[name="__RequestVerificationToken"]')?.value;
-    if (!token) return;
+    if (!token || window.AccessLive?.isEditingLocked()) return;
     const params = { pfId: pfIdChangeUser };
     const sales = document.getElementById("selectOptUserPf");
     const supply = document.getElementById("selectOptTaminPf");
-    if (sales?.value) params.userId = sales.value;
-    if (supply?.value) params.taminUserId = supply.value;
+    if (sales?.value && sales.value !== sales.dataset.originalValue) params.userId = sales.value;
+    if (supply?.value && supply.value !== supply.dataset.originalValue) params.taminUserId = supply.value;
     if (!params.userId && !params.taminUserId) return;
     await sendApiRequest({
         url: "/Customer/ChangeUsersPreFactor",

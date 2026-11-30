@@ -400,6 +400,7 @@ public sealed class CustomerController(
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangeUsersPreFactor(Guid pfId, Guid? userId, Guid? taminUserId, CancellationToken cancellationToken)
     {
+        if (!ModelState.IsValid) return BadRequest();
         if (!await documentAccess.CanReassignPreFactorExpertsAsync(pfId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new ChangePreFactorUsersCommand(pfId, userId, taminUserId), cancellationToken), cancellationToken);
     }

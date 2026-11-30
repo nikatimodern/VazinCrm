@@ -87,7 +87,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
             new()
             {
                 Header = "جمع کل با ارزش افزوده",
-                ValueSelector = x => x.PaymentAmount,
+                ValueSelector = x => x.SumTotalAmount + x.TotalTax - x.Discount,
                 NumberFormat = "#,##0_-ريال"
             },
             new()
