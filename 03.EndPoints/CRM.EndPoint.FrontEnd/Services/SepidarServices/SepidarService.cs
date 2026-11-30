@@ -87,6 +87,7 @@ public partial class SepidarService(SepidarContextDbBase sepidarContext) {
             .Select(x => new SepidarInvoiceDto {
                 InvoiceId = x.InvoiceId,
                 Number = x.Number,
+                NetPrice = x.NetPrice,
                 Date = x.Date,
                 DateTXT = x.DateTXT,
                 CustomerPartyRef = x.CustomerPartyRef,
