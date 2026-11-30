@@ -86,3 +86,76 @@
 
 .TCusDeActive {
 }
+
+
+/* Customer document lists use the same visual language as the cartable. */
+#customerProfile-wrapper #tabContentFactors > .tab-pane,
+#customerProfile-wrapper #DivFacListId {
+    min-width: 0;
+    min-height: 0;
+}
+#customerProfile-wrapper .customer-profile-column-heading {
+    flex-shrink: 0;
+    color: #004944;
+    font: 700 16px/1.5 IRANSansBold;
+    padding-block: 7px;
+}
+#customerProfile-wrapper .customer-profile-column-count {
+    margin: 0;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #F3EDFC;
+    color: #5811B4;
+    font: 500 12px/1.5 IRANSansMedium;
+}
+#customerProfile-wrapper #allFactorTitle {
+    align-items: center;
+    justify-content: flex-end !important;
+    gap: 8px;
+}
+#customerProfile-wrapper #allFactorTitle > span {
+    margin-inline-end: auto;
+}
+#customerProfile-wrapper :is(#PreFactorDivList, #DetailDivList) {
+    border: 1px solid #DDE1E8;
+    border-radius: 9px;
+    padding: 8px !important;
+    min-height: 0;
+}
+#customerProfile-wrapper .pf-accepted-card__content.SelectedPf {
+    background-image: none;
+    outline: 2px solid #00665C;
+    outline-offset: -2px;
+}
+@media (max-width: 1399px) {
+    #customerProfile-wrapper #TabFactors {
+        width: 100%;
+        gap: 4px;
+        border: 0;
+        padding: 4px;
+        background: #F0F1F7;
+        border-radius: 8px;
+    }
+    #customerProfile-wrapper #TabFactors .nav-item { flex: 1; }
+    #customerProfile-wrapper #TabFactors .nav-link {
+        width: 100%;
+        height: auto;
+        border: 0;
+        border-radius: 6px;
+        font: 500 13px/1.5 IRANSansMedium;
+        color: #004944 !important;
+    }
+    #customerProfile-wrapper #TabFactors .nav-link.active {
+        color: #fff !important;
+        background: #004944;
+    }
+    #customerProfile-wrapper .parent-factors { border: 0; border-radius: 0; }
+}
+@media (max-width: 767px) {
+    #customerProfile-wrapper :is(#PreFactorDivList, #DetailDivList) {
+        border: 0;
+        padding: 0 !important;
+        background: transparent;
+    }
+    #customerProfile-wrapper .customer-profile-column-heading { padding-block: 4px; }
+}
