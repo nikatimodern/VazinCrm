@@ -168,6 +168,10 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
         return true;
     }
 
+    private bool HasAllocationLegacyAccess(string roles) =>
+        new[] { "Factor", "SupplyFactor", "Warehouse", "WarehouseProduct" }.All(documentAccess.IsEnforced)
+        || roles.Split(',').Any(role => User.IsInRole(role.Trim()));
+
     private const string SalesAllocationRoles = "مدیر تامین,کارشناس تامین,مدیر ارشد,مدیر اجرایی,مدیر عامل,مدیر مالی,کارشناس مالی,مدیر فروش,کارشناس فروش";
     public class SupplyFactorAllocationRequest : CRM.Core.Domain.Supplies.Models.SupplyFactorAllocationRequest
     {
@@ -190,33 +194,34 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
     [Authorize(Roles = "مدیر ارشد, مدیر اجرایی, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> Demand(CancellationToken cancellationToken) => View(await requests.QueryAsync(new GetWorkspacePageQuery("Supply/Demand"), cancellationToken));
     [HttpGet]
-    [Authorize(Roles = "مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> GetSupplyFactorAllocations(Guid id, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess("مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")) return Forbid();
         if (!await CanSupplyFactor("View", id, cancellationToken)) return Forbid();
         return Map(await requests.QueryAsync(new GetSupplyFactorAllocationsQuery(id), cancellationToken));
     }
 
     [HttpGet]
-    [Authorize(Roles = "مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> SearchAllocationFactorItems(string search, Guid supplyFactorItemId, Guid? allocationId = null, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess("مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")) return Forbid();
         if (!await CanSupplyItem("ManageAllocations", supplyFactorItemId, cancellationToken)) return Forbid();
         return Map(await requests.QueryAsync(new SearchAllocationFactorItemsQuery(search, supplyFactorItemId, allocationId), cancellationToken));
     }
 
     [HttpGet]
-    [Authorize(Roles = SalesAllocationRoles)]
     public async Task<IActionResult> GetSalesFactorAllocations(Guid id, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess(SalesAllocationRoles)) return Forbid();
         if (!await documentAccess.CanAsync("Factor", "View", id, cancellationToken)) return Forbid();
         return Map(await requests.QueryAsync(new GetSalesFactorAllocationsQuery(id), cancellationToken));
     }
 
     [HttpGet]
-    [Authorize(Roles = SalesAllocationRoles)]
     public async Task<IActionResult> SearchAllocationSupplyItems(string search, Guid factorItemId, Guid? allocationId = null, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess(SalesAllocationRoles)) return Forbid();
+        if (!await CanAllocationFactor(factorItemId, cancellationToken)) return Forbid();
         return Map(await requests.QueryAsync(new SearchAllocationSupplyItemsQuery(search, factorItemId, allocationId), cancellationToken));
     }
 
@@ -342,9 +347,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = "مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> AddSupplyFactorAllocation([FromBody] SupplyFactorAllocationRequest model, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess("مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")) return Forbid();
         if (!await CanAllocation(model, cancellationToken)) return Forbid();
         if (!ModelState.IsValid)
             return BadRequest("مقدار تخصیص باید مثبت و حداکثر دارای دو رقم اعشار باشد.");
@@ -353,9 +358,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = "مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> UpdateSupplyFactorAllocation([FromBody] SupplyFactorAllocationRequest model, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess("مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")) return Forbid();
         if (!await CanAllocation(model, cancellationToken)) return Forbid();
         if (!ModelState.IsValid)
             return BadRequest("مقدار تخصیص باید مثبت و حداکثر دارای دو رقم اعشار باشد.");
@@ -364,9 +369,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = SalesAllocationRoles)]
     public async Task<IActionResult> AddSalesFactorAllocation([FromBody] SupplyFactorAllocationRequest model, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess(SalesAllocationRoles)) return Forbid();
         if (!await CanAllocation(model, cancellationToken)) return Forbid();
         if (!ModelState.IsValid)
             return BadRequest("مقدار تخصیص باید مثبت و حداکثر دارای دو رقم اعشار باشد.");
@@ -375,9 +380,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = SalesAllocationRoles)]
     public async Task<IActionResult> UpdateSalesFactorAllocation([FromBody] SupplyFactorAllocationRequest model, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess(SalesAllocationRoles)) return Forbid();
         if (!await CanAllocation(model, cancellationToken)) return Forbid();
         if (!ModelState.IsValid)
             return BadRequest("مقدار تخصیص باید مثبت و حداکثر دارای دو رقم اعشار باشد.");
@@ -386,9 +391,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = "مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> DeleteSupplyFactorAllocation([FromBody] SupplyFactorAllocationRequest model, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess("مدیر تامین , کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی")) return Forbid();
         if (!await CanAllocation(model, cancellationToken)) return Forbid();
         if (!ModelState.IsValid)
             return BadRequest();
@@ -397,9 +402,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = SalesAllocationRoles)]
     public async Task<IActionResult> DeleteSalesFactorAllocation([FromBody] SupplyFactorAllocationRequest model, CancellationToken cancellationToken = default)
     {
+        if (!HasAllocationLegacyAccess(SalesAllocationRoles)) return Forbid();
         if (!await CanAllocation(model, cancellationToken)) return Forbid();
         if (!ModelState.IsValid)
             return BadRequest();

@@ -153,11 +153,11 @@ namespace CRM.EndPoint.FrontEnd.Services {
             var roles = (await userManager.GetRolesAsync(user)).ToHashSet();
 
             if (permissions.SalesPreFactor)
-                countObj.SalesAdmin = await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);
+                countObj.SalesAdmin = await (await documentAccess.PreFactorsAsync(pf, "ApproveSales", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);
 
             if (permissions.Supply)
             {
-                var supplyPf = pf;
+                var supplyPf = await documentAccess.PreFactorsAsync(pf, "ApproveTamin", ct);
                 if (!documentAccess.IsEnforced("PreFactor") && !roles.Contains("مدیر ارشد") && !roles.Contains("مدیر تامین"))
                 {
                     var userId = Guid.Parse(user.Id);
@@ -169,7 +169,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
                     PreFactorCount = permissions.SupplyPreFactor
                         ? await supplyPf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین, ct) : 0,
                     InvoiceCount = permissions.SupplyInvoice
-                        ? await accPf.OnlyTamin().CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0
+                        ? await (await documentAccess.ApplyAsync(accPf.OnlyTamin(), "Approve", ct)).CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0
                 };
             }
 
@@ -180,11 +180,11 @@ namespace CRM.EndPoint.FrontEnd.Services {
                 countObj.Financial = new SubCartableCountVModel
                 {
                     PreFactorCount = permissions.FinancialPreFactor
-                        ? await pf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial == null, ct) : 0,
+                        ? await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial == null, ct) : 0,
                     InvoiceCount = permissions.FinancialInvoice
-                        ? await checks.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
+                        ? await (await documentAccess.ApplyAsync(checks, "Approve", ct)).CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
                     RequestCount = permissions.FinancialRequest
-                        ? await requests.CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct) : 0
+                        ? await (await documentAccess.ApplyAsync(requests, "Pay", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct) : 0
                 };
             }
 
@@ -192,10 +192,10 @@ namespace CRM.EndPoint.FrontEnd.Services {
                 countObj.ManagingDirector = new SubCartableCountVModel
                 {
                     RequestCount = permissions.ManagingRequest
-                        ? await requests.CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل ||
-                            f.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی, ct) : 0,
+                        ? await (await documentAccess.ApplyAsync(requests, "Approve", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل, ct)
+                          + await (await documentAccess.ApplyAsync(requests, "ChangeStatus", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی, ct) : 0,
                     TransferCount = permissions.ManagingTransfer
-                        ? await transfers.CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید, ct) : 0
+                        ? await (await documentAccess.ApplyAsync(transfers, "Approve", ct)).CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید, ct) : 0
                 };
 
             return countObj;

@@ -36,7 +36,9 @@ namespace CRM.Infrastructures.Sql.Supplies.Repositories;
 public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : ISupplyQueryRepository {
     public async Task<SupplyResult> GetSupplyFactorAllocationsAsync(Guid id, CancellationToken cancellationToken)
     {
-        var factor = await db.SupplyFactors.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Id, x.SerialNumber })
+        var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", cancellationToken);
+        var visibleFactors = await access.FactorsAsync(db.Factors.IgnoreQueryFilters().AsNoTracking(), "View", cancellationToken);
+        var factor = await visibleSupplyFactors.Where(x => x.Id == id).Select(x => new { x.Id, x.SerialNumber })
             .FirstOrDefaultAsync(cancellationToken);
         if (factor == null)
             return SupplyResult.Missing("فاکتور تامین یافت نشد.");
@@ -54,6 +56,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
             from f in db.Factors.IgnoreQueryFilters().Where(f => fi != null && f.Id == fi.factorId).DefaultIfEmpty()
             from w in db.Warehouses.IgnoreQueryFilters().Where(w => w.Id == a.WarehouseId).DefaultIfEmpty()
             where si.SupplyFactorId == id && !si.IsDeleted
+                && (!a.FactorItemId.HasValue || (fi != null && visibleFactors.Any(v => v.Id == fi.factorId)))
                 && (!a.WarehouseId.HasValue || visibleWarehouses.Any(v => v.Id == a.WarehouseId.Value))
                 && (!a.SourceWarehouseProductId.HasValue || visibleWarehouseProducts.Any(v => v.Id == a.SourceWarehouseProductId.Value))
             orderby a.Id
@@ -96,8 +99,10 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     public async Task<SupplyResult> SearchAllocationFactorItemsAsync(string search, Guid supplyFactorItemId, Guid? allocationId,
         CancellationToken cancellationToken)
     {
+        var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", cancellationToken);
+        var manageableSupplyFactors = await access.ApplyAsync(visibleSupplyFactors, "ManageAllocations", cancellationToken);
         var source = await db.SupplyFactorItems.AsNoTracking()
-            .Where(i => i.Id == supplyFactorItemId && db.SupplyFactors.Any(f => f.Id == i.SupplyFactorId)).Select(i => new { i.Unit })
+            .Where(i => i.Id == supplyFactorItemId && manageableSupplyFactors.Any(f => f.Id == i.SupplyFactorId)).Select(i => new { i.Unit })
             .FirstOrDefaultAsync(cancellationToken);
         if (source == null)
             return SupplyResult.Missing("آیتم تامین یافت نشد.");
@@ -108,9 +113,10 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
             .Where(a => a.Id == excludedAllocationId && a.SupplyFactorItemId == supplyFactorItemId).Select(a => a.SourceWarehouseProductId)
             .FirstOrDefaultAsync(cancellationToken);
         var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", cancellationToken);
+        var editableFactors = await access.FactorsAsync(visibleFactors, "Edit", cancellationToken);
         var query =
             from i in db.FactorItems.AsNoTracking()
-            join f in visibleFactors on i.factorId equals f.Id
+            join f in editableFactors on i.factorId equals f.Id
             where i.Unit == unit
             select new {
                 i.Id,
@@ -153,7 +159,9 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
 
     public async Task<SupplyResult> GetSalesFactorAllocationsAsync(Guid id, CancellationToken cancellationToken)
     {
-        var factor = await db.Factors.AsNoTracking().Where(f => f.Id == id).Select(f => new { f.Id, f.SerialNumber })
+        var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", cancellationToken);
+        var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.IgnoreQueryFilters().AsNoTracking(), "View", cancellationToken);
+        var factor = await visibleFactors.Where(f => f.Id == id).Select(f => new { f.Id, f.SerialNumber })
             .FirstOrDefaultAsync(cancellationToken);
         if (factor == null)
             return SupplyResult.Missing("فاکتور فروش یافت نشد.");
@@ -175,6 +183,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
             from sf in db.SupplyFactors.IgnoreQueryFilters().Where(f => si != null && f.Id == si.SupplyFactorId).DefaultIfEmpty()
             from w in db.Warehouses.IgnoreQueryFilters().Where(w => w.Id == a.WarehouseId).DefaultIfEmpty()
             where fi.factorId == id && !fi.IsDeleted
+                && (!a.SupplyFactorItemId.HasValue || (si != null && visibleSupplyFactors.Any(v => v.Id == si.SupplyFactorId)))
                 && (!a.WarehouseId.HasValue || visibleWarehouses.Any(v => v.Id == a.WarehouseId.Value))
                 && (!a.SourceWarehouseProductId.HasValue || visibleWarehouseProducts.Any(v => v.Id == a.SourceWarehouseProductId.Value))
             orderby a.Id
@@ -219,7 +228,9 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     public async Task<SupplyResult> SearchAllocationSupplyItemsAsync(string search, Guid factorItemId, Guid? allocationId,
         CancellationToken cancellationToken)
     {
-        var sales = await db.FactorItems.AsNoTracking().Where(i => i.Id == factorItemId && db.Factors.Any(f => f.Id == i.factorId))
+        var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", cancellationToken);
+        var editableFactors = await access.FactorsAsync(visibleFactors, "Edit", cancellationToken);
+        var sales = await db.FactorItems.AsNoTracking().Where(i => i.Id == factorItemId && editableFactors.Any(f => f.Id == i.factorId))
             .Select(i => new { i.Unit }).FirstOrDefaultAsync(cancellationToken);
         if (sales == null)
             return SupplyResult.Missing("آیتم فروش یافت نشد.");
@@ -227,9 +238,10 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
         search = search?.Trim();
         var excludedId = allocationId ?? Guid.Empty;
         var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", cancellationToken);
+        var manageableSupplyFactors = await access.ApplyAsync(visibleSupplyFactors, "ManageAllocations", cancellationToken);
         var query =
             from i in db.SupplyFactorItems.AsNoTracking()
-            join f in visibleSupplyFactors on i.SupplyFactorId equals f.Id
+            join f in manageableSupplyFactors on i.SupplyFactorId equals f.Id
             where i.Unit == unit && !db.SupplyFactorItemAllocations.Any(a =>
                 a.FactorItemId == factorItemId && a.SupplyFactorItemId == i.Id && a.SourceWarehouseProductId == null && a.Id != excludedId)
             select new {
@@ -258,7 +270,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
         var inventory =
             from p in visibleWarehouseProducts
             join si in db.SupplyFactorItems on p.SupplyFactorItemId equals si.Id
-            join sf in visibleSupplyFactors on si.SupplyFactorId equals sf.Id
+            join sf in manageableSupplyFactors on si.SupplyFactorId equals sf.Id
             join w in db.Warehouses on p.WarehouseId equals w.Id
             where p.Unit == unit && si.Unit == unit &&
                   ((w.Id == SupplyAllocationRules.WasteId && w.WarehouseType == WarehouseType.انبار_ضایعات) ||
