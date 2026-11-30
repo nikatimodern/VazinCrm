@@ -1,0 +1,26 @@
+#nullable enable
+namespace CRM.Core.Domain.AccessCatalog.Entities;
+
+/// <summary>Permission-driven work queues, shared by navigation, page rendering and live access.</summary>
+public sealed class CartableAccessState
+{
+    public bool CatalogEnforced { get; init; }
+    public bool PreFactor { get; init; }
+    public bool Factor { get; init; }
+    public bool FinancialPreFactor { get; init; }
+    public bool SupplyPreFactor { get; init; }
+    public bool SalesPreFactor { get; init; }
+    public bool FinancialInvoice { get; init; }
+    public bool SupplyInvoice { get; init; }
+    public bool FinancialRequest { get; init; }
+    public bool FinancialDeal { get; init; }
+    public bool ManagingRequest { get; init; }
+    public bool ManagingTransfer { get; init; }
+    public bool Financial => FinancialPreFactor || FinancialInvoice || FinancialRequest || FinancialDeal;
+    public bool Supply => SupplyPreFactor || SupplyInvoice;
+    public bool Managing => ManagingRequest || ManagingTransfer;
+    public bool CanOpen => PreFactor || Factor || SalesPreFactor || Financial || Supply || Managing;
+    public string? PreferredTab => SalesPreFactor ? "TSalesAdminId" :
+        Supply ? "TTaminExpertId" : Financial ? "TFinancialExpertId" :
+        Managing ? "TManagingDirectorId" : PreFactor || Factor ? "TPrefactorFactorId" : null;
+}

@@ -64,8 +64,7 @@ public sealed class CustomerController(
                 : Task.FromResult(AccessScopes.All);
 
     private Task<bool> CanAccessAsync(string permission, Guid personId, CancellationToken ct) =>
-        !Enforce ? Task.FromResult(true) :
-        accessScopes.CanAccessCustomerAsync(UserId, "Customer." + permission, personId, ct);
+        documentAccess.CanCustomerAsync(personId, permission, ct);
 
     // Exclusions always take priority over included assignments. Do not treat
     // the AllExcept scope as an unrestricted All when building list queries.
@@ -78,7 +77,7 @@ public sealed class CustomerController(
         ? scope is AccessScopes.All or AccessScopes.AllExceptSelectedUsers : null;
 
     private async Task<bool> HasPermissionAsync(string key, CancellationToken ct) =>
-        !Enforce || await ScopeAsync(key, ct) == AccessScopes.All;
+        await documentAccess.HasAsync("Customer", key, ct);
 
     private async Task<bool> CanEditAllAsync(CancellationToken ct) =>
         !Enforce || await ScopeAsync("Edit", ct) == AccessScopes.All;

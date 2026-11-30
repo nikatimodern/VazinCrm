@@ -17,7 +17,7 @@ public sealed class SaveReportCommandHandler(
         var context = await users.GetAsync(cancellationToken);
         if (context is null) return AddReportResult.NotFound;
         var result = await dispatcher.CommandAsync(
-            new AddReportCommand(request.Report, context.User, context.CanEditOthers), cancellationToken);
+            new AddReportCommand(request.Report, context.User), cancellationToken);
         if (result is AddReportResult.Created or AddReportResult.Updated)
             await notifications.ChangedAsync(context.User.Id, cancellationToken);
         return result;

@@ -6,7 +6,7 @@ using CRM.Core.ApplicationServices.Reports.Dtos;
 using CRM.Core.ApplicationServices.Reports.Commands.AddReport;
 namespace CRM.Core.ApplicationServices.Reports.Commands.DeleteReport;
 public sealed record DeleteReportCommand(Guid Id) : ICommand<DeleteReportResult>;
-public sealed class DeleteReportCommandHandler(IReportRepository repository, IReportUserContext users, IReportAuditLogger audit, IReportNotifications notifications, IDocumentReadAccess access) : ICommandHandler<DeleteReportCommand, DeleteReportResult>
+public sealed class DeleteReportCommandHandler(IReportRepository repository, IReportUserContext users, IReportAuditLogger audit, IReportNotifications notifications) : ICommandHandler<DeleteReportCommand, DeleteReportResult>
 {
     public async Task<DeleteReportResult> HandleAsync(DeleteReportCommand request, CancellationToken cancellationToken)
     {
@@ -15,7 +15,6 @@ public sealed class DeleteReportCommandHandler(IReportRepository repository, IRe
         if (!await repository.CanMutateAsync(request.Id, "Delete", cancellationToken)) return DeleteReportResult.Forbidden;
         var report = await repository.GetForUpdateAsync(request.Id, cancellationToken);
         if (report is null) return DeleteReportResult.NotFound;
-        if (!access.IsEnforced("Report") && !user.CanEditOthers && report.UserCreatorID != user.User.Id) return DeleteReportResult.Forbidden;
         await audit.DeleteAsync(report, user.User, cancellationToken);
         report.IsDeleted = true;
         report.UserModify = user.User.FullName;

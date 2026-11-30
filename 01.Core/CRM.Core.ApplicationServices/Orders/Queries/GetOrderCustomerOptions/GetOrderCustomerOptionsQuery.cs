@@ -16,7 +16,7 @@ public sealed class GetOrderCustomerOptionsQueryHandler(IOrderRepository reposit
 {
     public async Task<List<OrderOption>> HandleAsync(GetOrderCustomerOptionsQuery request, CancellationToken ct)
     {
-        var current = await actor.GetAsync(ct);
-        return await repository.GetCustomerOptionsAsync(OrderAccess.Reader(current), ct);
+        await actor.GetAsync(ct);
+        return await repository.GetCustomerOptionsAsync(ct);
     }
 }

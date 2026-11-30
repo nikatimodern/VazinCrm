@@ -4,5 +4,5 @@ using CRM.Core.Domain.Reports.Entities;
 
 namespace CRM.Core.ApplicationServices.Reports.Commands.AddReport;
 
-public sealed record AddReportCommand(Report Report, AppUser User, bool CanEditOthers)
+public sealed record AddReportCommand(Report Report, AppUser User)
     : ICommand<AddReportResult>;

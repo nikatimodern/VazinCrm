@@ -11,7 +11,7 @@ public sealed class GetCallReportsQueryHandler(IReportRepository repository, IRe
         var user = await users.GetAsync(cancellationToken) ?? throw new UnauthorizedAccessException();
         var reports = await repository.GetByPhoneAsync(request.MobileNumber, cancellationToken);
         await repository.PopulateUserImagesAsync(reports, cancellationToken);
-        var result = new ReportListResult(reports, 0, user.IsManager, user.User.Id);
+        var result = new ReportListResult(reports, 0, user.User.Id);
         return new(reports.Count, await presentation.RenderAsync(result, cancellationToken));
     }
 }

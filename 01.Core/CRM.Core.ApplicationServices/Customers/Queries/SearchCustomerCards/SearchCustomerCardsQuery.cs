@@ -5,6 +5,7 @@ using CRM.Core.ApplicationServices.Customers.Services;
 using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.AppUsers.Repositories;
 using CRM.Core.Domain.Customers.Entities;
+using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.Customers.Repositories;
 using CRM.Core.Domain.Customers.Enum;
 using CRM.Core.Domain.LogSystems.Entities;
@@ -17,8 +18,11 @@ public sealed class SearchCustomerCardsQueryHandler(ICustomerRepository reposito
     public async Task<CustomerListResult> HandleAsync(SearchCustomerCardsQuery request, CancellationToken ct)
     {
         var identity = await access.GetAsync(ct);
+        var scope = await access.GetScopeAsync(identity, "View", ct);
+        var readAll = scope is AccessScopes.All or AccessScopes.AllExceptSelectedUsers;
+        var owners = await access.GetOwnerFilterAsync(identity, "View", ct);
         var search = effects.Normalize(request.Search);
         var words = CustomerSearch.Words(search);
-        return new(await repository.GetListAsync(new(0, 0, request.RoleType, request.Juridical, search, words, request.AllowedOwnerIds, request.ExcludedOwnerIds), identity.User.Id, request.ReadAllOverride ?? identity.CanManage, ct), identity.CanManage);
+        return new(await repository.GetListAsync(new(0, 0, request.RoleType, request.Juridical, search, words, owners.AllowedOwnerIds, owners.ExcludedOwnerIds), identity.User.Id, readAll, ct), identity.CanManage);
     }
 }

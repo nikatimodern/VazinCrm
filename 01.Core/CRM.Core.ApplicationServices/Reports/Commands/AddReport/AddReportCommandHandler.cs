@@ -29,8 +29,6 @@ public sealed class AddReportCommandHandler(
         if (!isNew)
         {
             if (original is null) return AddReportResult.NotFound;
-            if (!access.IsEnforced("Report") && !command.CanEditOthers && original.UserCreatorID != command.User.Id)
-                return AddReportResult.Forbidden;
         }
 
         if (access.IsEnforced("Report"))

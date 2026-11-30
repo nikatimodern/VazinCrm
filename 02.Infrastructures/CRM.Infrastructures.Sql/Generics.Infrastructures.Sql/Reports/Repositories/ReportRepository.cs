@@ -60,7 +60,7 @@ public sealed class ReportRepository : IReportRepository
     }
 
 
-    public async Task<List<Report>> SearchAsync(ReportSearch search, Guid? dealId, string userId, bool canReadAllSatisfaction, CancellationToken cancellationToken)
+    public async Task<List<Report>> SearchAsync(ReportSearch search, Guid? dealId, CancellationToken cancellationToken)
     {
         var visible = await VisibleReportsAsync(cancellationToken);
         if (search.ForExport) visible = await _access.ApplyAsync(visible, "Export", cancellationToken);
@@ -109,14 +109,6 @@ public sealed class ReportRepository : IReportRepository
             if (search.FilterCustomer) qData = qData.Where(r => r.CustomerId == search.CustomerId);
             if (search.FilterUser) qData = qData.Where(r => r.UserCreatorID == search.UserId);
             if (search.FilterDate) qData = qData.Where(r => r.CreateDate >= search.FromDate && r.CreateDate <= search.ToDate);
-
-            if (!canReadAllSatisfaction)
-            {
-                qData = qData.Where(r =>
-                    (r.ReportType == ReportTypeEnum.گزارش_رضایتمندی && r.UserCreatorID == userId) ||
-                    r.ReportType != ReportTypeEnum.گزارش_رضایتمندی
-                );
-            }
 
             if (search.Count != -1)
                 qData = qData.Take(search.Count);

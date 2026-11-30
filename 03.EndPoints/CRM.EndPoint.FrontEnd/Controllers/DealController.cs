@@ -37,9 +37,9 @@ public class DealController : Controller {
     private readonly UserContextDb udb;
     private readonly IAccessScopeService accessScopes;
     private readonly IConfiguration configuration;
-    private readonly IDocumentReadAccess documentAccess;
+    private readonly IDocumentAccess documentAccess;
     private bool Enforce => true; // Catalog is authoritative; no legacy authorization.
-    private bool CustomerEnforce => configuration.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions");
+    private bool CustomerEnforce => true;
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     private Task<byte> ScopeAsync(string key, CancellationToken ct) =>
@@ -47,30 +47,18 @@ public class DealController : Controller {
                 : Task.FromResult(AccessScopes.All);
 
     private async Task<bool> HasPermissionAsync(string key, CancellationToken ct) =>
-        !Enforce || await ScopeAsync(key, ct) == AccessScopes.All;
+        await documentAccess.HasAsync("Deal", key, ct);
 
     private Task<DealOwnerAccess> OwnerAccessAsync(string key, CancellationToken ct) =>
         Enforce ? accessScopes.GetDealOwnerAccessAsync(CurrentUserId, "Deal." + key, ct)
                 : Task.FromResult(new DealOwnerAccess(null, []));
 
     private async Task<bool> CanAccessAsync(string key, Deal deal, CancellationToken ct) =>
-        !Enforce || (await OwnerAccessAsync(key, ct)).Allows(deal.UserCreatorID);
-
-    private static IQueryable<Deal> ApplyOwnerFilter(IQueryable<Deal> query, DealOwnerAccess filter)
-    {
-        if (filter.AllowedOwnerIds is { } allowed)
-            query = query.Where(d => allowed.Contains(d.UserCreatorID));
-        if (filter.ExcludedOwnerIds.Length > 0)
-        {
-            var excluded = filter.ExcludedOwnerIds;
-            query = query.Where(d => !excluded.Contains(d.UserCreatorID));
-        }
-        return query;
-    }
+        await documentAccess.CanDealAsync(deal.Id, key, ct);
 
     public DealController(CRMContextDb db, UserManager<AppUser> userManager, DateTimeServices dtService, Service genService,
         LogSystemService logSystemService, UserContextDb udb, IAccessScopeService accessScopes,
-        IConfiguration configuration, IDocumentReadAccess documentAccess)
+        IConfiguration configuration, IDocumentAccess documentAccess)
     {
         this.db = db;
         this.userManager = userManager;
@@ -133,7 +121,7 @@ public class DealController : Controller {
         var baseQuery = db.Deals.AsNoTracking()
             .Where(d => d.Status == DealStatusEnum.موفق);
         if (Enforce)
-            baseQuery = ApplyOwnerFilter(baseQuery, await OwnerAccessAsync("View", ct));
+            baseQuery = await documentAccess.DealsAsync(baseQuery, "View", ct);
 
         if (!string.IsNullOrEmpty(searchValue))
         {
@@ -220,7 +208,7 @@ public class DealController : Controller {
             if (user is null) return Unauthorized();
             var query = db.Deals.Include(f => f.Customer).AsNoTracking().AsQueryable();
             var isAdmin = await HasPermissionAsync("Assign", HttpContext.RequestAborted);
-            query = ApplyOwnerFilter(query, await OwnerAccessAsync("View", HttpContext.RequestAborted));
+            query = await documentAccess.DealsAsync(query, "View", HttpContext.RequestAborted);
 
             if (!string.IsNullOrWhiteSpace(model?.EntityId))
             {

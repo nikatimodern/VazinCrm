@@ -157,9 +157,15 @@ namespace CRM.EndPoint.FrontEnd {
             services.AddScoped<Service>();
             services.AddTransient<SmsService>();
             services.AddHttpContextAccessor();
+            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.ISalesDocumentAccess,
+                CRM.Infrastructures.Sql.AccessCatalog.SalesDocumentAccess>();
+            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessSubject,
+                CRM.EndPoint.FrontEnd.Security.HttpAccessSubject>();
+            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess,
+                CRM.Infrastructures.Sql.AccessCatalog.DocumentAccessService>();
             services.AddScoped<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess>(sp =>
-                sp.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>());
+                sp.GetRequiredService<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess>());
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessHistoryService,
                 CRM.Infrastructures.Sql.AccessCatalog.AccessHistoryService>();
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessScopeService,

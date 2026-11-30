@@ -17,9 +17,9 @@ public sealed class GetOrderBoardQueryHandler(IOrderRepository repository, Curre
 {
     public async Task<object> HandleAsync(GetOrderBoardQuery request, CancellationToken ct)
     {
-        var current = await actor.GetAsync(ct);
+        await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
-        var heads = await repository.GetBoardAsync(filter, request.InvoiceStatus, OrderAccess.Reader(current), ct);
+        var heads = await repository.GetBoardAsync(filter, request.InvoiceStatus, ct);
         async Task<object> Column(int status)
         {
             var list = heads.Where(h => (int? )h.Status == status).ToList();

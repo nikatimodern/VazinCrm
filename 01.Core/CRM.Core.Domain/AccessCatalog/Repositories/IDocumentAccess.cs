@@ -1,0 +1,42 @@
+#nullable enable
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.Accountancies.Entities;
+using CRM.Core.Domain.Customers.Entities;
+using CRM.Core.Domain.Deals.Entities;
+using CRM.Core.Domain.Factors.Entities;
+using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Framework.Domain;
+
+namespace CRM.Core.Domain.AccessCatalog.Repositories;
+
+/// <summary>Shared document capabilities used by endpoints, application services and rendering.</summary>
+public interface IDocumentAccess : IDocumentReadAccess
+{
+    Task<IQueryable<Customer>> CustomersAsync(IQueryable<Customer> query, string action, CancellationToken ct);
+    Task<IQueryable<Deal>> DealsAsync(IQueryable<Deal> query, string action, CancellationToken ct);
+    Task<bool> CanCustomerAsync(Guid id, string action, CancellationToken ct);
+    Task<bool> CanDealAsync(Guid id, string action, CancellationToken ct);
+    Task<bool> CanChatAsync(Guid id, CancellationToken ct);
+    Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct);
+    Task<bool> CanUseMappingWorkspaceAsync(CancellationToken ct);
+    Task<bool> HasDashboardSourceViewAsync(string entity, CancellationToken ct);
+    Task<IQueryable<T>> ApplyDashboardOwnersAsync<T>(IQueryable<T> query, string action, string ownerProperty, CancellationToken ct) where T : class;
+    Task<bool> IsExternalCustomerAsync(CancellationToken ct);
+    Task<bool> AllowsPreFactorAsync(PreFactor row, string action, CancellationToken ct);
+    Task<bool> AllowsFactorAsync(Factor row, string action, CancellationToken ct);
+    Task<bool> CanWarehouseScopeAsync(string entity, string action, Guid warehouseId, CancellationToken ct);
+    Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity;
+    Task<bool> CanAsync(string entity, string action, Guid id, CancellationToken ct);
+    Task<bool> CanOpenPreFactorExpertEditorAsync(CancellationToken ct);
+    Task<bool> CanReassignPreFactorExpertsAsync(Guid id, CancellationToken ct);
+    Task<bool> CanExportExcelAsync(string entity, CancellationToken ct);
+    Task<bool> CanOpenDepositFinancialAsync(CancellationToken ct);
+    Task<bool> CanViewExternalInvoicesAsync(CancellationToken ct);
+    Task<bool> CanExportDepositAsync(Guid id, CancellationToken ct);
+    Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct);
+    Task<bool> HasViewAsync(string entity, CancellationToken ct);
+}

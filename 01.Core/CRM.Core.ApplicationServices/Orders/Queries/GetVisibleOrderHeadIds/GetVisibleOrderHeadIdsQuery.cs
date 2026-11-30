@@ -16,7 +16,7 @@ public sealed class GetVisibleOrderHeadIdsQueryHandler(IOrderRepository reposito
 {
     public async Task<List<Guid>> HandleAsync(GetVisibleOrderHeadIdsQuery request, CancellationToken ct)
     {
-        var current = await actor.GetAsync(ct);
-        return await repository.GetVisibleHeadIdsAsync(OrderAccess.Reader(current), ct);
+        await actor.GetAsync(ct);
+        return await repository.GetVisibleHeadIdsAsync(ct);
     }
 }

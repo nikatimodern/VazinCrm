@@ -25,9 +25,7 @@ public sealed class ReportUserContext(IHttpContextAccessor accessor, UserManager
         if (principal is null) return null;
         var user = await users.GetUserAsync(principal);
         if (user is null) return null;
-        var roles = await users.GetRolesAsync(user);
-        var canEdit = roles.Contains("مدیر فروش") || roles.Contains("مدیر ارشد");
-        return new(user, canEdit, canEdit || roles.Contains("مدیر عامل") || roles.Contains("مدیر اجرایی"));
+        return new(user);
     }
 }
 public sealed class ReportNotifications(IHubContext<TaskHub> hub) : IReportNotifications
@@ -47,7 +45,7 @@ public sealed class ReportPresentation(IViewRenderService renderer) : IReportPre
         cancellationToken.ThrowIfCancellationRequested();
         return renderer.RenderToStringAsync("~/Views/Report/GetAllReportPartial.cshtml", result.Reports, new Dictionary<string, object>
         {
-            ["PassType"] = result.PassType, ["IsManager"] = result.IsManager, ["CurrentUserId"] = result.CurrentUserId
+            ["PassType"] = result.PassType, ["CurrentUserId"] = result.CurrentUserId
         });
     }
     public ReportExportFile Export(List<Report> data, int reportType)

@@ -10,8 +10,8 @@ public sealed class GetAllReportsQueryHandler(IReportRepository repository, IRep
     public async Task<ReportListResult> HandleAsync(GetAllReportsQuery request, CancellationToken cancellationToken)
     {
         var user = await users.GetAsync(cancellationToken) ?? throw new UnauthorizedAccessException();
-        var reports = await repository.SearchAsync(request.Filter, request.DealId, user.User.Id, user.CanEditOthers, cancellationToken);
+        var reports = await repository.SearchAsync(request.Filter, request.DealId, cancellationToken);
         if (request.IncludeImages) await repository.PopulateUserImagesAsync(reports, cancellationToken);
-        return new(reports, request.DealId.HasValue ? 4 : 0, user.IsManager, user.User.Id);
+        return new(reports, request.DealId.HasValue ? 4 : 0, user.User.Id);
     }
 }
