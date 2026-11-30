@@ -1,10 +1,18 @@
 @model AppUser
+@inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.IdentityOptions> IdentityOptions
 @{
     if (Model == null || User.Identity is not { IsAuthenticated: true }) return;
 
     var profileSrc = string.IsNullOrEmpty(Model?.PersonImageUrl)
         ? Url?.Content("~/Img/User.png")
         : Url?.Content(Model.PersonImageUrl);
+    var passwordMinLength = Math.Max(IdentityOptions.Value.Password.RequiredLength,
+        CRM.EndPoint.FrontEnd.Services.CustomValidator.CustomPasswordValidator.MinimumLength);
+    var passwordFields = new[] {
+        (Name: "currentPassword", Label: "رمز عبور فعلی", Autocomplete: "current-password"),
+        (Name: "newPassword", Label: "رمز عبور جدید", Autocomplete: "new-password"),
+        (Name: "confirmPassword", Label: "تکرار رمز عبور جدید", Autocomplete: "new-password")
+    };
 }
 
 <!-- Modal UserSetting -->
@@ -70,6 +78,44 @@
                                 <svg viewBox="0 0 24 24" fill="none"><path d="M7 3H5C3.89543 3 3 3.89543 3 5C3 13.8366 10.1634 21 19 21C20.1046 21 21 20.1046 21 19V17L16 15L14 17C10.6863 15.3431 8.65685 13.3133 7 10L9 8L7 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
                                 <input inputmode="numeric" id="PPhoneNumber" type="tel" class="form-control digitNumber profile-input" value="@Model.PhoneNumber">
                             </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                data-bs-toggle="collapse" data-bs-target="#profilePasswordSection"
+                                aria-expanded="false" aria-controls="profilePasswordSection">
+                            <i class="fas fa-lock me-1" aria-hidden="true"></i>
+                            تغییر رمز عبور
+                        </button>
+                        <div class="collapse" id="profilePasswordSection">
+                            <form id="profilePasswordForm" asp-controller="Account" asp-action="ChangePassword"
+                                  method="post" asp-antiforgery="true" class="pt-2" novalidate>
+                                @foreach (var field in passwordFields)
+                                {
+                                    var inputId = $"profile-{field.Name}";
+                                    <div class="mb-2">
+                                        <label class="form-label mb-1 small" for="@inputId">@field.Label</label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control bootstrap-only" type="password" dir="ltr"
+                                                   id="@inputId" name="@field.Name" autocomplete="@field.Autocomplete"
+                                                   aria-describedby="profilePasswordError" required
+                                                   minlength="@(field.Name == "newPassword" ? passwordMinLength : null)"
+                                                   spellcheck="false" autocapitalize="none">
+                                            <button type="button" class="btn btn-outline-secondary crm-mobile-density-exempt"
+                                                    id="@($"{inputId}-toggle")" aria-controls="@inputId"
+                                                    aria-label="@($"نمایش {field.Label}")" aria-pressed="false"
+                                                    data-password-toggle>
+                                                <i class="fas fa-eye openEye-icon d-none" aria-hidden="true"></i>
+                                                <i class="fas fa-eye-slash closedEye-icon" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                                <p id="profilePasswordError" class="small text-danger-emphasis mb-2"
+                                   role="alert" hidden></p>
+                                <button type="submit" class="buttonGreen3 rounded-2">ثبت رمز عبور جدید</button>
+                            </form>
                         </div>
                     </div>
 

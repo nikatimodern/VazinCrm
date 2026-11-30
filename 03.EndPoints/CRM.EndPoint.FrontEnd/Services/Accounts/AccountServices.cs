@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Accounts.Abstractions;
 using CRM.Core.ApplicationServices.Accounts.Dtos;
 using CRM.Core.Domain.AppUsers.Entities;
+using CRM.Core.Domain.AppUsers.Repositories;
 using CRM.Core.Domain.LogSystems.Entities;
 using CRM.Core.Domain.Sms.Enums;
 using CRM.EndPoint.FrontEnd.IServices.Sms;
@@ -16,6 +17,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 namespace CRM.EndPoint.FrontEnd.Services.Accounts;
 
 public sealed class AccountRequestContext(IHttpContextAccessor accessor, SignInManager<AppUser> signIn) : IAccountRequestContext
@@ -28,7 +30,7 @@ public sealed class AccountRequestContext(IHttpContextAccessor accessor, SignInM
     public void SetSession(string key, string value) => Context.Session.SetString(key, value);
     public void ClearSession() => Context.Session.Clear();
 }
-public sealed class AccountAuthentication(SignInManager<AppUser> signIn) : IAccountAuthentication
+public sealed class AccountAuthentication(SignInManager<AppUser> signIn, HubSessionValidation sessions) : IAccountAuthentication
 {
     public async Task<AccountSignInResult> CheckPasswordAsync(AppUser user, string password, CancellationToken cancellationToken)
     {
@@ -51,14 +53,45 @@ public sealed class AccountAuthentication(SignInManager<AppUser> signIn) : IAcco
         cancellationToken.ThrowIfCancellationRequested();
         await signIn.SignOutAsync();
     }
+
+    public async Task RevokeSessionsAsync(AppUser user)
+    {
+        sessions.RevokeStaleConnections(user.Id, user.SecurityStamp);
+        await signIn.SignOutAsync();
+        await signIn.ForgetTwoFactorClientAsync();
+    }
 }
-public sealed class AccountAudit(LogSystemService log) : IAccountAudit
+public sealed class AccountAudit(LogSystemService log, IAccountRepository repository, ILogger<AccountAudit> logger) : IAccountAudit
 {
     public async Task WriteAsync(AppUser user, AccountAuditAction action, string? details, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var logAction = action switch { AccountAuditAction.Login => LogActionEnum.ورود_کاربر, AccountAuditAction.Logout => LogActionEnum.خروج_کاربر, AccountAuditAction.Created => LogActionEnum.ثبت, AccountAuditAction.PasswordReset => LogActionEnum.ویرایش, _ => throw new ArgumentOutOfRangeException(nameof(action)) };
-        await log.LogChange(user, null, logAction, user, null, details);
+        var logAction = action switch {
+            AccountAuditAction.Login => LogActionEnum.ورود_کاربر,
+            AccountAuditAction.Logout => LogActionEnum.خروج_کاربر,
+            AccountAuditAction.Created => LogActionEnum.ثبت,
+            AccountAuditAction.PasswordReset or AccountAuditAction.PasswordChanged => LogActionEnum.ویرایش,
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+        var entry = await log.LogChange(user, null, logAction, user, null, details);
+        if (action != AccountAuditAction.PasswordChanged)
+            return;
+
+        try
+        {
+            if (entry is not null)
+            {
+                await repository.SaveChangesAsync(cancellationToken);
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // CRM history and Identity use separate databases. Keep a safe audit fallback.
+        }
+
+        logger.LogError("Password changed for user {UserId} at {ChangedAtUtc}; CRM audit could not be saved.",
+            user.Id, entry?.ChangeTime.ToUniversalTime() ?? DateTime.UtcNow);
     }
 }
 public sealed class AccountOtpDelivery(ISmsQueue queue) : IAccountOtpDelivery

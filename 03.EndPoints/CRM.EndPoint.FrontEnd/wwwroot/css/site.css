@@ -2859,6 +2859,26 @@ html.sidebar-collapsed #mainWrapper {
 	border-radius: .5rem !important;
 }
 
+#profilePasswordForm .input-group > .form-control {
+	min-height: 32px;
+}
+
+#profilePasswordForm .input-group > button {
+	min-width: 36px;
+}
+
+#profilePasswordError {
+	white-space: pre-line;
+}
+
+#UserSetting .profile-modal:has(#profilePasswordSection.show, #profilePasswordSection.collapsing) {
+	max-height: calc(100dvh - var(--bs-modal-margin) * 2);
+}
+
+#UserSetting .profile-modal:has(#profilePasswordSection.show, #profilePasswordSection.collapsing) .profile-modal-body {
+	overflow-y: auto;
+}
+
 
 /* ================================
    Actions
