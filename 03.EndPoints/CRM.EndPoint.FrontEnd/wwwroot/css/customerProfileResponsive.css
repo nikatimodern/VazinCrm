@@ -86,3 +86,308 @@
 
 .TCusDeActive {
 }
+
+
+/* Customer document lists use the same visual language as the cartable. */
+#customerProfile-wrapper #tabContentFactors > .tab-pane,
+#customerProfile-wrapper #DivFacListId {
+    min-width: 0;
+    min-height: 0;
+}
+#customerProfile-wrapper .customer-profile-column-heading {
+    flex-shrink: 0;
+    color: #004944;
+    font: 700 16px/1.5 IRANSansBold;
+    padding-block: 7px;
+}
+#customerProfile-wrapper .customer-profile-column-count {
+    margin: 0;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #F3EDFC;
+    color: #5811B4;
+    font: 500 12px/1.5 IRANSansMedium;
+}
+#customerProfile-wrapper #allFactorTitle {
+    align-items: center;
+    justify-content: flex-end !important;
+    gap: 8px;
+}
+#customerProfile-wrapper #allFactorTitle > span {
+    margin-inline-end: auto;
+}
+#customerProfile-wrapper :is(#PreFactorDivList, #DetailDivList) {
+    border: 1px solid #DDE1E8;
+    border-radius: 9px;
+    padding: 8px !important;
+    min-height: 0;
+}
+#customerProfile-wrapper .pf-accepted-card__content.SelectedPf {
+    background-image: none;
+    outline: 2px solid #00665C;
+    outline-offset: -2px;
+}
+@media (max-width: 1399px) {
+    #customerProfile-wrapper #TabFactors {
+        width: 100%;
+        gap: 4px;
+        border: 0;
+        padding: 4px;
+        background: #F0F1F7;
+        border-radius: 8px;
+    }
+    #customerProfile-wrapper #TabFactors .nav-item { flex: 1; }
+    #customerProfile-wrapper #TabFactors .nav-link {
+        width: 100%;
+        height: auto;
+        border: 0;
+        border-radius: 6px;
+        font: 500 13px/1.5 IRANSansMedium;
+        color: #004944 !important;
+    }
+    #customerProfile-wrapper #TabFactors .nav-link.active {
+        color: #fff !important;
+        background: #004944;
+    }
+    #customerProfile-wrapper .parent-factors { border: 0; border-radius: 0; }
+}
+@media (max-width: 767px) {
+    #customerProfile-wrapper :is(#PreFactorDivList, #DetailDivList) {
+        border: 0;
+        padding: 0 !important;
+        background: transparent;
+    }
+    #customerProfile-wrapper .customer-profile-column-heading { padding-block: 4px; }
+}
+
+
+/* Profile shell: scoped to this page; shared document card styles remain unchanged. */
+#customerProfile-wrapper.customer-profile-page {
+    --profile-primary: #004944;
+    --profile-accent: #00665C;
+    --profile-secondary: #5811B4;
+    --profile-border: #DDE1E8;
+    --profile-muted: #545961;
+    --profile-bg: #F0F1F7;
+    height: calc(100dvh - 88px);
+    min-height: 0;
+    gap: 8px;
+    color: #212529;
+    direction: rtl;
+}
+#customerProfile-wrapper .customer-profile-header,
+#customerProfile-wrapper .customer-profile-workspace,
+#customerProfile-wrapper .customer-profile-summary {
+    background: #fff;
+    border: 1px solid var(--profile-border);
+    border-radius: 12px;
+}
+#customerProfile-wrapper .customer-profile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    gap: 8px 16px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+}
+#customerProfile-wrapper .customer-profile-identity {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+#customerProfile-wrapper .customer-profile-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    color: var(--profile-primary);
+    background: #E7F3F0;
+}
+#customerProfile-wrapper .customer-profile-identity h1 {
+    margin: 0;
+    color: var(--profile-primary);
+    font: 700 clamp(13px, 1.4vw, 18px)/1.7 IRANSansBold;
+    overflow-wrap: anywhere;
+}
+#customerProfile-wrapper .customer-profile-owner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 5px 9px;
+    border-radius: 7px;
+    color: var(--profile-muted);
+    background: var(--profile-bg);
+    font-size: 12px;
+}
+#customerProfile-wrapper .customer-profile-owner strong { color: var(--profile-primary); }
+#customerProfile-wrapper .customer-profile-workspace {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    padding: 8px;
+    overflow: hidden;
+}
+#customerProfile-wrapper .customer-profile-documents {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+}
+#customerProfile-wrapper .customer-profile-pane {
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+#customerProfile-wrapper .customer-profile-factor-list {
+    flex: 1 1 0;
+    gap: 5px;
+    min-height: 0;
+}
+#customerProfile-wrapper .customer-profile-column-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 34px;
+    margin: 0;
+    padding: 3px 4px;
+    font: 700 16px/1.5 IRANSansBold;
+}
+#customerProfile-wrapper .customer-profile-icon-button {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--profile-border);
+    border-radius: 6px;
+    color: var(--profile-primary);
+    background: #fff;
+    cursor: pointer;
+}
+#customerProfile-wrapper .customer-profile-icon-button:hover,
+#customerProfile-wrapper .customer-profile-icon-button:focus-visible {
+    border-color: var(--profile-accent);
+    background: #E7F3F0;
+}
+#customerProfile-wrapper .customer-profile-related-chip {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+    padding: 3px 8px;
+    border: 1px solid #DDE1E8;
+    border-radius: 16px;
+    color: #344454;
+    background: #F0F1F7;
+    font: 500 12px/1.6 IRANSansMedium;
+}
+#customerProfile-wrapper .customer-profile-related-chip .customer-profile-icon-button {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    font-size: 11px;
+}
+#customerProfile-wrapper :is(#PreFactorDivList, #DetailDivList) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+    background: #fff;
+    scrollbar-gutter: stable;
+}
+#customerProfile-wrapper .customer-profile-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    flex: 0 0 auto;
+    padding: 7px;
+}
+#customerProfile-wrapper .customer-profile-metric {
+    --metric-accent: var(--profile-primary);
+    --metric-bg: #E7F3F0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--profile-border);
+    border-radius: 8px;
+    background: var(--metric-bg);
+    color: var(--metric-accent);
+    text-align: start;
+    font-family: IRANSans;
+}
+#customerProfile-wrapper .customer-profile-metric--paid { --metric-accent: #00665C; --metric-bg: #E7F3F0; }
+#customerProfile-wrapper .customer-profile-metric--due { --metric-accent: #5811B4; --metric-bg: #F3EDFC; }
+#customerProfile-wrapper .customer-profile-metric--wallet.walledNotCredit { --metric-accent: #9B2635; --metric-bg: #FCEEF0; }
+#customerProfile-wrapper .customer-profile-metric--wallet.walledCredit { --metric-accent: #146C43; --metric-bg: #E7F3F0; }
+#customerProfile-wrapper .customer-profile-metric--wallet { min-width: 0 !important; background: var(--metric-bg); }
+#customerProfile-wrapper .customer-profile-metric-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: #fff;
+    font-size: 14px;
+}
+#customerProfile-wrapper .customer-profile-metric-body {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+#customerProfile-wrapper .customer-profile-metric-body > span { color: var(--profile-muted); font: 500 11px/1.5 IRANSansMedium; }
+#customerProfile-wrapper .customer-profile-metric-body > strong {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px;
+    font: 700 clamp(13px, 1.25vw, 17px)/1.5 IRANSansBold;
+    overflow-wrap: anywhere;
+}
+#customerProfile-wrapper .customer-profile-metric-body small { font: 400 10px/1.5 IRANSans; }
+#customerProfile-wrapper .customer-profile-metric-arrow { margin-inline-start: auto; font-size: 10px; }
+#customerProfile-wrapper button.customer-profile-metric { cursor: pointer; }
+#customerProfile-wrapper button.customer-profile-metric:hover,
+#customerProfile-wrapper button.customer-profile-metric:focus-visible { border-color: var(--metric-accent); outline-color: var(--metric-accent); }
+@media (min-width: 1400px) {
+    #customerProfile-wrapper .customer-profile-documents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #customerProfile-wrapper .customer-profile-pane { display: flex; opacity: 1; }
+}
+@media (max-width: 1399px) {
+    #customerProfile-wrapper .customer-profile-documents { display: block; margin-top: 5px; }
+    #customerProfile-wrapper .customer-profile-pane { height: 100%; }
+    #customerProfile-wrapper .customer-profile-pane.active { display: flex; }
+    #customerProfile-wrapper .customer-profile-pane:not(.active) { display: none; }
+    #customerProfile-wrapper .customer-profile-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+    #customerProfile-wrapper.customer-profile-page { gap: 5px; }
+    #customerProfile-wrapper .customer-profile-header { padding: 6px 8px; gap: 5px 8px; }
+    #customerProfile-wrapper .customer-profile-avatar { flex-basis: 27px; width: 27px; height: 27px; }
+    #customerProfile-wrapper .customer-profile-owner { padding: 3px 6px; font-size: 10px; }
+    #customerProfile-wrapper .customer-profile-workspace { padding: 5px; }
+    #customerProfile-wrapper .customer-profile-summary { padding: 4px; gap: 4px; }
+    #customerProfile-wrapper .customer-profile-metric { gap: 5px; padding: 5px 6px; }
+    #customerProfile-wrapper .customer-profile-metric-icon { flex-basis: 22px; height: 22px; font-size: 11px; }
+    #customerProfile-wrapper .customer-profile-metric-body { gap: 0; }
+    #customerProfile-wrapper .customer-profile-metric-body > span { font-size: 10px; }
+    #customerProfile-wrapper .customer-profile-metric-body > strong { font-size: 12px; }
+}

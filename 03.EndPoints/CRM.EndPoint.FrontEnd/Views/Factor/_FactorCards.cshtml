@@ -18,7 +18,7 @@
         <div class="InfoDataItem_Prefactor pf-accepted-card__content factor-card__content">
             <div class="pf-accepted-card__facts" aria-label="مشخصات فاکتور">
                 <div class="pf-accepted-card__fact"><span>سریال فاکتور</span><strong>@item.SerialNumber</strong></div>
-                <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span>@if (passType == 8) { <strong>@item.PfactorSerialNumber</strong> } else { <button type="button" class="pf-accepted-card__amount-link" onclick="showPrefac('@item.PfactorSerialNumber')">@item.PfactorSerialNumber</button> }</div>
+                <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span>@if (passType != 0) { <strong>@item.PfactorSerialNumber</strong> } else { <button type="button" class="pf-accepted-card__amount-link" onclick="showPrefac('@item.PfactorSerialNumber')">@item.PfactorSerialNumber</button> }</div>
                 @if (item.DealSerialNumber != null) {
                     <div class="pf-accepted-card__fact"><span>سریال سفارش</span><strong>@item.DealSerialNumber</strong></div>
                 }
