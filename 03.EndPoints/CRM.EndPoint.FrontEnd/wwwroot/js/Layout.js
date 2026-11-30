@@ -1698,6 +1698,157 @@ function ShowModalUserSetting() {
     ModalToggle(profileModal);
 }
 
+initProfilePasswordForm(document.getElementById("profilePasswordModal"));
+
+function initProfilePasswordForm(modal) {
+    const form = modal?.querySelector("#profilePasswordForm");
+    if (!form) return;
+
+    const disclosure = profileModal.querySelector("#openProfilePasswordModal");
+    if (!disclosure) return;
+    const error = form.querySelector("#profilePasswordError");
+    const submit = form.querySelector('button[type="submit"]');
+    const { currentPassword, newPassword, confirmPassword, __RequestVerificationToken } = form.elements;
+    let pending = false;
+    let switching = false;
+    let loginUrl = null;
+    let formVersion = 0;
+
+    const eyes = Array.from(form.querySelectorAll("[data-password-toggle]"), button => {
+        const input = document.getElementById(button.getAttribute("aria-controls"));
+        const setVisibility = visible => {
+            input.type = visible ? "text" : "password";
+            button.setAttribute("aria-pressed", String(visible));
+        };
+        const toggle = initEyeToggle({
+            selector: `#${button.id}`,
+            onShow: () => setVisibility(true),
+            onHide: () => setVisibility(false)
+        });
+        return () => {
+            toggle.isVisible = false;
+            setVisibility(false);
+        };
+    });
+
+    function showError(message = "") {
+        error.textContent = message;
+        error.hidden = !message;
+    }
+
+    function reset() {
+        formVersion++;
+        form.reset();
+        eyes.forEach(hide => hide());
+        showError();
+    }
+
+    enableMomentumScrollScope(profileModal);
+    enableMomentumScrollScope(modal);
+    disclosure.addEventListener("click", () => {
+        if (switching || pending || loginUrl) return;
+        switching = true;
+        profileModal.addEventListener("hidden.bs.modal", () => ModalToggle(modal, "show"), { once: true });
+        ModalToggle(profileModal, "hide");
+    });
+    modal.addEventListener("shown.bs.modal", () => {
+        switching = false;
+        currentPassword.focus();
+    });
+    modal.addEventListener("hide.bs.modal", event => {
+        if (pending && !loginUrl) {
+            event.preventDefault();
+            return;
+        }
+        reset();
+    });
+    modal.addEventListener("hidden.bs.modal", () => {
+        if (loginUrl) {
+            showPasswordChangedAlert(loginUrl);
+            return;
+        }
+        profileModal.addEventListener("shown.bs.modal", () => disclosure.focus(), { once: true });
+        ModalToggle(profileModal, "show");
+    });
+    form.addEventListener("input", () => showError());
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (pending) return;
+        showError();
+
+        if (![currentPassword, newPassword, confirmPassword].every(input => input.value.trim()))
+            return showError("هر سه فیلد رمز عبور را وارد کنید.");
+        if (newPassword.value !== confirmPassword.value)
+            return showError("رمز عبور جدید و تکرار آن یکسان نیستند.");
+        if (newPassword.value === currentPassword.value)
+            return showError("رمز عبور جدید باید با رمز عبور فعلی متفاوت باشد.");
+        if (newPassword.value.length < newPassword.minLength)
+            return showError(`رمز عبور جدید باید حداقل ${toPersianDigits(newPassword.minLength)} نویسه داشته باشد.`);
+
+        pending = true;
+        submit.disabled = true;
+        const submittedVersion = formVersion;
+        let signedOut = false;
+
+        try {
+            const result = await sendApiRequest({
+                url: form.action,
+                method: "POST",
+                data: {
+                    currentPassword: currentPassword.value,
+                    newPassword: newPassword.value,
+                    confirmPassword: confirmPassword.value
+                },
+                headers: { RequestVerificationToken: __RequestVerificationToken.value },
+                showLoading: false,
+                showError: false,
+                logError: false,
+                successMsg: null,
+                onError: ({ response }) => {
+                    if (formVersion !== submittedVersion) return;
+                    const data = response?.data;
+                    showError(data?.errors?.join("\n") || data?.message || "تغییر رمز عبور انجام نشد. دوباره تلاش کنید.");
+                }
+            });
+            if (!result?.url) return;
+
+            signedOut = true;
+            loginUrl = result.url;
+            ModalToggle(modal, "hide");
+        } finally {
+            if (!signedOut) {
+                pending = false;
+                submit.disabled = false;
+            }
+        }
+    });
+}
+
+function showPasswordChangedAlert(loginUrl) {
+    window.setTimeout(() => window.location.replace(loginUrl), 3000);
+    let countdown;
+    Swal.fire({
+        title: "تغییر موفق رمز عبور",
+        text: "رمز عبور شما با موفقیت تغییر یافت. به دلایل امنیتی، لازم است مجدداً وارد سیستم شوید.",
+        icon: "success",
+        timer: 3000,
+        timerProgressBar: true,
+        showConfirmButton: false,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        returnFocus: false,
+        footer: "۳ ثانیه تا انتقال به صفحه ورود",
+        didOpen: () => {
+            const footer = Swal.getFooter();
+            countdown = window.setInterval(() => {
+                const seconds = Math.ceil((Swal.getTimerLeft() || 0) / 1000);
+                footer.textContent = `${toPersianDigits(seconds)} ثانیه تا انتقال به صفحه ورود`;
+            }, 100);
+        },
+        willClose: () => window.clearInterval(countdown)
+    });
+}
 
 const GetUserLogin = async () => {
     return new Promise(resolve => {

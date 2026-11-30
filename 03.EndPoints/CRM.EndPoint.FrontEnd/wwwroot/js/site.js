@@ -2812,9 +2812,18 @@ function initSearchInput(input, callback) {
     if (!input) return;
     
     
+    let previousValue = input.value.trim();
     const handleSearch = async (event) => {
+        previousValue = input.value.trim();
         await callback(event, input);
     };
+    input.addEventListener("input", async event => {
+        if (event.isComposing) return;
+        const value = input.value.trim();
+        const cleared = previousValue !== "" && value === "";
+        previousValue = value;
+        if (cleared) await handleSearch(event);
+    });
     
     input.addEventListener("keyup", async (event) => {
         if (event.key === "Enter") {

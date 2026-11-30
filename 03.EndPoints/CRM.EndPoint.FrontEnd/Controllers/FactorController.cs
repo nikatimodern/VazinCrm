@@ -280,6 +280,17 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             await db.SaveChangesAsync();
         }
 
+        private const string ExternalFactorStatusLockedMessage = "این فاکتور دارای فاکتور مرتبط در نرم‌افزارهای حسابداری است. ابتدا وضعیت فاکتورهای مرتبط را تعیین تکلیف کنید.";
+
+        private async Task<bool> IsExternalFactorStatusLockedAsync(Guid factorId, CancellationToken ct = default)
+        {
+            if (!await db.ASettings.AsNoTracking().AnyAsync(x => x.EnforceExternalFactorApproval, ct))
+                return false;
+            return await db.ExternalMappings.AsNoTracking().AnyAsync(x =>
+                x.EntityId == factorId && x.EntityName == nameof(Factor)
+                && x.MapType == ExternalMappingTypeEnum.فاکتور, ct);
+        }
+
         [Authorize]
         [HttpGet]
         public async Task<IActionResult> AcceptFactor(Guid id, int type)
@@ -290,8 +301,15 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
 
+                if (user == null)
+                    return Forbid();
+                await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 var oldFac = await db.Factors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
                 var fac = await db.Factors.Where(f => f.Id == id).FirstOrDefaultAsync();
+
+                if (fac == null) return NotFound("فاکتور پیدا نشد.");
+                if (type != 2 && await IsExternalFactorStatusLockedAsync(id))
+                    return Conflict(ExternalFactorStatusLockedMessage);
 
                 switch (type)
                 {
@@ -340,6 +358,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 await _logSystemService.LogChange(oldFac, fac, action, user);
 
                 await db.SaveChangesAsync();
+                await transaction.CommitAsync();
                 return Ok();
             }
             catch (Exception e)
@@ -2247,6 +2266,54 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
+        // Financial summary for issuing a new invoice; existing customer statements are unchanged.
+        [Authorize]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetFactorIssueCustomerBalance(Guid pfId, CancellationToken ct)
+        {
+            if (!await CanPf("View", pfId) || !await HasDocument("Factor", "Create") ||
+                !await documentAccess.HasViewAsync("Accountancy", ct) || !await documentAccess.HasViewAsync("Factor", ct)) return Forbid();
+
+            var pf = await db.PreFactors.AsNoTracking()
+                .Where(x => x.Id == pfId && !x.IsDeleted)
+                .Select(x => new { x.CustomerId, x.UserCreatorID, x.CurrencyType })
+                .FirstOrDefaultAsync(ct);
+            if (pf == null) return NotFound();
+
+            if (!pf.CustomerId.HasValue)
+                return BadRequest("برای این پیش‌فاکتور مشتری مشخص نشده است.");
+
+            if (!await documentAccess.CanCustomerAsync(pf.CustomerId.Value, "View", ct)) return Forbid();
+
+            var payments = db.Accountancies.AsNoTracking()
+                .Where(x => x.CustomerId == pf.CustomerId && !x.IsDeleted
+                    && x.CurrencyType == pf.CurrencyType && x.Status == AccStatusEnum.تایید_شده
+                    && (x.PayType == PayTypeEnum.نقدی || x.PayType == PayTypeEnum.تهاتری
+                        || (x.PayType == PayTypeEnum.چکی && x.Vosoled)));
+
+            var visiblePayments = await documentAccess.ApplyAsync(payments, "View", ct);
+            if (await payments.AnyAsync(row => !visiblePayments.Any(visible => visible.Id == row.Id), ct)) return Forbid();
+
+            // Include wallet deposits once: assigning a wallet entry to a pre-factor updates the same record.
+            var received = await payments.Where(x => x.AccType == AcEnum.واریزی)
+                .SumAsync(x => x.credit ?? 0m, ct);
+            var refunded = await payments.Where(x => x.AccType == AcEnum.برگشتی)
+                .SumAsync(x => x.BackWard ?? 0m, ct);
+            var totalPayments = received - refunded;
+
+            // Match the existing ERP treatment of returned invoices.
+            var invoices = db.Factors.AsNoTracking()
+                .Where(x => x.CustomerId == pf.CustomerId && !x.IsDeleted
+                    && x.CurrencyType == pf.CurrencyType && x.status == FactorStatus.تایید_شده
+                    && !x.Returned && x.ParentReturnedId == null);
+            var visibleInvoices = await documentAccess.FactorsAsync(invoices, "View", ct);
+            if (await invoices.AnyAsync(row => !visibleInvoices.Any(visible => visible.Id == row.Id), ct)) return Forbid();
+            var totalInvoices = await invoices.SumAsync(x => x.SumTotalAmount + x.TotalTax - x.Discount, ct);
+
+            return Ok(new { totalPayments, customerBalance = totalInvoices - totalPayments });
+        }
+
         [Authorize]
         public async Task<IActionResult> GetDetailAmount(Guid? cusId)
         {
@@ -2960,6 +3027,11 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         .Include(f => f.Descriptions)
                         .FirstOrDefaultAsync();
 
+                    if (oldModel == null) return NotFound("فاکتور پیدا نشد.");
+                    if (model.status != oldModel.status && model.status != FactorStatus.تایید_شده
+                        && await IsExternalFactorStatusLockedAsync(model.Id))
+                        return Conflict(ExternalFactorStatusLockedMessage);
+
                     model.UserModifyID = user.Id;
                     model.UserModify = user.FullName;
 
@@ -3257,6 +3329,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             AppUser user = await userManager.GetUserAsync(HttpContext.User);
             var item = await db.Factors.Where(f => f.Id == id).FirstOrDefaultAsync();
 
+            if (item == null) return NotFound("فاکتور پیدا نشد.");
+            if (await IsExternalFactorStatusLockedAsync(id))
+                return Conflict(ExternalFactorStatusLockedMessage);
             await _logSystemService.LogChange(item, null, LogActionEnum.حذف, user);
 
             item.IsDeleted = true;
@@ -4168,6 +4243,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
             {
+                await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
                 Factor factor;
                 PreFactor preFactor = null;
                 var quotationId = 0;
@@ -4204,13 +4280,20 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (request.IncludeBroker && request.PreviewBrokerPartyId != brokerPartyId)
                     throw new InvalidOperationException("شخص مربوط به کارشناس فروش پس از پیش‌نمایش تغییر کرده است. دوباره پیش‌نمایش فاکتور را بررسی کنید.");
                 var creator = await sepidarUsers.GetCurrentExternalUserIdAsync(request.ExternalSoftwareId, sepidarService, ct);
+                var user = await userManager.GetUserAsync(HttpContext.User);
+                if (user == null) return Forbid();
+                var enforceApproval = await db.ASettings.AsNoTracking().AnyAsync(x => x.EnforceExternalFactorApproval, ct);
+                var parent = await db.Factors.SingleOrDefaultAsync(x => x.Id == factor.Id, ct);
+                if (parent == null || parent.status == FactorStatus.ابطال_شده || parent.Returned || parent.ParentReturnedId.HasValue)
+                    return Conflict("وضعیت فاکتور تغییر کرده است؛ انتقال امکان‌پذیر نیست.");
+                if (enforceApproval && parent.status != FactorStatus.تایید_شده && !await CanF("Approve", parent.Id))
+                    return Forbid();
                 var invoiceId = await sepidarService.AddInvoiceAsync(factor, preview, creator,
                     request.InvoiceNumber, ct, brokerPartyId: brokerPartyId);
 
 
                 // The Sepidar insert commits before the CRM mapping is saved.
                 // If CRM mapping save fails, review the Sepidar invoice before retrying to avoid duplication.
-                var user = await userManager.GetUserAsync(HttpContext.User);
                 db.ExternalMappings.Add(new ExternalMapping {
                     ExternalSoftwareId = request.ExternalSoftwareId,
                     EntityName = nameof(Factor),
@@ -4222,8 +4305,33 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     ExEntityName = nameof(Invoice),
                     ExEntityId = invoiceId.ToString()
                 });
+                var approved = enforceApproval && parent.status != FactorStatus.تایید_شده;
+                if (approved)
+                {
+                    var oldParent = (Factor)db.Entry(parent).CurrentValues.ToObject();
+                    parent.status = FactorStatus.تایید_شده;
+                    parent.statusTxt = nameof(FactorStatus.تایید_شده).Replace("_", " ");
+                    parent.UserModify = user.FullName;
+                    parent.UserModifyID = user.Id;
+                    parent.ModifyDate = DateTime.Now;
+                    parent.ModifyDateTxt = dtService.GetDateTimePersian();
+                    var log = await _logSystemService.LogChange(oldParent, parent, LogActionEnum.تایید_و_تغییر_وضعیت, user,
+                        null, "تأیید خودکار پس از انتقال موفق به نرم‌افزار حسابداری");
+                    if (log == null) throw new InvalidOperationException("ثبت تاریخچه تأیید انجام نشد؛ وضعیت فاکتور مقصد را بررسی کنید.");
+                }
                 await db.SaveChangesAsync(ct);
-                return Ok(new { invoiceId });
+                if (approved && parent.CustomerId.HasValue)
+                {
+                    var customer = await db.Customers.FirstOrDefaultAsync(x => x.Id == parent.CustomerId, ct);
+                    if (customer != null)
+                    {
+                        customer.Success = await genService.IsCustomerActive(parent.CustomerId);
+                        customer.Export = await genService.IsCustomerExport(parent.CustomerId);
+                        await db.SaveChangesAsync(ct);
+                    }
+                }
+                await transaction.CommitAsync(ct);
+                return Ok(new { invoiceId, approved });
             }
             catch (InvalidOperationException ex)
             {
@@ -4801,6 +4909,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     RequiresSynchronization = requiresSynchronization,
                     ExternalSoftwareTitle = mapping.SoftwareTitle,
                     ExternalFactorNumber = invoice?.Number.ToString() ?? "—",
+                    NetPrice = invoice?.NetPrice,
                     CreationDate = mapping.CreateDateTxt,
                     RegisteredBy = mapping.UserCreator,
                     CustomerName = invoice?.CustomerPartyName ?? factor.Customer ?? "—",

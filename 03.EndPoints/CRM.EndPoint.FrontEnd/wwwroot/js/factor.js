@@ -6,6 +6,82 @@ let typeSubmitFactor;
 
 let supplyData = [];
 
+let factorIssueBalance = null;
+let factorIssueBalanceRequest = 0;
+
+const resetFactorIssueBalance = () => {
+    factorIssueBalanceRequest++;
+    factorIssueBalance = null;
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (section) section.hidden = true;
+    setFactorIssueBalanceLoading(false);
+};
+
+const setFactorIssueBalanceLoading = isLoading => {
+    const button = document.getElementById("factorIssueBalanceRefresh");
+    if (!button) return;
+    button.disabled = isLoading;
+    button.setAttribute("aria-busy", String(isLoading));
+    button.querySelector("i")?.classList.toggle("fa-spin", isLoading);
+};
+
+const renderFactorIssueBalance = () => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || section.hidden || !factorIssueBalance) return;
+    const format = value => value.toLocaleString("fa-IR");
+    const { totalPayments, customerBalance } = factorIssueBalance;
+    const projectedBalance = customerBalance + (Number(factor.paymentAmount) || 0);
+    document.getElementById("factorIssueTotalPayments").textContent = format(totalPayments);
+    const renderBalance = (id, value) => {
+        const element = document.getElementById(id);
+        const status = value > 0 ? "بدهکار" : value < 0 ? "بستانکار" : "تسویه";
+        element.textContent = `${format(Math.abs(value))} ${status}`;
+        element.classList.toggle("text-danger", value > 0);
+        element.classList.toggle("text-success", value < 0);
+    };
+    renderBalance("factorIssueCurrentBalance", customerBalance);
+    renderBalance("factorIssueProjectedBalance", projectedBalance);
+};
+
+const loadFactorIssueBalance = async pfId => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || !pfId) return;
+    const requestId = ++factorIssueBalanceRequest;
+    setFactorIssueBalanceLoading(true);
+    factorIssueBalance = null;
+    section.hidden = false;
+    for (const id of ["factorIssueTotalPayments", "factorIssueCurrentBalance", "factorIssueProjectedBalance"]) {
+        const element = document.getElementById(id);
+        element.textContent = "—";
+        element.classList.remove("text-danger", "text-success");
+    }
+    const message = document.getElementById("factorIssueBalanceMessage");
+    message.textContent = "در حال دریافت اطلاعات مالی...";
+    const data = await sendApiRequest({
+        url: "/Factor/GetFactorIssueCustomerBalance",
+        params: { pfId },
+        showLoading: false,
+        showError: false
+    }).catch(() => null);
+    if (requestId !== factorIssueBalanceRequest) return;
+    setFactorIssueBalanceLoading(false);
+    if (!data || !Number.isFinite(data.totalPayments) || !Number.isFinite(data.customerBalance)) {
+        message.textContent = "اطلاعات مالی مشتری دریافت نشد.";
+        return;
+    }
+    factorIssueBalance = data;
+    message.textContent = "";
+    renderFactorIssueBalance();
+};
+
+const refreshFactorIssueBalance = async () => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || section.hidden || !factor.pfactorID || factor.id || factor.parentReturnedId) return;
+    if (document.getElementById("factorIssueBalanceRefresh")?.disabled) return;
+    await calculateFactorTotals();
+    await loadFactorIssueBalance(factor.pfactorID);
+};
+
 document.addEventListener("change", async (e) => {
     if (e.target.matches("#Factor input[type='radio'][name='f_official']")) {
         const currencyTypeElm = document.querySelector("#FHeadFormId select[name='currencyType']");
@@ -26,6 +102,7 @@ document.addEventListener("input", (e) => {
 
 const AddFactor = async (pfId, type = 1) => {
     if (window.AccessLive && !window.AccessLive.can("Factor", "create")) { toastifyError("مجوز این عملیات روی فاکتور را ندارید."); return; }
+    resetFactorIssueBalance();
     if (!await isAllowedToAddFactor(pfId)) return;
     
     typeSubmitFactor = type;
@@ -112,11 +189,13 @@ const AddFactor = async (pfId, type = 1) => {
     
     ModalToggle("Factor", "show");
     FLshowLoading(false);
+    await loadFactorIssueBalance(pfId);
 };
 
 
 const upFactor = async (id, type = 1) => {
     if (window.AccessLive && !window.AccessLive.can("Factor", "edit")) { toastifyError("مجوز این عملیات روی فاکتور را ندارید."); return; }
+    resetFactorIssueBalance();
     typeSubmitFactor = type;
     currentFactorContext.passType = type;
     
@@ -162,6 +241,7 @@ const upFactor = async (id, type = 1) => {
 
 const returnFactor = async (fid, type = 1) => {
     if (window.AccessLive && !window.AccessLive.can("Factor", "create")) { toastifyError("مجوز این عملیات روی فاکتور را ندارید."); return; }
+    resetFactorIssueBalance();
     typeSubmitFactor = type;
     currentFactorContext.passType = type;
     
@@ -388,6 +468,7 @@ const calculateFactorTotals = (updateItemsFromDiscount = false) => {
             paymentAmountId: "f_paymentAmount",
             updateItemsFromDiscount,
         });
+        renderFactorIssueBalance();
         resolve(true);
     });
 };
@@ -623,6 +704,7 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
 
 
 const cancelFactor = () => {
+    resetFactorIssueBalance();
     const modalFactor = document.getElementById("Factor");
     const modalItemFactor = document.getElementById("ItemFactorModal");
     

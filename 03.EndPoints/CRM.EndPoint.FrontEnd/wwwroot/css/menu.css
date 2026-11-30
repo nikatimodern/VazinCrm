@@ -1002,3 +1002,8 @@ html.sidebar-collapsed #desktopNavbar .menu-favorite-grip { display:none; }
         transition: none !important;
     }
 }
+
+#desktopSidebar #closeAllMenuGroups { display:inline-flex; align-items:center; justify-content:center; padding:3px; border:0; background:transparent; color:#fff; border-radius:4px; }
+#desktopSidebar #closeAllMenuGroups:hover:not(:disabled) { background:rgba(169,240,221,.15); }
+#desktopSidebar #closeAllMenuGroups:disabled { opacity:.35; cursor:not-allowed; }
+html.sidebar-collapsed #desktopSidebar #closeAllMenuGroups { display:none; }

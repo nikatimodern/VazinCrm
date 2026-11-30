@@ -21,6 +21,8 @@ using CRM.Core.ApplicationServices.Accounts.Commands.CheckOtpTimer;
 using CRM.Core.ApplicationServices.Accounts.Commands.ResetAccountPassword;
 using CRM.Core.ApplicationServices.Accounts.Queries.GetCurrentAccount;
 using CRM.Core.ApplicationServices.Accounts.Commands.UpdateAccountProfile;
+using CRM.Core.ApplicationServices.Accounts.Commands.ChangeAccountPassword;
+using Microsoft.AspNetCore.RateLimiting;
 using CRM.Core.ApplicationServices.Accounts.Queries.GetAccountUsers;
 using CRM.Core.ApplicationServices.Accounts.Commands.LogoutAccount;
 using CRM.Core.ApplicationServices.Accounts.Commands.HandleAccountAccessDenied;
@@ -132,6 +134,22 @@ public class AccountController(ICqrsDispatcher requests) : Controller
         }
         await requests.CommandAsync(new UpdateAccountProfileCommand(model.FirstName, model.LastName, model.PhoneNumber, model.imageStatus, upload), cancellationToken);
         return Ok();
+    }
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(16 * 1024)]
+    [EnableRateLimiting(nameof(ChangePassword))]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid || model is null)
+            return BadRequest(new { message = "اطلاعات تغییر رمز عبور نامعتبر است." });
+
+        var result = await requests.CommandAsync(
+            new ChangeAccountPasswordCommand(model.CurrentPassword, model.NewPassword, model.ConfirmPassword), cancellationToken);
+        return result.Status == 200
+            ? Ok(new { url = ResolveUrl(result.Redirect) })
+            : StatusCode(result.Status, new { message = result.Message, errors = result.Errors });
     }
     [Authorize]
     [HttpGet]

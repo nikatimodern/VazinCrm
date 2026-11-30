@@ -25,18 +25,11 @@
                 <div class="text-center py-2">فاکتوری برای نمایش وجود ندارد.</div>
             }
         </section>
-        @foreach (var group in Model.ExternalGroups) {
-            <section>
-                @if (group.Unavailable) {
-                    <div class="text-center py-2">جستجو در @group.Title انجام نشد.</div>
-                } else {
-                    <partial name="~/Views/Customer/GetSepidarFactors.cshtml" model="group.Invoices"
-                             view-data='new ViewDataDictionary(ViewData) { ["ExternalSoftwareId"] = group.SoftwareId, ["ExternalSoftwareTitle"] = group.Title }' />
-                }
-            </section>
+        @foreach (var group in Model.ExternalGroups.Where(g => g.Unavailable)) {
+            <section><div class="text-center py-2">جستجو در @group.Title انجام نشد.</div></section>
         }
     </div>
-} else if (passType == 0 || passType == 8) {
+} else if (passType == 0 || passType == 1 || passType == 8) {
     <partial name="~/Views/Factor/_FactorCards.cshtml" model="Model" />
 } else {
 <div class="d-flex flex-column w-100" style="gap: 5px">
@@ -139,13 +132,16 @@
                                                 ابطال
                                             </button>
                                             }
-                                            if (canApprove) {
+                                            if (canApprove && Model._Setting?.EnforceExternalFactorApproval != true) {
                                             <button class="buttonGray" style="font-size: 13px;"
                                                     disabled="@(!item.HasExternalFinancialMapping)"
                                                     title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
                                                     onclick="acceptFactor('@item.Id', 2, @passType)">
                                                 تایید
                                             </button>
+                                            }
+                                            else if (Model._Setting?.EnforceExternalFactorApproval == true) {
+                                                <div class="fbold" style="color:#CC9900">در دست تایید</div>
                                             }
                                         } else {
                                             <div class="fbold" style="color:#CC9900">

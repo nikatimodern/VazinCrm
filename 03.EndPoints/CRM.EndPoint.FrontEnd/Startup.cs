@@ -2,6 +2,7 @@ using CRM.Core.Domain;
 using CRM.Core.Domain.AppUsers.Entities;
 using CRM.EndPoint.FrontEnd.Composition;
 using CRM.EndPoint.FrontEnd.Services;
+using CRM.EndPoint.FrontEnd.Services.Accounts;
 using CRM.EndPoint.FrontEnd.Services.CustomValidator;
 using CRM.EndPoint.FrontEnd.Services.SaveChangeCustom;
 using CRM.EndPoint.FrontEnd.Services.SetInterval;
@@ -14,17 +15,22 @@ using CRM.Infrastructures.Sql.Factors.Repositories;
 using CRM.Infrastructures.Sql.PreFactors.Repositories;
 using Generics.Infrastructures.Sql;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using System;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using System.Threading.Tasks;
 using CRM.EndPoint.FrontEnd.IServices.Ai;
 using CRM.EndPoint.FrontEnd.IServices.DocumentRender;
@@ -45,6 +51,7 @@ using CRM.EndPoint.FrontEnd.Services.ExternalMappings;
 using CRM.Infrastructures.Sql.Sepidar.Invoices.Repositories;
 using CRM.EndPoint.FrontEnd.Services.Sms;
 using CRM.EndPoint.FrontEnd.Services.ViewRender;
+using CRM.EndPoint.FrontEnd.Controllers;
 using WebPush;
 
 namespace CRM.EndPoint.FrontEnd {
@@ -171,7 +178,29 @@ namespace CRM.EndPoint.FrontEnd {
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessScopeService,
                 CRM.Infrastructures.Sql.AccessCatalog.AccessScopeService>();
 //            services.AddScoped<SepidarService>();
-            services.AddSignalR();
+            services.AddSingleton<HubSessionValidation>();
+            services.AddScoped<AccountSessionStamp>();
+            services.AddHostedService(provider => provider.GetRequiredService<HubSessionValidation>());
+            services.AddSignalR(options => options.AddFilter<HubSessionValidation>());
+            services.AddRateLimiter(options => {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.OnRejected = async (context, cancellationToken) => {
+                    await context.HttpContext.Response.WriteAsJsonAsync(
+                        new { message = "تعداد تلاش‌ها زیاد است. کمی صبر کنید و دوباره تلاش کنید." }, cancellationToken);
+                };
+                options.AddPolicy(nameof(AccountController.ChangePassword), context =>
+                {
+                    var claims = context.RequestServices.GetRequiredService<IOptions<IdentityOptions>>().Value.ClaimsIdentity;
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        context.User.FindFirstValue(claims.UserIdClaimType) ?? string.Empty,
+                        _ => new SlidingWindowRateLimiterOptions {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6,
+                            QueueLimit = 0
+                        });
+                });
+            });
             services.AddTransient<ChatHub>();
             services.AddTransient<TaskServices>();
             services.AddTransient<CrmSaveCahngeAsync>();
@@ -269,33 +298,35 @@ namespace CRM.EndPoint.FrontEnd {
                 .AddRazorRuntimeCompilation();
 
             services.ConfigureApplicationCookie(options => {
-                options.Events = new CookieAuthenticationEvents {
-                    OnRedirectToAccessDenied = context => {
-                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        return Task.CompletedTask;
-                    },
-                    OnRedirectToLogin = context => {
-                        if (context.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-                        {
-                            var currentPage = context.Request.Headers["X-Current-Page"].ToString();
+                options.Events.OnValidatePrincipal = async context => {
+                    // Verify on every request without renewing a valid cookie on each request.
+                    var stamps = context.HttpContext.RequestServices.GetRequiredService<AccountSessionStamp>();
+                    if (await stamps.IsCurrentAsync(context.Principal, context.HttpContext.RequestAborted))
+                        return;
 
-                            var loginUrl = "/Account/Login";
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                };
+                options.Events.OnRedirectToAccessDenied = context => {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                };
+                options.Events.OnRedirectToLogin = context => {
+                    if (context.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                    {
+                        var currentPage = context.Request.Headers["X-Current-Page"].ToString();
+                        var loginUrl = "/Account/Login";
+                        if (!string.IsNullOrWhiteSpace(currentPage))
+                            loginUrl += $"?ReturnUrl={Uri.EscapeDataString(currentPage)}";
 
-                            if (!string.IsNullOrWhiteSpace(currentPage))
-                            {
-                                loginUrl += $"?ReturnUrl={Uri.EscapeDataString(currentPage)}";
-                            }
-
-                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                            context.Response.Headers["X-Auth-Expired"] = "true";
-                            context.Response.Headers["X-Login-Url"] = loginUrl;
-
-                            return Task.CompletedTask;
-                        }
-
-                        context.Response.Redirect(context.RedirectUri);
+                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        context.Response.Headers["X-Auth-Expired"] = "true";
+                        context.Response.Headers["X-Login-Url"] = loginUrl;
                         return Task.CompletedTask;
                     }
+
+                    context.Response.Redirect(context.RedirectUri);
+                    return Task.CompletedTask;
                 };
             });
         }
@@ -340,6 +371,7 @@ namespace CRM.EndPoint.FrontEnd {
 
             app.UseAuthentication();
             app.UseAuthorization();
+            app.UseRateLimiter();
             app.UseSession();
 
             app.UseEndpoints(endpoints => {
@@ -353,9 +385,9 @@ namespace CRM.EndPoint.FrontEnd {
                     name: "default",
                     pattern: "{controller=Account}/{action=Login}/{id?}"
                 );
-                endpoints.MapHub<ChatHub>("/ChatHub");
-                endpoints.MapHub<TaskHub>("/TaskHub");
-                endpoints.MapHub<CallHub>("/CallHub");
+                endpoints.MapHub<ChatHub>("/ChatHub", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();
+                endpoints.MapHub<TaskHub>("/TaskHub", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();
+                endpoints.MapHub<CallHub>("/CallHub", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();
             });
         }
     }

@@ -8,42 +8,29 @@ namespace CRM.EndPoint.FrontEnd.Services.CustomValidator
 {
     public class CustomPasswordValidator : PasswordValidator<AppUser>
     {
-        public override async Task<IdentityResult> ValidateAsync(UserManager<AppUser> manager, AppUser user, string password)
+        public const int MinimumLength = 3;
+
+        public override Task<IdentityResult> ValidateAsync(UserManager<AppUser> manager, AppUser user, string password)
         {
-            //        IdentityResult result = await base.ValidateAsync(manager, user, password);
+            var errors = new List<IdentityError>();
 
-            //        List<IdentityError> errors = result.Succeeded ?
-            //new List<IdentityError>() : result.Errors.ToList();
-
-            List<IdentityError> errors = new List<IdentityError>();
-
-            if (password.ToLower().Contains(user.UserName.ToLower()))
+            if (!string.IsNullOrEmpty(user.UserName) && password.ToLower().Contains(user.UserName.ToLower()))
             {
                 errors.Add(new IdentityError
                 {
-                    Code = "کلمه کاربری و رمز عبور یکیست",
+                    Code = "PasswordContainsUserName",
                     Description = "کلمه عبور و نام کاربری نباید مثل هم باشند"
                 });
             }
-            if (password.Count() < 3 || user.UserName.Count() < 3)
+            if (password.Length < MinimumLength || (user.UserName?.Length ?? 0) < MinimumLength)
             {
                 errors.Add(new IdentityError
                 {
-                    Code = "رمزعبور و نام کاربری باید بیشتر از 3 کاراکتر باشند",
-                    Description = "رمزعبور و نام کاربری باید بیشتر از 3 کاراکتر باشند"
+                    Code = "AccountPasswordMinimumLength",
+                    Description = $"رمز عبور و نام کاربری باید حداقل {MinimumLength} نویسه داشته باشند."
                 });
             }
-            //if (password.Contains("12345"))
-            //{
-            //    errors.Add(new IdentityError
-            //    {
-            //        Code = "کلمه عبور متوالی",
-            //        Description = "کلمه عبور متوالی "
-            //    });
-            //}
-            return errors.Count == 0 ? IdentityResult.Success
-            : IdentityResult.Failed(errors.ToArray());
-
+            return Task.FromResult(errors.Count == 0 ? IdentityResult.Success : IdentityResult.Failed(errors.ToArray()));
         }
 
     }

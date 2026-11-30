@@ -28,7 +28,7 @@
         <div class="InfoDataItem_Prefactor pf-accepted-card__content factor-card__content">
             <div class="pf-accepted-card__facts" aria-label="مشخصات فاکتور">
                 <div class="pf-accepted-card__fact"><span>سریال فاکتور</span><strong>@item.SerialNumber</strong></div>
-                <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span>@if (passType == 8 || !canViewPreFactor) { <strong>@item.PfactorSerialNumber</strong> } else { <button type="button" class="pf-accepted-card__amount-link" onclick="showPrefac('@item.PfactorSerialNumber')">@item.PfactorSerialNumber</button> }</div>
+                <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span>@if (passType != 0 || !canViewPreFactor) { <strong>@item.PfactorSerialNumber</strong> } else { <button type="button" class="pf-accepted-card__amount-link" onclick="showPrefac('@item.PfactorSerialNumber')">@item.PfactorSerialNumber</button> }</div>
                 @if (item.DealSerialNumber != null) {
                     <div class="pf-accepted-card__fact"><span>سریال سفارش</span><strong>@item.DealSerialNumber</strong></div>
                 }
@@ -52,13 +52,15 @@
                                 @if (Model._Setting?.FactorTowStep == true && !isReturnFactor && !item.Returned) {
                                     if (item.status == FactorStatus.در_دست_تایید) {
                                         if (canApprove || canCancel) {
-                                            if (canApprove) {
+                                            if (canApprove && Model._Setting?.EnforceExternalFactorApproval != true) {
                                             <button data-document-permission="Factor.Approve" type="button" class="buttonGray" style="font-size: 13px;"
                                                     disabled="@(!item.HasExternalFinancialMapping)"
                                                     title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
                                                     onclick="acceptFactor('@item.Id', 2, @passType)">
                                                 تایید
                                             </button>
+                                            } else if (Model._Setting?.EnforceExternalFactorApproval == true) {
+                                                <div class="fbold factor-card__state--pending">در دست تایید</div>
                                             }
 
                                             if (canCancel) {
@@ -180,5 +182,18 @@
             </div></div>
         </div>
     </article>
+    @if (passType == 0 && Model.ExternalGroups != null) {
+        var children = Model.ExternalGroups.Where(g => !g.Unavailable && g.ParentIds != null)
+            .Select(g => new { Group = g, Invoices = g.Invoices.Where(inv => g.ParentIds.TryGetValue(inv.InvoiceId, out var ids) && ids.Contains(item.Id)).ToList() })
+            .Where(g => g.Invoices.Count > 0).ToList();
+        if (children.Count > 0) {
+            <section class="factor-card-children" aria-label="فاکتورهای حسابداری مرتبط با @item.SerialNumber">
+                @foreach (var child in children) {
+                    <partial name="~/Views/Customer/GetSepidarFactors.cshtml" model="child.Invoices"
+                             view-data='new ViewDataDictionary(ViewData) { ["ExternalSoftwareId"] = child.Group.SoftwareId, ["ExternalSoftwareTitle"] = child.Group.Title }' />
+                }
+            </section>
+        }
+    }
 }
 </div>

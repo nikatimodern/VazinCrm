@@ -12,6 +12,7 @@ namespace CRM.Core.Domain.ASettings.Entities
         public bool? Sepidar { get; set; } = false;
         public bool? CrmFactors { get; set; } = false;
         public bool? FactorTowStep { get; set; } = false;
+        public bool EnforceExternalFactorApproval { get; set; } = false;
         public SetAmountRoleEnum SetAmountByRoleType { get; set; } = SetAmountRoleEnum.فروش;
         public bool? FinancialConfirm { get; set; } = false; // حذف شود
         public bool? AccountancyRequired { get; set; } = false;

@@ -63,3 +63,11 @@ No production code or database changes are authorized by this checklist.
 - Verification: solution/Razor build, taxation fixture project compilation, JavaScript syntax checks and direct Onion project references passed. No unit tests, comprehensive simulation, external financial writes or browser authorization tests were run in this task, per the requested verification scope.
 - Development activation: all relevant enforcement flags were already true and were verified after SQL confirmation; no flag change was necessary. The implementation uses effective permissions regardless of rollout flags. Production and main unchanged. Browser/endpoint runtime acceptance remains unverified and comprehensive simulation is deferred under the user's requested verification scope.
 - Role audit: 86 candidate lines remain for semantic review; the inventory is not proof of completed authorization migration.
+
+
+### GitHub main integration into AccLevel — 2026-11-30
+
+- Merged GitHub main at e5011385 into AccLevel. Resolved nine conflicting files, preserving the current connection configuration, effective permission checks, record scope and Excel export scope while integrating the updated customer profile, shared cards and external invoice associations.
+- Adapted imported invoice approval and customer-balance authorization to effective permissions. Automatic approval after external export additionally requires Factor.Approve before the external write. Customer totals are denied when any contributing record is outside the caller's readable scope.
+- Verification: direct FrontEnd project build with Release configuration passed (zero errors, warnings remain); syntax checks passed for all seven changed JavaScript files; direct Onion project references and Git whitespace checks passed. Solution builds were blocked by DLLs held by the running Rider/debug process; the solution's Release mapping also targeted Debug output. The running application was not stopped.
+- Read-only schema verification confirmed ASettings.EnforceExternalFactorApproval already exists. No SQL, migrations or financial writes were executed. Runtime/browser testing and comprehensive simulation were not run. main was not modified.

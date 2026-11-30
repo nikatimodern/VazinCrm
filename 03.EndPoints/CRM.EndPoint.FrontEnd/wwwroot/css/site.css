@@ -2859,6 +2859,22 @@ html.sidebar-collapsed #mainWrapper {
 	border-radius: .5rem !important;
 }
 
+#profilePasswordForm .input-group > .form-control {
+	min-height: 32px;
+}
+
+#profilePasswordForm .input-group > button {
+	min-width: 36px;
+}
+
+#profilePasswordError {
+	white-space: pre-line;
+}
+
+#profilePasswordModal {
+	--bs-modal-width: 400px;
+}
+
 
 /* ================================
    Actions

@@ -168,14 +168,22 @@ class ExternalFinancialHistory {
         return card;
     }
 
-    static relatedItem({ title, fields = [], registration, view, action, operations = [], status, discrepancy, missing = false }) {
+    static relatedItem({ title, headerDetail, fields = [], registration, view, action, operations = [], status, discrepancy, missing = false }) {
         const item = this.element("div", "external-pf-related-item" + (missing ? " external-pf-missing" : ""));
         const header = this.element("div", "external-pf-card-header");
         const caption = this.element("strong", "external-pf-related-title");
         const icon = this.element("i", "far fa-file-alt");
         icon.setAttribute("aria-hidden", "true");
         caption.append(icon, title);
-        header.append(caption);
+        if (headerDetail && !missing) {
+            const heading = this.element("div", "external-pf-related-heading");
+            const detail = this.element("span", "external-pf-related-header-detail");
+            detail.append(headerDetail.label + " ", this.element("span", "fbold", headerDetail.value));
+            heading.append(caption, detail);
+            header.append(heading);
+        } else {
+            header.append(caption);
+        }
         if (operations.length) {
             const controls = this.element("div", "external-pf-actions");
             if (view) controls.append(view);
