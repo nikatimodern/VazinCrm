@@ -1,5 +1,5 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
-﻿@model CRM.EndPoint.FrontEnd.Models.Customer.CustomerPanelVModel
+@model CRM.EndPoint.FrontEnd.Models.Customer.CustomerPanelVModel
 @{
     ViewBag.Title = @Model.CustomerName;
     var externalCustomer = await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted);
