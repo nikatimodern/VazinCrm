@@ -29,9 +29,9 @@
 
         <div class="parent-factors tab-content d-flex justify-content-between w-100 mt-xxl-2 gap-2" id="tabContentFactors" style="min-height: 0">
             <div class="tab-pane fade show active border-0 d-flex flex-column flex-grow-1 w-100" id="preFactorTab-pane" role="tabpanel" aria-labelledby="preFactorTab" tabindex="0">
-                <div class="mb-1 d-flex justify-content-between w-100 px-2">
+                <div class="customer-profile-column-heading mb-1 d-flex justify-content-between w-100 px-2">
                     <div class="mp d-flex align-items-center gap-3">
-                        <label class="d-none d-xxl-inline-block fbold" style="font-size:20px">پیش فاکتورها</label>
+                        <label class="d-none d-xxl-inline-block fbold">پیش فاکتورها</label>
                         @if (!User.IsCustomer()) {
                             <button class="showDeletedPrefactor-icon ms-1">
                                 <svg class="closedEye-icon" style="width:16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3.28 2.22a.75.75 0 0 0-1.06 1.06l14.5 14.5a.75.75 0 1 0 1.06-1.06l-1.745-1.745a10.029 10.029 0 0 0 3.3-4.38 1.651 1.651 0 0 0 0-1.185A10.004 10.004 0 0 0 9.999 3a9.956 9.956 0 0 0-4.744 1.194L3.28 2.22ZM7.752 6.69l1.092 1.092a2.5 2.5 0 0 1 3.374 3.373l1.091 1.092a4 4 0 0 0-5.557-5.557Z" clip-rule="evenodd" /><path d="m10.748 13.93 2.523 2.523a9.987 9.987 0 0 1-3.27.547c-4.258 0-7.894-2.66-9.337-6.41a1.651 1.651 0 0 1 0-1.186A10.007 10.007 0 0 1 2.839 6.02L6.07 9.252a4 4 0 0 0 4.678 4.678Z" /></svg>
@@ -39,7 +39,7 @@
                             </button>
                         }
                     </div>
-                    <p class="fbold d-flex align-items-center gap-2" style="font-size: clamp(15px, 1.4vw, 18px);color:rgb(84 57 213)">
+                    <p class="customer-profile-column-count fbold d-flex align-items-center gap-2">
                         تعداد:
                         <span id="preFactorCount"></span>
                     </p>
@@ -50,7 +50,7 @@
 
             <div class="tab-pane fade border-0 d-flex flex-column flex-grow-1 w-100" id="factorTab-pane" role="tabpanel" aria-labelledby="factorTab" tabindex="0">
                 <div class="d-flex flex-column justify-content-center w-100 d-none" style="min-height: 0" id="DivFacListId">
-                    <div class="fbold mb-1 px-2" id="FactorDivTitleId">
+                    <div class="customer-profile-column-heading fbold mb-1 px-2" id="FactorDivTitleId">
                         <div id="relatedFactorTitle" class="flex-center gap-2 d-none">
                             <button class="buttonGreen hide-factor__btn" onclick="hideFact()">
                                 <i class="fas fa-times"></i>
@@ -59,7 +59,7 @@
                         </div>
                         <div id="allFactorTitle" class="d-flex justify-content-between w-100">
                             <span class="d-none d-xxl-inline-block">فاکتورها</span>
-                            <p class="fbold d-flex align-items-center gap-2 flex-grow-1 justify-content-end" style="font-size: clamp(15px, 1.4vw, 18px);color:rgb(84 57 213)">
+                            <p class="customer-profile-column-count fbold d-flex align-items-center gap-2 justify-content-end">
                                 تعداد:
                                 <span id="factorCount"></span>
                             </p>
