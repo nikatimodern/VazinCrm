@@ -24,7 +24,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "داشبورد",
                 Url = "/Dashboard/Index",
                 IconHtml = MenuIcons.Dashboard,
-
                 DisplayOrder = 1,
                 ShowInMobileBottomMenu = true
             },
@@ -34,7 +33,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "سفارشات",
                 Url = "/Deal/Index",
                 IconHtml = MenuIcons.Deals,
-
                 DisplayOrder = 2,
                 ShowInMobileBottomMenu = true,
                 ShowInDesktop = false
@@ -45,7 +43,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "اشخاص",
                 Url = "/Customer/Index",
                 IconHtml = MenuIcons.Customers,
-
                 DisplayOrder = 3,
                 ShowInMobileBottomMenu = true,
                 ShowInDesktop = false
@@ -58,6 +55,16 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 IconHtml = MenuIcons.Cartable,
                 DisplayOrder = 4,
                 ShowInMobileBottomMenu = true,
+
+            },
+
+            new MenuItem {
+                Id = "reportMobile",
+                DisplayType = MenuDisplayType.Link,
+                Title = "گزارش کار",
+                Url = "/Report/Index",
+
+                IconHtml = MenuIcons.WorkReports,
 
 
                 DisplayOrder = 5,
@@ -82,7 +89,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "کاربان",
                         Url = "/Carizo/Index",
                         IconHtml = MenuIcons.Tasks,
-
                         DisplayOrder = 1
                     },
 
@@ -92,7 +98,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "گزارش کار",
                         Url = "/Report/Index",
                         IconHtml = MenuIcons.WorkReports,
-
                         DisplayOrder = 2
                     }
                 ]
@@ -115,7 +120,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "مشتریان",
                         Url = "/Customer/Index?roleType=1",
                         IconHtml = MenuIcons.Customers,
-
                         DisplayOrder = 1
                     },
                     new MenuItem {
@@ -124,7 +128,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "سفارشات",
                         Url = "/Deal/Index",
                         IconHtml = MenuIcons.Deals,
-
                         DisplayOrder = 2
                     }
                 ]
@@ -146,7 +149,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "تأمین‌کنندگان",
                         Url = "/Customer/Index?roleType=2",
-
                         DisplayOrder = 1
                     },
 
@@ -156,7 +158,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "قیمت ها",
                         Url = "/Amount/Index",
                         IconHtml = MenuIcons.Prices,
-
                         DisplayOrder = 2
                     },
 
@@ -165,7 +166,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت فاکتور تامین",
                         Url = "/Supply/SupplyFactor",
-
                         DisplayOrder = 3
                     },
 
@@ -174,7 +174,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت درخواست وجه",
                         Url = "/RequestAmount/Index",
-
                         DisplayOrder = 4
                     }
                 ]
@@ -196,7 +195,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "حواله تولید",
                         Url = "/Order/Index",
-
                         DisplayOrder = 1
                     },
                     new MenuItem {
@@ -204,7 +202,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "حواله انبار",
                         Url = "/Warehouse/Voucher",
-
                         DisplayOrder = 2
                     },
                     new MenuItem {
@@ -212,7 +209,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "انبار",
                         Url = "/Warehouse/Index",
-
                         DisplayOrder = 3
                     },
                     new MenuItem {
@@ -221,7 +217,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "کنترل کیفیت",
                         Url = "/QualityControl/Index",
                         IconHtml = MenuIcons.QualityControl,
-
                         DisplayOrder = 4
                     }
                 ]
@@ -245,7 +240,12 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Url = "/Accountancy/Index",
                         IconHtml = MenuIcons.Accounting,
                         DisplayOrder = 1,
-
+                    },
+                    new MenuItem {
+                        Id = "receivedChecks",
+                        DisplayType = MenuDisplayType.Link,
+                        Title = "چک‌های دریافتی",
+                        Url = "/Check/Received",
                         DisplayOrder = 2
                     },
                     new MenuItem {
@@ -253,7 +253,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "صدور چک",
                         Url = "/Check/Index",
-
                         DisplayOrder = 3
                     },
                     new MenuItem {
@@ -261,7 +260,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "نقل و انتقال",
                         Url = "/Transfer/Index",
-
                         DisplayOrder = 4
                     },
                     new MenuItem {
@@ -269,7 +267,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت تنخواه دار",
                         Url = "/Cash/Cashier",
-
                         DisplayOrder = 5
                     },
                     new MenuItem {
@@ -277,7 +274,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت تنخواه",
                         Url = "/Cash/Index",
-
                         DisplayOrder = 6
                     },
                     .. (showTaxation
@@ -288,7 +284,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "سامانه مؤدیان",
                                 Url = "/Taxation",
                                 IconHtml = MenuIcons.Accounting,
-
                                 DisplayOrder = 21
                             }
                         }
@@ -312,7 +307,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "بهای تمام شده",
                         Url = "/Supply/Profit",
-
                         DisplayOrder = 1
                     },
                     new MenuItem {
@@ -320,7 +314,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "مطالبات",
                         Url = "/Supply/Demand",
-
                         DisplayOrder = 2
                     }
                 ]
@@ -334,7 +327,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "مدیریت سطح دسترسی",
                 Url = "/AccessCatalogAdmin/Index",
                 IconHtml = MenuIcons.Settings,
-
                 DisplayOrder = 65
             },
 
@@ -346,7 +338,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "تنظیمات",
                 IconHtml = MenuIcons.Settings,
                 OnClick = "showModalSetting()", DisplayOrder = 70,
-
                 SubItems = [
                     new MenuItem {
                         Id = "settingsGroupUsers",
@@ -360,7 +351,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "مدیریت تغییرات نسخه‌ها",
                                 Url = "/ReleaseNotesAdmin/Index",
                                 IconHtml = MenuIcons.SettingsModalVersions,
-
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -369,7 +359,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "کاربران",
                                 Url = "/Admin/Index",
                                 IconHtml = MenuIcons.SettingsModalUsers,
-
                                 DisplayOrder = 2
                             }
                         ]
@@ -386,7 +375,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "اطلاعات پایه شرکت",
                                 Url = "/BaseItem/Index",
                                 IconHtml = MenuIcons.SettingsModalCompany,
-
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -395,7 +383,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "اطلاعات پایه مالی",
                                 Url = "/BaseItem/Financial",
                                 IconHtml = MenuIcons.SettingsModalFinance,
-
                                 DisplayOrder = 2
                             }
                         ]
@@ -412,7 +399,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "تنظیمات پایه",
                                 Url = "/Asetting/Index",
                                 IconHtml = MenuIcons.SettingsModalMain,
-
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -421,7 +407,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "شرایط قرارداد در پیش فاکتور",
                                 Url = "/PrefactorTerms/Index",
                                 IconHtml = MenuIcons.SettingsModalPrefactorTerms,
-
                                 DisplayOrder = 2
                             },
                             new MenuItem {
@@ -430,7 +415,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "سطل زباله",
                                 Url = "/Asetting/RecycleBin",
                                 IconHtml = MenuIcons.SettingsModalBin,
-
                                 DisplayOrder = 3
                             }
                         ]
@@ -447,7 +431,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "دفترچه تلفن",
                                 OnClick = "showModalPhonebook()",
                                 IconHtml = MenuIcons.SettingsModalPhonebook,
-
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -456,7 +439,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "مدیریت پیامک",
                                 Url = "/Sms/Index",
                                 IconHtml = MenuIcons.SettingsModalSms,
-
                                 DisplayOrder = 2
                             },
                             new MenuItem {
@@ -465,7 +447,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "مدیریت ارتباطات",
                                 Url = "/ExternalSoftware/Index",
                                 IconHtml = MenuIcons.SettingsModalExternal,
-
                                 DisplayOrder = 3
                             }
                         ]
@@ -485,7 +466,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 ClassName = "blink-button",
                 IsStandalone = false,
                 IconHtml = MenuIcons.OverdueDeals,
-
                 GetBadgeCountAsync = _ => badges.GetOverdueCountAsync(user),
                 HideWhenBadgeEmpty = false,
                 DisplayOrder = 998
@@ -501,7 +481,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 HideWhenBadgeEmpty = true,
                 GetBadgeCountAsync = _ => badges.GetWarningCountAsync(user),
                 IconHtml = MenuIcons.Warnings,
-
                 DisplayOrder = 999
             },
             new MenuItem {

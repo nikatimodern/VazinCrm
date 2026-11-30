@@ -32,7 +32,7 @@ public sealed class MenuBadgeService(CRMContextDb db, Service warnings, IService
     {
         var now = DateTime.Now;
         var overdueBefore = now.AddDays(-OverdueDealRules.OverdueAfterDays);
-        var access = services.GetRequiredService<IDocumentReadAccess>();
+        var access = services.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
         var rows = await access.DealsAsync(db.Deals.AsNoTracking(), "View", default);
         return await rows.CountAsync(deal =>
             deal.Status == DealStatusEnum.باز &&
