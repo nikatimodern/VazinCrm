@@ -4357,6 +4357,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     RequiresSynchronization = requiresSynchronization,
                     ExternalSoftwareTitle = mapping.SoftwareTitle,
                     ExternalFactorNumber = invoice?.Number.ToString() ?? "—",
+                    NetPrice = invoice?.NetPrice,
                     CreationDate = mapping.CreateDateTxt,
                     RegisteredBy = mapping.UserCreator,
                     CustomerName = invoice?.CustomerPartyName ?? factor.Customer ?? "—",

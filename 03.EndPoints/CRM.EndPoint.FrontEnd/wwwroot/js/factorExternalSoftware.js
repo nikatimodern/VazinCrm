@@ -13,6 +13,8 @@ async function showFactorExternalSoftwaresModal(factorId, serialNumber) {
     externalFactorHistory = { factorId, serialNumber };
     const modal = document.getElementById("externalSoftwareFactorsModal");
     if (!modal) return;
+    const search = modal.querySelector("#factorHistorySearch");
+    if (search) { search.value = ""; search.oninput = filterFactorHistory; }
     getFactorFinancialHistory().show({
         title: `مدیریت ارسال فاکتور ${serialNumber}`,
         loadingText: "در حال دریافت سوابق ثبت...",
@@ -67,6 +69,7 @@ function renderExternalSoftwareFactors(items = []) {
             fields: [
                 ["شماره فاکتور", item.externalFactorNumber],
                 ["مشتری", item.customerName],
+                ["مبلغ", item.netPrice == null ? null : Number(item.netPrice).toLocaleString("fa-IR") + " ریال"],
             ],
             registration: { date: item.creationDate, by: item.registeredBy },
             view: !item.isMissing && item.viewUrl
@@ -86,6 +89,23 @@ function renderExternalSoftwareFactors(items = []) {
                 }) : null,
         }),
     });
+    filterFactorHistory();
+}
+
+function filterFactorHistory() {
+    const input = document.getElementById("factorHistorySearch");
+    const list = document.getElementById("externalSoftwareFactors");
+    if (!input || !list) return;
+    const normalize = value => value.trim().toLowerCase().replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776)).replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/ي/g, "ی").replace(/ك/g, "ک");
+    const query = normalize(input.value);
+    const cards = [...list.querySelectorAll(":scope > .external-pf-card")];
+    list.querySelector("[data-factor-history-empty]")?.remove();
+    for (const card of cards) card.hidden = !normalize(card.textContent).includes(query);
+    if (cards.length && cards.every(card => card.hidden)) {
+        const empty = ExternalFinancialHistory.element("div", "external-pf-empty", "نتیجه‌ای یافت نشد.");
+        empty.dataset.factorHistoryEmpty = "";
+        list.append(empty);
+    }
 }
 
 function factorDestinationOperations(history, key, requiresSynchronization) {
