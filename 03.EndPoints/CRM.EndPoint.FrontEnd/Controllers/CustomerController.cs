@@ -365,7 +365,7 @@ public sealed class CustomerController(
         Guid? requiredCustomerId = null;
         // Deal ownership is independent of Customer.View. Reject a forged Deal ID
         // even when the person directory rollout flag is not yet enabled.
-        if (dealId.HasValue && configuration.GetValue<bool>("AccessCatalog:EnforceDealPermissions") &&
+        if (dealId.HasValue && true &&
             !await accessScopes.CanAccessDealAsync(UserId, "Deal.View", dealId.Value, cancellationToken))
             return Forbid();
         if (Enforce)
@@ -414,8 +414,8 @@ public sealed class CustomerController(
 
     private async Task PrepareCustomerCardPermissionsAsync(bool legacyCanAccept, CancellationToken ct)
     {
-        ViewBag.AccessAccepte = Enforce ? await ScopeAsync("Approve", ct) != AccessScopes.None : legacyCanAccept;
-        ViewBag.CanViewOwners = Enforce ? await HasPermissionAsync("ManageExperts", ct) : legacyCanAccept;
+        ViewBag.AccessAccepte = await ScopeAsync("Approve", ct) != AccessScopes.None;
+        ViewBag.CanViewOwners = await HasPermissionAsync("ManageExperts", ct);
         var approveScope = await ScopeAsync("Approve", ct);
         var owners = await OwnerFilterAsync(approveScope, ct, "Approve");
         ViewBag.ApproveScope = approveScope;

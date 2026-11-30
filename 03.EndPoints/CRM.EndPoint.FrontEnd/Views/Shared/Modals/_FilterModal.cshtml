@@ -1,3 +1,4 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy FilterAccess
 <!-- Modal Filter -->
 <div class="modal fade " dir="rtl" id="FilterModal" tabindex="-1" role="dialog" data-bs-focus="false" aria-labelledby="sharedFilterModalTitle" aria-hidden="true">
     <div class=" modal-dialog modal-dialog-centered " role="document">
@@ -22,7 +23,7 @@
                             </select>
                         </div>
                     </div>
-                    @if (User.IsAdmin() || User.IsSalesAdmin() || User.IsTaminAdmin() || User.IsFinancial() || User.IsManagingDirector()) {
+                    @if (await FilterAccess.HasViewAsync("Customer", Context.RequestAborted) || await FilterAccess.HasViewAsync("PreFactor", Context.RequestAborted) || await FilterAccess.HasViewAsync("Factor", Context.RequestAborted) || await FilterAccess.HasViewAsync("OrderHead", Context.RequestAborted) || await FilterAccess.HasViewAsync("Deal", Context.RequestAborted) || await FilterAccess.HasViewAsync("Dashboard", Context.RequestAborted)) {
                         <div id="selFilterItem" class="filter-modal-section">
                             <div class="checkbox-wrapper-20">
                                 <div class="switch">

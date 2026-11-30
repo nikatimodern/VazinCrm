@@ -75,9 +75,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetFinancialReport([FromBody] FilterVModel model)
         {
             var user = await userManager.GetUserAsync(HttpContext.User);
-            var roles = await userManager.GetRolesAsync(user);
-            if (!Enforced && !roles.Contains("مدیر ارشد") && !roles.Contains("مدیر مالی") && !roles.Contains("کارشناس مالی") && !roles.Contains("مدیر عامل"))
-                return NoContent();
+
 
             var showBank = await Can("ViewBankBalance");
             var showReceivables = await Can("ViewReceivables");
@@ -157,11 +155,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetLogSystem([FromBody] FilterVModel model)
         {
             var user = await userManager.GetUserAsync(HttpContext.User);
-            var rols = await userManager.GetRolesAsync(user);
+
             if (!await Can("ViewLogs")) return Forbid();
-            var canDetails = Enforced ? await Can("ViewLogDetails") :
-                documentAccess.IsEnforced("LogSystem") ? await documentAccess.HasAsync("LogSystem", "ViewDetails", Ct) :
-                rols.Contains("مدیر ارشد");
+            var canDetails = await Can("ViewLogDetails");
             var logSystem = db.logSystems.Where(f => !string.IsNullOrEmpty(f.Description)).AsQueryable();
 
             if (model?.filt != null)
@@ -200,7 +196,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (!await Can("ViewSalesDetails")) return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
-            //var rols = await userManager.GetRolesAsync(user);
+
 
             var factorsQ = await documentAccess.FactorsAsync(db.Factors.AsNoTracking().Where(f => f.status == FactorStatus.تایید_شده), "View", HttpContext.RequestAborted);
 
@@ -246,7 +242,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (!await Can("ViewCustomers")) return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
-            var rols = await userManager.GetRolesAsync(user);
+
 
 
             var factorsQ = await documentAccess.FactorsAsync(db.Factors.AsNoTracking().Where(f => f.status == FactorStatus.تایید_شده), "View", HttpContext.RequestAborted);
@@ -256,11 +252,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 factorsQ = factorsQ.ApplyFilter(model, f => f.CustomerId, f => f.DateMiladi, f => f.SelerId);
             }
 
-
-            if (!Enforced && !rols.Contains("مدیر ارشد") && !rols.Contains("مدیر فروش") && !rols.Contains("کارشناس مالی") && !rols.Contains("مدیر مالی"))
-            {
-                factorsQ = factorsQ.Where(f => f.SelerId == user.Id);
-            }
 
             factorsQ = await documentAccess.ApplyDashboardOwnersAsync(factorsQ, "ViewCustomers", "SelerId", Ct);
             var customerIds = factorsQ.Select(f => f.CustomerId).Distinct();
@@ -283,7 +274,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (!await Can("ViewReportCount")) return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
-            var rols = await userManager.GetRolesAsync(user);
+
 
             var reports = await documentAccess.ApplyAsync(db.Reports.AsNoTracking(), "View", HttpContext.RequestAborted);
             if (documentAccess.IsEnforced("CallRecording"))
@@ -297,11 +288,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
 
 
-            if (!Enforced && !(rols.Contains("مدیر ارشد") || rols.Contains("مدیر فروش") || rols.Contains("کارشناس مالی") || rols.Contains("مدیر مالی")))
-            {
-                reports = reports.Where(f => f.UserCreatorID == user.Id);
-            }
-
             reports = await documentAccess.ApplyDashboardOwnersAsync(reports, "ViewReportCount", "UserCreatorID", Ct);
             var data = await reports.CountAsync(Ct);
 
@@ -314,23 +300,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (!await Can("ViewOrders")) return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
-            var rols = await userManager.GetRolesAsync(user);
-            IQueryable<OrderHead> orderHeadQ;
 
-            if (Enforced || rols.Contains("مدیر ارشد") || rols.Contains("مدیر فروش") || rols.Contains("کارشناس مالی") || rols.Contains("مدیر مالی"))
-            {
-                if (_filter?.filt != null && _filter.filt.SelFilterChd)
-                {
-                    orderHeadQ = db.OrderHeads.Where(f => f.UserCreatorID == _filter.filt.selFilter.ToString()).AsQueryable();
-                } else
-                {
-                    orderHeadQ = db.OrderHeads.AsQueryable();
-                }
-            } else
-            {
-                orderHeadQ = db.OrderHeads.Where(f => f.UserCreatorID == user.Id).AsQueryable();
-            }
-
+            IQueryable<OrderHead> orderHeadQ = db.OrderHeads.AsQueryable();
 
             orderHeadQ = await documentAccess.ApplyAsync(orderHeadQ.AsNoTracking(), "View", Ct);
             orderHeadQ = await documentAccess.ApplyDashboardOwnersAsync(orderHeadQ, "ViewOrders", "UserCreatorID", Ct);
@@ -354,17 +325,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetAllUserForosh()
         {
             if (!await Can("ViewSalesDetails")) return Forbid();
-            if (Enforced)
-            {
-                var visible = await documentAccess.FactorsAsync(db.Factors.AsNoTracking(), "View", Ct);
-                visible = await documentAccess.ApplyDashboardOwnersAsync(visible, "ViewSales", "SelerId", Ct);
-                visible = await documentAccess.ApplyDashboardOwnersAsync(visible, "ViewSalesDetails", "SelerId", Ct);
-                var ids = await visible.Select(f => f.SelerId).Distinct().ToListAsync(Ct);
-                return Ok(await udb.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
-                    .Select(u => new { u.FirstName, u.LastName, u.FullName, u.Id }).ToListAsync(Ct));
-            }
-            var ss = await userManager.GetUsersInRoleAsync("کارشناس فروش");
-            return Ok(ss.Select(f => new { f.FirstName, f.LastName, f.FullName, f.Id }).ToList());
+            var visible = await documentAccess.FactorsAsync(db.Factors.AsNoTracking(), "View", Ct);
+            visible = await documentAccess.ApplyDashboardOwnersAsync(visible, "ViewSales", "SelerId", Ct);
+            visible = await documentAccess.ApplyDashboardOwnersAsync(visible, "ViewSalesDetails", "SelerId", Ct);
+            var ids = await visible.Select(f => f.SelerId).Distinct().ToListAsync(Ct);
+            return Ok(await udb.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
+                .Select(u => new { u.FirstName, u.LastName, u.FullName, u.Id }).ToListAsync(Ct));
         }
 
 
@@ -373,12 +339,10 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (!await Can("ViewSales")) return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
-            var roles = await userManager.GetRolesAsync(user);
+
 
             var factorsQ = await documentAccess.FactorsAsync(db.Factors.AsNoTracking().Where(f => f.status == FactorStatus.تایید_شده), "View", HttpContext.RequestAborted);
 
-            if (!Enforced && !roles.Contains("کارشناس مالی") && !roles.Contains("مدیر مالی") && !roles.Contains("مدیر ارشد") && !roles.Contains("مدیر فروش"))
-                factorsQ = factorsQ.Where(f => f.SelerId == user.Id);
 
             if (filter?.filt != null)
             {

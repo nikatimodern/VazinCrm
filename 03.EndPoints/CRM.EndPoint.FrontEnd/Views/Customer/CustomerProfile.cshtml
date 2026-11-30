@@ -1,7 +1,9 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 ﻿@model CRM.EndPoint.FrontEnd.Models.Customer.CustomerPanelVModel
 @{
     ViewBag.Title = @Model.CustomerName;
-    Layout = User.IsCustomer() ? "_CustomerLayout" : "_Layout";
+    var externalCustomer = await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted);
+    Layout = externalCustomer ? "_CustomerLayout" : "_Layout";
 }
 
 <div id="customerProfile-wrapper" class="d-flex flex-column" style="height: calc(100dvh - 88px);">
@@ -9,9 +11,9 @@
         <div style="font-size:clamp(14px,2vw,18px)">
             <p>@Model.CustomerName</p>
         </div>
-        @if (User.IsAdmin() || User.IsSalesAdmin() || User.IsCustomer()) {
+        @if (externalCustomer || await DocumentAccess.HasAnyAsync("Customer", "ManageExperts", Context.RequestAborted)) {
             <div class="d-flex align-items-center justify-content-end justify-content-xxl-start gap-1 flex-grow-1 flex-xxl-grow-0" style="font-size:clamp(11px,2vw,13px)">
-                <span>@(User.IsCustomer() ? "کارشناس فروش:" : "در اختیار:") </span>
+                <span>@(externalCustomer ? "کارشناس فروش:" : "در اختیار:") </span>
                 <span>@Model.SelExpertRel</span>
             </div>
         }
@@ -32,7 +34,7 @@
                 <div class="mb-1 d-flex justify-content-between w-100 px-2">
                     <div class="mp d-flex align-items-center gap-3">
                         <label class="d-none d-xxl-inline-block fbold" style="font-size:20px">پیش فاکتورها</label>
-                        @if (!User.IsCustomer()) {
+                        @if (await DocumentAccess.HasAnyAsync("PreFactor", "Delete", Context.RequestAborted)) {
                             <button class="showDeletedPrefactor-icon ms-1">
                                 <svg class="closedEye-icon" style="width:16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3.28 2.22a.75.75 0 0 0-1.06 1.06l14.5 14.5a.75.75 0 1 0 1.06-1.06l-1.745-1.745a10.029 10.029 0 0 0 3.3-4.38 1.651 1.651 0 0 0 0-1.185A10.004 10.004 0 0 0 9.999 3a9.956 9.956 0 0 0-4.744 1.194L3.28 2.22ZM7.752 6.69l1.092 1.092a2.5 2.5 0 0 1 3.374 3.373l1.091 1.092a4 4 0 0 0-5.557-5.557Z" clip-rule="evenodd" /><path d="m10.748 13.93 2.523 2.523a9.987 9.987 0 0 1-3.27.547c-4.258 0-7.894-2.66-9.337-6.41a1.651 1.651 0 0 1 0-1.186A10.007 10.007 0 0 1 2.839 6.02L6.07 9.252a4 4 0 0 0 4.678 4.678Z" /></svg>
                                 <svg class="openEye-icon d-none" style="width:16px" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" /><path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd" /></svg>
@@ -75,17 +77,29 @@
     <partial name="_CustomerFinancialSummaryPartial" />
 </div>
 
-@if (!User.IsCustomer()) {
+@if (await DocumentAccess.HasAnyAsync("Factor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("Factor", "Edit", Context.RequestAborted)) {
     <partial name="~/Views/Factor/Modals/_FactorModal.cshtml" />
+}
+@if (await DocumentAccess.HasAnyAsync("Factor", "ExportExternal", Context.RequestAborted)) {
     <partial name="~/Views/Factor/Modals/_FactorSepidarModal.cshtml" />
-
+}
+@if (await DocumentAccess.HasAnyAsync("PreFactor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("PreFactor", "Edit", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorModal.cshtml" />
+}
+@if (await DocumentAccess.HasViewAsync("PreFactor", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorAttachmentsModal.cshtml" />
+}
+@if (await DocumentAccess.HasAnyAsync("PreFactor", "SendToCustomer", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorMobileModal.cshtml" />
-    <partial name="~/Views/PreFactor/Modals/_PreFactorChangeUsersModal.cshtml" />
+}
+<partial name="~/Views/PreFactor/Modals/_PreFactorChangeUsersModal.cshtml" />
+@if (await DocumentAccess.HasAnyAsync("PreFactor", "ExportExternal", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_SendPreFactorToExternalSoftwareModal.cshtml" />
-
+}
+@if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
     <partial name="~/Views/Order/Modals/_UndeliveredOrderHeadsModal.cshtml" />
+}
+@if (await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted)) {
     <partial name="~/Views/Order/Modals/_CreateOrderModal.cshtml" />
 }
 

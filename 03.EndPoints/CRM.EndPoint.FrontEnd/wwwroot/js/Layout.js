@@ -1715,7 +1715,7 @@ const GetUserLogin = async () => {
             // document.getElementById("PLastName").value = currentUser.lastName || "";
             // document.getElementById("PPhoneNumber").value = currentUser.phoneNumber || "";
             
-            checkRoles(currentUser.rollNames);
+            initializeHeaderAccess();
             
             document.dispatchEvent(new CustomEvent("UserLoginReady"));
             resolve(currentUser.rollNames);
@@ -1724,20 +1724,7 @@ const GetUserLogin = async () => {
 };
 
 let locationTabIdEnvelope;
-const checkRoles = (roles) => {
-    if (!roles) return;
-    roles.forEach(role => {
-        const elements = document.querySelectorAll(`.${role.name}`);
-        elements.forEach(el => {
-            const dataAttr = el.getAttribute("data-class");
-            if (dataAttr) {
-                el.classList.add(...dataAttr.split(" "));
-            } else {
-                el.style.display = "";
-            }
-        });
-    });
-    
+const initializeHeaderAccess = () => {
     locationTabIdEnvelope = document.querySelector("[data-cartable-tab]")?.dataset.cartableTab;
     if (document.getElementById("CountEnvelopeId") || document.getElementById("CountEmailId") ||
         document.getElementById("CountChatId")) {

@@ -158,6 +158,8 @@ public sealed class DocumentAccessPolicy(
         return query;
     }
 
+    public async Task<bool> IsExternalCustomerAsync(CancellationToken ct) => await ExternalPersonAsync(ct) != null;
+
     private Task<Guid?> ExternalPersonAsync(CancellationToken ct) => externalPerson ??=
         users.Users.AsNoTracking()
             .Where(u => u.Id == UserId && !u.IsEmployee && u.IsCustomer)

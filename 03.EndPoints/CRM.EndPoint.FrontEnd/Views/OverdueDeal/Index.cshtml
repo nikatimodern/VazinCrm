@@ -1183,7 +1183,7 @@
     </div>
 </div>
 
-@if (User.IsInRole("مدیر فروش") || User.IsInRole("مدیر ارشد")) {
+@if (ViewBag.CanManageFollowUp == true) {
     <div class="modal fade overdue-deal-page" id="overdueFollowUpModal" tabindex="-1" aria-labelledby="overdueFollowUpModalLabel" aria-hidden="true" dir="rtl">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content overdue-follow-up-modal">
