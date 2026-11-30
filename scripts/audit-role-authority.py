@@ -1,7 +1,7 @@
 """Inventory role-dependent authorization candidates without exposing source text.
 
 A match is not necessarily a defect: role administration, account classification,
-business assignment, disabled-flag fallback and historical audience selection
+business assignment and historical audience selection
 require contextual review. This report intentionally does not rewrite source code.
 """
 from collections import Counter
@@ -12,6 +12,8 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 PATTERNS = {
+    "legacy-role-gate": re.compile(r"\b(?:LegacyCatalogRoles(?:Attribute)?|CustomerLegacyAuthorize(?:Attribute)?|CustomerLegacyMode)\b"),
+    "rollout-flag": re.compile(r"AccessCatalog:Enforce"),
     "role-attribute": re.compile(r"Authorize\s*\([^\n]*\bRoles\s*=|\bRequireRole\s*\("),
     "role-check": re.compile(r"\b(?:IsInRole|HasRole|IsAdmin|IsSales(?:Admin|Expert)?|IsTamin(?:Admin|Expert)?|IsFinancial(?:Admin|Expert)?|IsManagingDirector|IsTanKhah|IsCustomer)\s*\("),
     "role-membership": re.compile(r"\b(?:GetRolesAsync|GetInRoleAsync|GetUsersInRoleAsync|IsInRoleAsync|GetRoleNames)\s*\("),
@@ -53,6 +55,10 @@ def main():
             output.write("### Role authority audit\n\n" + "\n".join(summary) + "\n\n")
             output.write("<details><summary>Candidate locations</summary>\n\n")
             output.write("\n".join("- " + item for item in findings) + "\n\n</details>\n")
+
+    forbidden = counts["role-attribute"] + counts["legacy-role-gate"]
+    if forbidden:
+        raise SystemExit(f"Forbidden role authorization gates: {forbidden}")
 
 
 if __name__ == "__main__":
