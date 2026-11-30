@@ -2087,6 +2087,50 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
+        // Financial summary for issuing a new invoice; existing customer statements are unchanged.
+        [Authorize(Roles = FinancialExportRoles)]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetFactorIssueCustomerBalance(Guid pfId, CancellationToken ct)
+        {
+            var user = await userManager.GetUserAsync(User);
+            if (user == null) return Forbid();
+
+            var pf = await db.PreFactors.AsNoTracking()
+                .Where(x => x.Id == pfId && !x.IsDeleted)
+                .Select(x => new { x.CustomerId, x.UserCreatorID, x.CurrencyType })
+                .FirstOrDefaultAsync(ct);
+            if (pf == null) return NotFound();
+
+            var readAll = User.IsInRole("مدیر ارشد") || User.IsInRole("مدیر فروش")
+                || User.IsInRole("مدیر مالی") || User.IsInRole("کارشناس مالی");
+            if (!readAll && pf.UserCreatorID != user.Id) return Forbid();
+            if (!pf.CustomerId.HasValue)
+                return BadRequest("برای این پیش‌فاکتور مشتری مشخص نشده است.");
+
+            var payments = db.Accountancies.AsNoTracking()
+                .Where(x => x.CustomerId == pf.CustomerId && !x.IsDeleted
+                    && x.CurrencyType == pf.CurrencyType && x.Status == AccStatusEnum.تایید_شده
+                    && (x.PayType == PayTypeEnum.نقدی || x.PayType == PayTypeEnum.تهاتری
+                        || (x.PayType == PayTypeEnum.چکی && x.Vosoled)));
+
+            // Include wallet deposits once: assigning a wallet entry to a pre-factor updates the same record.
+            var received = await payments.Where(x => x.AccType == AcEnum.واریزی)
+                .SumAsync(x => x.credit ?? 0m, ct);
+            var refunded = await payments.Where(x => x.AccType == AcEnum.برگشتی)
+                .SumAsync(x => x.BackWard ?? 0m, ct);
+            var totalPayments = received - refunded;
+
+            // Match the existing ERP treatment of returned invoices.
+            var totalInvoices = await db.Factors.AsNoTracking()
+                .Where(x => x.CustomerId == pf.CustomerId && !x.IsDeleted
+                    && x.CurrencyType == pf.CurrencyType && x.status == FactorStatus.تایید_شده
+                    && !x.Returned && x.ParentReturnedId == null)
+                .SumAsync(x => x.SumTotalAmount + x.TotalTax - x.Discount, ct);
+
+            return Ok(new { totalPayments, customerBalance = totalInvoices - totalPayments });
+        }
+
         [Authorize]
         public async Task<IActionResult> GetDetailAmount(Guid? cusId)
         {
