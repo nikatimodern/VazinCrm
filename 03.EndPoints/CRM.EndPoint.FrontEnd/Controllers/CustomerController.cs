@@ -390,9 +390,7 @@ public sealed class CustomerController(
     [Authorize(Roles = "مدیر ارشد"), HttpGet]
     public async Task<IActionResult> GetUsersForPreFactor(Guid cusId, Guid pfId, CancellationToken cancellationToken)
     {
-        if (!await documentAccess.CanAsync("PreFactor", "AssignTamin", pfId, cancellationToken)) return Forbid();
-        if (!await CanEditAllAsync(cancellationToken)) return Forbid();
-        if (!await CanViewPreFactorAsync(pfId, cancellationToken)) return Forbid();
+        if (!await documentAccess.CanReassignPreFactorExpertsAsync(pfId, cancellationToken)) return Forbid();
         if (Enforce)
         {
             var personId = (await customers.GetPreFactorAsync(pfId, cancellationToken))?.CustomerId;
@@ -404,9 +402,7 @@ public sealed class CustomerController(
     [Authorize(Roles = "مدیر ارشد"), HttpGet]
     public async Task<IActionResult> ChangeUsersPreFactor(Guid pfId, Guid userId, Guid taminUserId, CancellationToken cancellationToken)
     {
-        if (!await documentAccess.CanAsync("PreFactor", "AssignTamin", pfId, cancellationToken)) return Forbid();
-        if (!await CanEditAllAsync(cancellationToken) ||
-            !await CanViewPreFactorAsync(pfId, cancellationToken)) return Forbid();
+        if (!await documentAccess.CanReassignPreFactorExpertsAsync(pfId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new ChangePreFactorUsersCommand(pfId, userId, taminUserId), cancellationToken), cancellationToken);
     }
     [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpGet]

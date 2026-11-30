@@ -518,6 +518,19 @@ public sealed class DocumentAccessPolicy(
         };
     }
 
+    // Reassigning the sales owner is a distinct privileged operation, not just AssignTamin.
+    // Keep the existing legacy boundary until its dedicated grant is registered.
+    public async Task<bool> CanReassignPreFactorExpertsAsync(Guid id, CancellationToken ct)
+    {
+        if (context.HttpContext?.User.IsInRole("مدیر ارشد") != true ||
+            !await CanAsync("PreFactor", "AssignTamin", id, ct)) return false;
+        if (!configuration.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions")) return true;
+        if (await scopes.GetEffectiveScopeAsync(UserId, "Customer.Edit", ct) != AccessScopes.All) return false;
+        var customerId = await db.PreFactors.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => p.CustomerId).FirstOrDefaultAsync(ct);
+        return customerId.HasValue && await CanCustomerAsync(customerId.Value, "View", ct);
+    }
+
     private Task<CartableAccessState>? cartableAccess;
     public Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct) =>
         cartableAccess ??= ResolveCartableAccessAsync(ct);

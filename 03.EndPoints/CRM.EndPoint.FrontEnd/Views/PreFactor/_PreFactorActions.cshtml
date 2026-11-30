@@ -12,7 +12,7 @@
     var canDelete = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "Delete", ct) : hasAccess);
     var canChangeStatus = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "ChangeStatus", ct) : hasAccess);
     var canExport = enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", ct) : (User.IsFinancial() || User.IsAdmin() || User.IsInRole("مدیر عامل"));
-    var canAssign = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "AssignTamin", ct) : User.IsAdmin());
+    var canAssign = !closed && await DocumentAccess.CanReassignPreFactorExpertsAsync(Model.Id, ct);
     var canViewCustomer = Model.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(Model.CustomerId.Value, "View", ct);
     var canViewOrders = await DocumentAccess.HasViewAsync("OrderHead", ct);
     var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", ct);

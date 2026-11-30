@@ -105,7 +105,7 @@
 @if (canViewPreFactor) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorContainerModal.cshtml" />
 }
-@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "AssignTamin", Context.RequestAborted)) {
+@if (canViewPreFactor && User.IsAdmin() && await DocumentAccess.HasAnyAsync("PreFactor", "AssignTamin", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorChangeUsersModal.cshtml" />
 }
 @if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ExportExternal", Context.RequestAborted)) {

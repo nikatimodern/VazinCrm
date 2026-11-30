@@ -122,6 +122,9 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     public async Task<IActionResult> FactorExportToExcel([FromBody] FactorVModel model, CancellationToken ct)
     {
         if (!await documentAccess.HasViewAsync("Factor", ct)) return Forbid();
+        // Excel currently has no separate catalog key. Preserve the existing UI privilege
+        // at the endpoint as well, rather than silently broaden an unmapped operation.
+        if (!User.IsAdmin() && !User.IsSalesAdmin() && !User.IsFinancialAdmin() && !User.IsTaminAdmin()) return Forbid();
         var factors = (await dispatcher.QueryAsync(new GetCartableFactorsQuery(model.FModel.ToApplicationFilter(), model.CustomerId), ct)).Factors;
         var columns = new List<ExcelColumnConfig<Factor>>
         {
