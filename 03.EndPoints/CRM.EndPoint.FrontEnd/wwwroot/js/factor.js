@@ -14,6 +14,15 @@ const resetFactorIssueBalance = () => {
     factorIssueBalance = null;
     const section = document.getElementById("factorIssueCustomerBalance");
     if (section) section.hidden = true;
+    setFactorIssueBalanceLoading(false);
+};
+
+const setFactorIssueBalanceLoading = isLoading => {
+    const button = document.getElementById("factorIssueBalanceRefresh");
+    if (!button) return;
+    button.disabled = isLoading;
+    button.setAttribute("aria-busy", String(isLoading));
+    button.querySelector("i")?.classList.toggle("fa-spin", isLoading);
 };
 
 const renderFactorIssueBalance = () => {
@@ -25,7 +34,8 @@ const renderFactorIssueBalance = () => {
     document.getElementById("factorIssueTotalPayments").textContent = format(totalPayments);
     const renderBalance = (id, value) => {
         const element = document.getElementById(id);
-        element.textContent = format(value);
+        const status = value > 0 ? "بدهکار" : value < 0 ? "بستانکار" : "تسویه";
+        element.textContent = `${format(Math.abs(value))} ${status}`;
         element.classList.toggle("text-danger", value > 0);
         element.classList.toggle("text-success", value < 0);
     };
@@ -35,8 +45,9 @@ const renderFactorIssueBalance = () => {
 
 const loadFactorIssueBalance = async pfId => {
     const section = document.getElementById("factorIssueCustomerBalance");
-    if (!section) return;
+    if (!section || !pfId) return;
     const requestId = ++factorIssueBalanceRequest;
+    setFactorIssueBalanceLoading(true);
     factorIssueBalance = null;
     section.hidden = false;
     for (const id of ["factorIssueTotalPayments", "factorIssueCurrentBalance", "factorIssueProjectedBalance"]) {
@@ -53,6 +64,7 @@ const loadFactorIssueBalance = async pfId => {
         showError: false
     }).catch(() => null);
     if (requestId !== factorIssueBalanceRequest) return;
+    setFactorIssueBalanceLoading(false);
     if (!data || !Number.isFinite(data.totalPayments) || !Number.isFinite(data.customerBalance)) {
         message.textContent = "اطلاعات مالی مشتری دریافت نشد.";
         return;
@@ -60,6 +72,14 @@ const loadFactorIssueBalance = async pfId => {
     factorIssueBalance = data;
     message.textContent = "";
     renderFactorIssueBalance();
+};
+
+const refreshFactorIssueBalance = async () => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || section.hidden || !factor.pfactorID || factor.id || factor.parentReturnedId) return;
+    if (document.getElementById("factorIssueBalanceRefresh")?.disabled) return;
+    await calculateFactorTotals();
+    await loadFactorIssueBalance(factor.pfactorID);
 };
 
 document.addEventListener("change", async (e) => {
