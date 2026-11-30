@@ -19,7 +19,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace CRM.EndPoint.FrontEnd.Controllers;
 [Authorize(Policy = "NotCustomerOnly")]
-[LegacyCatalogRoles("ReleaseNote", AppRoles.Admin)]
+[CatalogViewRequired("ReleaseNote")]
 [CRM.EndPoint.FrontEnd.Filters.ReleaseNoteAccess]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ReleaseNotesAdminController(ICqrsDispatcher dispatcher) : Controller

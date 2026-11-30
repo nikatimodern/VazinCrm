@@ -25,8 +25,8 @@ public class SmsController(SmsService smsService, CRMContextDb db, DocumentAcces
     private Task<bool> CanViewAsync(string entity, CancellationToken ct) => access.HasAsync(entity, "View", ct);
 
     [HttpGet]
-    [LegacyCatalogRoles("SentSms", AppRoles.Admin)]
-    [LegacyCatalogRoles("ReceivedSms", AppRoles.Admin)]
+    [CatalogViewRequired("SentSms")]
+    [CatalogViewRequired("ReceivedSms")]
     [CatalogPermission("SentSms", "View")]
     [CatalogPermission("ReceivedSms", "View")]
     public async Task<IActionResult> Dashboard()
@@ -35,7 +35,7 @@ public class SmsController(SmsService smsService, CRMContextDb db, DocumentAcces
     }
 
     [HttpPost]
-    [LegacyCatalogRoles("SentSms", AppRoles.Admin)]
+    [CatalogViewRequired("SentSms")]
     [CatalogPermission("SentSms", "View")]
     public async Task<IActionResult> GetReportsDt()
     {
@@ -104,7 +104,7 @@ public class SmsController(SmsService smsService, CRMContextDb db, DocumentAcces
     }
 
     [HttpPost]
-    [LegacyCatalogRoles("ReceivedSms", AppRoles.Admin)]
+    [CatalogViewRequired("ReceivedSms")]
     [CatalogPermission("ReceivedSms", "View")]
     public async Task<IActionResult> GetReceivesDt()
     {
@@ -168,7 +168,7 @@ public class SmsController(SmsService smsService, CRMContextDb db, DocumentAcces
 
 
     [HttpPost]
-    [LegacyCatalogRoles("ReceivedSms", AppRoles.Admin)]
+    [CatalogViewRequired("ReceivedSms")]
     [CatalogPermission("ReceivedSms", "Sync")]
     public async Task<IActionResult> SyncReceives(CancellationToken cancellationToken)
     {
@@ -186,7 +186,7 @@ public class SmsController(SmsService smsService, CRMContextDb db, DocumentAcces
 
 
     [HttpPost]
-    [LegacyCatalogRoles("SentSms", AppRoles.Admin)]
+    [CatalogViewRequired("SentSms")]
     [CatalogPermission("SentSms", "Sync")]
     public async Task<IActionResult> SyncSents(CancellationToken cancellationToken)
     {

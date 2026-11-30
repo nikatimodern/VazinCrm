@@ -25,7 +25,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CRM.EndPoint.FrontEnd.Controllers;
 
 [Authorize]
-[LegacyCatalogRoles("QualityControl", QualityControlAccessPolicy.Roles)]
+[CatalogViewRequired("QualityControl")]
 public sealed class QualityControlController(ICqrsDispatcher requests) : Controller
 {
     [CatalogPermission("QualityControl", "View")]
@@ -166,7 +166,7 @@ public sealed class QualityControlController(ICqrsDispatcher requests) : Control
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    [LegacyCatalogRoles("QualityControl", AppRoles.Admin)]
+    [CatalogViewRequired("QualityControl")]
     [CatalogPermission("QualityControl", "ManageContactHistory")]
     public async Task<IActionResult> ChangeContactHistory([FromBody] ChangeQualityControlContactHistoryRequest request,
         CancellationToken ct)

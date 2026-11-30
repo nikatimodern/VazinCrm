@@ -157,7 +157,7 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
         return true;
     }
 
-    [LegacyCatalogRoles("RequestAmount", "مدیر تامین ,کارشناس تامین ,مدیر ارشد, مدیر اجرایی, مدیر عامل, مدیر مالی, کارشناس مالی, تنخواه دار")]
+    [CatalogViewRequired("RequestAmount")]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         if (!await access.HasViewAsync("RequestAmount", ct)) return Forbid();
@@ -216,8 +216,8 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
         return Map(await dispatcher.CommandAsync(new ChangeStatusRequestAmountCommand(id, status), ct));
     }
     [HttpPost]
-    [LegacyCatalogRoles("RequestAmount", "کارشناس مالی, مدیر مالی, مدیر ارشد")]
-    [LegacyCatalogRoles("Payment", "کارشناس مالی, مدیر مالی, مدیر ارشد")]
+    [CatalogViewRequired("RequestAmount")]
+    [CatalogViewRequired("Payment")]
     public async Task<IActionResult> AddPaymentByRequestAmount([FromBody] Payment model, CancellationToken ct)
     {
         if (!await CanPayment(model, ct)) return Forbid();
