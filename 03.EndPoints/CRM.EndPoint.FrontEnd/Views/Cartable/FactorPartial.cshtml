@@ -121,12 +121,16 @@
                                             <button class="buttonCancel3" style="font-size: 13px;" onclick="acceptFactor('@item.Id', 3, @passType)">
                                                 ابطال
                                             </button>
-                                            <button class="buttonGray" style="font-size: 13px;"
-                                                    disabled="@(!item.HasExternalFinancialMapping)"
-                                                    title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
-                                                    onclick="acceptFactor('@item.Id', 2, @passType)">
-                                                تایید
-                                            </button>
+                                            @if (Model._Setting?.EnforceExternalFactorApproval != true) {
+                                                <button class="buttonGray" style="font-size: 13px;"
+                                                        disabled="@(!item.HasExternalFinancialMapping)"
+                                                        title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
+                                                        onclick="acceptFactor('@item.Id', 2, @passType)">
+                                                    تایید
+                                                </button>
+                                            } else {
+                                                <div class="fbold" style="color:#CC9900">در دست تایید</div>
+                                            }
 
                                         } else {
                                             <div class="fbold" style="color:#CC9900">
