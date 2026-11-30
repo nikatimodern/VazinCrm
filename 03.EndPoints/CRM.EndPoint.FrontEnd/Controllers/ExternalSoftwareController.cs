@@ -19,7 +19,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CRM.EndPoint.FrontEnd.Controllers
 {
     [Authorize(Policy = "NotCustomerOnly")]
-    [LegacyCatalogRoles("ExternalSoftware", AppRoles.Admin)]
+    [CatalogViewRequired("ExternalSoftware")]
     public sealed class ExternalSoftwareController : Controller
     {
         private readonly ExternalMappingService mappings;

@@ -183,7 +183,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         /* ----------------------------------------------- System Warnings ----------------------------------------------- */
 
         [HttpGet]
-        [LegacyCatalogRoles("SystemWarning", "مدیر ارشد,مدیر مالی,کارشناس مالی")]
+        [CatalogViewRequired("SystemWarning")]
         [CatalogPermission("SystemWarning", "View")]
         public async Task<IActionResult> GetAllSystemWarnings(bool isRefresh = false)
         {
@@ -192,7 +192,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [LegacyCatalogRoles("SystemWarning", "مدیر ارشد,مدیر مالی,کارشناس مالی")]
+        [CatalogViewRequired("SystemWarning")]
         [CatalogPermission("SystemWarning", "Refresh")]
         public async Task<IActionResult> RefreshSystemWarnings()
         {
@@ -202,7 +202,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [LegacyCatalogRoles("SystemWarning", "مدیر ارشد,مدیر مالی,کارشناس مالی")]
+        [CatalogViewRequired("SystemWarning")]
         [CatalogPermission("SystemWarning", "Delete")]
         public async Task<IActionResult> DeleteSystemWarning(Guid id)
         {
