@@ -23,7 +23,7 @@ public sealed class GetAccountanciesTableQueryHandler(IAccountancyRepository rep
     public async Task<AccountancyTable> HandleAsync(GetAccountanciesTableQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        var data = await repository.GetTableAsync(request.Table, QueryFilterResolver.Resolve(request.Filter, dates), request.AccType, request.PayType, current.User.Id, current.HasRole("مدیر ارشد", "مدیر فروش", "کارشناس مالی", "مدیر مالی", "مدیر تامین"), ct);
+        var data = await repository.GetTableAsync(request.Table, QueryFilterResolver.Resolve(request.Filter, dates), request.AccType, request.PayType, current.User.Id, false, ct);
         var row = request.Table.Start + 1;
         foreach (var acc in data.Data)
         {

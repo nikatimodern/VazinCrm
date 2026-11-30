@@ -20,9 +20,7 @@ public sealed class GetQualityControlContactHistoryQueryHandler(
         GetQualityControlContactHistoryQuery query, CancellationToken ct)
     {
         var user = await actor.GetAsync(ct);
-        var canManage = permissions.IsEnforced("QualityControl")
-            ? await permissions.HasAsync("QualityControl", "ManageContactHistory", ct)
-            : user.HasRole(AppRoles.Admin);
+        var canManage = await permissions.HasAsync("QualityControl", "ManageContactHistory", ct);
         return await repository.GetContactHistoryAsync(query.CustomerId,
             query.IncludeDeleted && canManage, query.Start, query.Length,
             await QualityControlAccessPolicy.ForAsync(user, permissions, "View", ct), canManage, ct);

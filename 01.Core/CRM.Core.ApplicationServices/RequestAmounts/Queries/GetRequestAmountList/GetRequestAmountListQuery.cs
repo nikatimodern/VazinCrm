@@ -23,7 +23,7 @@ public sealed class GetRequestAmountListQueryHandler(IRequestAmountRepository re
     public async Task<object> HandleAsync(GetRequestAmountListQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        var all = current.HasRole("مدیر ارشد", "مدیر مالی", "کارشناس مالی", "مدیر عامل", "مدیر تامین");
+        var all = false;
         var data = await repository.GetListAsync(request.Type, request.Search, effects.ParseNumber(request.Search), request.OrderHeadId, current.User.Id, all, ct);
         return await effects.RenderAsync(data, ct);
     }

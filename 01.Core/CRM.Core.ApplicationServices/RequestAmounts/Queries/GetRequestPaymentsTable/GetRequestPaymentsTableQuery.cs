@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
@@ -18,7 +19,7 @@ using CRM.Core.Domain.Querying;
 
 namespace CRM.Core.ApplicationServices.RequestAmounts.Queries.GetRequestPaymentsTable;
 public sealed record GetRequestPaymentsTableQuery(Guid Id, TableRequest Table) : IQuery<object>;
-public sealed class GetRequestPaymentsTableQueryHandler(IRequestAmountRepository repository, CurrentActor actor) : IQueryHandler<GetRequestPaymentsTableQuery, object>
+public sealed class GetRequestPaymentsTableQueryHandler(IRequestAmountRepository repository, CurrentActor actor, IDocumentReadAccess access) : IQueryHandler<GetRequestPaymentsTableQuery, object>
 {
     public async Task<object> HandleAsync(GetRequestPaymentsTableQuery request, CancellationToken ct)
     {
@@ -30,7 +31,7 @@ public sealed class GetRequestPaymentsTableQueryHandler(IRequestAmountRepository
             data.RecordsTotal,
             data.RecordsFiltered,
             data.Data,
-            hasAccess = current.HasRole("مدیر ارشد", "مدیر مالی", "کارشناس مالی")
+            hasAccess = await access.HasAsync("Payment", "Edit", ct)
         };
     }
 }

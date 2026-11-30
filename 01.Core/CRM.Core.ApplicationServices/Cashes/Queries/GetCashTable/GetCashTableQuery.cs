@@ -24,6 +24,6 @@ public sealed class GetCashTableQueryHandler(ICashRepository repository, Current
     public async Task<CashListTable> HandleAsync(GetCashTableQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        return await repository.GetTableAsync(request.Table, QueryFilterResolver.Resolve(request.Filter, dates), current.User.Id, current.HasRole("مدیر ارشد", "مدیر مالی", "کارشناس مالی"), effects.ParseNumber(request.Table.Search), ct);
+        return await repository.GetTableAsync(request.Table, QueryFilterResolver.Resolve(request.Filter, dates), current.User.Id, false, effects.ParseNumber(request.Table.Search), ct);
     }
 }

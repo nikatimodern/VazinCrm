@@ -33,7 +33,6 @@ public sealed class UpdateOverdueFollowUpCommandHandler(IDealRepository reposito
         var current = await actor.FindAsync(ct);
         if (current == null)
             return new(401);
-        if (bool.TryParse(configuration["AccessCatalog:EnforceDealPermissions"], out var enforceDeal) && enforceDeal)
         {
             if (!await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.View", request.Id, ct) ||
                 !await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.ManageFollowUp", request.Id, ct) ||
@@ -41,8 +40,6 @@ public sealed class UpdateOverdueFollowUpCommandHandler(IDealRepository reposito
                  !await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.ChangeStatus", request.Id, ct)))
                 return new(403);
         }
-        else if (!current.HasRole("مدیر فروش", "مدیر ارشد"))
-            return new(403);
         var result = await repository.UpdateOverdueFollowUpAsync(request.Id, followUpAt, request.Status, request.Note, current.User.Id, current.User.FullName, ct);
         return result switch
         {

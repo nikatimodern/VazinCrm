@@ -14,9 +14,6 @@ public sealed class DeleteProductPriceCommandHandler(IProductPriceRepository rep
     public async Task<int> HandleAsync(DeleteProductPriceCommand request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        if (!permissions.IsEnforced("ProductAmount") &&
-            !current.HasRole("مدیر ارشد", "مدیر فروش", "مدیر تامین", "کارشناس تامین"))
-            return 403;
         var user = current.User;
         if (!await permissions.HasAsync("Product", "View", ct) ||
             !await permissions.HasAsync("ProductAmount", "View", ct) ||
