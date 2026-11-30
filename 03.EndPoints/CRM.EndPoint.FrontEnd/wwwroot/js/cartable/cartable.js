@@ -832,7 +832,10 @@ function getAllDealsDt() {
                     },
                 });
                 
-                return json.data;
+                return (json.data || []).map(row => ({
+                    ...row,
+                    canApproveFinancial: json.permissionsByDeal?.[row.id]?.canApproveFinancial === true
+                }));
             },
         },
         columnDefs: [
@@ -960,6 +963,7 @@ function getAllDealsDt() {
                 responsivePriority: 7,
                 orderable: false,
                 render: function (data, type, row) {
+                    if (row.canApproveFinancial !== true) return "-";
                     if (row.financialStatus === 0) {
                         return `<button type="button" class="financial-deal-approve btn-accept" onclick="closeDeal('${data}')">تایید سفارش</button>`;
                     } else if (row.financialStatus === 1) {

@@ -24,7 +24,12 @@
             var canSend = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "SendToCustomer", Context.RequestAborted) : legacyAccess);
             var canManualApprove = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "ApproveCustomerManual", Context.RequestAborted) : legacyAccess);
             var canChangeStatus = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "ChangeStatus", Context.RequestAborted) : legacyAccess);
-            var hideAddInvoiceBtns = isInvalid || !hasAccess;
+            var canViewStatements = await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted);
+            var canShowTotals = canViewStatements && (!DocumentAccess.IsEnforced("Accountancy") || item.CanShowAccountancyTotals || await DocumentAccess.HasAsync("Accountancy", "View", Context.RequestAborted));
+            var hideAddInvoiceBtns = isInvalid || isDealClosed || (DocumentAccess.IsEnforced("Accountancy")
+                ? !await DocumentAccess.HasAnyAsync("Accountancy", "Create", Context.RequestAborted) : !hasAccess);
+            var canCreateOrder = !isDealClosed && (DocumentAccess.IsEnforced("OrderHead")
+                ? await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted) : hasAccess);
             var currency = item.CurrencyTypeTxt ?? "ريال";
             var factorVisible = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
             var showCombinedFactors = factorVisible && !isDealView && !User.IsCustomer();
@@ -48,11 +53,13 @@
                         <section class="pf-accepted-card__section pf-accepted-card__financial" aria-label="اطلاعات مالی">
                             <h3><span>اطلاعات مالی</span><i class="fa fa-coins" aria-hidden="true"></i></h3>
                             <div class="pf-accepted-card__row"><span>مبلغ کل</span><strong><bdi dir="ltr">@($"{(isDealView ? item.SumTotalAmountTax : item.SumTotalAmount + item.TotalTax):n0}")</bdi> <small>@currency</small></strong></div>
+                            @if (canShowTotals) {
                             <div class="pf-accepted-card__row">
                                 <span>پرداخت شده</span>
                                 <strong><bdi dir="ltr">@($"{item.ReciveAmount:n0}")</bdi> <small>@currency</small></strong>
                             </div>
                             <div class="pf-accepted-card__row"><span>باقی‌مانده</span><strong><bdi dir="ltr">@($"{item.PaymentAmount:n0}")</bdi> <small>@currency</small></strong></div>
+                            }
                         </section>
 
                         <section class="pf-accepted-card__section pf-accepted-card__customer" aria-label="اطلاعات مشتری">
@@ -134,7 +141,7 @@
                                     case (int)PreFactorEnum.فاقد_اعتبار:
                                         break;
                                     case (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش:
-                                        if (hasAccess) {
+                                        if (canCreateOrder) {
                                             <div class="flex-center flex-wrap flex-row flex-md-column gap-2" style="font-size: 13px">
                                                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">
                                                     <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @item.DealSerialNumber)">حواله تولید</button>
@@ -144,7 +151,7 @@
     
                                         break;
                                     case (int)PreFactorEnum.در_انتظار_تایید_مالی:
-                                        if (hasAccess) {
+                                        if (canCreateOrder) {
                                             <div class="flex-center flex-wrap flex-row flex-md-column gap-2" style="font-size: 13px">
                                                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">
                                                     <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @item.DealSerialNumber)">حواله تولید</button>
@@ -155,7 +162,7 @@
                                         break;
                                     case (int)PreFactorEnum.در_انتظار_تولید:
                                         <div class="flex-center flex-wrap flex-row flex-md-column gap-2" style="font-size: 13px">
-                                            @if (hasAccess) {
+                                            @if (canCreateOrder) {
                                                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">
                                                     <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @item.DealSerialNumber)">حواله تولید</button>
                                                 </div>
@@ -176,6 +183,7 @@
                                         break;
                                 }
                             }
+                            @if (canViewStatements) {
                                 <button type="button" class="pf-accepted-card__deposit-btn @(item.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
                                         disabled="@(!item.CustomerId.HasValue)"
                                         title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : "صورتحساب")"
@@ -184,6 +192,7 @@
                                     صورتحساب
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد صورتحساب‌ها"><bdi class="pf-accepted-card__counter-value">@item.StatementCount</bdi></span>
                                 </button>
+                            }
                             @if (showCombinedFactors) {
                                 <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"

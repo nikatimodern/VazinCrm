@@ -105,10 +105,10 @@ public class DealController : Controller {
     public async Task<IActionResult> ToggleFinancialStatusDeal(Guid id, DealFinancialStausEnum status, CancellationToken ct)
     {
         if (!Enum.IsDefined(status)) return BadRequest();
-        if (!await HasPermissionAsync("ApproveFinancial", ct)) return Forbid();
+        if (!Enforce && !User.IsInRole("مدیر ارشد") && !User.IsInRole("مدیر مالی") && !User.IsInRole("کارشناس مالی")) return Forbid();
         var deal = await db.Deals.FirstOrDefaultAsync(d => d.Id == id, ct);
         if (deal is null) return NotFound("رکوردی یافت نشد!");
-        if (!await CanAccessAsync("View", deal, ct)) return Forbid();
+        if (!await CanAccessAsync("View", deal, ct) || !await CanAccessAsync("ApproveFinancial", deal, ct)) return Forbid();
         var user = await userManager.GetUserAsync(HttpContext.User);
         if (user is null) return Unauthorized();
 
@@ -204,12 +204,16 @@ public class DealController : Controller {
         var data = await query.ToListAsync();
 
         await SetDealCountsAsync(data);
+        var approveAccess = Enforce ? await OwnerAccessAsync("ApproveFinancial", ct) : null;
+        var canLegacyApprove = User.IsInRole("مدیر ارشد") || User.IsInRole("مدیر مالی") || User.IsInRole("کارشناس مالی");
+        var permissionsByDeal = data.ToDictionary(d => d.Id, d => new { canApproveFinancial = Enforce ? approveAccess!.Allows(d.UserCreatorID) : canLegacyApprove });
 
         return Json(new {
             draw,
             recordsTotal,
             recordsFiltered = recordsTotal,
             data,
+            permissionsByDeal,
             filterCounts
         });
     }
@@ -347,7 +351,7 @@ public class DealController : Controller {
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count);
 
-        var reportCounts = await db.Reports
+        var reportCounts = await (await documentAccess.ApplyAsync(db.Reports.AsNoTracking(), "View", HttpContext.RequestAborted))
             .Where(f => f.DealId.HasValue && dealIds.Contains(f.DealId.Value))
             .GroupBy(f => f.DealId)
             .Select(g => new { g.Key, Count = g.Count() })

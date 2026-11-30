@@ -12,7 +12,10 @@
     var canDelete = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "Delete", ct) : hasAccess);
     var canChangeStatus = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "ChangeStatus", ct) : hasAccess);
     var canExport = enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", ct) : (User.IsFinancial() || User.IsAdmin() || User.IsInRole("مدیر عامل"));
-    var canAssign = !closed && User.IsAdmin() && (!enforced || await DocumentAccess.AllowsPreFactorAsync(Model, "AssignTamin", ct));
+    var canAssign = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "AssignTamin", ct) : User.IsAdmin());
+    var canViewCustomer = Model.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(Model.CustomerId.Value, "View", ct);
+    var canViewOrders = await DocumentAccess.HasViewAsync("OrderHead", ct);
+    var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", ct);
     var canCreateFactor = DocumentAccess.IsEnforced("Factor")
         ? await DocumentAccess.HasAsync("Factor", "Create", ct)
         : (User.IsAdmin() || User.IsFinancial());
@@ -21,7 +24,7 @@
 <div class="@(acceptedCard ? "pf-accepted-card__action-list" : "d-flex flex-row flex-sm-column mt-2 mt-sm-0 mx-0 mx-sm-2 align-items-center justify-content-evenly")" style="@(acceptedCard ? null : "row-gap:8px;font-size:15px")">
 
     @if ((canEdit || canDelete) && Model.Pftype != (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) {
-        if (Model.Pftype <= (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین || User.IsAdmin()) {
+        if (enforced || Model.Pftype <= (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین || User.IsAdmin()) {
             if (canDelete) {
             <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id', @passType)">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
@@ -47,7 +50,7 @@
         </button>
     }
 
-    @if (Model.CustomerId != null && passType != 1) {
+    @if (canViewCustomer && passType != 1) {
         <button type="button" class="flex-center" aria-label="پروفایل" data-title-right="پروفایل" style="color:var(--DarkColor)" onclick="openCustomerProfile('@Model.CustomerId', '@Model.SerialNumber')">
             <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                 <i class="mp fa fa-user"></i>
@@ -78,7 +81,7 @@
             </button>
         }
 
-        if (Model.Pftype >= (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش) {
+        if (canViewOrders && Model.Pftype >= (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش) {
             <button type="button" class="flex-center taminDropdownToggle" aria-label="دستور تولیدها" data-title-right="دستور تولیدها" style="color:var(--DarkColor)" data-pfId="@Model.Id">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fas fa-industry"></i>
@@ -111,10 +114,12 @@
             </button>
         }
 
+        if (canViewLogs) {
         <button type="button" class="flex-center" aria-label="تاریخچه" data-title-right="تاریخچه" style="color:var(--DarkColor)" onclick="showLogEntity('@nameof(PreFactor)', '@Model.Id')">
             <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                 <svg style="width: 18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>
             </span>
         </button>
+        }
     }
 </div>

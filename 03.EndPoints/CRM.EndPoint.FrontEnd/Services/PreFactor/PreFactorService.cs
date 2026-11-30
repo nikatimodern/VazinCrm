@@ -22,7 +22,8 @@ public class PreFactorService(
     Sepidar1Service sepidar1Service,
     DateTimeServices dtService,
     IHubContext<TaskHub> hub,
-    LogSystemService logSystemService) {
+    LogSystemService logSystemService,
+    CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess documentAccess) {
     public IQueryable<PreFactor> BuildQuery()
     {
         return db.PreFactors
@@ -43,9 +44,14 @@ public class PreFactorService(
             .ToArray();
 
         // Accountancy
-        var accountancyData = await db.Accountancies
-            .AsNoTracking()
-            .ForPreFactor()
+        var allStatements = db.Accountancies.AsNoTracking().ForPreFactor()
+            .Where(x => x.pfid.HasValue && preFactorIds.Contains(x.pfid.Value));
+        var visibleStatements = await documentAccess.ApplyAsync(allStatements, "View", default);
+        var statementTotals = await allStatements.GroupBy(x => x.pfid)
+            .Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Id!.Value, x => x.Count);
+        var fullStatementAccess = await documentAccess.HasAsync("Accountancy", "View", default);
+        var accountancyData = await visibleStatements
             .Where(x => x.pfid.HasValue && preFactorIds.Contains(x.pfid.Value))
             .GroupBy(x => x.pfid)
             .Select(g => new {
@@ -61,8 +67,7 @@ public class PreFactorService(
 
         if (combinedCartable || setting?.CrmFactors == true)
         {
-            factorCounts = await db.Factors
-                .AsNoTracking()
+            factorCounts = await (await documentAccess.FactorsAsync(db.Factors.AsNoTracking(), "View", default))
                 .Where(x => preFactorIds.Contains(x.PfactorID))
                 .GroupBy(x => x.PfactorID)
                 .Select(g => new {
@@ -74,7 +79,8 @@ public class PreFactorService(
 
         // Sepidar
         Dictionary<Guid, int> sepidarCounts = null;
-        if (!combinedCartable && setting?.Sepidar == true)
+        // Legacy quotation lookup does not resolve row ownership.
+        if (!combinedCartable && setting?.Sepidar == true && await documentAccess.HasAsync("Factor", "View", default))
         {
             var serialNumbers = data
                 .Select(x => x.SerialNumber)
@@ -97,6 +103,8 @@ public class PreFactorService(
 
             item.ReciveAmount = statement?.ReciveAmount ?? 0;
             item.StatementCount = statement?.StatementCount ?? 0;
+            item.CanShowAccountancyTotals = fullStatementAccess ||
+                (item.StatementCount > 0 && item.StatementCount == statementTotals.GetValueOrDefault(item.Id));
 
             item.PaymentAmount = item.SumTotalAmount + item.TotalTax - item.Discount - item.ReciveAmount;
 

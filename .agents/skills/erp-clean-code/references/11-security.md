@@ -18,3 +18,5 @@ Good: filter the query by authorized Scope before projection and use LINQ parame
 ## Permission-based UI rendering
 
 For denied effective grants or record Scope, do not render the protected element, tab pane, action, modal or partial in server HTML or AJAX/JS-created markup. Use server-side Razor conditions and authorized response data, not CSS hiding or disabled controls as access enforcement. Keep normal responsive and transient UI visibility unchanged; guard initialization against absent elements. Re-evaluate authorization on live changes and always enforce permissions and Scope at the server and query boundary.
+
+Shared authorization must not depend on originating page, route, controller, PassType or presentation mode. Apply the same effective grants and record Scope to shared components and endpoints for every caller. Presentation-only and intentional read-only modes may further restrict controls, but cannot grant access or bypass a deny.

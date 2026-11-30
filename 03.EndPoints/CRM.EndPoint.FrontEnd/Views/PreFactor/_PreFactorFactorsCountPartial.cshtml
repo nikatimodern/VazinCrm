@@ -1,3 +1,4 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @using CRM.Core.Domain.ASettings.Entities
 @model PreFactor
 
@@ -8,8 +9,12 @@
 
     if (Model == null) return;
 
-    var showInternal = setting?.CrmFactors == true;
-    var showSepidar = !User.IsCustomer()
+    var canViewFactor = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
+    var canExport = DocumentAccess.IsEnforced("PreFactor")
+        ? await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", Context.RequestAborted)
+        : User.IsFinancial() || User.IsAdmin();
+    var showInternal = canViewFactor && setting?.CrmFactors == true;
+    var showSepidar = canViewFactor && !User.IsCustomer() && await DocumentAccess.HasAsync("Factor", "View", Context.RequestAborted)
                       && setting?.Sepidar == true
                       && Model.CountFactorSepidar != null;
 }
@@ -118,7 +123,7 @@
         </div>
     }
 
-    @if (!acceptedCard && (User.IsFinancial() || User.IsAdmin()))
+    @if (!acceptedCard && canExport)
     {
         <button type="button" class="buttonBlue2 factorCount-btn"
                 onclick="showPreFactorExternalSotwaresModal('@Model.Id', '@Model.SerialNumber')">
