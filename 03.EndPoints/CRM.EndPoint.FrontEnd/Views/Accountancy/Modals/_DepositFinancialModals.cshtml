@@ -1,4 +1,8 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@if (await DocumentAccess.CanOpenDepositFinancialAsync(Context.RequestAborted)) {
 <partial name="~/Views/Shared/Modals/_ExternalFinancialHistory.cshtml"
          model='("depositFinancialHistory", "مدیریت ارسال واریزی", "sendDepositFinancial", "depositFinancialRecords", (string)null)' />
 <partial name="~/Views/Shared/Modals/_ExternalFinancialWizard.cshtml"
          model='("depositFinancialWizard", "depositFinancialTitle", "depositFinancialSubtitle", "depositFinancialBody", "depositFinancialBack", "depositFinancialConfirm")' />
+
+}

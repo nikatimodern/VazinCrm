@@ -54,8 +54,8 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     [HttpPost, Authorize]
     public async Task<IActionResult> PrefactorExportToExcel([FromBody] FilterVModel model, CancellationToken ct)
     {
-        if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
-        var preFactors = (await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(model.ToApplicationFilter()), ct)).Data;
+        if (!await documentAccess.CanExportExcelAsync("PreFactor", ct)) return Forbid();
+        var preFactors = (await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(model.ToApplicationFilter(), ExportExcel: true), ct)).Data;
         var columns = new List<ExcelColumnConfig<PreFactor>>
         {
             new()
@@ -121,11 +121,8 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     [HttpPost, Authorize]
     public async Task<IActionResult> FactorExportToExcel([FromBody] FactorVModel model, CancellationToken ct)
     {
-        if (!await documentAccess.HasViewAsync("Factor", ct)) return Forbid();
-        // Excel currently has no separate catalog key. Preserve the existing UI privilege
-        // at the endpoint as well, rather than silently broaden an unmapped operation.
-        if (!new[] { "مدیر ارشد", "مدیر فروش", "مدیر مالی", "مدیر تامین" }.Any(User.IsInRole)) return Forbid();
-        var factors = (await dispatcher.QueryAsync(new GetCartableFactorsQuery(model.FModel.ToApplicationFilter(), model.CustomerId), ct)).Factors;
+        if (!await documentAccess.CanExportExcelAsync("Factor", ct)) return Forbid();
+        var factors = (await dispatcher.QueryAsync(new GetCartableFactorsQuery(model.FModel.ToApplicationFilter(), model.CustomerId, ExportExcel: true), ct)).Factors;
         var columns = new List<ExcelColumnConfig<Factor>>
         {
             new()

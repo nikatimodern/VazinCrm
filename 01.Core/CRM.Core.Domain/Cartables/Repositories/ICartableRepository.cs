@@ -11,7 +11,7 @@ using CRM.Core.Domain.Sepidar.Invoices.Entities;
 
 namespace CRM.Core.Domain.Cartables.Repositories;
 public sealed record CartableExternalInvoiceGroup(Guid SoftwareId, string Title, IList<Invoice> Invoices, bool Unavailable = false);
-public sealed record CartableReadScope(string UserId, bool ReadAll, bool SupplyAdmin);
+public sealed record CartableReadScope(string UserId, bool ReadAll, bool SupplyAdmin, bool ExportExcel = false);
 public sealed record CartablePreFactors(IList<PreFactor> Data, ASetting? Setting);
 public sealed record CartableSupplyData(List<PreFactor> PreFactors, Dictionary<int, int> FilterCounts, Dictionary<Guid, List<int>> OrderNumbers);
 public sealed record CartableFinancialData(List<CartableFinancialRow> Data, Dictionary<int, int> FilterCounts);

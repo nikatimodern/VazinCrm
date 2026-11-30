@@ -82,6 +82,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
     public async Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct)
     {
         var pListQ = await access.PreFactorsAsync(db.PreFactors.Include(p => p.Deal).Include(p => p.CustomerEntity).OrderByDescending(p => p.DateMiladi).ThenByDescending(p => p.CreateDate), "View", ct);
+        if (scope.ExportExcel) pListQ = await access.PreFactorsAsync(pListQ, "ExportExcel", ct);
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var ser = filter.Search;
@@ -130,6 +131,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
     private async Task<IQueryable<Factor>> ScopedFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, CancellationToken ct)
     {
         var query = await access.FactorsAsync(db.Factors.AsNoTracking().AsQueryable(), "View", ct);
+        if (scope.ExportExcel) query = await access.FactorsAsync(query, "ExportExcel", ct);
         if (!access.IsEnforced("Factor") && !scope.ReadAll)
             query = query.Where(f => f.SelerId == scope.UserId);
         if (filter.HasFilter)

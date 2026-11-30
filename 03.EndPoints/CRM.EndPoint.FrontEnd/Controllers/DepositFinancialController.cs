@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace CRM.EndPoint.FrontEnd.Controllers;
 
 [Route("DepositFinancial/[action]")]
-[Authorize(Roles = "مدیر مالی,کارشناس مالی,مدیر ارشد,مدیر عامل")]
+[Authorize]
 public sealed class DepositFinancialController(DepositFinancialService service, UserManager<AppUser> users,
     ILogger<DepositFinancialController> logger, CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy access) : Controller
 {
@@ -91,10 +91,7 @@ public sealed class DepositFinancialController(DepositFinancialService service, 
     private async Task<IActionResult> RespondAsync(Guid id, CancellationToken ct, Func<Task<object>> action)
     {
         if (!ModelState.IsValid) return BadRequest("اطلاعات ارسال واریزی معتبر نیست.");
-        // Financial transfer is not the catalog's cheque-transfer operation.
-        // Preserve the dedicated legacy role boundary until an export grant is registered;
-        // never allow it to bypass the source Accountancy.View record scope.
-        if (!await access.CanAsync("Accountancy", "View", id, ct)) return Forbid();
+        if (!await access.CanExportDepositAsync(id, ct)) return Forbid();
         try { return Ok(await action()); }
         catch (SepidarTransferValidationException exception) { return BadRequest(exception.Message); }
         catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested) { throw; }
