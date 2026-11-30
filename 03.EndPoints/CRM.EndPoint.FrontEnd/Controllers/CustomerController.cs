@@ -347,12 +347,10 @@ public sealed class CustomerController(
         if (!await CanAccessAsync("View", id, cancellationToken)) return Forbid();
         return Ok(await requests.QueryAsync(new GetCustomerExpertsQuery(id), cancellationToken));
     }
-    [CustomerLegacyAuthorize(CustomerLegacyMode.NotCustomerOnly), HttpGet]
+    [HttpGet]
     public async Task<IActionResult> GetSepidarFactors(int pfSerialNumber, int passType = 1, CancellationToken cancellationToken = default)
     {
-        // This endpoint looks up invoices by serial number, not a person ID.
-        // Until the invoice-to-person lookup is integrated, Own access is denied.
-        if (Enforce && await ScopeAsync("View", cancellationToken) != AccessScopes.All) return Forbid();
+        if (!await documentAccess.CanViewExternalInvoicesAsync(cancellationToken)) return Forbid();
         try
         {
             var result = await requests.QueryAsync(new GetCustomerSepidarInvoicesQuery(pfSerialNumber, passType), cancellationToken);

@@ -52,6 +52,7 @@ public sealed class DocumentAccessPolicy(
 
     private string UserId => context.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
     public bool IsEnforced(string entity) =>
+        entity is "PreFactor" or "Factor" or "Accountancy" ||
         (entity is "PreFactor" or "Factor" or "OrderHead" or "Supply" or "SupplyFactor" or "Accountancy" or "RequestAmount" or "Payment" or "BankAccount" or "Checkbook" or "Check" or "Transfer" or "Cashier" or "Cash" or "BaseCash" or "BaseCenterCash" or "CashGroup" or "Warehouse" or "WarehouseProduct" or "WarehouseTransaction" or "WarehouseVoucher" or "QualityControl" or "QualityControlQuestion" or "Product" or "ProductGroup" or "ProductAmount" or "Contract" or "Carizo" or "Report" or "CallRecording" or "Chat" or "Email" or "Contact" or "Agent" or "ReleaseNote" or "LogSystem" or "SystemWarning" or "Company" or "ASetting" or "BaseItem" or "BaseDescription" or "ExternalSoftware" or "ExternalMapping" or "SentSms" or "ReceivedSms" or "Dashboard") &&
         configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions");
 
@@ -521,19 +522,15 @@ public sealed class DocumentAccessPolicy(
     public async Task<bool> CanChangePreFactorExpertAsync(Guid id, string action, CancellationToken ct)
     {
         if (action is not ("ChangeSalesExpert" or "ChangeSupplyExpert")) return false;
-        var allowed = IsEnforced("PreFactor")
-            ? await CanAsync("PreFactor", action, id, ct)
-            : context.HttpContext?.User.IsInRole("مدیر ارشد") == true;
+        var allowed = await CanAsync("PreFactor", action, id, ct);
         if (!allowed) return false;
         return await db.PreFactors.AsNoTracking().AnyAsync(p => p.Id == id &&
             (p.Deal == null || p.Deal.FinancialStatus != CRM.Core.Domain.Deals.Enums.DealFinancialStausEnum.تایید_شده), ct);
     }
 
     public async Task<bool> CanOpenPreFactorExpertEditorAsync(CancellationToken ct) =>
-        IsEnforced("PreFactor")
-            ? await HasViewAsync("PreFactor", ct) &&
-              (await HasAnyAsync("PreFactor", "ChangeSalesExpert", ct) || await HasAnyAsync("PreFactor", "ChangeSupplyExpert", ct))
-            : context.HttpContext?.User.IsInRole("مدیر ارشد") == true;
+        await HasViewAsync("PreFactor", ct) &&
+        (await HasAnyAsync("PreFactor", "ChangeSalesExpert", ct) || await HasAnyAsync("PreFactor", "ChangeSupplyExpert", ct));
 
     public async Task<bool> CanReassignPreFactorExpertsAsync(Guid id, CancellationToken ct) =>
         await CanChangePreFactorExpertAsync(id, "ChangeSalesExpert", ct) ||
@@ -542,16 +539,14 @@ public sealed class DocumentAccessPolicy(
     public async Task<bool> CanExportExcelAsync(string entity, CancellationToken ct)
     {
         if (entity is not ("PreFactor" or "Factor")) return false;
-        if (IsEnforced(entity)) return await HasViewAsync(entity, ct) && await HasAnyAsync(entity, "ExportExcel", ct);
-        return entity == "PreFactor" || new[] { "مدیر ارشد", "مدیر فروش", "مدیر مالی", "مدیر تامین" }
-            .Any(role => context.HttpContext?.User.IsInRole(role) == true);
+        return await HasViewAsync(entity, ct) && await HasAnyAsync(entity, "ExportExcel", ct);
     }
 
     public async Task<bool> CanOpenDepositFinancialAsync(CancellationToken ct) =>
-        IsEnforced("Accountancy")
-            ? await HasViewAsync("Accountancy", ct) && await HasAnyAsync("Accountancy", "ExportExternal", ct)
-            : new[] { "مدیر ارشد", "مدیر عامل", "مدیر مالی", "کارشناس مالی" }
-                .Any(role => context.HttpContext?.User.IsInRole(role) == true);
+        await HasViewAsync("Accountancy", ct) && await HasAnyAsync("Accountancy", "ExportExternal", ct);
+
+    // External invoices are an independent, unrestricted read grant; Mapping is not an authorization boundary.
+    public Task<bool> CanViewExternalInvoicesAsync(CancellationToken ct) => HasAsync("Factor", "ViewExternal", ct);
 
     public async Task<bool> CanExportDepositAsync(Guid id, CancellationToken ct) =>
         await CanOpenDepositFinancialAsync(ct) && await CanAsync("Accountancy", "ExportExternal", id, ct);

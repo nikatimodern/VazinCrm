@@ -10,11 +10,9 @@
     if (Model == null) return;
 
     var canViewFactor = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
-    var canExport = DocumentAccess.IsEnforced("PreFactor")
-        ? await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", Context.RequestAborted)
-        : User.IsFinancial() || User.IsAdmin();
+    var canExport = await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", Context.RequestAborted);
     var showInternal = canViewFactor && setting?.CrmFactors == true;
-    var showSepidar = canViewFactor && !User.IsCustomer() && await DocumentAccess.HasAsync("Factor", "View", Context.RequestAborted)
+    var showSepidar = await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted)
                       && setting?.Sepidar == true
                       && Model.CountFactorSepidar != null;
 }

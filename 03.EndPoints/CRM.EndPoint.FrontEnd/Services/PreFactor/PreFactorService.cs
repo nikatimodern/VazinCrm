@@ -79,8 +79,7 @@ public class PreFactorService(
 
         // Sepidar
         Dictionary<Guid, int> sepidarCounts = null;
-        // Legacy quotation lookup does not resolve row ownership.
-        if (!combinedCartable && setting?.Sepidar == true && await documentAccess.HasAsync("Factor", "View", default))
+        if (setting?.Sepidar == true && await documentAccess.HasAsync("Factor", "ViewExternal", default))
         {
             var serialNumbers = data
                 .Select(x => x.SerialNumber)
@@ -110,7 +109,7 @@ public class PreFactorService(
 
             item.SumTotalAmountTax = item.SumTotalAmount + item.TotalTax - item.Discount;
 
-            if (!combinedCartable && setting?.Sepidar == true && sepidarCounts is not null)
+            if (setting?.Sepidar == true && sepidarCounts is not null)
             {
                 sepidarCounts.TryGetValue(item.Id, out var count);
 

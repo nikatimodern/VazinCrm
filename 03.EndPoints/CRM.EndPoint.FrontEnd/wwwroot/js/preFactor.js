@@ -855,7 +855,15 @@ async function showModalChangeUsersPf(pfId, cusId) {
         createOption(select, options, addDefault, "انتخاب", true);
         select.dataset.originalValue = select.value;
     };
-    if (data.canChangeSales) addField("selectOptUserPf", "کارشناس فروش", data.salesUsers, false);
+    const notice = document.getElementById("changeUserPfSalesNotice");
+    notice?.replaceChildren();
+    if (data.canChangeSales) {
+        addField("selectOptUserPf", "کارشناس فروش", data.salesUsers, false);
+        const note = document.createElement("small");
+        note.className = "text-muted";
+        note.textContent = "با تغییر کارشناس فروش، کارشناس فروش فاکتورهای مرتبط با این پیش‌فاکتور نیز تغییر می‌کند.";
+        notice?.append(note);
+    }
     if (data.canChangeSupply) addField("selectOptTaminPf", "کارشناس تأمین", data.taminUsers, true);
     ModalToggle("changeUserPfModal");
 }

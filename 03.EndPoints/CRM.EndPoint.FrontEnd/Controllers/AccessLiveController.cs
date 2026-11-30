@@ -81,8 +81,8 @@ public sealed class AccessLiveController(
                 changeStatus = ds, assign = da, approveFinancial = df, manageFollowUp = dm };
         }
 
-        var pfEnforced = configuration.GetValue<bool>("AccessCatalog:EnforcePreFactorPermissions");
-        var factorEnforced = configuration.GetValue<bool>("AccessCatalog:EnforceFactorPermissions");
+        var pfEnforced = true;
+        var factorEnforced = true;
         async Task<System.Collections.Generic.Dictionary<string, byte>> DocumentState(string entity, bool enabled, string[] keys)
         {
             var values = new System.Collections.Generic.Dictionary<string, byte>();
@@ -92,14 +92,14 @@ public sealed class AccessLiveController(
         }
         // These documents are embedded in Cartable, Deal and Customer pages.
         var preFactor = await DocumentState("PreFactor", pfEnforced, ["View", "Create", "Edit", "Delete", "AssignTamin", "ApproveTamin", "ApproveSales", "ApproveFinancial", "SendToCustomer", "ApproveCustomerManual", "ChangeStatus", "EditSupply", "ExportExternal", "ExportExcel", "ChangeSalesExpert", "ChangeSupplyExpert"]);
-        var factor = await DocumentState("Factor", factorEnforced, ["View", "Create", "Edit", "Delete", "Approve", "Cancel", "EditFinancial", "ExportExternal", "ExportExcel"]);
+        var factor = await DocumentState("Factor", factorEnforced, ["View", "Create", "Edit", "Delete", "Approve", "Cancel", "EditFinancial", "ExportExternal", "ExportExcel", "ViewExternal"]);
         var orderheadEnforced = configuration.GetValue<bool>("AccessCatalog:EnforceOrderHeadPermissions");
         var orderhead = await DocumentState("OrderHead", orderheadEnforced, ["View", "Create", "Edit", "Delete", "ChangeStatus"]);
         var supplyEnforced = configuration.GetValue<bool>("AccessCatalog:EnforceSupplyPermissions");
         var supply = await DocumentState("Supply", supplyEnforced, ["View", "Create", "Edit", "Delete"]);
         var supplyfactorEnforced = configuration.GetValue<bool>("AccessCatalog:EnforceSupplyFactorPermissions");
         var supplyfactor = await DocumentState("SupplyFactor", supplyfactorEnforced, ["View", "Create", "Edit", "Delete", "ManageAllocations", "ExportExternal"]);
-        var accountancyEnforced = configuration.GetValue<bool>("AccessCatalog:EnforceAccountancyPermissions");
+        var accountancyEnforced = true;
         var accountancy = await DocumentState("Accountancy", accountancyEnforced, ["View", "Create", "Edit", "Delete", "Approve", "ChangeStatus", "Settle", "Transfer", "UseWallet", "ExportExternal"]);
         var requestamountEnforced = configuration.GetValue<bool>("AccessCatalog:EnforceRequestAmountPermissions");
         var requestamount = await DocumentState("RequestAmount", requestamountEnforced, ["View", "Create", "Edit", "Delete", "Approve", "ChangeStatus", "ChangeDocType", "Pay"]);
