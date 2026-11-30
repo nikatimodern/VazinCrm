@@ -34,7 +34,6 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -103,21 +102,11 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         private Task<bool> CanF(string action, Guid id) => documentAccess.CanAsync("Factor", action, id, AccessCt);
         private Task<bool> HasDocument(string entity, string action) => documentAccess.HasAsync(entity, action, AccessCt);
 
-        private async Task<bool> CanLinkedDealAsync(Guid id)
-        {
-            var settings = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
-            if (!settings.GetValue<bool>("AccessCatalog:EnforceDealPermissions")) return true;
-            var scopes = HttpContext.RequestServices.GetRequiredService<IAccessScopeService>();
-            return await scopes.CanAccessDealAsync(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "", "Deal.View", id, AccessCt);
-        }
+        private Task<bool> CanLinkedDealAsync(Guid id) =>
+            documentAccess.CanDealAsync(id, "View", AccessCt);
 
-        private async Task<bool> CanLinkedCustomerAsync(Guid id)
-        {
-            var settings = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
-            if (!settings.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions")) return true;
-            var scopes = HttpContext.RequestServices.GetRequiredService<IAccessScopeService>();
-            return await scopes.CanAccessCustomerAsync(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "", "Customer.View", id, AccessCt);
-        }
+        private Task<bool> CanLinkedCustomerAsync(Guid id) =>
+            documentAccess.CanCustomerAsync(id, "View", AccessCt);
 
         private IDataProtector PublicPreFactorProtector => HttpContext.RequestServices
             .GetRequiredService<IDataProtectionProvider>().CreateProtector("ERP.PublicPreFactor.v1");
