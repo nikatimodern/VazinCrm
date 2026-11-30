@@ -16,13 +16,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 
 public partial class FactorController
 {
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public Task<IActionResult> GetExternalFactorSync([FromQuery] SalesInvoiceDestinationKey key,
         [FromServices] ISalesInvoiceDestinationRepository repository, CancellationToken ct) =>
         RespondToFinancialEditAsync(async () =>
         {
             if (!ModelState.IsValid || key == null || key.SourceId == Guid.Empty)
                 return BadRequest("سابقه فاکتور فروش معتبر نیست.");
+            if (!await CanF("ExportExternal", key.SourceId)) return Forbid();
             var service = GetSepidarService(key.ExternalSoftwareId)
                 ?? throw new InvalidOperationException("نرم‌افزار مالی مقصد معتبر نیست.");
             var preview = await repository.GetSyncPreviewAsync(key, ct);
@@ -31,7 +32,7 @@ public partial class FactorController
                 settings = allowed ? await service.GetSalesEditPostingSettingsAsync(ct) : null });
         });
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> SynchronizeExternalFactor([FromBody] SalesInvoiceSyncRequest request,
         [FromServices] ISalesInvoiceDestinationRepository repository, CancellationToken ct) =>
         RespondToFinancialEditAsync(async () =>
@@ -39,6 +40,7 @@ public partial class FactorController
             if (!ModelState.IsValid || request?.Key == null || request.Key.SourceId == Guid.Empty ||
                 string.IsNullOrWhiteSpace(request.Token))
                 return BadRequest("اطلاعات همگام‌سازی فاکتور معتبر نیست.");
+            if (!await CanF("ExportExternal", request.Key.SourceId)) return Forbid();
             var service = GetSepidarService(request.Key.ExternalSoftwareId)
                 ?? throw new InvalidOperationException("نرم‌افزار مالی مقصد معتبر نیست.");
             var modifier = await sepidarUsers.GetCurrentExternalUserIdAsync(request.Key.ExternalSoftwareId, service, ct);
@@ -52,13 +54,14 @@ public partial class FactorController
         int Number, int? CustomerId, int? SaleTypeId, bool IncludeBroker, SalesInvoiceEditSelection[] Items,
         bool AutoVoucher, bool AutoDelivery, int? PreviewBrokerPartyId);
 
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public Task<IActionResult> GetExternalFactorEdit([FromQuery] SalesInvoiceDestinationKey key,
         [FromServices] ISalesInvoiceDestinationRepository repository, CancellationToken ct) =>
         RespondToFinancialEditAsync(async () =>
         {
             if (!ModelState.IsValid || key == null || key.SourceId == Guid.Empty)
                 return BadRequest("سابقه فاکتور فروش معتبر نیست.");
+            if (!await CanF("ExportExternal", key.SourceId)) return Forbid();
             var service = GetSepidarService(key.ExternalSoftwareId)
                 ?? throw new InvalidOperationException("نرم‌افزار مالی مقصد معتبر نیست.");
             var state = await repository.GetEditAsync(key, ct);
@@ -81,13 +84,14 @@ public partial class FactorController
             });
         });
 
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public Task<IActionResult> GetExternalFactorEditBroker([FromQuery] SalesInvoiceDestinationKey key, string token,
         [FromServices] ISalesInvoiceDestinationRepository repository, CancellationToken ct) =>
         RespondToFinancialEditAsync(async () =>
         {
             if (!ModelState.IsValid || key == null || key.SourceId == Guid.Empty || string.IsNullOrWhiteSpace(token))
                 return BadRequest("اطلاعات بررسی واسط معتبر نیست.");
+            if (!await CanF("ExportExternal", key.SourceId)) return Forbid();
             var service = GetSepidarService(key.ExternalSoftwareId)
                 ?? throw new InvalidOperationException("نرم‌افزار مالی مقصد معتبر نیست.");
             var state = await repository.GetEditAsync(key, ct);
@@ -99,7 +103,7 @@ public partial class FactorController
             return Ok(new { broker });
         });
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> EditExternalFactor([FromBody] ExternalFactorEditRequest request,
         [FromServices] ISalesInvoiceDestinationRepository repository, CancellationToken ct) =>
         RespondToFinancialEditAsync(async () =>
@@ -109,6 +113,7 @@ public partial class FactorController
                 request.Items.Any(row => row == null || row.Id <= 0 || row.ItemId <= 0 || row.StockId <= 0) ||
                 request.Items.Select(row => row.Id).Distinct().Count() != request.Items.Length || request.Number <= 0)
                 return BadRequest("اطلاعات ویرایش فاکتور فروش معتبر نیست.");
+            if (!await CanF("ExportExternal", request.Key.SourceId)) return Forbid();
             var text = TextService.ToEnglishNumber(request.DateText?.Trim() ?? "");
             if (!System.Text.RegularExpressions.Regex.IsMatch(text, @"\A[0-9]{4}/[0-9]{2}/[0-9]{2}\z") ||
                 dtService.GetDateMiladi(text) is not DateTime date)

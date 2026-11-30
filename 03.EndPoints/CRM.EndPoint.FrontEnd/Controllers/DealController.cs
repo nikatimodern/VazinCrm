@@ -38,7 +38,7 @@ public class DealController : Controller {
     private readonly IAccessScopeService accessScopes;
     private readonly IConfiguration configuration;
     private readonly IDocumentReadAccess documentAccess;
-    private bool Enforce => configuration.GetValue<bool>("AccessCatalog:EnforceDealPermissions");
+    private bool Enforce => true; // Catalog is authoritative; no legacy authorization.
     private bool CustomerEnforce => configuration.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions");
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
@@ -86,15 +86,7 @@ public class DealController : Controller {
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        if (Enforce)
-        {
-            if (await ScopeAsync("View", ct) == AccessScopes.None) return Forbid();
-        }
-        else if (!new[] { "کارشناس فروش", "مدیر ارشد", "مدیر تامین", "مدیر فروش",
-                          "کارشناس تامین", "مدیر عامل" }.Any(User.IsInRole))
-        {
-            return Forbid();
-        }
+        if (await ScopeAsync("View", ct) == AccessScopes.None) return Forbid();
 
         ViewBag.CanCreateDeal = await HasPermissionAsync("Create", ct);
         ViewBag.DealPermissionsEnforced = Enforce;
@@ -105,7 +97,6 @@ public class DealController : Controller {
     public async Task<IActionResult> ToggleFinancialStatusDeal(Guid id, DealFinancialStausEnum status, CancellationToken ct)
     {
         if (!Enum.IsDefined(status)) return BadRequest();
-        if (!Enforce && !User.IsInRole("مدیر ارشد") && !User.IsInRole("مدیر مالی") && !User.IsInRole("کارشناس مالی")) return Forbid();
         var deal = await db.Deals.FirstOrDefaultAsync(d => d.Id == id, ct);
         if (deal is null) return NotFound("رکوردی یافت نشد!");
         if (!await CanAccessAsync("View", deal, ct) || !await CanAccessAsync("ApproveFinancial", deal, ct)) return Forbid();
@@ -204,9 +195,8 @@ public class DealController : Controller {
         var data = await query.ToListAsync();
 
         await SetDealCountsAsync(data);
-        var approveAccess = Enforce ? await OwnerAccessAsync("ApproveFinancial", ct) : null;
-        var canLegacyApprove = User.IsInRole("مدیر ارشد") || User.IsInRole("مدیر مالی") || User.IsInRole("کارشناس مالی");
-        var permissionsByDeal = data.ToDictionary(d => d.Id, d => new { canApproveFinancial = Enforce ? approveAccess!.Allows(d.UserCreatorID) : canLegacyApprove });
+        var approveAccess = await OwnerAccessAsync("ApproveFinancial", ct);
+        var permissionsByDeal = data.ToDictionary(d => d.Id, d => new { canApproveFinancial = approveAccess.Allows(d.UserCreatorID) });
 
         return Json(new {
             draw,
@@ -228,16 +218,9 @@ public class DealController : Controller {
                 return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
             if (user is null) return Unauthorized();
-            var roles = await userManager.GetRolesAsync(user);
-
             var query = db.Deals.Include(f => f.Customer).AsNoTracking().AsQueryable();
-            var isAdmin = Enforce
-                ? await HasPermissionAsync("Assign", HttpContext.RequestAborted)
-                : roles.Contains("مدیر ارشد") || roles.Contains("مدیر فروش") || roles.Contains("مدیر عامل");
-            if (Enforce)
-                query = ApplyOwnerFilter(query, await OwnerAccessAsync("View", HttpContext.RequestAborted));
-            else if (!isAdmin)
-                query = query.Where(f => f.UserCreatorID == user.Id);
+            var isAdmin = await HasPermissionAsync("Assign", HttpContext.RequestAborted);
+            query = ApplyOwnerFilter(query, await OwnerAccessAsync("View", HttpContext.RequestAborted));
 
             if (!string.IsNullOrWhiteSpace(model?.EntityId))
             {

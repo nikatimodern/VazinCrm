@@ -1,3 +1,4 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @using CRM.Core.Domain.Deals.Enums
 @using CRM.Core.Domain.PreFactors.Enum
 @model CRM.EndPoint.FrontEnd.Models.PreFactors.PrefactorViewModel;
@@ -17,8 +18,9 @@
             or (int)PreFactorEnum.حذف_شده or (int)PreFactorEnum.برگشت_خورده_از_طرف_مدیر_فروش;
 
         var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
-        var hasAccess = !isDealClosed && (User.IsAdmin() || User.IsSalesAdmin() || item.UserCreatorID == User.GetUserId());
-        var hideAddInvoiceBtns = isInvalid || !hasAccess;
+        if (!await DocumentAccess.AllowsPreFactorAsync(item, "View", Context.RequestAborted)) { continue; }
+        var hasAccess = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "Edit", Context.RequestAborted);
+        var hideAddInvoiceBtns = isInvalid || isDealClosed || !await DocumentAccess.HasAnyAsync("Accountancy", "Create", Context.RequestAborted);
 
         <div class="d-flex w-100 position-relative">
             @if (item.IsDeleted) {
@@ -204,7 +206,7 @@
 
                 <partial name="~/Views/PreFactor/_PreFactorActions.cshtml"
                          model="item"
-                         view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["HasAccess"] = hasAccess }' />
+                         view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["HasAccess"] = hasAccess, ["DealClosed"] = isDealClosed }' />
             </div>
         </div>
     }

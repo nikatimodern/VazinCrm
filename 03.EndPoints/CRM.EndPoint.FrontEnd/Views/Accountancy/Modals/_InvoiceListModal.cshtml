@@ -1,3 +1,4 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 <!-- Modal ListInvoice -->
 <div class="modal fade" id="InvoiceListModalId" tabindex="-1" data-bs-focus="false">
     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
@@ -7,13 +8,13 @@
                 <button type="button" class="btn-close invoice-list-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body invoice-list-body">
-                @if (!User.IsCustomer()) {
+                @if (await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted) && await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
                     <div id="addInvoiceBtns" class="invoice-list-actions d-flex justify-content-center align-items-center gap-2">
                         <button class="buttonGreen0 deposit-btn py-1 d-flex align-items-center gap-2" onclick="ShowModalAddInvoice()">
                             واریزی
                             <svg style="width:14px;height:14px" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                         </button>
-                        @if (User.IsAdmin() || User.IsFinancial()) {
+                        @if (await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
                             <button class="buttonCancel2 backward-btn py-1 align-items-center gap-2" onclick="ShowModalInvoice(2)">
                                 برگشتی
                                <svg style="width:14px;height:14px" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /></svg>

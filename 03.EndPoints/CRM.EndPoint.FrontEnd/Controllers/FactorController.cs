@@ -74,7 +74,6 @@ using static CRM.Core.Domain.ExternalSoftwares.ExternalSoftwareIds;
 
 namespace CRM.EndPoint.FrontEnd.Controllers {
     public partial class FactorController : Controller {
-        private const string FinancialExportRoles = "مدیر فروش,کارشناس فروش,مدیر ارشد,مدیر عامل,مدیر مالی,کارشناس مالی";
         private readonly Service genService;
         private readonly FileSaver fileSaver;
         private readonly DateTimeServices dtService;
@@ -144,13 +143,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             return user?.IsEmployee == true;
         }
 
-        private bool HasLegacyRole(string roles) =>
-            roles.Split(',').Any(role => User.IsInRole(role.Trim()));
-
-        // Shared accounting helpers keep legacy access for modules not yet migrated.
         private async Task<bool> CanExportAnyDocumentAsync() =>
-            (documentAccess.IsEnforced("PreFactor") ? await HasDocument("PreFactor", "ExportExternal") : HasLegacyRole(FinancialExportRoles)) ||
-            (documentAccess.IsEnforced("Factor") ? await HasDocument("Factor", "ExportExternal") : HasLegacyRole(FinancialExportRoles));
+            await HasDocument("PreFactor", "ExportExternal") || await HasDocument("Factor", "ExportExternal");
 
         private async Task<bool> CanWriteAccountancyAsync(Accountancy row)
         {
@@ -1070,7 +1064,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             [FromServices] IPreFactorDestinationRepository repository, CancellationToken ct)
         {
             if (key == null) return BadRequest();
-            if (documentAccess.IsEnforced("PreFactor") ? !await CanPf("View", key.SourceId) : !HasLegacyRole(FinancialExportRoles)) return Forbid();
+            if (!await CanPf("View", key.SourceId)) return Forbid();
             try
             {
                 var document = await repository.GetPrintAsync(key, ct);
@@ -3275,7 +3269,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [Authorize]
         public async Task<IActionResult> DelFactor(Guid id)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole("مدیر ارشد,مدیر مالی,کارشناس مالی")) return Forbid();
             if (!await CanF("Delete", id)) return Forbid();
             AppUser user = await userManager.GetUserAsync(HttpContext.User);
             var item = await db.Factors.Where(f => f.Id == id).FirstOrDefaultAsync();
@@ -3858,7 +3851,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> PrepareExternalFactorModes(
             [FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -3889,7 +3881,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> PrepareExternalFactorCustomer(
             [FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -3923,7 +3914,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> SaveExternalFactorCustomer(
             [FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -3969,7 +3959,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> PrepareExternalFactorQuotationItems(
             [FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -4010,7 +3999,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> PrepareExternalFactorItems(
             [FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -4099,7 +4087,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> PrepareExternalFactor([FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -4154,7 +4141,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> CheckExternalFactorInvoiceNumber(
             [FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -4194,7 +4180,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendFactorToExternalSoftware([FromBody] SendFactorToExternalSoftwareRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanF("ExportExternal", request.FactorId)) return Forbid();
             try
@@ -4267,7 +4252,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> GetAllSepidarStocksPartial([FromBody] SendToExternalSoftwaresDto request)
         {
@@ -4298,7 +4283,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> PrepareExternalSaleType([FromBody] SendToExternalSoftwaresDto request)
         {
@@ -4337,7 +4322,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> PrepareExternalCustomerMapping([FromBody] SendToExternalSoftwaresDto request)
         {
-            if (!documentAccess.IsEnforced("PreFactor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request?.Ids == null || request.Ids.Count != 1) return BadRequest();
             if (!await CanPf("ExportExternal", request.Ids[0])) return Forbid();
             if (request.Ids == null || request.Ids.Count != 1)
@@ -4421,7 +4405,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveExternalCustomerMapping([FromBody] SaveExternalCustomerMappingRequest request)
         {
-            if (!documentAccess.IsEnforced("PreFactor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanPf("ExportExternal", request.PreFactorId)) return Forbid();
             var preFactor = await db.PreFactors
@@ -4491,7 +4474,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> PrepareExternalItemMapping([FromBody] PrepareExternalItemMappingRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("PreFactor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanPf("ExportExternal", request.PreFactorId)) return Forbid();
             var preFactor = await db.PreFactors
@@ -4539,7 +4521,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             });
         }
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> PrepareExternalStockMapping([FromBody] PrepareExternalItemMappingRequest request)
         {
@@ -4564,7 +4546,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendPreFactorsToExternalSoftware([FromBody] ExternalSoftwarePreFactorRequest request, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("PreFactor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (request == null) return BadRequest();
             if (!await CanPf("ExportExternal", request.PreFactorId)) return Forbid();
             if (request == null)
@@ -4664,7 +4645,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
         /* ---------------------------------------------------- Add Item In Sepidar ---------------------------------------------------- */
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> PrepareExternalUnits([FromBody] SendToExternalSoftwaresDto request)
         {
@@ -4694,7 +4675,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> GetLastSepidarItemCode([FromBody] SendToExternalSoftwaresDto request)
         {
@@ -4725,7 +4706,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendItemToExternalSoftware([FromBody] ExternalSoftwareAddItemRequest request, CancellationToken ct)
@@ -4775,7 +4756,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetExternalSoftwareFactors(Guid factorId,
             [FromServices] ISalesInvoiceDestinationRepository destinationRepository, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (!await CanF("ExportExternal", factorId)) return Forbid();
             if (factorId == Guid.Empty)
                 return BadRequest("شناسه فاکتور معتبر نیست.");
@@ -4831,8 +4811,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     mapping.ExternalSoftwareId,
                     mapping.MappingId,
                     IsMissing = invoice == null,
-                    CanDeleteMissing = User.IsInRole("مدیر ارشد") || User.IsInRole("مدیر عامل") ||
-                        User.IsInRole("مدیر مالی") || User.IsInRole("کارشناس مالی"),
+                    CanDeleteMissing = await CanF("ExportExternal", factorId),
                     CanMaintainDestination = invoice != null,
                     RequiresSynchronization = requiresSynchronization,
                     ExternalSoftwareTitle = mapping.SoftwareTitle,
@@ -4851,13 +4830,17 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             return Ok(result);
         }
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpGet]
         public Task<IActionResult> PreviewExternalFactorDeletion([FromQuery] SalesInvoiceDestinationKey key,
             [FromServices] ISalesInvoiceDestinationRepository repository, CancellationToken ct) =>
-            RespondToExternalFactorDeletionAsync(async () => Ok(await repository.PreviewAsync(key, ct)));
+            RespondToExternalFactorDeletionAsync(async () =>
+            {
+                if (key == null || !await CanF("ExportExternal", key.SourceId)) return Forbid();
+                return Ok(await repository.PreviewAsync(key, ct));
+            });
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> DeleteExternalFactor(
@@ -4866,6 +4849,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (!ModelState.IsValid || request?.Key == null || string.IsNullOrWhiteSpace(request.Token))
                 return BadRequest("تأیید حذف فاکتور معتبر نیست.");
+            if (!await CanF("ExportExternal", request.Key.SourceId)) return Forbid();
             var destination = GetSepidarService(request.Key.ExternalSoftwareId);
             if (destination == null)
                 return BadRequest("نرم‌افزار مالی مقصد معتبر نیست.");
@@ -4889,7 +4873,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> DeleteMissingExternalFactorMapping(
@@ -4898,7 +4882,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             DeleteMissingFinancialMappingAsync(request, ExternalMappingTypeEnum.فاکتور, nameof(Factor), ct,
                 () => repository.CompleteInterruptedDeletionAsync(new(request.SourceId, request.ExternalSoftwareId, request.MappingId), ct));
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> DeleteMissingExternalPreFactorMapping(
@@ -4956,7 +4940,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetExternalSoftwarePreFactors(Guid preFactorId,
             [FromServices] IPreFactorDestinationRepository destinationRepository, CancellationToken ct)
         {
-            if (!documentAccess.IsEnforced("PreFactor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
             if (!await CanPf("ExportExternal", preFactorId)) return Forbid();
             try
             {
@@ -4986,8 +4969,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     .ToListAsync(ct);
 
                 var result = new List<ExternalSoftwarePreFactorDto>();
-                var canMaintain = User.IsInRole("مدیر ارشد") || User.IsInRole("مدیر عامل") ||
-                    User.IsInRole("مدیر مالی") || User.IsInRole("کارشناس مالی");
+                var canMaintain = await CanPf("ExportExternal", preFactorId);
 
                 foreach (var mapping in mappings)
                 {

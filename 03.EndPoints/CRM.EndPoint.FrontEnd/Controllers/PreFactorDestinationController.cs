@@ -13,26 +13,31 @@ using static CRM.Core.Domain.ExternalSoftwares.ExternalSoftwareIds;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
 
-[Authorize(Roles = "مدیر ارشد,مدیر عامل,مدیر مالی,کارشناس مالی")]
+[Authorize]
 public sealed class PreFactorDestinationController(IPreFactorDestinationRepository repository, Sepidar1Service first,
     Sepidar2Service second, SepidarUserResolver users, DateTimeServices dates,
-    ILogger<PreFactorDestinationController> logger) : Controller
+    ILogger<PreFactorDestinationController> logger, CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy access) : Controller
 {
     [HttpGet]
     public Task<IActionResult> RelatedInvoices([FromQuery] PreFactorDestinationKey key, CancellationToken ct) =>
-        RespondAsync(async () => Ok((await repository.GetRelatedInvoicesAsync(key, ct)).Select(invoice => new {
+        RespondAsync(async () => {
+            if (key == null || !await access.CanViewExternalInvoicesAsync(ct)) return Forbid();
+            if (!await access.CanAsync("PreFactor", "View", key.SourceId, ct)) return Forbid();
+            return Ok((await repository.GetRelatedInvoicesAsync(key, ct)).Select(invoice => new {
             invoice.Number,
             Date = dates.GetDatePersian(invoice.Date),
             invoice.CustomerName,
             RegisteredAt = invoice.RegisteredAt ?? dates.GetDateTimePersian(invoice.CreationDate),
             invoice.RegisteredBy,
             ViewUrl = Url.Action("PreviewFactorSepidarPrint", "Factor", new { id = invoice.Id, softwareId = key.ExternalSoftwareId })
-        })));
+        }));
+        });
 
     [HttpGet]
     public Task<IActionResult> Details([FromQuery] PreFactorDestinationKey key, bool editing, CancellationToken ct) =>
         RespondAsync(async () =>
         {
+            if (key == null || !await access.CanAsync("PreFactor", editing ? "ExportExternal" : "View", key.SourceId, ct)) return Forbid();
             var document = await repository.GetAsync(key, ct);
             if (document == null)
                 return NotFound("پیش‌فاکتور در نرم‌افزار مقصد پیدا نشد.");
@@ -58,6 +63,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (key == null || !ModelState.IsValid)
                 return BadRequest("سابقه همگام‌سازی معتبر نیست.");
+            if (!await access.CanAsync("PreFactor", "ExportExternal", key.SourceId, ct)) return Forbid();
             var preview = await repository.GetSyncPreviewAsync(key, ct);
             var items = preview.Blockers.Count == 0 ? await Resolve(key.ExternalSoftwareId).GetSepidarItemsAsync(ct) : [];
             return Ok(new { preview, items });
@@ -70,6 +76,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (request?.Key == null || string.IsNullOrWhiteSpace(request.Token) || !ModelState.IsValid)
                 return BadRequest("اطلاعات همگام‌سازی معتبر نیست.");
+            if (!await access.CanAsync("PreFactor", "ExportExternal", request.Key.SourceId, ct)) return Forbid();
             var user = await users.GetCurrentExternalUserIdAsync(request.Key.ExternalSoftwareId,
                 Resolve(request.Key.ExternalSoftwareId), ct);
             return Ok(new { changed = await repository.SynchronizeAsync(request, user, ct) });
@@ -82,6 +89,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (request?.Key == null || !ModelState.IsValid)
                 return BadRequest("اطلاعات ویرایش پیش‌فاکتور معتبر نیست.");
+            if (!await access.CanAsync("PreFactor", "ExportExternal", request.Key.SourceId, ct)) return Forbid();
             var user = await users.GetCurrentExternalUserIdAsync(request.Key.ExternalSoftwareId,
                 Resolve(request.Key.ExternalSoftwareId), ct);
             await repository.SaveAsync(request, user, ct);
@@ -95,6 +103,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (request?.Key == null || !ModelState.IsValid)
                 return BadRequest("اطلاعات حذف پیش‌فاکتور معتبر نیست.");
+            if (!await access.CanAsync("PreFactor", "ExportExternal", request.Key.SourceId, ct)) return Forbid();
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
