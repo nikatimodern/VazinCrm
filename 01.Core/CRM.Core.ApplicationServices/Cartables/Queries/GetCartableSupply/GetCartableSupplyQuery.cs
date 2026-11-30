@@ -17,7 +17,7 @@ public sealed class GetCartableSupplyQueryHandler(ICartableRepository repository
     public async Task<CartableSupplyResult> HandleAsync(GetCartableSupplyQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        var admin = current.HasRole("مدیر ارشد", "مدیر تامین");
+        var admin = false; // Access and record ownership are resolved in the repository.
         return new(await repository.GetSupplyAsync(request.Search, request.Type, new(current.User.Id, false, admin), effects.ParseNumber(request.Search), ct), await repository.GetSettingsAsync(ct), current.User.Id, admin);
     }
 }

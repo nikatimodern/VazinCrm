@@ -95,11 +95,6 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             pListQ = pListQ.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.UserCreatorID);
         }
 
-        if (!access.IsEnforced("PreFactor") && !scope.ReadAll)
-        {
-            pListQ = pListQ.Where(f => f.UserCreatorID == scope.UserId);
-        }
-
         var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
         pListQ = filter.Type switch
         {
@@ -132,8 +127,6 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
     {
         var query = await access.FactorsAsync(db.Factors.AsNoTracking().AsQueryable(), "View", ct);
         if (scope.ExportExcel) query = await access.FactorsAsync(query, "ExportExcel", ct);
-        if (!access.IsEnforced("Factor") && !scope.ReadAll)
-            query = query.Where(f => f.SelerId == scope.UserId);
         if (filter.HasFilter)
             query = query.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.SelerId);
 

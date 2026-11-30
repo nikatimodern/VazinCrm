@@ -17,7 +17,7 @@ public sealed class GetCartablePreFactorsQueryHandler(ICartableRepository reposi
     {
         var current = await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
-        var scope = new CartableReadScope(current.User.Id, current.HasRole("مدیر ارشد", "مدیر فروش", "مدیر مالی", "کارشناس مالی"), current.HasRole("مدیر ارشد", "مدیر تامین"), request.ExportExcel);
+        var scope = new CartableReadScope(current.User.Id, false, false, request.ExportExcel);
         var factors = await repository.GetPreFactorsAsync(filter, scope, effects.ParseNumber(filter.Search), ct);
         if (!request.ExportExcel) await effects.FillPreFactorDetailsAsync(factors, ct);
         return new(factors, await repository.GetSettingsAsync(ct));

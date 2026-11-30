@@ -30,11 +30,7 @@
             _ => "تأمین‌کننده"
         };
         var isFullyPaid = item.TotalPaymentAmount >= reqAmount.AcceptedAmount;
-        var canEditDocType = User.IsAdmin() ||
-                             (User.IsFinancial() && reqAmount.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت) ||
-                             (User.IsManagingDirector() && reqAmount.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل);
-
-        canEditDocType = canEditDocType && await DocumentAccess.AllowsRowAsync(reqAmount, "ChangeDocType", ct);
+        var canEditDocType = await DocumentAccess.AllowsRowAsync(reqAmount, "ChangeDocType", ct);
         var bgCssClass = status switch {
             RequestStatusEnum.در_انتظار_پرداخت => "layered-green-light",
             RequestStatusEnum.پرداخت_شده => "layered-green",
@@ -158,7 +154,7 @@
             <div class="layered-card__layer request-card__approved col-12 col-xl d-flex flex-column justify-content-xl-evenly align-items-center gap-2 px-3 px-xl-2 py-2">
                 <div class="w-100 d-flex column-gap-1 flex-row flex-xl-column justify-content-between justify-content-xl-center align-items-center">
                     <span style="font-size: 13px; color: #777" class="flex-shrink-0">مبلغ تایید شده:</span>
-                    @if (canApproveRequest && (DocumentAccess.IsEnforced("RequestAmount") || User.IsManagingDirector() || User.IsAdmin()) && status == RequestStatusEnum.در_انتظار_تایید_مدیرعامل) {
+                    @if (canApproveRequest && status == RequestStatusEnum.در_انتظار_تایید_مدیرعامل) {
                         int?[] acceptedAmountPercentList = [25, 50, 75, 100];
                         var percent = reqAmount.AcceptedAmountPercent;
 
@@ -192,7 +188,7 @@
                                     <span style="font-size: 10px;">ريال</span>
                                 </span>
                                 <span class="flex-center ps-2 ms-1" style="border-right: 1px solid whitesmoke">
-                                    <i class="fa @(User.IsFinancial() || User.IsAdmin() ? "fa-pencil" : "fa-eye")" style="font-size: 10px;color: white"></i>
+                                    <i class="fa @(await DocumentAccess.HasAnyAsync("Payment", "Edit", ct) ? "fa-pencil" : "fa-eye")" style="font-size: 10px;color: white"></i>
                                 </span>
                             </button>
                         } else {
@@ -204,7 +200,7 @@
             <div class="layered-card__layer request-card__actions col-12 col-xl-auto col-xxl-1 flex-center flex-row flex-xl-column p-2 px-xl-3 gap-4 gap-xl-3" style="min-width: 140px;">
                 @switch (status) {
                     case RequestStatusEnum.ثبت_اولیه:
-                        if (DocumentAccess.IsEnforced("RequestAmount") ? canEditRequest || canDeleteRequest || canChangeStatus : isCreator || User.IsAdmin()) {
+                        if (canEditRequest || canDeleteRequest || canChangeStatus) {
                             <div class="flex-center flex-xl-column gap-3">
                                 <div class="flex-center flex-row gap-4 gap-xl-3">
                                     @if (canEditRequest) {
@@ -229,7 +225,7 @@
 
                         break;
                     case RequestStatusEnum.در_انتظار_تایید_مدیرعامل:
-                        if (DocumentAccess.IsEnforced("RequestAmount") ? canApproveRequest || canChangeStatus : User.IsManagingDirector() || User.IsAdmin()) {
+                        if (canApproveRequest || canChangeStatus) {
                             <div class="inline-flex-center flex-xl-column gap-2">
                                 @if (canApproveRequest) {
                                     <button data-document-permission="RequestAmount.Approve" class="buttonGreen2" onclick="submitAcceptedRequestAmount(this, '@reqAmount.Id')" @(reqAmount.AcceptedAmount == 0 ? "disabled" : "")>
@@ -246,7 +242,7 @@
 
                         break;
                     case RequestStatusEnum.در_انتظار_ارسال_به_مالی:
-                        if (DocumentAccess.IsEnforced("RequestAmount") ? canChangeStatus : User.IsManagingDirector() || User.IsAdmin()) {
+                        if (canChangeStatus) {
                             var targetStatus = item.TotalPaymentAmount > 0 ? (int)RequestStatusEnum.پرداخت_شده : (int)RequestStatusEnum.در_انتظار_پرداخت;
                             <div class="inline-flex-center flex-xl-column gap-2">
                                 @if (canChangeStatus) {
@@ -265,7 +261,7 @@
                         break;
 
                     case RequestStatusEnum.در_انتظار_پرداخت:
-                        if (DocumentAccess.IsEnforced("RequestAmount") ? canPayRequest || canChangeStatus : User.IsFinancial() || User.IsAdmin()) {
+                        if (canPayRequest || canChangeStatus) {
                             <div class="flex-center flex-xl-column gap-1">
                                 @if (isFullyPaid) {
                                     if (canChangeStatus) {
@@ -292,7 +288,7 @@
                                 <span class="fbold" style="color: #04857c">@reqAmount.RequestStatusTxt</span>
                             </div>
                         } else {
-                            if (DocumentAccess.IsEnforced("RequestAmount") ? canPayRequest || canChangeStatus : User.IsFinancial() || User.IsAdmin()) {
+                            if (canPayRequest || canChangeStatus) {
                                 <div class="flex-center flex-xl-column gap-1">
                                     @if (canPayRequest) {
                                         <button data-document-permission="RequestAmount.Pay" class="buttonGreen2" onclick="showAttachReqAmount('@reqAmount.Id')">ثبت پرداختی</button>
@@ -302,7 +298,7 @@
 
                             <div class="flex-center flex-wrap column-gap-2">
                                 <span class="fbold" style="color: #04857c">@reqAmount.RequestStatusTxt</span>
-                                @if (DocumentAccess.IsEnforced("RequestAmount") ? canPayRequest || canChangeStatus : User.IsFinancial() || User.IsAdmin()) {
+                                @if (canPayRequest || canChangeStatus) {
                                     if (canChangeStatus) {
                                         <span data-document-permission="RequestAmount.ChangeStatus" style="cursor:pointer;color:#333" onclick="changeStatusReqAmount('@reqAmount.Id', 1)" data-title-right="بازگشت به مدیرعامل">
                                             <svg style="width:16px" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">

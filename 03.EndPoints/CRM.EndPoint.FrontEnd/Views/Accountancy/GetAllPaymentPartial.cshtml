@@ -29,43 +29,20 @@
         @foreach (var item in Model.Items.OrderByDescending(f => f.CreateDate)) {
             var canTransferDepositFinancial = canAccessDepositFinancial && await DocumentAccess.AllowsRowAsync(item, "ExportExternal", Context.RequestAborted) && item.AccType == AcEnum.واریزی &&
                                               (item.PayType is PayTypeEnum.نقدی or PayTypeEnum.چکی or PayTypeEnum.تهاتری);
-            var isCreator = item.UserCreatorID == Model.UserId;
             var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
-
-            var canManage = !Model.ReadOnly && !isDealClosed && (isCreator || Model.IsCreatorParent || Model.IsAdmin || Model.IsSalesAdmin);
-            // Settlement permissions are independent of order completion; editing remains locked.
-            var canViewActions = !Model.ReadOnly && (canManage || Model.IsAdmin || Model.IsFinancial
-                                                     || (Model.IsManagingDirector && item.PayType == PayTypeEnum.اعتباری));
-            var canEdit = !Model.ReadOnly && (((Model.IsAdmin || Model.IsFinancial) && isCreator)
-                                              || (canManage && item.Status is AccStatusEnum.ثبت_اولیه or AccStatusEnum.رد_شده));
-            var canVosol = !Model.ReadOnly && item.Status == AccStatusEnum.تایید_شده &&
-                           (item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) &&
-                           !item.Vosoled;
-
-            var canTransfer = !Model.ReadOnly && item.Status == AccStatusEnum.تایید_شده &&
-                              item.PayType == PayTypeEnum.چکی && item.AccountancyTransfer == null && !item.Vosoled;
-
-            var canApproveOrReject =
-                !Model.ReadOnly &&
-                (Model.IsAdmin ||
-                 (Model.IsFinancial && (item.PayType == PayTypeEnum.نقدی || item.PayType == PayTypeEnum.چکی)) ||
-                 ((Model.IsManagingDirector || Model.IsTamin) && item.PayType == PayTypeEnum.تهاتری) ||
-                 (Model.IsManagingDirector && item.PayType == PayTypeEnum.اعتباری));
-
-            var enforced = DocumentAccess.IsEnforced("Accountancy");
             var canOperate = !Model.ReadOnly && !Model.IsCustomer;
-            var canDelete = canOperate && !isDealClosed && (enforced || canEdit) && await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
+            var canDelete = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
             var canSend = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
-            canEdit = (enforced ? canOperate && !isDealClosed : canEdit) && await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
-            canVosol = canVosol && await DocumentAccess.AllowsRowAsync(item, "Settle", Context.RequestAborted);
-            canTransfer = canTransfer && await DocumentAccess.AllowsRowAsync(item, "Transfer", Context.RequestAborted);
-            canApproveOrReject = (enforced ? canOperate : canApproveOrReject) && await DocumentAccess.AllowsRowAsync(item, "Approve", Context.RequestAborted);
+            var canEdit = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
             var canUndoSettle = canOperate && await DocumentAccess.AllowsRowAsync(item, "Settle", Context.RequestAborted);
             var canUndoTransfer = canOperate && await DocumentAccess.AllowsRowAsync(item, "Transfer", Context.RequestAborted);
-            if (enforced) {
-                canManage = canOperate && !isDealClosed && (canEdit || canSend || canDelete);
-                canViewActions = canOperate && (canEdit || canDelete || canVosol || canTransfer || canApproveOrReject || canTransferDepositFinancial);
-            }
+            var canVosol = canUndoSettle && item.Status == AccStatusEnum.تایید_شده &&
+                           (item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) && !item.Vosoled;
+            var canTransfer = canUndoTransfer && item.Status == AccStatusEnum.تایید_شده &&
+                              item.PayType == PayTypeEnum.چکی && item.AccountancyTransfer == null && !item.Vosoled;
+            var canApproveOrReject = canOperate && await DocumentAccess.AllowsRowAsync(item, "Approve", Context.RequestAborted);
+            var canManage = canOperate && !isDealClosed && (canEdit || canSend || canDelete);
+            var canViewActions = canOperate && (canEdit || canDelete || canVosol || canTransfer || canApproveOrReject || canTransferDepositFinancial);
 
             var statusColor = item.Status switch {
                 AccStatusEnum.ثبت_اولیه => "#777",

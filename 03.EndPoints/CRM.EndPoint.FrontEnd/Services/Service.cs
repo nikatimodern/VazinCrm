@@ -158,11 +158,6 @@ namespace CRM.EndPoint.FrontEnd.Services {
             if (permissions.Supply)
             {
                 var supplyPf = await documentAccess.PreFactorsAsync(pf, "ApproveTamin", ct);
-                if (!documentAccess.IsEnforced("PreFactor") && !roles.Contains("مدیر ارشد") && !roles.Contains("مدیر تامین"))
-                {
-                    var userId = Guid.Parse(user.Id);
-                    supplyPf = supplyPf.Where(f => f.UserTaminId == userId);
-                }
 
                 countObj.Tamin = new SubCartableCountVModel
                 {

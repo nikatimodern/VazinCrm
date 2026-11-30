@@ -6,7 +6,7 @@
     Layout = null;
     var passType = ViewBag.PassType;
 
-    var showAddRequestAmountBtn = passType != 4 && (User.IsAdmin() || User.IsTamin() || User.IsFinancial());
+    var showAddRequestAmountBtn = passType != 4 && await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted);
 }
 
 @foreach (var item in Model ?? []) {

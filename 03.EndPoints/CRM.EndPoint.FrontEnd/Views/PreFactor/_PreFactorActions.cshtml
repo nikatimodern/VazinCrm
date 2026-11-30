@@ -3,28 +3,24 @@
 @model PreFactor
 @{
     var passType = ViewData["PassType"] as int? ?? 0; // 0: Cartable | 1: CustomerProfile | 4: Deal
-    var hasAccess = ViewData["HasAccess"] as bool? ?? false;
     var acceptedCard = ViewData["AcceptedCard"] as bool? ?? false;
-    var enforced = DocumentAccess.IsEnforced("PreFactor");
     var closed = ViewData["DealClosed"] as bool? ?? false;
     var ct = Context.RequestAborted;
-    var canEdit = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "Edit", ct) : hasAccess);
-    var canDelete = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "Delete", ct) : hasAccess);
-    var canChangeStatus = !closed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "ChangeStatus", ct) : hasAccess);
-    var canExport = enforced ? await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", ct) : (User.IsFinancial() || User.IsAdmin() || User.IsInRole("مدیر عامل"));
+    var canEdit = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "Edit", ct);
+    var canDelete = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "Delete", ct);
+    var canChangeStatus = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "ChangeStatus", ct);
+    var canExport = await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", ct);
     var canAssign = !closed && await DocumentAccess.CanReassignPreFactorExpertsAsync(Model.Id, ct);
     var canViewCustomer = Model.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(Model.CustomerId.Value, "View", ct);
     var canViewOrders = await DocumentAccess.HasViewAsync("OrderHead", ct);
     var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", ct);
-    var canCreateFactor = DocumentAccess.IsEnforced("Factor")
-        ? await DocumentAccess.HasAsync("Factor", "Create", ct)
-        : (User.IsAdmin() || User.IsFinancial());
+    var canCreateFactor = await DocumentAccess.HasAsync("Factor", "Create", ct);
 }
 
 <div class="@(acceptedCard ? "pf-accepted-card__action-list" : "d-flex flex-row flex-sm-column mt-2 mt-sm-0 mx-0 mx-sm-2 align-items-center justify-content-evenly")" style="@(acceptedCard ? null : "row-gap:8px;font-size:15px")">
 
     @if ((canEdit || canDelete) && Model.Pftype != (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) {
-        if (enforced || Model.Pftype <= (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین || User.IsAdmin()) {
+        {
             if (canDelete) {
             <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id', @passType)">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">

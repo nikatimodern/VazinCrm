@@ -17,19 +17,15 @@
                 or (int)PreFactorEnum.حذف_شده or (int)PreFactorEnum.برگشت_خورده_از_طرف_مدیر_فروش;
             var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
             if (!await DocumentAccess.AllowsPreFactorAsync(item, "View", Context.RequestAborted)) { continue; }
-            var enforced = DocumentAccess.IsEnforced("PreFactor");
-            var legacyAccess = !isDealClosed && (User.IsAdmin() || User.IsSalesAdmin() || item.UserCreatorID == User.GetUserId());
-            var hasAccess = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "Edit", Context.RequestAborted) : legacyAccess);
-            var canAssign = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "AssignTamin", Context.RequestAborted) : legacyAccess);
-            var canSend = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "SendToCustomer", Context.RequestAborted) : legacyAccess);
-            var canManualApprove = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "ApproveCustomerManual", Context.RequestAborted) : legacyAccess);
-            var canChangeStatus = !isDealClosed && (enforced ? await DocumentAccess.AllowsPreFactorAsync(item, "ChangeStatus", Context.RequestAborted) : legacyAccess);
+            var hasAccess = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "Edit", Context.RequestAborted);
+            var canAssign = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "AssignTamin", Context.RequestAborted);
+            var canSend = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "SendToCustomer", Context.RequestAborted);
+            var canManualApprove = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "ApproveCustomerManual", Context.RequestAborted);
+            var canChangeStatus = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "ChangeStatus", Context.RequestAborted);
             var canViewStatements = await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted);
             var canShowTotals = canViewStatements && (!DocumentAccess.IsEnforced("Accountancy") || item.CanShowAccountancyTotals || await DocumentAccess.HasAsync("Accountancy", "View", Context.RequestAborted));
-            var hideAddInvoiceBtns = isInvalid || isDealClosed || (DocumentAccess.IsEnforced("Accountancy")
-                ? !await DocumentAccess.HasAnyAsync("Accountancy", "Create", Context.RequestAborted) : !hasAccess);
-            var canCreateOrder = !isDealClosed && (DocumentAccess.IsEnforced("OrderHead")
-                ? await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted) : hasAccess);
+            var hideAddInvoiceBtns = isInvalid || isDealClosed || !await DocumentAccess.HasAnyAsync("Accountancy", "Create", Context.RequestAborted);
+            var canCreateOrder = !isDealClosed && await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted);
             var currency = item.CurrencyTypeTxt ?? "ريال";
             var factorVisible = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
             var externalVisible = await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted);
