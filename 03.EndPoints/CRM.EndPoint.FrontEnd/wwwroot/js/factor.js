@@ -6,6 +6,62 @@ let typeSubmitFactor;
 
 let supplyData = [];
 
+let factorIssueBalance = null;
+let factorIssueBalanceRequest = 0;
+
+const resetFactorIssueBalance = () => {
+    factorIssueBalanceRequest++;
+    factorIssueBalance = null;
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (section) section.hidden = true;
+};
+
+const renderFactorIssueBalance = () => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || section.hidden || !factorIssueBalance) return;
+    const format = value => value.toLocaleString("fa-IR");
+    const { totalPayments, customerBalance } = factorIssueBalance;
+    const projectedBalance = customerBalance + (Number(factor.paymentAmount) || 0);
+    document.getElementById("factorIssueTotalPayments").textContent = format(totalPayments);
+    const renderBalance = (id, value) => {
+        const element = document.getElementById(id);
+        element.textContent = format(value);
+        element.classList.toggle("text-danger", value > 0);
+        element.classList.toggle("text-success", value < 0);
+    };
+    renderBalance("factorIssueCurrentBalance", customerBalance);
+    renderBalance("factorIssueProjectedBalance", projectedBalance);
+};
+
+const loadFactorIssueBalance = async pfId => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section) return;
+    const requestId = ++factorIssueBalanceRequest;
+    factorIssueBalance = null;
+    section.hidden = false;
+    for (const id of ["factorIssueTotalPayments", "factorIssueCurrentBalance", "factorIssueProjectedBalance"]) {
+        const element = document.getElementById(id);
+        element.textContent = "—";
+        element.classList.remove("text-danger", "text-success");
+    }
+    const message = document.getElementById("factorIssueBalanceMessage");
+    message.textContent = "در حال دریافت اطلاعات مالی...";
+    const data = await sendApiRequest({
+        url: "/Factor/GetFactorIssueCustomerBalance",
+        params: { pfId },
+        showLoading: false,
+        showError: false
+    }).catch(() => null);
+    if (requestId !== factorIssueBalanceRequest) return;
+    if (!data || !Number.isFinite(data.totalPayments) || !Number.isFinite(data.customerBalance)) {
+        message.textContent = "اطلاعات مالی مشتری دریافت نشد.";
+        return;
+    }
+    factorIssueBalance = data;
+    message.textContent = "";
+    renderFactorIssueBalance();
+};
+
 document.addEventListener("change", async (e) => {
     if (e.target.matches("#Factor input[type='radio'][name='f_official']")) {
         const currencyTypeElm = document.querySelector("#FHeadFormId select[name='currencyType']");
@@ -25,6 +81,7 @@ document.addEventListener("input", (e) => {
 });
 
 const AddFactor = async (pfId, type = 1) => {
+    resetFactorIssueBalance();
     if (!await isAllowedToAddFactor(pfId)) return;
     
     typeSubmitFactor = type;
@@ -111,10 +168,12 @@ const AddFactor = async (pfId, type = 1) => {
     
     ModalToggle("Factor", "show");
     FLshowLoading(false);
+    await loadFactorIssueBalance(pfId);
 };
 
 
 const upFactor = async (id, type = 1) => {
+    resetFactorIssueBalance();
     typeSubmitFactor = type;
     currentFactorContext.passType = type;
     
@@ -159,6 +218,7 @@ const upFactor = async (id, type = 1) => {
 
 
 const returnFactor = async (fid, type = 1) => {
+    resetFactorIssueBalance();
     typeSubmitFactor = type;
     currentFactorContext.passType = type;
     
@@ -385,6 +445,7 @@ const calculateFactorTotals = (updateItemsFromDiscount = false) => {
             paymentAmountId: "f_paymentAmount",
             updateItemsFromDiscount,
         });
+        renderFactorIssueBalance();
         resolve(true);
     });
 };
@@ -619,6 +680,7 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
 
 
 const cancelFactor = () => {
+    resetFactorIssueBalance();
     const modalFactor = document.getElementById("Factor");
     const modalItemFactor = document.getElementById("ItemFactorModal");
     
