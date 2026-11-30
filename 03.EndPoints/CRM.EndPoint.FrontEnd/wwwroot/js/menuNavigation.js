@@ -14,10 +14,15 @@
             return new Set(Array.isArray(stored) ? stored : []);
         } catch { return new Set(); }
     };
+    const updateCloseGroups = () => {
+        const button = document.getElementById("closeAllMenuGroups");
+        if (button) button.disabled = !document.querySelector("#desktopNavbar [data-menu-group].open");
+    };
     const saveGroups = nav => {
         const ids = Array.from(nav.querySelectorAll("[data-menu-group].open"))
             .map(item => item.dataset.menuGroup);
         localStorage.setItem(groupKey(nav.id), JSON.stringify(ids));
+        updateCloseGroups();
     };
     function restoreGroups() {
         for (const id of navIds) {
@@ -36,6 +41,7 @@
                 toggle?.setAttribute("aria-expanded", String(enabled));
             });
         }
+        updateCloseGroups();
     }
     function matches(link, current) {
         if (link.origin !== current.origin) return false;
@@ -283,6 +289,16 @@
             const input = row?.querySelector("[data-menu-search-input]");
             if (input) { input.value = ""; input.focus(); }
             renderSearch(row?.querySelector("[data-menu-search-panel]"));
+            return;
+        }
+        if (event.target.closest("[data-menu-close-groups]")) {
+            const nav = document.getElementById("desktopNavbar");
+            if (!nav) return;
+            nav.querySelectorAll("[data-menu-group].open").forEach(group => {
+                group.classList.remove("open");
+                group.querySelector(":scope > .submenu-toggle")?.setAttribute("aria-expanded", "false");
+            });
+            saveGroups(nav);
             return;
         }
         const groupButton = event.target.closest(".submenu-toggle");
