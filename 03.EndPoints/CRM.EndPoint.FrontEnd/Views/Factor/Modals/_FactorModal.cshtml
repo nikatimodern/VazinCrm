@@ -178,7 +178,15 @@
                                 </div>
                                 <section id="factorIssueCustomerBalance" class="border rounded-2 p-2 mt-2" aria-label="وضعیت مالی کل مشتری" aria-live="polite" hidden>
                                     <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                                        <strong>وضعیت مالی کل مشتری</strong>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <strong>وضعیت مالی کل مشتری</strong>
+                                            <button type="button" id="factorIssueBalanceRefresh"
+                                                    class="btn btn-sm p-0 border-0 text-reset"
+                                                    title="بروزرسانی اطلاعات مالی مشتری" aria-label="بروزرسانی اطلاعات مالی مشتری"
+                                                    aria-busy="false" onclick="refreshFactorIssueBalance()">
+                                                <i class="fa fa-sync-alt" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
                                         <small class="text-muted">ریال</small>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center gap-2">
@@ -187,11 +195,11 @@
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center gap-2">
                                         <span>مانده کل حساب مشتری</span>
-                                        <strong id="factorIssueCurrentBalance" dir="ltr">—</strong>
+                                        <strong id="factorIssueCurrentBalance" dir="rtl">—</strong>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center gap-2 border-top pt-1 mt-1">
                                         <strong>مانده حساب پس از صدور فاکتور</strong>
-                                        <strong id="factorIssueProjectedBalance" dir="ltr">—</strong>
+                                        <strong id="factorIssueProjectedBalance" dir="rtl">—</strong>
                                     </div>
                                     <small id="factorIssueBalanceMessage" class="text-muted"></small>
                                 </section>
