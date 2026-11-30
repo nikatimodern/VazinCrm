@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -26,21 +28,17 @@ public sealed class MenuBadgeService(CRMContextDb db, Service warnings, IService
         items.RemoveAll(item => item.HideWhenBadgeEmpty && item.BadgeCount <= 0);
     }
 
-    internal Task<int> GetOverdueCountAsync(ClaimsPrincipal user)
+    internal async Task<int> GetOverdueCountAsync(ClaimsPrincipal user)
     {
         var now = DateTime.Now;
         var overdueBefore = now.AddDays(-OverdueDealRules.OverdueAfterDays);
-        var restrictToOwnDeals = user.IsInRole(AppRoles.SalesExpert) &&
-            !user.IsInRole(AppRoles.SalesAdmin) && !user.IsInRole(AppRoles.Admin) &&
-            !user.IsInRole(AppRoles.ManagingDirector);
-        var creatorId = user.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        return db.Deals.AsNoTracking().CountAsync(deal =>
+        var access = services.GetRequiredService<IDocumentReadAccess>();
+        var rows = await access.DealsAsync(db.Deals.AsNoTracking(), "View", default);
+        return await rows.CountAsync(deal =>
             deal.Status == DealStatusEnum.باز &&
             deal.CreateDate >= OverdueDealRules.StartDate &&
             deal.CreateDate <= overdueBefore &&
-            (!deal.OverdueFollowUpAt.HasValue || deal.OverdueFollowUpAt <= now) &&
-            (!restrictToOwnDeals || deal.UserCreatorID == creatorId));
+            (!deal.OverdueFollowUpAt.HasValue || deal.OverdueFollowUpAt <= now));
     }
 
     internal async Task<int> GetWarningCountAsync(ClaimsPrincipal user)

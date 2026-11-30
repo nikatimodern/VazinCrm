@@ -1685,7 +1685,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (await db.Attachments.AnyAsync(a => a.EntityId == id && a._AttachType == _AttachType.Chat, AccessCt) &&
                 !await documentAccess.CanChatAsync(id, AccessCt)) return Forbid();
             if (await db.Attachments.AnyAsync(a => a.EntityId == id && a._AttachType == _AttachType.ContractAttach, AccessCt) &&
-                (User.IsInRole("مشتری") || !await documentAccess.CanAsync("Contract", "View", id, AccessCt))) return Forbid();
+                (!await documentAccess.CanAsync("Contract", "View", id, AccessCt))) return Forbid();
             if (documentAccess.IsEnforced("RequestAmount") && await db.RequestAmounts.IgnoreQueryFilters().AnyAsync(x => x.Id == id, AccessCt) &&
                 !await documentAccess.CanAsync("RequestAmount", "View", id, AccessCt)) return Forbid();
             var query = db.Attachments.Where(f => f.EntityId == id);

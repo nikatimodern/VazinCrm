@@ -13,7 +13,7 @@ namespace CRM.EndPoint.FrontEnd.Services.Menu;
 public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConfiguration configuration, MenuBadgeService badges) {
     public List<MenuItem> BuildMenus(ClaimsPrincipal user, HashSet<string> roles)
     {
-        var showTaxation = roles.Contains(AppRoles.Admin) && TaxationAvailability.IsLocalEnabled(environment, configuration);
+        var showTaxation = TaxationAvailability.IsLocalEnabled(environment, configuration);
 
         return [
             #region Dashboard and mobile shortcuts
@@ -24,17 +24,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "داشبورد",
                 Url = "/Dashboard/Index",
                 IconHtml = MenuIcons.Dashboard,
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.ManagingDirector,
-                    AppRoles.ExecutiveDirector,
-                    AppRoles.SalesExpert,
-                    AppRoles.SalesAdmin,
-                    AppRoles.TaminExpert,
-                    AppRoles.TaminAdmin,
-                    AppRoles.FinancialExpert,
-                    AppRoles.FinancialAdmin
-                ],
+
                 DisplayOrder = 1,
                 ShowInMobileBottomMenu = true
             },
@@ -44,15 +34,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "سفارشات",
                 Url = "/Deal/Index",
                 IconHtml = MenuIcons.Deals,
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.ManagingDirector,
-                    AppRoles.ExecutiveDirector,
-                    AppRoles.SalesExpert,
-                    AppRoles.SalesAdmin,
-                    AppRoles.TaminExpert,
-                    AppRoles.TaminAdmin
-                ],
+
                 DisplayOrder = 2,
                 ShowInMobileBottomMenu = true,
                 ShowInDesktop = false
@@ -63,15 +45,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "اشخاص",
                 Url = "/Customer/Index",
                 IconHtml = MenuIcons.Customers,
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.ManagingDirector,
-                    AppRoles.ExecutiveDirector,
-                    AppRoles.SalesExpert,
-                    AppRoles.SalesAdmin,
-                    AppRoles.TaminExpert,
-                    AppRoles.TaminAdmin
-                ],
+
                 DisplayOrder = 3,
                 ShowInMobileBottomMenu = true,
                 ShowInDesktop = false
@@ -85,33 +59,6 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 DisplayOrder = 4,
                 ShowInMobileBottomMenu = true,
 
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.ManagingDirector,
-                    AppRoles.ExecutiveDirector,
-                    AppRoles.SalesExpert,
-                    AppRoles.SalesAdmin,
-                    AppRoles.TaminExpert,
-                    AppRoles.FinancialExpert,
-                    AppRoles.FinancialAdmin
-                ]
-            },
-
-            new MenuItem {
-                Id = "reportMobile",
-                DisplayType = MenuDisplayType.Link,
-                Title = "گزارش کار",
-                Url = "/Report/Index",
-
-                IconHtml = MenuIcons.WorkReports,
-
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.ManagingDirector,
-                    AppRoles.ExecutiveDirector,
-                    AppRoles.SalesExpert,
-                    AppRoles.TaminExpert
-                ],
 
                 DisplayOrder = 5,
                 ShowInMobileBottomMenu = true,
@@ -135,17 +82,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "کاربان",
                         Url = "/Carizo/Index",
                         IconHtml = MenuIcons.Tasks,
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.SalesAdmin,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 1
                     },
 
@@ -155,13 +92,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "گزارش کار",
                         Url = "/Report/Index",
                         IconHtml = MenuIcons.WorkReports,
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.TaminExpert
-                        ],
+
                         DisplayOrder = 2
                     }
                 ]
@@ -184,15 +115,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "مشتریان",
                         Url = "/Customer/Index?roleType=1",
                         IconHtml = MenuIcons.Customers,
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.SalesAdmin,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin
-                        ],
+
                         DisplayOrder = 1
                     },
                     new MenuItem {
@@ -201,15 +124,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "سفارشات",
                         Url = "/Deal/Index",
                         IconHtml = MenuIcons.Deals,
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.SalesAdmin,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin
-                        ],
+
                         DisplayOrder = 2
                     }
                 ]
@@ -231,15 +146,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "تأمین‌کنندگان",
                         Url = "/Customer/Index?roleType=2",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.SalesAdmin,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin
-                        ],
+
                         DisplayOrder = 1
                     },
 
@@ -249,12 +156,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "قیمت ها",
                         Url = "/Amount/Index",
                         IconHtml = MenuIcons.Prices,
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.TaminAdmin,
-                            AppRoles.TaminExpert,
-                            AppRoles.SalesAdmin
-                        ],
+
                         DisplayOrder = 2
                     },
 
@@ -263,15 +165,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت فاکتور تامین",
                         Url = "/Supply/SupplyFactor",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 3
                     },
 
@@ -280,16 +174,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت درخواست وجه",
                         Url = "/RequestAmount/Index",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin,
-                            AppRoles.TanKhah
-                        ],
+
                         DisplayOrder = 4
                     }
                 ]
@@ -311,15 +196,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "حواله تولید",
                         Url = "/Order/Index",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.SalesAdmin,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin
-                        ],
+
                         DisplayOrder = 1
                     },
                     new MenuItem {
@@ -327,15 +204,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "حواله انبار",
                         Url = "/Warehouse/Voucher",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.SalesAdmin,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin
-                        ],
+
                         DisplayOrder = 2
                     },
                     new MenuItem {
@@ -343,15 +212,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "انبار",
                         Url = "/Warehouse/Index",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.TaminExpert,
-                            AppRoles.TaminAdmin,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 3
                     },
                     new MenuItem {
@@ -360,7 +221,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Title = "کنترل کیفیت",
                         Url = "/QualityControl/Index",
                         IconHtml = MenuIcons.QualityControl,
-                        Roles = [.. QualityControlAccessPolicy.Roles.Split(',')],
+
                         DisplayOrder = 4
                     }
                 ]
@@ -384,28 +245,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Url = "/Accountancy/Index",
                         IconHtml = MenuIcons.Accounting,
                         DisplayOrder = 1,
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.SalesExpert,
-                            AppRoles.TaminExpert,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ]
-                    },
-                    new MenuItem {
-                        Id = "receivedChecks",
-                        DisplayType = MenuDisplayType.Link,
-                        Title = "چک‌های دریافتی",
-                        Url = "/Check/Received",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 2
                     },
                     new MenuItem {
@@ -413,13 +253,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "صدور چک",
                         Url = "/Check/Index",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 3
                     },
                     new MenuItem {
@@ -427,13 +261,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "نقل و انتقال",
                         Url = "/Transfer/Index",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 4
                     },
                     new MenuItem {
@@ -441,11 +269,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت تنخواه دار",
                         Url = "/Cash/Cashier",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.FinancialAdmin,
-                            AppRoles.FinancialExpert
-                        ],
+
                         DisplayOrder = 5
                     },
                     new MenuItem {
@@ -453,13 +277,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "ثبت تنخواه",
                         Url = "/Cash/Index",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.FinancialAdmin,
-                            AppRoles.FinancialExpert,
-                            AppRoles.TanKhah
-                        ],
+
                         DisplayOrder = 6
                     },
                     .. (showTaxation
@@ -470,7 +288,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "سامانه مؤدیان",
                                 Url = "/Taxation",
                                 IconHtml = MenuIcons.Accounting,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 21
                             }
                         }
@@ -494,13 +312,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "بهای تمام شده",
                         Url = "/Supply/Profit",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 1
                     },
                     new MenuItem {
@@ -508,13 +320,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "مطالبات",
                         Url = "/Supply/Demand",
-                        Roles = [
-                            AppRoles.Admin,
-                            AppRoles.ManagingDirector,
-                            AppRoles.ExecutiveDirector,
-                            AppRoles.FinancialExpert,
-                            AppRoles.FinancialAdmin
-                        ],
+
                         DisplayOrder = 2
                     }
                 ]
@@ -528,7 +334,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "مدیریت سطح دسترسی",
                 Url = "/AccessCatalogAdmin/Index",
                 IconHtml = MenuIcons.Settings,
-                Roles = [AppRoles.Admin],
+
                 DisplayOrder = 65
             },
 
@@ -540,15 +346,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 Title = "تنظیمات",
                 IconHtml = MenuIcons.Settings,
                 OnClick = "showModalSetting()", DisplayOrder = 70,
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.ManagingDirector,
-                    AppRoles.ExecutiveDirector,
-                    AppRoles.TaminAdmin,
-                    AppRoles.SalesAdmin,
-                    AppRoles.FinancialAdmin,
-                    AppRoles.FinancialExpert
-                ],
+
                 SubItems = [
                     new MenuItem {
                         Id = "settingsGroupUsers",
@@ -562,7 +360,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "مدیریت تغییرات نسخه‌ها",
                                 Url = "/ReleaseNotesAdmin/Index",
                                 IconHtml = MenuIcons.SettingsModalVersions,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -571,7 +369,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "کاربران",
                                 Url = "/Admin/Index",
                                 IconHtml = MenuIcons.SettingsModalUsers,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 2
                             }
                         ]
@@ -588,7 +386,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "اطلاعات پایه شرکت",
                                 Url = "/BaseItem/Index",
                                 IconHtml = MenuIcons.SettingsModalCompany,
-                                Roles = [AppRoles.Admin, AppRoles.TaminAdmin, AppRoles.SalesAdmin, AppRoles.FinancialAdmin],
+
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -597,7 +395,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "اطلاعات پایه مالی",
                                 Url = "/BaseItem/Financial",
                                 IconHtml = MenuIcons.SettingsModalFinance,
-                                Roles = [AppRoles.Admin, AppRoles.FinancialExpert, AppRoles.FinancialAdmin],
+
                                 DisplayOrder = 2
                             }
                         ]
@@ -614,7 +412,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "تنظیمات پایه",
                                 Url = "/Asetting/Index",
                                 IconHtml = MenuIcons.SettingsModalMain,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -623,7 +421,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "شرایط قرارداد در پیش فاکتور",
                                 Url = "/PrefactorTerms/Index",
                                 IconHtml = MenuIcons.SettingsModalPrefactorTerms,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 2
                             },
                             new MenuItem {
@@ -632,7 +430,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "سطل زباله",
                                 Url = "/Asetting/RecycleBin",
                                 IconHtml = MenuIcons.SettingsModalBin,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 3
                             }
                         ]
@@ -649,7 +447,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "دفترچه تلفن",
                                 OnClick = "showModalPhonebook()",
                                 IconHtml = MenuIcons.SettingsModalPhonebook,
-                                Roles = [AppRoles.Admin, AppRoles.SalesAdmin],
+
                                 DisplayOrder = 1
                             },
                             new MenuItem {
@@ -658,7 +456,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "مدیریت پیامک",
                                 Url = "/Sms/Index",
                                 IconHtml = MenuIcons.SettingsModalSms,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 2
                             },
                             new MenuItem {
@@ -667,7 +465,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                                 Title = "مدیریت ارتباطات",
                                 Url = "/ExternalSoftware/Index",
                                 IconHtml = MenuIcons.SettingsModalExternal,
-                                Roles = [AppRoles.Admin],
+
                                 DisplayOrder = 3
                             }
                         ]
@@ -687,12 +485,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 ClassName = "blink-button",
                 IsStandalone = false,
                 IconHtml = MenuIcons.OverdueDeals,
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.SalesAdmin,
-                    AppRoles.ManagingDirector,
-                    AppRoles.SalesExpert
-                ],
+
                 GetBadgeCountAsync = _ => badges.GetOverdueCountAsync(user),
                 HideWhenBadgeEmpty = false,
                 DisplayOrder = 998
@@ -708,11 +501,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                 HideWhenBadgeEmpty = true,
                 GetBadgeCountAsync = _ => badges.GetWarningCountAsync(user),
                 IconHtml = MenuIcons.Warnings,
-                Roles = [
-                    AppRoles.Admin,
-                    AppRoles.FinancialAdmin,
-                    AppRoles.FinancialExpert
-                ],
+
                 DisplayOrder = 999
             },
             new MenuItem {

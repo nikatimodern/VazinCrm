@@ -36,7 +36,7 @@ public sealed class PrivateAttachmentAccessMiddleware(RequestDelegate next)
             .Select(x => x.EntityId.Value).Distinct().Take(2).ToListAsync(ct);
         var permitted = candidates.Count == 1 && (isChat
             ? await access.CanChatAsync(candidates[0], ct)
-            : !context.User.IsInRole("مشتری") && await access.CanAsync("Contract", "View", candidates[0], ct)
+            : await access.CanAsync("Contract", "View", candidates[0], ct)
                 && await db.Contracts.AsNoTracking().AnyAsync(c => c.Id == candidates[0] && !c.IsDeleted, ct));
         if (!permitted)
         {

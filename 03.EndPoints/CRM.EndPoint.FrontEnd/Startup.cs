@@ -87,7 +87,13 @@ namespace CRM.EndPoint.FrontEnd {
             services.AddAuthorizationBuilder()
                 .AddPolicy("NotCustomerOnly", policy =>
                     policy.RequireAuthenticatedUser()
-                        .RequireAssertion(context => !context.User.IsInRole("مشتری")));
+                        .RequireAssertion(async context =>
+                        {
+                            if (context.Resource is not HttpContext http) return false;
+                            var manager = http.RequestServices.GetRequiredService<UserManager<AppUser>>();
+                            var account = await manager.GetUserAsync(context.User);
+                            return account != null && (account.IsEmployee || !account.IsCustomer);
+                        }));
 
 
             //All AddScoped

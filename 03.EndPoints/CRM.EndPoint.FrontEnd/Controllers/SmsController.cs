@@ -22,9 +22,7 @@ public class SmsController(SmsService smsService, CRMContextDb db, DocumentAcces
         return View();
     }
 
-    private Task<bool> CanViewAsync(string entity, CancellationToken ct) => access.IsEnforced(entity)
-        ? access.HasAsync(entity, "View", ct)
-        : Task.FromResult(User.IsInRole(AppRoles.Admin));
+    private Task<bool> CanViewAsync(string entity, CancellationToken ct) => access.HasAsync(entity, "View", ct);
 
     [HttpGet]
     [LegacyCatalogRoles("SentSms", AppRoles.Admin)]

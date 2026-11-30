@@ -25,97 +25,48 @@ public class MenuService(
 {
     public async Task<List<MenuItem>> GetMenusAsync(ClaimsPrincipal user)
     {
-        var roles = user.Claims.Where(claim => claim.Type == ClaimTypes.Role)
-            .Select(claim => claim.Value).ToHashSet();
-
         var catalogViews = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-
-        // Catalog-controlled links are evaluated before legacy role filtering.
-        // A granted child can appear even if its legacy parent group was hidden.
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!string.IsNullOrWhiteSpace(userId))
         {
-            var settings = serviceProvider.GetRequiredService<IConfiguration>();
             var scopes = serviceProvider.GetRequiredService<IAccessScopeService>();
+            var access = serviceProvider.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
             foreach (var entry in new[] {
-                (Entity: "Dashboard", Url: "/Dashboard/Index"),
-                (Entity: "Customer", Url: "/Customer/Index"),
-                (Entity: "Deal", Url: "/Deal/Index"),
-                (Entity: "OrderHead", Url: "/Order/Index"),
-                (Entity: "SupplyFactor", Url: "/Supply/SupplyFactor"),
-                (Entity: "Accountancy", Url: "/Accountancy/Index"),
-                (Entity: "RequestAmount", Url: "/RequestAmount/Index"),
-                (Entity: "Payment", Url: "/Supply/Payment"),
-                (Entity: "Checkbook", Url: "/Check/Index"),
-                (Entity: "Check", Url: "/Check/Received"),
-                (Entity: "Transfer", Url: "/Transfer/Index"),
-                (Entity: "Cash", Url: "/Cash/Index"),
-                (Entity: "Cashier", Url: "/Cash/Cashier"),
-                (Entity: "BaseCash", Url: "/BaseItem/Financial"),
-                (Entity: "Warehouse", Url: "/Warehouse/Index"),
-                (Entity: "WarehouseVoucher", Url: "/Warehouse/Voucher"),
-                (Entity: "QualityControl", Url: "/QualityControl/Index"),
-                (Entity: "ProductAmount", Url: "/Amount/Index"),
-                (Entity: "Product", Url: "/Amount/Index"),
-                (Entity: "Carizo", Url: "/Carizo/Index"),
-                (Entity: "Report", Url: "/Report/Index"),
-                (Entity: "Contract", Url: "/Contract/Index")
+                ("Dashboard", "/Dashboard/Index"), ("Customer", "/Customer/Index"),
+                ("Customer", "/Customer/Index?roleType=1"), ("Customer", "/Customer/Index?roleType=2"),
+                ("Deal", "/Deal/Index"), ("Deal", "/OverdueDeal/Index"), ("OrderHead", "/Order/Index"),
+                ("SupplyFactor", "/Supply/SupplyFactor"), ("Accountancy", "/Accountancy/Index"),
+                ("RequestAmount", "/RequestAmount/Index"), ("Payment", "/Supply/Payment"),
+                ("Checkbook", "/Check/Index"), ("Check", "/Check/Received"),
+                ("Transfer", "/Transfer/Index"), ("Cash", "/Cash/Index"), ("Cashier", "/Cash/Cashier"),
+                ("BaseCash", "/BaseItem/Financial"), ("Warehouse", "/Warehouse/Index"),
+                ("WarehouseVoucher", "/Warehouse/Voucher"), ("QualityControl", "/QualityControl/Index"),
+                ("ProductAmount", "/Amount/Index"), ("Product", "/Amount/Index"), ("Carizo", "/Carizo/Index"),
+                ("Report", "/Report/Index"), ("Contract", "/Contract/Index"),
+                ("ReleaseNote", "/ReleaseNotesAdmin/Index"), ("BaseItem", "/BaseItem/Index"),
+                ("ASetting", "/Asetting/Index"), ("ExternalSoftware", "/ExternalSoftware/Index"),
+                ("BaseDescription", "/PrefactorTerms/Index"), ("Contact", "#settingsPhonebook"),
+                ("SystemWarning", "#warnings")
             })
             {
-                if (!settings.GetValue<bool>("AccessCatalog:Enforce" + entry.Entity + "Permissions")) continue;
-                var scope = await scopes.GetEffectiveScopeAsync(userId, entry.Entity + ".View", default);
-                // Employee-only endpoints keep their independent account-type boundary.
-                var allowed = scope != AccessScopes.None &&
-                    (entry.Entity is "Customer" or "QualityControl" || !user.IsInRole(AppRoles.Customer));
-                catalogViews[entry.Url] = allowed && catalogViews.GetValueOrDefault(entry.Url, true);
+                var allowed = await scopes.GetEffectiveScopeAsync(userId, entry.Item1 + ".View", default) != AccessScopes.None;
+                catalogViews[entry.Item2] = allowed && catalogViews.GetValueOrDefault(entry.Item2, true);
             }
-
-            // Settings is an action-only group; a delegated child must not be hidden by its role list.
-            var canOpenSettings = catalogViews.GetValueOrDefault("/BaseItem/Financial");
-            foreach (var entity in new[] { "SentSms", "ReceivedSms" })
-                if (settings.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions") &&
-                    await scopes.GetEffectiveScopeAsync(userId, entity + ".View", default) == AccessScopes.All)
-                    canOpenSettings = true;
-            if (settings.GetValue<bool>("AccessCatalog:EnforceReleaseNotePermissions") &&
-                await scopes.GetEffectiveScopeAsync(userId, "ReleaseNote.View", default) == AccessScopes.All &&
-                !user.IsInRole(AppRoles.Customer)) canOpenSettings = true;
-            if (settings.GetValue<bool>("AccessCatalog:EnforceSystemWarningPermissions"))
-                catalogViews["#warnings"] = await scopes.GetEffectiveScopeAsync(userId, "SystemWarning.View", default) == AccessScopes.All;
-            foreach (var entity in new[] { "BaseItem", "ASetting", "ExternalSoftware" })
-                if (!user.IsInRole(AppRoles.Customer) && settings.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions") &&
-                    await scopes.GetEffectiveScopeAsync(userId, entity + ".View", default) == AccessScopes.All) canOpenSettings = true;
-            if (canOpenSettings) catalogViews["#settings"] = true;
-            // Settings children are defined centrally and must use catalog authorization.
-            foreach (var entry in new[] {
-                (Entity: "ReleaseNote", Url: "/ReleaseNotesAdmin/Index"),
-                (Entity: "BaseItem", Url: "/BaseItem/Index"),
-                (Entity: "ASetting", Url: "/Asetting/Index"),
-                (Entity: "ExternalSoftware", Url: "/ExternalSoftware/Index")
-            })
-                if (settings.GetValue<bool>("AccessCatalog:Enforce" + entry.Entity + "Permissions"))
-                    catalogViews[entry.Url] = !user.IsInRole(AppRoles.Customer) &&
-                        await scopes.GetEffectiveScopeAsync(userId, entry.Entity + ".View", default) == AccessScopes.All;
-            var smsEnforced = settings.GetValue<bool>("AccessCatalog:EnforceSentSmsPermissions") ||
-                settings.GetValue<bool>("AccessCatalog:EnforceReceivedSmsPermissions");
-            if (smsEnforced)
-            {
-                var canSent = settings.GetValue<bool>("AccessCatalog:EnforceSentSmsPermissions")
-                    ? await scopes.GetEffectiveScopeAsync(userId, "SentSms.View", default) == AccessScopes.All
-                    : user.IsInRole(AppRoles.Admin);
-                var canReceived = settings.GetValue<bool>("AccessCatalog:EnforceReceivedSmsPermissions")
-                    ? await scopes.GetEffectiveScopeAsync(userId, "ReceivedSms.View", default) == AccessScopes.All
-                    : user.IsInRole(AppRoles.Admin);
-                catalogViews["/Sms/Index"] = canSent || canReceived;
-            }
-
-
-            {
-                var cartableAccess = serviceProvider.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
-                catalogViews["/Cartable/Index"] = (await cartableAccess.GetCartableAccessAsync(default)).CanOpen;
-            }
+            var canManage = await access.HasAsync("ASetting", "View", default) && await access.HasAsync("ASetting", "ManageAccess", default);
+            catalogViews["/AccessCatalogAdmin/Index"] = canManage;
+            catalogViews["/Admin/Index"] = canManage;
+            catalogViews["/Asetting/RecycleBin"] = await access.HasAsync("ASetting", "View", default) && await access.HasAsync("ASetting", "ViewRecycleBin", default);
+            catalogViews["/Taxation"] = await access.HasAsync("ASetting", "View", default) && await access.HasAsync("ASetting", "ManageTaxation", default);
+            foreach (var entry in new[] { ("ViewProfit", "/Supply/Profit"), ("ViewDemand", "/Supply/Demand") })
+                catalogViews[entry.Item2] = await access.HasAsync("Supply", entry.Item1, default) &&
+                    await access.HasAsync("Supply", "View", default) && await access.HasAsync("SupplyFactor", "View", default) &&
+                    await access.HasAsync("Accountancy", "View", default);
+            catalogViews["/Sms/Index"] = await access.HasAsync("SentSms", "View", default) || await access.HasAsync("ReceivedSms", "View", default);
+            catalogViews["/Cartable/Index"] = (await access.GetCartableAccessAsync(default)).CanOpen;
+            // Published release history has its own audience filter; this is not the administration grant.
+            catalogViews["#releaseNotes"] = true;
         }
-
-        var menus = MenuAccessFilter.Filter(definitions.BuildMenus(user, roles), roles, catalogViews);
+        var menus = MenuAccessFilter.Filter(definitions.BuildMenus(user, []), [], catalogViews);
         await SetReleaseVersionAsync(menus);
         await badges.PopulateAsync(menus);
         await favorites.AttachAsync(menus, user);
