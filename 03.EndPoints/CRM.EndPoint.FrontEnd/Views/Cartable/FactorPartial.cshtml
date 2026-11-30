@@ -121,7 +121,7 @@
                                             <button class="buttonCancel3" style="font-size: 13px;" onclick="acceptFactor('@item.Id', 3, @passType)">
                                                 ابطال
                                             </button>
-                                            @if (Model._Setting?.EnforceExternalFactorApproval != true) {
+                                            if (Model._Setting?.EnforceExternalFactorApproval != true) {
                                                 <button class="buttonGray" style="font-size: 13px;"
                                                         disabled="@(!item.HasExternalFinancialMapping)"
                                                         title="@(item.HasExternalFinancialMapping ? "تأیید فاکتور" : "ابتدا فاکتور را به یکی از نرم‌افزارهای مالی ارسال کنید")"
