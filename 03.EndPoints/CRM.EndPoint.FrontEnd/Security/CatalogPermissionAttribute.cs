@@ -7,8 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CRM.EndPoint.FrontEnd.Security;
 
 /// <summary>
-/// An additional catalog gate for operations that have no meaningful per-record scope.
-/// Existing authentication, role checks and relationship constraints remain mandatory.
+/// A mandatory catalog gate for operations that have no meaningful per-record scope.
+/// Authentication and relationship constraints remain mandatory.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true, Inherited = true)]
 public sealed class CatalogPermissionAttribute(string entity, string action = "View") : Attribute, IAsyncAuthorizationFilter
@@ -18,7 +18,6 @@ public sealed class CatalogPermissionAttribute(string entity, string action = "V
         if (context.Result != null) return;
         var http = context.HttpContext;
         var policy = http.RequestServices.GetRequiredService<DocumentAccessPolicy>();
-        if (!policy.IsEnforced(entity)) return;
         if (http.User.Identity?.IsAuthenticated != true)
         {
             context.Result = new ChallengeResult();

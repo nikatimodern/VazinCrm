@@ -56,7 +56,7 @@ public sealed class CustomerController(
     IConfiguration configuration, DocumentAccessPolicy documentAccess, CRMContextDb db) : Controller
 {
     // Opt-in while the remaining ERP controllers are migrated from legacy roles.
-    private bool Enforce => configuration.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions");
+    private bool Enforce => true;
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     private Task<byte> ScopeAsync(string permission, CancellationToken ct) =>

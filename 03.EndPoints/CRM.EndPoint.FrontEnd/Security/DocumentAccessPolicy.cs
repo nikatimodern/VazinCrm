@@ -51,14 +51,13 @@ public sealed class DocumentAccessPolicy(
     }
 
     private string UserId => context.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-    public bool IsEnforced(string entity) =>
-        entity is "PreFactor" or "Factor" or "Accountancy" or "OrderHead" or "Supply" or "SupplyFactor" or "RequestAmount" or "Payment" or "Warehouse" or "WarehouseProduct" or "WarehouseTransaction" or "WarehouseVoucher" or "Check" or "Transfer" ||
-        (entity is "PreFactor" or "Factor" or "OrderHead" or "Supply" or "SupplyFactor" or "Accountancy" or "RequestAmount" or "Payment" or "BankAccount" or "Checkbook" or "Check" or "Transfer" or "Cashier" or "Cash" or "BaseCash" or "BaseCenterCash" or "CashGroup" or "Warehouse" or "WarehouseProduct" or "WarehouseTransaction" or "WarehouseVoucher" or "QualityControl" or "QualityControlQuestion" or "Product" or "ProductGroup" or "ProductAmount" or "Contract" or "Carizo" or "Report" or "CallRecording" or "Chat" or "Email" or "Contact" or "Agent" or "ReleaseNote" or "LogSystem" or "SystemWarning" or "Company" or "ASetting" or "BaseItem" or "BaseDescription" or "ExternalSoftware" or "ExternalMapping" or "SentSms" or "ReceivedSms" or "Dashboard") &&
-        configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions");
+    // All catalog grants are authoritative. Rollout flags never grant access.
+    // Retained temporarily for callers that still branch on migration state.
+    public bool IsEnforced(string entity) => true;
 
     public async Task<IQueryable<Customer>> CustomersAsync(IQueryable<Customer> query, string action, CancellationToken ct)
     {
-        if (!configuration.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions")) return query;
+
         var filter = await scopes.GetCustomerOwnerAccessAsync(UserId, "Customer." + action, ct);
         if (filter.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
         if (filter.AllowedOwnerIds is { } allowed)
@@ -73,7 +72,7 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<IQueryable<Deal>> DealsAsync(IQueryable<Deal> query, string action, CancellationToken ct)
     {
-        if (!configuration.GetValue<bool>("AccessCatalog:EnforceDealPermissions")) return query;
+
         var filter = await scopes.GetDealOwnerAccessAsync(UserId, "Deal." + action, ct);
         if (filter.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
         if (filter.AllowedOwnerIds is { } allowed) query = query.Where(x => allowed.Contains(x.UserCreatorID));
@@ -108,13 +107,13 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<bool> HasAsync(string entity, string action, CancellationToken ct)
     {
-        if (!IsEnforced(entity)) return true;
+
         return await scopes.GetEffectiveScopeAsync(UserId, entity + "." + action, ct) == AccessScopes.All;
     }
 
     public async Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct)
     {
-        if (!IsEnforced(entity)) return true;
+
         var owners = await OwnersAsync(entity + "." + action, ct);
         return owners.AllowedOwnerIds is not { Length: 0 };
     }
@@ -129,8 +128,7 @@ public sealed class DocumentAccessPolicy(
         foreach (var entity in new[] { "Customer", "PreFactor", "Factor", "SupplyFactor",
                      "Cash", "BaseCenterCash", "Accountancy", "BankAccount" })
         {
-            if (!configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions") ||
-                await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.All)
+            if (await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.All)
                 return false;
         }
         return true;
@@ -139,15 +137,14 @@ public sealed class DocumentAccessPolicy(
     public async Task<bool> HasDashboardSourceViewAsync(string entity, CancellationToken ct)
     {
         if (entity is "Customer" or "Deal")
-            return configuration.GetValue<bool>("AccessCatalog:Enforce" + entity + "Permissions") &&
-                await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.None;
+            return await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.None;
         return IsEnforced(entity) && await HasViewAsync(entity, ct);
     }
 
     public async Task<IQueryable<T>> ApplyDashboardOwnersAsync<T>(IQueryable<T> query, string action, string ownerProperty, CancellationToken ct)
         where T : class
     {
-        if (!IsEnforced("Dashboard")) return query;
+
         if (!CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope(action)) return query.Where(x => false);
         var owners = await OwnersAsync("Dashboard." + action, ct);
         if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
@@ -168,7 +165,7 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<IQueryable<PreFactor>> PreFactorsAsync(IQueryable<PreFactor> query, string action, CancellationToken ct)
     {
-        if (!IsEnforced("PreFactor")) return query;
+
         if (action == "View" && await ExternalPersonAsync(ct) is Guid person)
             return query.Where(p => p.CustomerId == person);
         var owners = await OwnersAsync("PreFactor." + action, ct);
@@ -195,7 +192,7 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<IQueryable<Factor>> FactorsAsync(IQueryable<Factor> query, string action, CancellationToken ct)
     {
-        if (!IsEnforced("Factor")) return query;
+
         if (action == "View" && await ExternalPersonAsync(ct) is Guid person)
             return query.Where(f => f.CustomerId == person);
         var owners = await OwnersAsync("Factor." + action, ct);
@@ -230,7 +227,7 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<bool> AllowsPreFactorAsync(PreFactor row, string action, CancellationToken ct)
     {
-        if (!IsEnforced("PreFactor")) return true;
+
         if (action == "View" && await ExternalPersonAsync(ct) is Guid person) return row.CustomerId == person;
         if (action != "View" && !await AllowsPreFactorAsync(row, "View", ct)) return false;
         var all = new string?[] { row.UserCreatorID, row.UserTaminId?.ToString() };
@@ -241,7 +238,7 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<bool> AllowsFactorAsync(Factor row, string action, CancellationToken ct)
     {
-        if (!IsEnforced("Factor")) return true;
+
         if (action == "View" && await ExternalPersonAsync(ct) is Guid person) return row.CustomerId == person;
         if (action != "View" && !await AllowsFactorAsync(row, "View", ct)) return false;
         var all = new string?[] { row.SelerId, row.UserCreatorID, row.UserTaminId?.ToString() };
@@ -251,7 +248,7 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<IQueryable<Accountancy>> ReceivedChecksAsync(IQueryable<Accountancy> query, CancellationToken ct)
     {
-        if (!IsEnforced("Check")) return query;
+
         var owners = await OwnersAsync("Check.View", ct);
         if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
         if (owners.AllowedOwnerIds is { } allowed) query = query.Where(x => allowed.Contains(x.UserCreatorID));
@@ -268,7 +265,6 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<bool> CanWarehouseScopeAsync(string entity, string action, Guid warehouseId, CancellationToken ct)
     {
-        if (!WarehouseEnforced) return true;
         if (!IsWarehouseEntity(entity) || warehouseId == Guid.Empty) return false;
         var visible = await WarehouseOwnersAsync("Warehouse", "View", ct);
         var entityView = await WarehouseOwnersAsync(entity, "View", ct);
@@ -281,7 +277,7 @@ public sealed class DocumentAccessPolicy(
     private async Task<IQueryable<Warehouse>> WarehouseOwnersAsync(string entity, string action, CancellationToken ct)
     {
         var query = db.Warehouses.AsNoTracking();
-        if (!IsEnforced(entity)) return query;
+
         var owners = await OwnersAsync(entity + "." + action, ct);
         if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
         if (owners.AllowedOwnerIds is { } allowed)
@@ -328,7 +324,7 @@ public sealed class DocumentAccessPolicy(
         var entity = typeof(T).Name;
         if (WarehouseEnforced && IsWarehouseEntity(entity))
             return await WarehouseScopeAsync(query, entity, action, ct);
-        if (!IsEnforced(entity)) return query;
+
         var owners = await OwnersAsync(entity + "." + action, ct);
         if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
         var allowed = owners.AllowedOwnerIds;
@@ -336,8 +332,6 @@ public sealed class DocumentAccessPolicy(
         if (typeof(T) == typeof(Agent))
         {
             var agents = (IQueryable<Agent>)(object)query;
-            if (!configuration.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions"))
-                return query.Where(x => false);
             var customers = await CustomersAsync(db.Customers.AsNoTracking().Where(c => !c.IsDeleted), "View", ct);
             agents = agents.Where(a => !a.IsDeleted && a.CustomerId.HasValue &&
                 customers.Any(c => c.Id == a.CustomerId.Value));
@@ -443,7 +437,7 @@ public sealed class DocumentAccessPolicy(
     public async Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity
     {
         var entity = typeof(T).Name;
-        if (!IsEnforced(entity)) return true;
+
         if (action != "View" && !await AllowsRowAsync(row, "View", ct)) return false;
         if (WarehouseEnforced && IsWarehouseEntity(entity))
             return await CanAsync(entity, action, row.Id, ct);
@@ -473,8 +467,10 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<bool> CanAsync(string entity, string action, Guid id, CancellationToken ct)
     {
-        if (!IsEnforced(entity) && !(WarehouseEnforced && IsWarehouseEntity(entity))) return true;
+
         if (id == Guid.Empty) return false;
+        if (entity == "Customer") return await CanCustomerAsync(id, action, ct);
+        if (entity == "Deal") return await CanDealAsync(id, action, ct);
         if (entity == "PreFactor")
         {
             var q = await PreFactorsAsync(db.PreFactors.AsNoTracking().Where(p => p.Id == id), "View", ct);
@@ -586,7 +582,7 @@ public sealed class DocumentAccessPolicy(
 
     public async Task<bool> HasViewAsync(string entity, CancellationToken ct)
     {
-        if (!IsEnforced(entity)) return true;
+
         return await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.None ||
                ((entity is "PreFactor" or "Factor") && await ExternalPersonAsync(ct) != null);
     }

@@ -12,15 +12,8 @@ public sealed class ReleaseNoteAccess(CurrentActor actor, IDocumentReadAccess? a
     }
     public async Task DemandAdminAsync(CancellationToken ct, string action = "View")
     {
-        var user = await actor.GetAsync(ct);
-        // Published reader access is an audience rule, not management permission.
-        if (access?.IsEnforced("ReleaseNote") == true)
-        {
-            if (!await access.HasAsync("ReleaseNote", "View", ct) ||
-                (action != "View" && !await access.HasAsync("ReleaseNote", action, ct)))
-                throw new UnauthorizedAccessException();
-            return;
-        }
-        if (!user.HasRole(AppRoles.Admin)) throw new UnauthorizedAccessException();
+        if (access == null || !await access.HasAsync("ReleaseNote", "View", ct) ||
+            (action != "View" && !await access.HasAsync("ReleaseNote", action, ct)))
+            throw new UnauthorizedAccessException();
     }
 }

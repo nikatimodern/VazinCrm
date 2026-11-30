@@ -1,29 +1,26 @@
 using System;
-using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CRM.EndPoint.FrontEnd.Security;
 
-/// <summary>Preserves a legacy role gate only until its catalog replacement is enabled.
-/// The action must independently enforce the exact catalog grant and record scope.</summary>
+// Compatibility attribute pending removal of all old call sites.
+// The role argument is deliberately ignored. Actions retain exact operation/record checks.
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-public sealed class LegacyCatalogRolesAttribute(string entity, string roles) : Attribute, IAuthorizationFilter
+public sealed class LegacyCatalogRolesAttribute(string entity, string roles) : Attribute, IAsyncAuthorizationFilter
 {
-    public void OnAuthorization(AuthorizationFilterContext context)
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         if (context.Result != null) return;
-        var principal = context.HttpContext.User;
-        if (principal.Identity?.IsAuthenticated != true)
+        if (context.HttpContext.User.Identity?.IsAuthenticated != true)
         {
             context.Result = new ChallengeResult();
             return;
         }
-
-        var policy = context.HttpContext.RequestServices.GetRequiredService<DocumentAccessPolicy>();
-        if (!policy.IsEnforced(entity) &&
-            !roles.Split(',').Any(role => principal.IsInRole(role.Trim())))
+        var access = context.HttpContext.RequestServices.GetRequiredService<DocumentAccessPolicy>();
+        if (!await access.HasViewAsync(entity, context.HttpContext.RequestAborted))
             context.Result = new ForbidResult();
     }
 }
