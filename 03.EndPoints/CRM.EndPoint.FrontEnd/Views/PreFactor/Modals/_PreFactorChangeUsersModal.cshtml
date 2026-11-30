@@ -1,3 +1,5 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@if (await DocumentAccess.CanOpenPreFactorExpertEditorAsync(Context.RequestAborted)) {
 <!-- changeUserPf Modal -->
 <div class="modal fade" id="changeUserPfModal" tabindex="-1" data-bs-focus="false">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -8,24 +10,14 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
-            <div class="modal-body">
-
-                <div class="mb-3">
-                    <label for="selectOptUserPf" class="form-label fMedium">کارشناس فروش</label>
-                    <select id="selectOptUserPf" class="form-select"></select>
-                </div>
-
-                <div>
-                    <label for="selectOptTaminPf" class="form-label fMedium">کارشناس تأمین</label>
-                    <select id="selectOptTaminPf" class="form-select"></select>
-                </div>
-
-            </div>
+            <div class="modal-body" id="changeUserPfFields"></div>
+            @Html.AntiForgeryToken()
 
             <div class="modal-footer">
-                <button type="button" onclick="submitChangeUsersPf()" class="buttonGreen3">ثبت</button>
+                <button type="button" data-document-permission="PreFactor.ChangeSalesExpert,PreFactor.ChangeSupplyExpert" onclick="submitChangeUsersPf()" class="buttonGreen3">ثبت</button>
             </div>
 
         </div>
     </div>
 </div>
+}

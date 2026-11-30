@@ -830,29 +830,50 @@ const deletePreFactor = async (id, type) => {
 
 let pfIdChangeUser;
 async function showModalChangeUsersPf(pfId, cusId) {
-    pfIdChangeUser = pfId;
-    
+    const fields = document.getElementById("changeUserPfFields");
+    if (!fields) return;
+    fields.replaceChildren();
     const data = await sendApiRequest({
         url: "/Customer/GetUsersForPreFactor",
         params: { cusId, pfId },
     });
-    
-    if (!data) return;
-    
-    createOption("selectOptUserPf", data.salesUsers, false, "انتخاب", true);
-    createOption("selectOptTaminPf", data.taminUsers, true, "انتخاب", true);
-    
+    if (!data || (!data.canChangeSales && !data.canChangeSupply)) return;
+    pfIdChangeUser = pfId;
+
+    const addField = (id, title, options, addDefault) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = fields.children.length ? "mt-3" : "";
+        const label = document.createElement("label");
+        label.htmlFor = id;
+        label.className = "form-label fMedium";
+        label.textContent = title;
+        const select = document.createElement("select");
+        select.id = id;
+        select.className = "form-select";
+        wrapper.append(label, select);
+        fields.append(wrapper);
+        createOption(select, options, addDefault, "انتخاب", true);
+    };
+    if (data.canChangeSales) addField("selectOptUserPf", "کارشناس فروش", data.salesUsers, false);
+    if (data.canChangeSupply) addField("selectOptTaminPf", "کارشناس تأمین", data.taminUsers, true);
     ModalToggle("changeUserPfModal");
 }
 
-
 async function submitChangeUsersPf() {
-    const userId = document.getElementById("selectOptUserPf").value;
-    const taminUserId = document.getElementById("selectOptTaminPf").value;
-    
+    const modal = document.getElementById("changeUserPfModal");
+    const token = modal?.querySelector('[name="__RequestVerificationToken"]')?.value;
+    if (!token) return;
+    const params = { pfId: pfIdChangeUser };
+    const sales = document.getElementById("selectOptUserPf");
+    const supply = document.getElementById("selectOptTaminPf");
+    if (sales?.value) params.userId = sales.value;
+    if (supply?.value) params.taminUserId = supply.value;
+    if (!params.userId && !params.taminUserId) return;
     await sendApiRequest({
         url: "/Customer/ChangeUsersPreFactor",
-        params: { userId, taminUserId, pfId: pfIdChangeUser },
+        method: "POST",
+        params,
+        headers: { RequestVerificationToken: token },
         successMsg: "با موفقیت ثبت شد",
         onSuccess: () => ModalToggle("changeUserPfModal", "hide"),
     });

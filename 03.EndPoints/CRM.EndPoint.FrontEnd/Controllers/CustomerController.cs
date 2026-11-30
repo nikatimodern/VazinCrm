@@ -386,21 +386,19 @@ public sealed class CustomerController(
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested) { return BadRequest(); }
     }
-    // PreFactor expert reassignment remains admin-only until dedicated PreFactor permissions are mapped.
-    [Authorize(Roles = "مدیر ارشد"), HttpGet]
+    [HttpGet]
     public async Task<IActionResult> GetUsersForPreFactor(Guid cusId, Guid pfId, CancellationToken cancellationToken)
     {
         if (!await documentAccess.CanReassignPreFactorExpertsAsync(pfId, cancellationToken)) return Forbid();
-        if (Enforce)
-        {
-            var personId = (await customers.GetPreFactorAsync(pfId, cancellationToken))?.CustomerId;
-            if (!personId.HasValue || (cusId != Guid.Empty && personId.Value != cusId)) return Forbid();
-        }
-        var result = await requests.QueryAsync(new GetPreFactorUsersQuery(cusId, pfId), cancellationToken);
+        var pf = await customers.GetPreFactorAsync(pfId, cancellationToken);
+        if (pf == null) return NotFound();
+        if (cusId != Guid.Empty && cusId != pf.CustomerId) return Forbid();
+        var result = await requests.QueryAsync(new GetPreFactorUsersQuery(pf.CustomerId ?? Guid.Empty, pfId), cancellationToken);
         return result == null ? NotFound("رکوردی یافت نشد!") : Ok(result);
     }
-    [Authorize(Roles = "مدیر ارشد"), HttpGet]
-    public async Task<IActionResult> ChangeUsersPreFactor(Guid pfId, Guid userId, Guid taminUserId, CancellationToken cancellationToken)
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeUsersPreFactor(Guid pfId, Guid? userId, Guid? taminUserId, CancellationToken cancellationToken)
     {
         if (!await documentAccess.CanReassignPreFactorExpertsAsync(pfId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new ChangePreFactorUsersCommand(pfId, userId, taminUserId), cancellationToken), cancellationToken);

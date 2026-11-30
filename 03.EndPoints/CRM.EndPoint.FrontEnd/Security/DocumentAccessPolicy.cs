@@ -173,7 +173,7 @@ public sealed class DocumentAccessPolicy(
             return query.Where(p => p.CustomerId == person);
         var owners = await OwnersAsync("PreFactor." + action, ct);
         if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(p => false);
-        bool supply = action is "ApproveTamin" or "EditSupply";
+        bool supply = action is "ApproveTamin" or "EditSupply" or "ChangeSupplyExpert";
         bool view = action == "View";
         if (owners.AllowedOwnerIds is { } allowed)
         {
@@ -234,7 +234,7 @@ public sealed class DocumentAccessPolicy(
         if (action == "View" && await ExternalPersonAsync(ct) is Guid person) return row.CustomerId == person;
         if (action != "View" && !await AllowsPreFactorAsync(row, "View", ct)) return false;
         var all = new string?[] { row.UserCreatorID, row.UserTaminId?.ToString() };
-        var include = action is "ApproveTamin" or "EditSupply" ? new string?[] { row.UserTaminId?.ToString() }
+        var include = action is "ApproveTamin" or "EditSupply" or "ChangeSupplyExpert" ? new string?[] { row.UserTaminId?.ToString() }
             : action == "View" ? all : new string?[] { row.UserCreatorID };
         return AllowsOwners(await OwnersAsync("PreFactor." + action, ct), include, all);
     }
@@ -518,18 +518,39 @@ public sealed class DocumentAccessPolicy(
         };
     }
 
-    // Reassigning the sales owner is a distinct privileged operation, not just AssignTamin.
-    // Keep the existing legacy boundary until its dedicated grant is registered.
-    public async Task<bool> CanReassignPreFactorExpertsAsync(Guid id, CancellationToken ct)
+    public async Task<bool> CanChangePreFactorExpertAsync(Guid id, string action, CancellationToken ct)
     {
-        if (context.HttpContext?.User.IsInRole("مدیر ارشد") != true ||
-            !await CanAsync("PreFactor", "AssignTamin", id, ct)) return false;
-        if (!configuration.GetValue<bool>("AccessCatalog:EnforceCustomerPermissions")) return true;
-        if (await scopes.GetEffectiveScopeAsync(UserId, "Customer.Edit", ct) != AccessScopes.All) return false;
-        var customerId = await db.PreFactors.AsNoTracking().Where(p => p.Id == id)
-            .Select(p => p.CustomerId).FirstOrDefaultAsync(ct);
-        return customerId.HasValue && await CanCustomerAsync(customerId.Value, "View", ct);
+        if (action is not ("ChangeSalesExpert" or "ChangeSupplyExpert")) return false;
+        if (IsEnforced("PreFactor")) return await CanAsync("PreFactor", action, id, ct);
+        return context.HttpContext?.User.IsInRole("مدیر ارشد") == true;
     }
+
+    public async Task<bool> CanOpenPreFactorExpertEditorAsync(CancellationToken ct) =>
+        IsEnforced("PreFactor")
+            ? await HasViewAsync("PreFactor", ct) &&
+              (await HasAnyAsync("PreFactor", "ChangeSalesExpert", ct) || await HasAnyAsync("PreFactor", "ChangeSupplyExpert", ct))
+            : context.HttpContext?.User.IsInRole("مدیر ارشد") == true;
+
+    public async Task<bool> CanReassignPreFactorExpertsAsync(Guid id, CancellationToken ct) =>
+        await CanChangePreFactorExpertAsync(id, "ChangeSalesExpert", ct) ||
+        await CanChangePreFactorExpertAsync(id, "ChangeSupplyExpert", ct);
+
+    public async Task<bool> CanExportExcelAsync(string entity, CancellationToken ct)
+    {
+        if (entity is not ("PreFactor" or "Factor")) return false;
+        if (IsEnforced(entity)) return await HasViewAsync(entity, ct) && await HasAnyAsync(entity, "ExportExcel", ct);
+        return entity == "PreFactor" || new[] { "مدیر ارشد", "مدیر فروش", "مدیر مالی", "مدیر تامین" }
+            .Any(role => context.HttpContext?.User.IsInRole(role) == true);
+    }
+
+    public async Task<bool> CanOpenDepositFinancialAsync(CancellationToken ct) =>
+        IsEnforced("Accountancy")
+            ? await HasViewAsync("Accountancy", ct) && await HasAnyAsync("Accountancy", "ExportExternal", ct)
+            : new[] { "مدیر ارشد", "مدیر عامل", "مدیر مالی", "کارشناس مالی" }
+                .Any(role => context.HttpContext?.User.IsInRole(role) == true);
+
+    public async Task<bool> CanExportDepositAsync(Guid id, CancellationToken ct) =>
+        await CanOpenDepositFinancialAsync(ct) && await CanAsync("Accountancy", "ExportExternal", id, ct);
 
     private Task<CartableAccessState>? cartableAccess;
     public Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct) =>
