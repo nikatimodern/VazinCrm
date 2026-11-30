@@ -38,6 +38,9 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     {
         var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", cancellationToken);
         var visibleFactors = await access.FactorsAsync(db.Factors.IgnoreQueryFilters().AsNoTracking(), "View", cancellationToken);
+        var manageableSupplyFactors = await access.ApplyAsync(visibleSupplyFactors, "ManageAllocations", cancellationToken);
+        var editableFactors = await access.FactorsAsync(visibleFactors.Where(f => !f.IsDeleted), "Edit", cancellationToken);
+        var canCreate = await manageableSupplyFactors.AnyAsync(f => f.Id == id, cancellationToken);
         var factor = await visibleSupplyFactors.Where(x => x.Id == id).Select(x => new { x.Id, x.SerialNumber })
             .FirstOrDefaultAsync(cancellationToken);
         if (factor == null)
@@ -62,6 +65,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
             orderby a.Id
             select new {
                 a.Id,
+                CanManage = canCreate && (!a.FactorItemId.HasValue || (fi != null && editableFactors.Any(v => v.Id == fi.factorId))),
                 a.SupplyFactorItemId,
                 a.FactorItemId,
                 a.WarehouseId,
@@ -93,7 +97,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
             }
         ).ToListAsync(cancellationToken);
         return SupplyResult.Success(new
-            { factor, items, allocations, isAllocationComplete = items.Count > 0 && items.All(x => x.Allocated >= x.WeightCount) });
+            { factor, items, allocations, canCreate, isAllocationComplete = items.Count > 0 && items.All(x => x.Allocated >= x.WeightCount) });
     }
 
     public async Task<SupplyResult> SearchAllocationFactorItemsAsync(string search, Guid supplyFactorItemId, Guid? allocationId,
@@ -161,6 +165,10 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     {
         var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", cancellationToken);
         var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.IgnoreQueryFilters().AsNoTracking(), "View", cancellationToken);
+        var manageableSupplyFactors = await access.ApplyAsync(visibleSupplyFactors.Where(f => !f.IsDeleted), "ManageAllocations", cancellationToken);
+        var editableFactors = await access.FactorsAsync(visibleFactors, "Edit", cancellationToken);
+        var canEditSales = await editableFactors.AnyAsync(f => f.Id == id, cancellationToken);
+        var canCreate = canEditSales && await manageableSupplyFactors.AnyAsync(cancellationToken);
         var factor = await visibleFactors.Where(f => f.Id == id).Select(f => new { f.Id, f.SerialNumber })
             .FirstOrDefaultAsync(cancellationToken);
         if (factor == null)
@@ -189,6 +197,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
             orderby a.Id
             select new {
                 a.Id,
+                CanManage = canEditSales && si != null && manageableSupplyFactors.Any(v => v.Id == si.SupplyFactorId),
                 a.SupplyFactorItemId,
                 a.FactorItemId,
                 a.WarehouseId,
@@ -222,7 +231,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
             }
         ).ToListAsync(cancellationToken);
         return SupplyResult.Success(new
-            { factor, items, allocations, isAllocationComplete = items.Count > 0 && items.All(i => i.Allocated >= i.WeightCount) });
+            { factor, items, allocations, canCreate, isAllocationComplete = items.Count > 0 && items.All(i => i.Allocated >= i.WeightCount) });
     }
 
     public async Task<SupplyResult> SearchAllocationSupplyItemsAsync(string search, Guid factorItemId, Guid? allocationId,

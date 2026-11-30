@@ -8,7 +8,7 @@
 
     var isReadOnly = ViewBag.PassType == 7;
     var isAdminOrFinancial = !isReadOnly && (User.IsAdmin() || User.IsFinancial());
-    var canManageAllocations = !isReadOnly && (DocumentAccess.IsEnforced("Factor") ? await DocumentAccess.HasAnyAsync("Factor", "Edit", Context.RequestAborted) : isAdminOrFinancial);
+    var canManageAllocations = !isReadOnly && (DocumentAccess.IsEnforced("Factor") ? await DocumentAccess.HasAnyAsync("Factor", "Edit", Context.RequestAborted) : isAdminOrFinancial) && (!DocumentAccess.IsEnforced("SupplyFactor") || (await DocumentAccess.HasViewAsync("SupplyFactor", Context.RequestAborted) && await DocumentAccess.HasAnyAsync("SupplyFactor", "ManageAllocations", Context.RequestAborted)));
     var allocationScript = AllocationFileVersions.AddFileVersionToPath(Context.Request.PathBase, Url.Content("~/js/supplyFactor.js"));
     var passType = ViewBag.PassType; // 0: PreFactor/Factor, 1: CustomerProfile, 4: Deal, 5: Supply, 6: Email, 7: Customer approved factors (read-only).
 }

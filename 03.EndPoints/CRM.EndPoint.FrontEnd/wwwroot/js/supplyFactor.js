@@ -878,15 +878,15 @@ function renderSupplyAllocations() {
                                                                                                                                      .join("")}</div>
           <progress max="${Math.max(Number(item.weightCount), .01)}" value="${Math.max(0, Number(item.allocated))}" aria-label="مقدار تخصیص‌یافته این آیتم"></progress></summary>
           <div class="sf-item-body">
-          ${done ? `<div class="sf-completion-note">${sfAllocationIcon("check")}تمام مقدار این آیتم تخصیص داده شده است. تخصیص‌های قبلی قابل ویرایش‌اند.</div>`
-            : `<section class="sf-new-allocation-panel" aria-label="افزودن تخصیص جدید">${sfAllocationForm(item)}</section>`}
+          ${done ? `<div class="sf-completion-note">${sfAllocationIcon("check")}تمام مقدار این آیتم تخصیص داده شده است.</div>`
+            : data.canCreate === true ? `<section class="sf-new-allocation-panel" aria-label="افزودن تخصیص جدید">${sfAllocationForm(item)}</section>` : ""}
           ${records.length ? `<section class="sf-records-panel" aria-labelledby="sfRecordsTitle-${sfAllocationEscape(item.id)}">
             <header class="sf-records-header"><span class="sf-records-symbol">${sfAllocationIcon("check")}</span>
               <div class="sf-records-title"><h4 id="sfRecordsTitle-${sfAllocationEscape(item.id)}">تخصیص‌های ثبت‌شده</h4><p>این مقدارها قبلاً به مقصدهای زیر اختصاص یافته‌اند.</p></div>
               <span class="sf-records-count">${sfAllocationNumber(records.length)} مورد</span>
             </header>
             ${renderSupplyAllocationRecords(item, records)}
-          </section>` : "<div class=\"sf-inline-empty\">هنوز تخصیصی ثبت نشده است؛ آیتم یا انبار و مقدار را در فرم بالا انتخاب کنید.</div>"}
+          </section>` : "<div class=\"sf-inline-empty\">تخصیص قابل مشاهده‌ای وجود ندارد.</div>"}
           </div></details>`;
     }).join("");
     document.querySelectorAll("#sfAllocationItems .sf-allocation-form").forEach(form => {
@@ -922,9 +922,9 @@ function renderSupplyAllocationRecords(item, records) {
         <td data-label="شماره فاکتور"><bdi>${escape(a.serialNumber ?? "—")}</bdi></td>
         <td data-label="مقدار آیتم ${sfAllocationIsSales() ? "تامین" : "فروش"}">${a.warehouseId ? "—" : `${escape(a.factorItemWeightCount)} <span class="sf-unit">${escape(a.factorItemUnitTxt)}</span>`}</td>
         <td data-label="تخصیص‌یافته"><span class="sf-record-weight"><strong class="sf-record-amount">${sfAllocationNumber(a.weight)}</strong> <span class="sf-unit">${escape(item.unitTxt)}</span></span></td>
-        <td><div class="sf-record-actions"><button type="button" class="sf-icon-button sf-allocation-edit" data-allocation-id="${escape(a.id)}" title="ویرایش تخصیص" aria-label="ویرایش تخصیص ${escape(a.warehouseTitle || a.customer)}">${sfAllocationIcon("edit")}</button><button type="button" class="sf-icon-button sf-action-danger sf-allocation-delete" data-allocation-id="${escape(a.id)}" title="حذف تخصیص" aria-label="حذف تخصیص ${escape(a.warehouseTitle || a.customer)}">${sfAllocationIcon("trash")}</button></div></td>
+        <td>${a.canManage === true ? `<div class="sf-record-actions"><button type="button" class="sf-icon-button sf-allocation-edit" data-allocation-id="${escape(a.id)}" title="ویرایش تخصیص" aria-label="ویرایش تخصیص ${escape(a.warehouseTitle || a.customer)}">${sfAllocationIcon("edit")}</button><button type="button" class="sf-icon-button sf-action-danger sf-allocation-delete" data-allocation-id="${escape(a.id)}" title="حذف تخصیص" aria-label="حذف تخصیص ${escape(a.warehouseTitle || a.customer)}">${sfAllocationIcon("trash")}</button></div>` : "—"}</td>
       </tr>
-      <tr class="sf-allocation-edit-row" data-edit-allocation-id="${escape(a.id)}" hidden><td class="sf-editor-cell" colspan="6">${sfAllocationForm(item, a)}</td></tr>`)
+      ${a.canManage === true ? `<tr class="sf-allocation-edit-row" data-edit-allocation-id="${escape(a.id)}" hidden><td class="sf-editor-cell" colspan="6">${sfAllocationForm(item, a)}</td></tr>` : ""}`)
                .join("")}
     </tbody></table></div>`;
 }
