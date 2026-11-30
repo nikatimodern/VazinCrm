@@ -316,7 +316,7 @@
 	container: accepted-prefactor / inline-size;
 	color: #212529;
 }
-.pf-accepted-list > .pf-accepted-card:nth-child(even) {
+.pf-accepted-list > .pf-accepted-card:nth-of-type(even) {
 	--pf-card-background: var(--pf-secondary-light);
 	--pf-card-accent: var(--pf-secondary);
 	--pf-operation-accent: color-mix(in srgb, var(--pf-secondary) 25%, #212529);
@@ -2319,3 +2319,6 @@
     cursor: not-allowed;
     opacity: .65;
 }
+
+#cartableWorkspace .factor-card-children { margin-inline-start:7%; padding-inline-start:10px; border-inline-start:2px solid #A3B8B3; display:grid; gap:5px; min-width:0; }
+#cartableWorkspace .factor-card-children .pf-accepted-card { min-width:0; }

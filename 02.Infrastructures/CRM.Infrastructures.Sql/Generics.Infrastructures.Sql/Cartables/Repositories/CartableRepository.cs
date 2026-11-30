@@ -180,7 +180,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
 
         var eligible = ScopedFactors(filter, customerId, scope);
         var eligibleIds = eligible.Select(f => f.Id);
-        var matchedIds = ApplyExternalCustomerSearch(eligible, filter.Search, searchNumber).Select(f => f.Id);
+        var matchedIds = ApplyFactorSearch(eligible, filter.Search, searchNumber).Select(f => f.Id);
 
         foreach (var software in softwares)
         {
@@ -237,8 +237,19 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
                 }
 
                 if (invoices.Count > 0)
+                {
+                    var links = new List<(int InvoiceId, Guid ParentId)>();
+                    foreach (var batch in invoices.Select(x => x.InvoiceId.ToString(CultureInfo.InvariantCulture)).Distinct().Chunk(350))
+                    {
+                        var rows = await mappings.Where(m => batch.Contains(m.ExEntityId))
+                            .Select(m => new { m.ExEntityId, m.EntityId }).ToListAsync(ct);
+                        links.AddRange(rows.Select(m => (int.Parse(m.ExEntityId, CultureInfo.InvariantCulture), m.EntityId)));
+                    }
+                    var parents = links.GroupBy(x => x.InvoiceId)
+                        .ToDictionary(g => g.Key, g => g.Select(x => x.ParentId).Distinct().ToArray());
                     groups.Add(new(software.Id, software.Title, invoices
-                        .OrderByDescending(x => x.Date).ThenByDescending(x => x.Number).ToList()));
+                        .OrderByDescending(x => x.Date).ThenByDescending(x => x.Number).ToList(), ParentIds: parents));
+                }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested
                 && (ex is SqlException or TimeoutException or RetryLimitExceededException))
@@ -256,14 +267,12 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         IReadOnlyList<CartableExternalInvoiceGroup> groups, CancellationToken ct)
     {
         var factorIds = new HashSet<Guid>();
-        if (number <= 0)
-            return new List<Factor>();
 
         var eligible = ScopedFactors(filter, customerId, scope);
         var eligibleIds = eligible.Select(f => f.Id);
         foreach (var group in groups.Where(g => !g.Unavailable))
         {
-            var references = group.Invoices.Where(x => x.Number == number)
+            var references = group.Invoices.Where(x => number <= 0 || x.Number == number)
                 .Select(x => x.InvoiceId.ToString(CultureInfo.InvariantCulture)).Distinct();
             foreach (var batch in references.Chunk(350))
             {

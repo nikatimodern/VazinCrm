@@ -164,5 +164,18 @@
             </div></div>
         </div>
     </article>
+    @if (passType == 0 && Model.ExternalGroups != null) {
+        var children = Model.ExternalGroups.Where(g => !g.Unavailable && g.ParentIds != null)
+            .Select(g => new { Group = g, Invoices = g.Invoices.Where(inv => g.ParentIds.TryGetValue(inv.InvoiceId, out var ids) && ids.Contains(item.Id)).ToList() })
+            .Where(g => g.Invoices.Count > 0).ToList();
+        if (children.Count > 0) {
+            <section class="factor-card-children" aria-label="فاکتورهای حسابداری مرتبط با @item.SerialNumber">
+                @foreach (var child in children) {
+                    <partial name="~/Views/Customer/GetSepidarFactors.cshtml" model="child.Invoices"
+                             view-data='new ViewDataDictionary(ViewData) { ["ExternalSoftwareId"] = child.Group.SoftwareId, ["ExternalSoftwareTitle"] = child.Group.Title }' />
+                }
+            </section>
+        }
+    }
 }
 </div>

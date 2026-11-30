@@ -25,15 +25,8 @@
                 <div class="text-center py-2">فاکتوری برای نمایش وجود ندارد.</div>
             }
         </section>
-        @foreach (var group in Model.ExternalGroups) {
-            <section>
-                @if (group.Unavailable) {
-                    <div class="text-center py-2">جستجو در @group.Title انجام نشد.</div>
-                } else {
-                    <partial name="~/Views/Customer/GetSepidarFactors.cshtml" model="group.Invoices"
-                             view-data='new ViewDataDictionary(ViewData) { ["ExternalSoftwareId"] = group.SoftwareId, ["ExternalSoftwareTitle"] = group.Title }' />
-                }
-            </section>
+        @foreach (var group in Model.ExternalGroups.Where(g => g.Unavailable)) {
+            <section><div class="text-center py-2">جستجو در @group.Title انجام نشد.</div></section>
         }
     </div>
 } else if (passType == 0 || passType == 8) {

@@ -10,7 +10,7 @@ using CRM.Core.Domain.Querying;
 using CRM.Core.Domain.Sepidar.Invoices.Entities;
 
 namespace CRM.Core.Domain.Cartables.Repositories;
-public sealed record CartableExternalInvoiceGroup(Guid SoftwareId, string Title, IList<Invoice> Invoices, bool Unavailable = false);
+public sealed record CartableExternalInvoiceGroup(Guid SoftwareId, string Title, IList<Invoice> Invoices, bool Unavailable = false, IReadOnlyDictionary<int, Guid[]>? ParentIds = null);
 public sealed record CartableReadScope(string UserId, bool ReadAll, bool SupplyAdmin);
 public sealed record CartablePreFactors(IList<PreFactor> Data, ASetting? Setting);
 public sealed record CartableSupplyData(List<PreFactor> PreFactors, Dictionary<int, int> FilterCounts, Dictionary<Guid, List<int>> OrderNumbers);

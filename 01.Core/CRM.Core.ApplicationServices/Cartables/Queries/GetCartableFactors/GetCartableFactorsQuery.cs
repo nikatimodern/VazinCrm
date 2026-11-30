@@ -26,16 +26,16 @@ public sealed class GetCartableFactorsQueryHandler(ICartableRepository repositor
         if (request.IncludeExternal && !current.HasRole("مشتری"))
         {
             groups = await repository.GetExternalInvoiceGroupsAsync(filter, request.CustomerId, scope, searchNumber, ct);
-            if (searchNumber > 0)
+            if (!string.IsNullOrWhiteSpace(filter.Search))
             {
                 var mappedFactors = await repository.GetMappedFactorsByInvoiceNumberAsync(
-                    filter, request.CustomerId, scope, searchNumber, groups, ct);
+                    filter, request.CustomerId, scope, 0, groups, ct);
                 var directMatches = factors.ToList();
                 factors = mappedFactors.Concat(directMatches)
                     .DistinctBy(f => f.Id).ToList();
 
                 // Open only an unambiguous external-number match; retain all competing search results.
-                if (mappedFactors.Count == 1
+                if (searchNumber > 0 && mappedFactors.Count == 1
                     && directMatches.All(f => f.Id == mappedFactors[0].Id)
                     && !groups.Any(g => g.Unavailable))
                     autoOpenFactorId = mappedFactors[0].Id;
