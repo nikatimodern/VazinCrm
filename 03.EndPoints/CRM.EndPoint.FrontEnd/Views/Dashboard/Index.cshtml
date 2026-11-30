@@ -12,9 +12,7 @@
     var reports = await Can("ViewReports");
     var tasks = await Can("ViewTasks");
     var logs = await Can("ViewLogs");
-    var finance = enabled
-        ? await Can("ViewBankBalance") || await Can("ViewReceivables") || await Can("ViewPayables")
-        : User.IsAdmin() || User.IsFinancial() || User.IsManagingDirector();
+    var finance = await Can("ViewBankBalance") || await Can("ViewReceivables") || await Can("ViewPayables");
 }
 
 @* Render notification in destination HTML, independent of JS storage. *@

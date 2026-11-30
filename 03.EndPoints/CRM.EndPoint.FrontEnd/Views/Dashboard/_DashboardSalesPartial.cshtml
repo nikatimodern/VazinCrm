@@ -1,9 +1,7 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DashboardPermissions
 @using CRM.EndPoint.FrontEnd.Security
 @{
-    var showDetails = DashboardPermissions.IsEnforced("Dashboard")
-        ? await DashboardAccess.CanAsync(DashboardPermissions, User, "ViewSalesDetails", Context.RequestAborted)
-        : User.IsAdmin() || User.IsSalesAdmin() || User.IsTaminAdmin() || User.IsFinancial() || User.IsManagingDirector();
+    var showDetails = await DashboardAccess.CanAsync(DashboardPermissions, User, "ViewSalesDetails", Context.RequestAborted);
 }
 <div class="dashCardItem">
     <div class="dashCardIcon" style="border-color: var(--dashboard-primary);color:var(--dashboard-primary);">

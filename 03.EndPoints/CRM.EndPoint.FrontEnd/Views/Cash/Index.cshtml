@@ -4,7 +4,7 @@
 @{
     Layout = "_Layout";
     var canViewGroups = await DocumentAccess.HasViewAsync("CashGroup", Context.RequestAborted);
-    var isFinancial = User.IsFinancial() && canViewGroups;
+    var isFinancial = canViewGroups;
     var canCreateCash = await DocumentAccess.HasAsync("Cash", "Create", Context.RequestAborted);
 }
 
@@ -114,7 +114,7 @@
 
 @section Scripts {
     <script data-page-bindings="">
-        window.isAdminOrFinancial = @(isFinancial || User.IsAdmin() ? "true" : "false");
+        window.isAdminOrFinancial = @(isFinancial ? "true" : "false");
     </script>
     <script src="~/js/cash.js?release=7.5.6" data-page-bindings="cashAttachments,searchVarCash,cashConfigFilter,cashTbl,cashGroupTbl,cashModalTbl,currentCashGroupId,currentCashGroupExported,cashViewType,cashData,modelCash,cashOrderHeadsSelectedIds,cashModal,cashGroupDetailModal,costCenterElm,refreshCashView,getBalanceCashier,initCashierSelectOpt,showEditCashModal,sendCashToExternalSoftwares,deleteCash,submitCashModal,changeStatusCash,changeStatusAllCashToPending,changeStatusGroupCashToPending,approveCashGroup,rejectCashGroup,getAllCashesDt,callBackCashFilter,initCashierBalanceUI,switchCashView,updateCashModalActionButtons,getAllCashesGroupDt,cashGroupModal,cashModalSelection,getAllCashesModalDt,exportGroupCashToExcel,showAddCashOrderHeadModal" asp-append-version="true"></script>
 }

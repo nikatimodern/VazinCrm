@@ -161,7 +161,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (enforced && (!await documentAccess.HasAsync("LogSystem", "View", ct) ||
                     !await AuditLogAccess.CanReadRecordAsync(documentAccess, entityName, entityId, ct))) return Forbid();
 
-                var details = enforced ? await documentAccess.HasAsync("LogSystem", "ViewDetails", ct) : User.IsAdmin();
+                var details = await documentAccess.HasAsync("LogSystem", "ViewDetails", ct);
                 var logs = await logSystemService.GetEntityLogSystemAsync(entityName, entityId, details);
                 if (!enforced) return Ok(logs);
                 var visible = new List<CRM.Core.Domain.LogSystems.Entities.LogSystem>();

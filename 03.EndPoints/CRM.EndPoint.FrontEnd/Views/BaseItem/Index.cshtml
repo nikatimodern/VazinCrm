@@ -12,7 +12,7 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     var canEditCompany = await DocumentAccess.HasAsync("Company", "Edit", Context.RequestAborted) && await DocumentAccess.HasAsync("Company", "View", Context.RequestAborted);
     var canCreateBaseItems = await DocumentAccess.HasAsync("BaseItem", "Create", Context.RequestAborted);
-    var canManageBankAccounts = User.IsAdmin() || User.IsManagingDirector() || User.IsFinancialAdmin() || User.IsFinancialExpert();
+    var canManageBankAccounts = await DocumentAccess.HasViewAsync("BankAccount", Context.RequestAborted);
     var canViewProducts = await DocumentAccess.HasAsync("Product", "View", Context.RequestAborted);
     var canCreateProducts = canViewProducts && await DocumentAccess.HasAsync("Product", "Create", Context.RequestAborted);
     var canViewProductGroups = canViewProducts && await DocumentAccess.HasAsync("ProductGroup", "View", Context.RequestAborted);

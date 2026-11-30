@@ -38,8 +38,8 @@
                                     <div class="mt-3">
                                         <div class="d-flex gap-2 justify-content-between">
                                             <label for="reqAttachToAccountId">حساب مقصد</label>
-                                            @if (User.IsAdmin() || User.IsManagingDirector() || User.IsFinancialAdmin() || User.IsFinancialExpert()) {
-                                                <button hidden="@(!(await DocumentAccess.HasAsync("BankAccount", "Create", Context.RequestAborted)))" data-document-permission="BankAccount.Create" class="addBankBtn-invoice" type="button" onclick="openNewRequestAmountBankAccount()">
+                                            @if (await DocumentAccess.HasAsync("BankAccount", "Create", Context.RequestAborted)) {
+                                                <button data-document-permission="BankAccount.Create" class="addBankBtn-invoice" type="button" onclick="openNewRequestAmountBankAccount()">
                                                     افزودن شماره‌حساب جدید
                                                 </button>
                                             }

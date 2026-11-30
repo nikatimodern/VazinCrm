@@ -1,4 +1,5 @@
-﻿@{
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@{
     Layout = "_Layout";
 }
 
@@ -9,7 +10,7 @@
 <div id="accountancyWorkspace" class="mx-auto pb-2 w-100">
     <div class="accountancy-heading">
         <h1>حسابداری</h1>
-    @if (User.IsAdmin() || User.IsFinancialExpert()) {
+    @if (await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted) && await DocumentAccess.HasAnyAsync("Accountancy", "Create", Context.RequestAborted)) {
         <div class="accountancy-actions">
             <button type="button" class="buttonGreen0 deposit-btn" onclick="showModalPreFactorList(1)">
                 ثبت واریزی

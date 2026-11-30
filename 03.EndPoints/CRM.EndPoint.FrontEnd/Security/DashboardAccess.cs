@@ -9,7 +9,6 @@ public static class DashboardAccess
 {
     public static async Task<bool> CanAsync(DocumentAccessPolicy access, ClaimsPrincipal user, string key, CancellationToken ct)
     {
-        if (!access.IsEnforced("Dashboard")) return true;
         if (!await access.HasAsync("Dashboard", "View", ct)) return false;
         if (key == "View") return true;
         if (Dashboard.SupportsScope(key))

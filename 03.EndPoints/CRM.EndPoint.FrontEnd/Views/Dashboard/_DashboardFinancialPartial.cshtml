@@ -6,12 +6,8 @@
     var bank = await DashboardAccess.CanAsync(DashboardPermissions, User, "ViewBankBalance", ct);
     var receivables = await DashboardAccess.CanAsync(DashboardPermissions, User, "ViewReceivables", ct);
     var payables = await DashboardAccess.CanAsync(DashboardPermissions, User, "ViewPayables", ct);
-    // The destination still has its own legacy page authorization and full-ledger read requirements.
     var canOpenDemand = receivables &&
-        (User.IsInRole("مدیر ارشد") ||
-        User.IsInRole("مدیر اجرایی") ||
-        User.IsInRole("مدیر مالی") ||
-        User.IsInRole("کارشناس مالی")) &&
+        await DashboardPermissions.HasAsync("Supply", "ViewDemand", ct) &&
         await DashboardPermissions.HasAsync("SupplyFactor", "View", ct) &&
         await DashboardPermissions.HasAsync("Supply", "View", ct) &&
         await DashboardPermissions.HasAsync("Accountancy", "View", ct);

@@ -1,3 +1,4 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 <div class="modal fade" id="cashGroupDetailModal" tabindex="-1" role="dialog" data-bs-focus="false">
     <div class="modal-dialog modal-xxl modal-dialog-centered">
         <div class="modal-content">
@@ -35,7 +36,7 @@
                         </div>
                     </div>
                 </div>
-                @if (User.IsAdmin() || User.IsFinancial()) {
+                @if (await DocumentAccess.HasAnyAsync("CashGroup", "Export", Context.RequestAborted) && await DocumentAccess.HasAnyAsync("Cash", "ExportExternal", Context.RequestAborted)) {
                     <div id="cashGroupDetailSelectionToolbar" class="selection-bar d-none mt-2">
                         <div class="d-none d-lg-flex align-items-center gap-3">
                             <label class="d-flex align-items-center gap-3">

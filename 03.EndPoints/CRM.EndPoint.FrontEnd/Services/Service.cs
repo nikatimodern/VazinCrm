@@ -459,8 +459,6 @@ namespace CRM.EndPoint.FrontEnd.Services {
         private async Task<IQueryable<SystemWarning>> VisibleWarningsAsync(ClaimsPrincipal user, CancellationToken ct)
         {
             var query = db.SystemWarnings.AsNoTracking().Where(w => !w.IsDeleted);
-            if (!documentAccess.IsEnforced("SystemWarning"))
-                return user.IsAdmin() ? query : query.Where(w => w.WarningType == WarningTypeEnum.مغایرت_مبلغ_فاکتور_با_فاکتور_سپیدار);
 
             if (!await documentAccess.HasAsync("SystemWarning", "View", ct) ||
                 !documentAccess.IsEnforced("Factor")) return query.Where(w => false);
