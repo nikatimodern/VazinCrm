@@ -1020,7 +1020,18 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> PreviewFactorSepidarPrint(int id, Guid? softwareId = null)
         {
             if (!documentAccess.IsEnforced("Factor") && !HasLegacyRole(FinancialExportRoles)) return Forbid();
-            if (documentAccess.IsEnforced("Factor") && !await HasDocument("Factor", "ExportExternal")) return Forbid();
+            if (documentAccess.IsEnforced("Factor"))
+            {
+                // Printing an existing destination invoice is a read, not an export.
+                // Resolve the exact destination and mapping before contacting accounting.
+                var destination = softwareId ?? Sepidar1SoftwareId;
+                var externalId = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var allowedFactors = await documentAccess.FactorsAsync(db.Factors.AsNoTracking(), "View", AccessCt);
+                if (!await db.ExternalMappings.AsNoTracking().AnyAsync(m =>
+                    m.ExternalSoftwareId == destination && m.EntityName == nameof(Factor) &&
+                    m.MapType == ExternalMappingTypeEnum.فاکتور && m.ExEntityId == externalId &&
+                    allowedFactors.Any(f => f.Id == m.EntityId), AccessCt)) return Forbid();
+            }
             try
             {
                 //var factor = await db.Factors
@@ -1065,11 +1076,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> PreviewPreFactorSepidarPrint([FromQuery] PreFactorDestinationKey key,
             [FromServices] IPreFactorDestinationRepository repository, CancellationToken ct)
         {
+            if (key == null) return BadRequest();
+            if (documentAccess.IsEnforced("PreFactor") ? !await CanPf("View", key.SourceId) : !HasLegacyRole(FinancialExportRoles)) return Forbid();
             try
             {
                 var document = await repository.GetPrintAsync(key, ct);

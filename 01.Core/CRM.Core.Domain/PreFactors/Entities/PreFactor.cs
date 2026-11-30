@@ -113,6 +113,7 @@ namespace CRM.Core.Domain.PreFactors.Entities {
         [NotMapped] public bool CanShowAccountancyTotals { get; set; }
         [NotMapped] public int? CountFactorSepidar { get; set; }
         [NotMapped] public decimal? TotalSupplyAmount { get; set; }
+        [NotMapped] public bool CanShowSupplyTotals { get; set; }
 
         [NotMapped] public bool SupplyMismatch { get; set; }
         [NotMapped] public bool NoSupply { get; set; }

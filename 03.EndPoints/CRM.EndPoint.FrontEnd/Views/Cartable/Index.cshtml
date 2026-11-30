@@ -111,7 +111,7 @@
 @if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ExportExternal", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_SendPreFactorToExternalSoftwareModal.cshtml" />
 }
-@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ChangeStatus", Context.RequestAborted)) {
+@if (canViewPreFactor && await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_DeliverModal.cshtml" />
 }
 

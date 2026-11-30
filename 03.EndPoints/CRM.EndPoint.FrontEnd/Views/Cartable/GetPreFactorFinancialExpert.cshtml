@@ -8,7 +8,7 @@
     var canApprove = await DocumentAccess.AllowsPreFactorAsync(preFactor, "ApproveFinancial", Context.RequestAborted);
     var notAcceptedFiAccCount = vm.NotAcceptedFiAccCount;
     var notAcceptedMdAccCount = vm.NotAcceptedMdAccCount;
-    var notAcceptedAccCount = notAcceptedMdAccCount + notAcceptedFiAccCount;
+    var canViewCustomer = preFactor.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(preFactor.CustomerId.Value, "View", Context.RequestAborted);
     var totalAccCount = vm.TotalAccCount;
     <article class="pf-accepted-card @(preFactor.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
         <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="preFactor" />
@@ -32,7 +32,9 @@
                 <section class="pf-accepted-card__section pf-accepted-card__financial">
                     <h3><span>بررسی مالی</span><i class="fa fa-coins" aria-hidden="true"></i></h3>
                     <div class="pf-accepted-card__row"><span>مبلغ</span><strong><bdi dir="ltr">@($"{preFactor.PaymentAmount:n0}")</bdi> <small>@(preFactor.CurrencyTypeTxt ?? "ريال")</small></strong></div>
-                    <div class="pf-accepted-card__row"><span>پیش‌پرداخت</span><strong><bdi dir="ltr">@($"{vm.ReceiveAmount:n0}")</bdi> <small>@(preFactor.CurrencyTypeTxt ?? "ريال")</small></strong></div>
+                    @if (vm.CanShowAccountancyTotals) {
+                        <div class="pf-accepted-card__row"><span>پیش‌پرداخت</span><strong><bdi dir="ltr">@($"{vm.ReceiveAmount:n0}")</bdi> <small>@(preFactor.CurrencyTypeTxt ?? "ريال")</small></strong></div>
+                    }
                     <div class="pf-accepted-card__row"><span>وضعیت</span><strong>@preFactor.PftypeTxt</strong></div>
                     <div class="pf-finance-card__controls">
                         @if (totalAccCount > 0) {
@@ -42,7 +44,7 @@
                                 @if (notAcceptedMdAccCount > 0) { <span class="pf-finance-card__md-count" title="در انتظار تأیید مدیرعامل" aria-label="در انتظار تأیید مدیرعامل">@notAcceptedMdAccCount</span> }
                             </button>
                         }
-                                @if (canApprove && preFactor.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && totalAccCount > 0 && notAcceptedAccCount == 0 && preFactor.AcceptedFinancial != true) {
+                                @if (canApprove && preFactor.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && vm.AllStatementsApproved && preFactor.AcceptedFinancial != true) {
                                     <button type="button" data-document-permission="PreFactor.ApproveFinancial" class="pf-finance-card__button" onclick="acceptFinancial('@preFactor.Id')">
                                         تایید
                                     </button>
@@ -68,7 +70,7 @@
                     <button type="button" class="flex-center" style="color:var(--DarkColor); border:none;background-color:transparent" aria-label="نمایش پیش فاکتور" data-title-right="نمایش پیش فاکتور" onclick="ShowPreviewPfactor('@preFactor.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                         <i class="mp fa fa-eye"></i>
                     </span></button>
-                    @if (preFactor.CustomerId != null) {
+                    @if (canViewCustomer) {
                         <button type="button" class="flex-center" style="color:var(--DarkColor); border:none;background-color:transparent" aria-label="پروفایل" data-title-right="پروفایل" onclick="openCustomerProfile('@preFactor.CustomerId', '@preFactor.SerialNumber')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                             <i class="mp fa fa-user"></i>
                         </span></button>

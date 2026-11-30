@@ -7,5 +7,7 @@ public class PreFactorFinancialExpertVModel {
     public int NotAcceptedFiAccCount { get; set; }
     public int NotAcceptedMdAccCount { get; set; }
     public int TotalAccCount { get; set; }
+    public bool AllStatementsApproved { get; set; }
+    public bool CanShowAccountancyTotals { get; set; }
     public decimal ReceiveAmount { get; set; }
 }

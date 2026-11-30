@@ -7,6 +7,7 @@
     var pf = item.PreFactor;
     var canApprove = await DocumentAccess.AllowsPreFactorAsync(pf, "ApproveSales", Context.RequestAborted);
     var canChange = await DocumentAccess.AllowsPreFactorAsync(pf, "ChangeStatus", Context.RequestAborted);
+    var canViewCustomer = pf.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(pf.CustomerId.Value, "View", Context.RequestAborted);
     <article class="pf-accepted-card @(pf.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
         <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="pf" />
         <div class="InfoDataItem_Prefactor pf-accepted-card__content pf-finance-card">
@@ -29,8 +30,10 @@
                 <section class="pf-accepted-card__section pf-accepted-card__financial">
                     <h3><span>بررسی مالی</span><i class="fa fa-coins" aria-hidden="true"></i></h3>
                     <div class="pf-accepted-card__row"><span>مبلغ</span><strong><bdi dir="ltr">@($"{item.SumTotalAmountTax:n0}")</bdi> <small>@(pf.CurrencyTypeTxt ?? "ريال")</small></strong></div>
-                    <div class="pf-accepted-card__row"><span>پیش‌پرداخت</span><strong><bdi dir="ltr">@($"{item.ReceiveAmount:n0}")</bdi> <small>@(pf.CurrencyTypeTxt ?? "ريال")</small></strong></div>
-                    <div class="pf-accepted-card__row"><span>مانده حساب تقریبی *</span><strong><bdi dir="ltr">@($"{item.PaymentAmount:n0}")</bdi> <small>@(pf.CurrencyTypeTxt ?? "ريال")</small></strong></div>
+                    @if (item.CanShowAccountancyTotals) {
+                        <div class="pf-accepted-card__row"><span>پیش‌پرداخت</span><strong><bdi dir="ltr">@($"{item.ReceiveAmount:n0}")</bdi> <small>@(pf.CurrencyTypeTxt ?? "ريال")</small></strong></div>
+                        <div class="pf-accepted-card__row"><span>مانده حساب تقریبی *</span><strong><bdi dir="ltr">@($"{item.PaymentAmount:n0}")</bdi> <small>@(pf.CurrencyTypeTxt ?? "ريال")</small></strong></div>
+                    }
                     <div class="pf-accepted-card__row"><span>وضعیت</span><strong>@(pf.AcceptedFinancial == false ? "رد شده از طرف مالی" : pf.PftypeTxt)</strong></div>
                     @if (canApprove && pf.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش) {
                         <div class="pf-finance-card__controls">
@@ -46,7 +49,7 @@
                             <i class="mp fa fa-eye"></i>
                         </span></button>
                     }
-                    @if (pf.CustomerId != null) {
+                    @if (canViewCustomer) {
                         <button type="button" class="flex-center" aria-label="پروفایل" style="color:var(--DarkColor)" data-title-right="پروفایل" onclick="openCustomerProfile('@pf.CustomerId','@pf.SerialNumber')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                             <i class="mp fa fa-user"></i>
                         </span></button>
@@ -54,9 +57,11 @@
                     <button type="button" class="flex-center" aria-label="پیوست ها" style="color:var(--DarkColor)" data-title-right="پیوست ها" onclick="AttachDoc('@pf.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                         <i class="mp fa fa-paperclip"></i>
                     </span></button>
-                    <button type="button" hidden="@(!canChange)" data-document-permission="PreFactor.ChangeStatus" class="flex-center" aria-label="بستن پیش فاکتور" style="color:var(--DarkColor)" data-title-right="بستن پیش فاکتور" onclick="ShowModalExpireDescription('@pf.Id','@string.Format("{0:n0}", pf.PaymentAmount)','@pf.SerialNumber','@pf.Customer @pf.AgentName',3 )"><span class="pf-accepted-card__action-icon" aria-hidden="true">
-                        <i class="mp fa fa-times" style="font-size: 18px;"></i>
-                    </span></button>
+                    @if (canChange) {
+                        <button type="button" data-document-permission="PreFactor.ChangeStatus" class="flex-center" aria-label="بستن پیش فاکتور" style="color:var(--DarkColor)" data-title-right="بستن پیش فاکتور" onclick="ShowModalExpireDescription('@pf.Id','@string.Format("{0:n0}", pf.PaymentAmount)','@pf.SerialNumber','@pf.Customer @pf.AgentName',3 )"><span class="pf-accepted-card__action-icon" aria-hidden="true">
+                            <i class="mp fa fa-times" style="font-size: 18px;"></i>
+                        </span></button>
+                    }
             </div></div>
             @if (!string.IsNullOrEmpty(pf.CommentText)) {
                 <div class="pf-accepted-card__description"><span>توضیحات: </span><span style="white-space:pre-line">@Html.Raw(pf.CommentText)</span></div>

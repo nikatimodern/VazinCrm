@@ -99,10 +99,11 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             pListQ = pListQ.Where(f => f.UserCreatorID == scope.UserId);
         }
 
+        var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
         pListQ = filter.Type switch
         {
-            5 => pListQ.Where(f => !f.Factors.Any()), // بدون فاکتور
-            6 => pListQ.Where(f => f.Factors.Any()), // دارای فاکتور
+            5 => pListQ.Where(f => !visibleFactors.Any(x => x.PfactorID == f.Id)),
+            6 => pListQ.Where(f => visibleFactors.Any(x => x.PfactorID == f.Id)),
             _ => pListQ
         };
         if (!filter.HasFilter)
@@ -355,11 +356,17 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         var orderNumbersByPreFactor = orders
             .GroupBy(order => order.PreFactorId)
             .ToDictionary(group => group.Key, group => group.Select(order => order.OrderNumber).ToList());
-        var supplies = await db.Supplies.Where(f => pfIds.Contains(f.PfId)).GroupBy(f => f.PfId).Select(f => new { pfId = f.Key, totalAmount = f.Sum(g => g.TotalAmount), //totalWeight = f.Where(g => g.SupplyType == SupplyTypeEnum.هزینه_تولید).Sum(g => Convert.ToDecimal(g.Weight)),
+        var allSupplies = db.Supplies.AsNoTracking().Where(f => pfIds.Contains(f.PfId));
+        var visibleSupplies = await access.ApplyAsync(allSupplies, "View", ct);
+        var fullSupplyAccess = await access.HasAsync("Supply", "View", ct);
+        var allSupplyCounts = await allSupplies.GroupBy(x => x.PfId).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        var supplies = await visibleSupplies.GroupBy(f => f.PfId).Select(f => new { pfId = f.Key, count = f.Count(), totalAmount = f.Sum(g => g.TotalAmount), //totalWeight = f.Where(g => g.SupplyType == SupplyTypeEnum.هزینه_تولید).Sum(g => Convert.ToDecimal(g.Weight)),
         totalItems = f.Where(g => g.SupplyType == SupplyTypeEnum.هزینه_تولید).GroupBy(g => g.PfItemId).Count() }).ToListAsync(ct);
         foreach (var pf in preFactors)
         {
             var s = supplies.FirstOrDefault(f => f.pfId == pf.Id);
+            pf.CanShowSupplyTotals = fullSupplyAccess || (s != null && s.count == allSupplyCounts.GetValueOrDefault(pf.Id));
+            if (!pf.CanShowSupplyTotals) continue;
             if (s == null)
             {
                 pf.NoSupply = true;
@@ -401,7 +408,23 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             _ => baseQuery
         };
         query = string.IsNullOrEmpty(search) ? query.Take(100) : query;
-        var result = await query.Select(pf => new CartableFinancialRow { PreFactor = pf, ReceiveAmount = db.Accountancies.AsNoTracking().ForPreFactor().NotVosoled().Where(a => a.pfid == pf.Id).Sum(f => f.AccType == AcEnum.واریزی ? f.credit : -f.BackWard) ?? 0, NotAcceptedFiAccCount = db.Accountancies.AsNoTracking().ForPreFactor().OnlyFinancial().Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده), NotAcceptedMdAccCount = db.Accountancies.AsNoTracking().ForPreFactor().OnlyTamin().Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده), TotalAccCount = db.Accountancies.AsNoTracking().ForPreFactor().Count(a => a.pfid == pf.Id), }).ToListAsync(ct);
+        var allStatements = db.Accountancies.AsNoTracking().ForPreFactor();
+        var visibleStatements = await access.ApplyAsync(allStatements, "View", ct);
+        var fullStatementAccess = await access.HasAsync("Accountancy", "View", ct);
+        var result = await query.Select(pf => new CartableFinancialRow
+        {
+            PreFactor = pf,
+            ReceiveAmount = visibleStatements.NotVosoled().Where(a => a.pfid == pf.Id)
+                .Sum(f => f.AccType == AcEnum.واریزی ? f.credit : -f.BackWard) ?? 0,
+            NotAcceptedFiAccCount = visibleStatements.OnlyFinancial().Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده),
+            NotAcceptedMdAccCount = visibleStatements.OnlyTamin().Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده),
+            TotalAccCount = visibleStatements.Count(a => a.pfid == pf.Id),
+            CanShowAccountancyTotals = fullStatementAccess || (visibleStatements.Any(a => a.pfid == pf.Id) &&
+                !allStatements.Any(a => a.pfid == pf.Id && !visibleStatements.Any(v => v.Id == a.Id))),
+            // Approval is a business invariant, not an aggregate of visible rows.
+            AllStatementsApproved = allStatements.Any(a => a.pfid == pf.Id) &&
+                !allStatements.Any(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده)
+        }).ToListAsync(ct);
         return new(result, filterCounts);
     }
 
@@ -434,12 +457,18 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             2 => baseQuery.Where(s => approved.Contains(s.Pftype)),
             _ => baseQuery
         };
+        var allStatements = db.Accountancies.AsNoTracking().ForPreFactor();
+        var visibleStatements = await access.ApplyAsync(allStatements, "View", ct);
+        var fullStatementAccess = await access.HasAsync("Accountancy", "View", ct);
         var pList = await (
             from pf in query
-            let receiveAmount = db.Accountancies.ForPreFactor().NotVosoled().Where(a => a.pfid == pf.Id).Sum(f => f.AccType == AcEnum.واریزی ? (f.credit ?? 0) : -(f.BackWard ?? 0))select new CartableSalesRow
+            let receiveAmount = visibleStatements.NotVosoled().Where(a => a.pfid == pf.Id).Sum(f => f.AccType == AcEnum.واریزی ? (f.credit ?? 0) : -(f.BackWard ?? 0))
+            select new CartableSalesRow
             {
                 PreFactor = pf,
                 ReceiveAmount = receiveAmount,
+                CanShowAccountancyTotals = fullStatementAccess || (visibleStatements.Any(a => a.pfid == pf.Id) &&
+                    !allStatements.Any(a => a.pfid == pf.Id && !visibleStatements.Any(v => v.Id == a.Id))),
                 SumTotalAmountTax = pf.SumTotalAmount + pf.TotalTax - pf.Discount,
                 PaymentAmount = pf.SumTotalAmount + pf.TotalTax - pf.Discount - receiveAmount
             }

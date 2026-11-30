@@ -50,13 +50,13 @@ public sealed class CartablePresentation(IViewRenderService views) : ICartablePr
     public async Task<object> FinancialAsync(CartableFinancialData data, CancellationToken ct) => new
     {
         count = data.Data.Count,
-        html = await views.RenderToStringAsync("GetPreFactorFinancialExpert", data.Data.Select(x => new PreFactorFinancialExpertVModel { PreFactor = x.PreFactor, NotAcceptedFiAccCount = x.NotAcceptedFiAccCount, NotAcceptedMdAccCount = x.NotAcceptedMdAccCount, TotalAccCount = x.TotalAccCount, ReceiveAmount = x.ReceiveAmount }).ToList()),
+        html = await views.RenderToStringAsync("GetPreFactorFinancialExpert", data.Data.Select(x => new PreFactorFinancialExpertVModel { PreFactor = x.PreFactor, NotAcceptedFiAccCount = x.NotAcceptedFiAccCount, NotAcceptedMdAccCount = x.NotAcceptedMdAccCount, TotalAccCount = x.TotalAccCount, AllStatementsApproved = x.AllStatementsApproved, CanShowAccountancyTotals = x.CanShowAccountancyTotals, ReceiveAmount = x.ReceiveAmount }).ToList()),
         filterCounts = data.FilterCounts
     };
     public async Task<object> SalesAsync(CartableSalesData data, CancellationToken ct) => new
     {
         count = data.Data.Count,
-        html = await views.RenderToStringAsync("GetPreFactorSalesAdmin", data.Data.Select(x => new PreFactorSalesAdminViewModel { PreFactor = x.PreFactor, ReceiveAmount = x.ReceiveAmount, SumTotalAmountTax = x.SumTotalAmountTax, PaymentAmount = x.PaymentAmount }).ToList()),
+        html = await views.RenderToStringAsync("GetPreFactorSalesAdmin", data.Data.Select(x => new PreFactorSalesAdminViewModel { PreFactor = x.PreFactor, CanShowAccountancyTotals = x.CanShowAccountancyTotals, ReceiveAmount = x.ReceiveAmount, SumTotalAmountTax = x.SumTotalAmountTax, PaymentAmount = x.PaymentAmount }).ToList()),
         filterCounts = data.FilterCounts
     };
 }

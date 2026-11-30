@@ -8,6 +8,8 @@
         var canApprove = await DocumentAccess.AllowsPreFactorAsync(item, "ApproveTamin", Context.RequestAborted);
         var canEditSupply = await DocumentAccess.AllowsPreFactorAsync(item, "EditSupply", Context.RequestAborted);
         var canViewSupply = await DocumentAccess.HasViewAsync("Supply", Context.RequestAborted);
+        var canCreateOrder = await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted);
+        var canViewCustomer = item.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(item.CustomerId.Value, "View", Context.RequestAborted);
         var orderNumbers = Model.OrderNumbers.TryGetValue(item.Id, out var numbers) ? numbers : null;
         <article class="pf-accepted-card @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : item.SupplyMismatch ? "factor-card--returned" : "")">
             @if (!DocumentAccess.IsEnforced("PreFactor") && !Model.IsAdmin && item.UserTaminId.ToString() != Model.UserId) {
@@ -38,7 +40,7 @@
                         <div class="pf-accepted-card__row"><span>مبلغ پیش‌فاکتور</span><strong>
                                 <bdi dir="ltr">@string.Format("{0:n0}", item.PaymentAmount)</bdi>
                                 <small>@(item.CurrencyTypeTxt ?? "ريال")</small></strong></div>
-                        @if (Model.Setting.SetAmountByRoleType != SetAmountRoleEnum.فروش) {
+                        @if (item.CanShowSupplyTotals && canViewSupply && Model.Setting.SetAmountByRoleType != SetAmountRoleEnum.فروش) {
                             <div class="pf-accepted-card__row"><span>بهای تأمین</span><strong>
                                     <bdi dir="ltr">@string.Format("{0:n0}", item.TotalSupplyAmount ?? 0)</bdi>
                                     <small>@(item.CurrencyTypeTxt ?? "ريال")</small></strong></div>
@@ -54,7 +56,7 @@
                             </div>
                         }
                         <div class="pf-accepted-card__row"><span>وضعیت</span><strong>@item.PftypeTxt</strong></div>
-                        @if (item.SupplyMismatch) {
+                        @if (item.CanShowSupplyTotals && item.SupplyMismatch) {
                             <div class="supply-card__warning">مغایرت تأمین</div>
                         }
                         <div class="pf-finance-card__controls supply-card__controls">
@@ -89,7 +91,7 @@
                                 }
                             </div>
 
-                            @if (item.Pftype is (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش or (int)PreFactorEnum.در_انتظار_تایید_مالی or (int)PreFactorEnum.در_انتظار_تولید or (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) {
+                            @if (canCreateOrder && (item.Pftype is (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش or (int)PreFactorEnum.در_انتظار_تایید_مالی or (int)PreFactorEnum.در_انتظار_تولید or (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد)) {
                                 <button type="button" class="px-2 py-0 btn btn-outline-secondary" style="min-width: 90px" onclick="showModalCreateOrder(@((int)Model.Setting.SetAmountByRoleType),'@item.Id','@item.CustomerId')">
                                     حواله تولید
                                 </button>
@@ -126,7 +128,7 @@
                         <i class="mp fa fa-eye"></i>
                     </span></button>
 
-                        @if (item.CustomerId != null) {
+                        @if (canViewCustomer) {
                             <button type="button" class="flex-center" style="color:var(--DarkColor); border:none;background-color:transparent" aria-label="پروفایل" data-title-right="پروفایل" onclick="openCustomerProfile('@item.CustomerId', '@item.SerialNumber')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                             <i class="mp fa fa-user"></i>
                         </span></button>
