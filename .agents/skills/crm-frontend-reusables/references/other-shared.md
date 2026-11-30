@@ -68,3 +68,8 @@ For a detected discrepancy, pass `discrepancy: { message, onSynchronize? }` to t
 Pass optional `headerDetail: { label, value }` to `relatedItem` for short, read-only metadata beside the title, such as an inventory receipt's voucher number. The value uses the project's bold font. The detail wraps within the title group and is hidden for missing documents.
 
 For sales quotation and invoice history, missing target documents are returned as records with `isMissing` and a scoped `mappingId` (not silently omitted). The common `ExternalFinancialHistory.missingMappingAction({ modal, sourceId, softwareId, mappingId, softwareTitle, url, onDeleted })` renders a confirmation-required removal control; it submits the modal anti-forgery token and refreshes history on success. The server must verify the mapping belongs to the exact CRM record and destination and **recheck the target database before deleting only the CRM ExternalMapping**. A failed target lookup caused by a database exception must never be interpreted as proof of deletion. Supply has its own existing missing-record handling and must continue to use its current CQRS command.
+
+
+## `TaskSignalR.js`
+
+The shared TaskHub connection retries failed initial starts and final disconnects every five seconds, in addition to SignalR automatic reconnect. Only one explicit start or retry timer is active. Intentional role-group reconnects use the same starter and do not schedule a parallel connection. Successful recovery dispatches `erp:access-reconnected`, allowing `accessLive.js` to fetch current server permissions and refresh authorized markup or lock an unsaved editor. Never use socket payloads as authorization grants.

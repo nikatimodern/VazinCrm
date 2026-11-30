@@ -6,7 +6,20 @@ const connection = new signalR.HubConnectionBuilder()
     .withAutomaticReconnect()
     .build();
 
+let signalRRetryTimer = null;
+let signalRStartAttempt = null;
+let signalRNeedsAccessRefresh = false;
+
+function scheduleSignalRRetry() {
+    if (signalRRetryTimer !== null) return;
+    signalRRetryTimer = setTimeout(() => {
+        signalRRetryTimer = null;
+        void startSignalR();
+    }, 5000);
+}
+
 connection.onreconnected(connectionId => {
+    signalRNeedsAccessRefresh = false;
     window.signalRConnectionId = connectionId;
     // Changes could have happened while this tab was disconnected.
     window.dispatchEvent(new CustomEvent("erp:access-reconnected"));
@@ -25,8 +38,7 @@ window.addEventListener("erp:roles-refreshed", async () => {
     accessRoleReconnect = true;
     try {
         await connection.stop();
-        await connection.start();
-        window.signalRConnectionId = connection.connectionId;
+        await startSignalR();
     } catch (error) {
         console.error("Could not refresh SignalR role groups.", error);
     } finally {
@@ -35,18 +47,37 @@ window.addEventListener("erp:roles-refreshed", async () => {
 });
 
 connection.onclose(() => {
+    signalRNeedsAccessRefresh = true;
     window.signalRConnectionId = null;
+    // Automatic reconnect has a finite retry budget and does not cover initial failures.
+    if (!accessRoleReconnect) scheduleSignalRRetry();
 });
 
-(async function startSignalR() {
+async function startSignalR() {
+    if (signalRStartAttempt || connection.state !== signalR.HubConnectionState.Disconnected) return;
+    if (signalRRetryTimer !== null) {
+        clearTimeout(signalRRetryTimer);
+        signalRRetryTimer = null;
+    }
+    signalRStartAttempt = connection.start();
     try {
-        await connection.start();
+        await signalRStartAttempt;
         window.signalRConnectionId = connection.connectionId;
+        if (signalRNeedsAccessRefresh) {
+            // Access edits may have been missed while the socket was unavailable.
+            window.dispatchEvent(new CustomEvent("erp:access-reconnected"));
+        }
+        signalRNeedsAccessRefresh = false;
     } catch (err) {
         console.error("SignalR Error:", err);
+        signalRNeedsAccessRefresh = true;
+        scheduleSignalRRetry();
+    } finally {
+        signalRStartAttempt = null;
     }
-})();
+}
 
+void startSignalR();
 
 ////////// Carizo notification ////////////
 connection.on("ReceiveNotification", async (item) => {

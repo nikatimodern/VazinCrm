@@ -71,3 +71,10 @@ No production code or database changes are authorized by this checklist.
 - Adapted imported invoice approval and customer-balance authorization to effective permissions. Automatic approval after external export additionally requires Factor.Approve before the external write. Customer totals are denied when any contributing record is outside the caller's readable scope.
 - Verification: direct FrontEnd project build with Release configuration passed (zero errors, warnings remain); syntax checks passed for all seven changed JavaScript files; direct Onion project references and Git whitespace checks passed. Solution builds were blocked by DLLs held by the running Rider/debug process; the solution's Release mapping also targeted Debug output. The running application was not stopped.
 - Read-only schema verification confirmed ASettings.EnforceExternalFactorApproval already exists. No SQL, migrations or financial writes were executed. Runtime/browser testing and comprehensive simulation were not run. main was not modified.
+
+
+### Live access socket recovery — 2026-11-30
+
+- User reported local AccessCatalogAdmin changes applying after manual refresh but not live. The save/publish handler and browser access-event listener remain present. The exact failing browser connection was not available for inspection.
+- Fixed a confirmed client recovery gap: failed initial TaskHub starts and final disconnects now schedule one retry every five seconds. Successful recovery invalidates access state, including edits missed during disconnection. Intentional role reconnects share the same starter.
+- Verification: JavaScript syntax and diff checks passed. A lightweight mocked connection check passed for initial failure, exhausted reconnect recovery, duplicate-close deduplication, intentional role reconnect and access-event forwarding. The running local server was confirmed to serve the updated script. End-to-end permission editing in the user's browser still requires confirmation; no database writes or backend changes were made.
