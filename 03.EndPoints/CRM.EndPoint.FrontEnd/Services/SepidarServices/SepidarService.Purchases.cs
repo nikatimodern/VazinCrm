@@ -23,7 +23,7 @@ public partial class SepidarService
         InventoryPurchaseInvoice Invoice, IReadOnlyList<InventoryPurchaseInvoiceItem> Items);
     public sealed record PurchaseVoucherLine(int AccountId, int? DlId, decimal Debit, decimal Credit);
     public sealed record PurchaseDocument(int Id, int Number, DateTime Date, int? VoucherId,
-        string? PartyTitle = null, int? BasePurchaseId = null, DateTime? CreationDate = null);
+        string? PartyTitle = null, int? BasePurchaseId = null, DateTime? CreationDate = null, int? VoucherNumber = null);
     public sealed record PurchaseReceiptDraft(
         InventoryReceipt Receipt, IReadOnlyList<InventoryReceiptItem> Items,
         IReadOnlyList<PurchaseVoucherLine> VoucherLines, int? SupplierInvoiceNumber, string? DelivererTitle);
@@ -334,11 +334,8 @@ public partial class SepidarService
     public async Task<PurchaseDocument> FindPurchaseDocumentAsync(bool receipt, int id, CancellationToken ct)
     {
         if (receipt)
-            return await sepidarContext.InventoryReceipts.AsNoTracking()
-                .Where(x => x.InventoryReceiptID == id && !x.IsReturn && x.BasePurchaseInvoiceRef != null)
-                .Select(x => new PurchaseDocument(x.InventoryReceiptID, x.Number, x.Date, x.AccountingVoucherRef,
-                    sepidarContext.DLs.Where(dl => dl.DLId == x.DelivererDLRef).Select(dl => dl.Title).FirstOrDefault(),
-                    x.BasePurchaseInvoiceRef, x.CreationDate))
+            return await SelectReceiptDocuments(sepidarContext.InventoryReceipts.AsNoTracking()
+                .Where(x => x.InventoryReceiptID == id && !x.IsReturn && x.BasePurchaseInvoiceRef != null))
                 .SingleOrDefaultAsync(ct);
         return await sepidarContext.InventoryPurchaseInvoices.AsNoTracking()
             .Where(x => x.InventoryPurchaseInvoiceID == id && x.Type == 1)
@@ -374,12 +371,16 @@ public partial class SepidarService
         QueryReceiptsForPurchase(purchaseId).FirstOrDefaultAsync(ct);
 
     private IQueryable<PurchaseDocument> QueryReceiptsForPurchase(int purchaseId) =>
-        sepidarContext.InventoryReceipts.AsNoTracking()
+        SelectReceiptDocuments(sepidarContext.InventoryReceipts.AsNoTracking()
             .Where(x => x.BasePurchaseInvoiceRef == purchaseId && !x.IsReturn)
-            .OrderBy(x => x.InventoryReceiptID)
-            .Select(x => new PurchaseDocument(x.InventoryReceiptID, x.Number, x.Date, x.AccountingVoucherRef,
-                sepidarContext.DLs.Where(dl => dl.DLId == x.DelivererDLRef).Select(dl => dl.Title).FirstOrDefault(),
-                x.BasePurchaseInvoiceRef, x.CreationDate));
+            .OrderBy(x => x.InventoryReceiptID));
+
+    private IQueryable<PurchaseDocument> SelectReceiptDocuments(IQueryable<InventoryReceipt> receipts) =>
+        receipts.Select(x => new PurchaseDocument(x.InventoryReceiptID, x.Number, x.Date, x.AccountingVoucherRef,
+            sepidarContext.DLs.Where(dl => dl.DLId == x.DelivererDLRef).Select(dl => dl.Title).FirstOrDefault(),
+            x.BasePurchaseInvoiceRef, x.CreationDate,
+            sepidarContext.Vouchers.Where(voucher => voucher.VoucherId == x.AccountingVoucherRef)
+                .Select(voucher => (int?)voucher.Number).FirstOrDefault()));
 
     public async Task<int> ReservePurchaseDocumentIdAsync(bool receipt, CancellationToken ct)
     {

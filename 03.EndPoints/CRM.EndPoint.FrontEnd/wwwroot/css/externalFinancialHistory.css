@@ -171,6 +171,26 @@ button.external-pf-related-caption {
     text-align: start;
 }
 
+.external-pf-related-heading {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    gap: .2rem .45rem;
+    min-inline-size: 0;
+}
+
+.external-pf-related-header-detail {
+    padding: .1rem .4rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary-action, #00665C) 22%, var(--color-primary-light, #E7F3F0));
+    border-radius: .35rem;
+    background: var(--color-primary-light, #E7F3F0);
+    color: var(--color-primary, #004944);
+    font-size: 11px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
 .external-pf-related-caption[aria-expanded="true"] .fa-chevron-down {
     transform: rotate(180deg);
 }
