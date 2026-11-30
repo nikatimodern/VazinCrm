@@ -114,7 +114,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         // The specialized realized-deposit view is used by quality control only.
         if (realizedDepositsOnly)
         {
-            if (!QualityControlAccessPolicy.Roles.Split(',').Any(User.IsInRole))
+            if (!await access.HasAsync("QualityControl", "View", ct))
                 return Forbid();
             if (!depositsOnly || returnsOnly || type is not (3 or 5))
                 return BadRequest(new { message = "فیلتر واریزی معتبر نیست." });

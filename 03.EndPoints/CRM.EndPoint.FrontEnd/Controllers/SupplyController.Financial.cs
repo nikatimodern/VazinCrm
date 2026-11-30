@@ -26,16 +26,15 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 
 public partial class SupplyController
 {
-    internal const string FinancialExportRoles = "مدیر ارشد,مدیر عامل,مدیر مالی,کارشناس مالی";
 
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public async Task<IActionResult> FinancialHistory(Guid sourceId, CancellationToken ct)
     {
         if (!await documentAccess.CanAsync("SupplyFactor", "ExportExternal", sourceId, ct)) return Forbid();
         return await FinancialResponseAsync(() => requests.QueryAsync(new GetSupplyFinancialHistoryQuery(sourceId), ct));
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public async Task<IActionResult> DeleteMissingFinancialMapping([FromBody] DeleteMissingSupplyFinancialMappingCommand input, CancellationToken ct)
     {
         if (input == null) return BadRequest("سابقه ارسال معتبر نیست.");
@@ -43,11 +42,11 @@ public partial class SupplyController
         return await FinancialResponseAsync(() => requests.CommandAsync(input, ct));
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> PrepareFinancial([FromBody] SupplyFinancialRequest input, CancellationToken ct) =>
         FinancialInputAsync(input, () => requests.QueryAsync(new PrepareSupplyFinancialQuery(input), ct));
 
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public async Task<IActionResult> FinancialOptions(Guid externalSoftwareId, string search, bool items, CancellationToken ct)
     {
         if (!await documentAccess.HasAsync("SupplyFactor", "ExportExternal", ct)) return Forbid();
@@ -55,49 +54,55 @@ public partial class SupplyController
             new SupplyFinancialRequest { ExternalSoftwareId = externalSoftwareId, Search = search }, items), ct));
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> SaveFinancialVendor([FromBody] SupplyFinancialRequest input, CancellationToken ct) =>
         FinancialInputAsync(input, () => requests.CommandAsync(new SaveSupplyVendorMappingCommand(input), ct));
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> PreviewFinancial([FromBody] SupplyFinancialRequest input, CancellationToken ct) =>
         FinancialInputAsync(input, () => requests.QueryAsync(new PreviewSupplyFinancialQuery(input), ct));
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> SubmitFinancial([FromBody] SupplyFinancialRequest input, CancellationToken ct) =>
         FinancialInputAsync(input, () => requests.CommandAsync(new SubmitSupplyFinancialCommand(input), ct));
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public Task<IActionResult> GetFinancialPurchaseEdit([FromQuery] SupplyDestinationKey key, CancellationToken ct) =>
-        FinancialResponseAsync(() => requests.QueryAsync(new GetSupplyPurchaseEditQuery(key), ct));
+        FinancialDestinationAsync(key, () => requests.QueryAsync(new GetSupplyPurchaseEditQuery(key), ct));
 
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public Task<IActionResult> GetFinancialReceiptEdit([FromQuery] SupplyDestinationKey key, CancellationToken ct) =>
-        FinancialResponseAsync(() => requests.QueryAsync(new GetSupplyReceiptEditQuery(key), ct));
+        FinancialDestinationAsync(key, () => requests.QueryAsync(new GetSupplyReceiptEditQuery(key), ct));
 
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public Task<IActionResult> GetFinancialSynchronization([FromQuery] SupplyDestinationKey key, bool receiptOnly, CancellationToken ct) =>
-        FinancialResponseAsync(() => requests.QueryAsync(new GetSupplyDestinationSyncQuery(key, receiptOnly), ct));
+        FinancialDestinationAsync(key, () => requests.QueryAsync(new GetSupplyDestinationSyncQuery(key, receiptOnly), ct));
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> SynchronizeFinancialDocument([FromBody] SupplyDestinationSyncRequest input, CancellationToken ct) =>
-        FinancialResponseAsync(() => requests.CommandAsync(new SynchronizeSupplyDestinationCommand(input), ct));
+        FinancialDestinationAsync(input?.Key, () => requests.CommandAsync(new SynchronizeSupplyDestinationCommand(input), ct));
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> EditFinancialReceipt([FromBody] SupplyReceiptEditRequest input, CancellationToken ct) =>
-        FinancialResponseAsync(() => requests.CommandAsync(new EditSupplyReceiptDestinationCommand(input), ct));
+        FinancialDestinationAsync(input?.Key, () => requests.CommandAsync(new EditSupplyReceiptDestinationCommand(input), ct));
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> EditFinancialPurchase([FromBody] SupplyDestinationEditRequest input, CancellationToken ct) =>
-        FinancialResponseAsync(() => requests.CommandAsync(new EditSupplyPurchaseDestinationCommand(input), ct));
+        FinancialDestinationAsync(input?.Key, () => requests.CommandAsync(new EditSupplyPurchaseDestinationCommand(input), ct));
 
-    [HttpGet, Authorize(Roles = FinancialExportRoles)]
+    [HttpGet, Authorize]
     public Task<IActionResult> PreviewFinancialDeletion([FromQuery] SupplyDestinationKey key, CancellationToken ct) =>
-        FinancialResponseAsync(() => requests.QueryAsync(new PreviewSupplyDestinationDeletionQuery(key), ct));
+        FinancialDestinationAsync(key, () => requests.QueryAsync(new PreviewSupplyDestinationDeletionQuery(key), ct));
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = FinancialExportRoles)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> DeleteFinancialDocument([FromBody] DeleteSupplyDestinationCommand input, CancellationToken ct) =>
         input == null ? Task.FromResult<IActionResult>(BadRequest("سابقه ارسال معتبر نیست."))
-            : FinancialResponseAsync(() => requests.CommandAsync(input, ct));
+            : FinancialDestinationAsync(input.Key, () => requests.CommandAsync(input, ct));
+
+    private async Task<IActionResult> FinancialDestinationAsync(SupplyDestinationKey key, Func<Task<SupplyResult>> run)
+    {
+        if (key == null || !await documentAccess.CanAsync("SupplyFactor", "ExportExternal", key.SourceId, HttpContext.RequestAborted)) return Forbid();
+        return await FinancialResponseAsync(run);
+    }
 
     private async Task<IActionResult> FinancialInputAsync(SupplyFinancialRequest input, Func<Task<SupplyResult>> run)
     {

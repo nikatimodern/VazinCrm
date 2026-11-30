@@ -4,6 +4,7 @@ SET XACT_ABORT ON;
 DECLARE @Apply bit=0;
 DECLARE @Permissions TABLE(EntityKey nvarchar(100),PermissionKey nvarchar(100),Title nvarchar(200),[Description] nvarchar(500),SupportsScope bit);
 INSERT INTO @Permissions VALUES
+(N'Warehouse',N'ManageSystem',N'مدیریت انبارهای سیستمی',N'مدیریت انبار اصلی و استثناهای گردش سیستمی',0),
 (N'ASetting',N'ManageAccess',N'مدیریت کاربران، نقش‌ها و سطح دسترسی',N'مدیریت کاربران، نقش‌ها و سطح دسترسی',0),
 (N'ASetting',N'ViewRecycleBin',N'مشاهده سطل بازیافت',N'مشاهده سطل بازیافت',0),
 (N'ASetting',N'RestoreRecycleBin',N'بازیابی از سطل بازیافت',N'بازیابی از سطل بازیافت',0),
@@ -12,6 +13,7 @@ INSERT INTO @Permissions VALUES
 (N'Supply',N'ViewDemand',N'مشاهده گزارش مطالبات',N'مشاهده گزارش مطالبات',0);
 DECLARE @Grants TABLE(RoleName nvarchar(256),EntityKey nvarchar(100),PermissionKey nvarchar(100),Scope tinyint);
 INSERT INTO @Grants VALUES
+(N'مدیر ارشد',N'Warehouse',N'ManageSystem',2),
 (N'مدیر ارشد',N'ASetting',N'ManageAccess',2),
 (N'مدیر ارشد',N'ASetting',N'ViewRecycleBin',2),
 (N'مدیر ارشد',N'ASetting',N'RestoreRecycleBin',2),

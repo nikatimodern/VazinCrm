@@ -76,6 +76,7 @@ INSERT INTO @Entities VALUES
 (N'Dashboard',N'داشبورد',N'داشبورد',N'CRM.Core.Domain.AccessCatalog.Modules.Dashboard');
 DECLARE @Permissions TABLE(EntityKey nvarchar(128),PermissionKey nvarchar(128),Title nvarchar(256),[Description] nvarchar(512),SupportsScope bit,PRIMARY KEY(EntityKey,PermissionKey));
 INSERT INTO @Permissions VALUES
+(N'Warehouse',N'ManageSystem',N'مدیریت انبارهای سیستمی',N'مدیریت انبار اصلی و استثناهای گردش سیستمی',0),
 (N'ASetting',N'ManageAccess',N'مدیریت کاربران، نقش‌ها و سطح دسترسی',N'مدیریت کاربران، نقش‌ها و سطح دسترسی',0),
 (N'ASetting',N'ViewRecycleBin',N'مشاهده سطل بازیافت',N'مشاهده سطل بازیافت',0),
 (N'ASetting',N'RestoreRecycleBin',N'بازیابی از سطل بازیافت',N'بازیابی از سطل بازیافت',0),
@@ -316,6 +317,7 @@ INSERT INTO @Permissions VALUES
 (N'Dashboard',N'ViewLogDetails',N'مشاهده جزئیات عملکرد کاربران',N'مشاهده جزئیات عملکرد کاربران',0);
 DECLARE @Grants TABLE(RoleName nvarchar(256),EntityKey nvarchar(128),PermissionKey nvarchar(128),Scope tinyint,PRIMARY KEY(RoleName,EntityKey,PermissionKey));
 INSERT INTO @Grants VALUES
+(N'مدیر ارشد',N'Warehouse',N'ManageSystem',2),
 (N'مدیر ارشد',N'ASetting',N'ManageAccess',2),
 (N'مدیر ارشد',N'ASetting',N'ViewRecycleBin',2),
 (N'مدیر ارشد',N'ASetting',N'RestoreRecycleBin',2),

@@ -28,8 +28,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 [Authorize(Policy = "NotCustomerOnly")]
 public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManager, LogSystemService logSystemService, IViewRenderService vrs, IWarehouseRepository warehouseRepository, DocumentAccessPolicy access)
     : Controller {
-    private bool CanManageWarehouses() =>
-        User.IsAdmin() || User.IsManagingDirector() || User.IsTaminAdmin() || User.IsSalesAdmin();
 
     private CancellationToken Ct => HttpContext.RequestAborted;
     private Task<bool> Can(string entity, string action, Guid id) => access.CanAsync(entity, action, id, Ct);
@@ -54,10 +52,10 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
 
     private const string SystemWarehouseMessage = "عملیات دستی انبار اصلی فقط برای مدیر ارشد مجاز است.";
 
-    private Task<bool> IsManualWriteBlockedAsync(Guid? warehouseId = null, Guid[] productIds = null,
+    private async Task<bool> IsManualWriteBlockedAsync(Guid? warehouseId = null, Guid[] productIds = null,
         Guid? voucherId = null, Guid? transactionId = null) =>
-        User.IsAdmin() ? Task.FromResult(false) :
-            warehouseRepository.IsManualWriteBlockedAsync(warehouseId, productIds ?? [],
+        await Has("Warehouse", "ManageSystem") ? false :
+            await warehouseRepository.IsManualWriteBlockedAsync(warehouseId, productIds ?? [],
                 voucherId, transactionId, HttpContext.RequestAborted);
 
     /*--------------------------------- warehouse ----------------------------------*/
@@ -71,15 +69,11 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
 
     private async Task<WarehousePageVModel> GetAllWarehouses()
     {
-        var isManager = User.IsAdmin() || User.IsManagingDirector() || User.IsTaminAdmin() || User.IsSalesAdmin();
+        var isManager = await access.HasAnyAsync("Warehouse", "ManageUsers", Ct) || await access.HasAnyAsync("Warehouse", "Edit", Ct) || await access.HasAnyAsync("Warehouse", "Delete", Ct) || await Has("Warehouse", "Create");
 
         var query = await access.ApplyAsync(db.Warehouses.AsNoTracking(), "View", Ct);
         var products = await access.ApplyAsync(db.WarehouseProducts.AsNoTracking(), "View", Ct);
 
-        if (!access.IsEnforced("Warehouse") && !isManager)
-        {
-            query = query.Where(x => x.WarehouseUsers.Any(u => u.UserId == User.GetUserId()));
-        }
 
         var warehouses = await query
             .Select(x => new WarehouseDataVModel {
@@ -122,20 +116,19 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         if (model == null) return BadRequest();
         if (model.Id == Guid.Empty ? !await Has("Warehouse", "Create") : !await Can("Warehouse", "Edit", model.Id)) return Forbid();
         if (model == null) return BadRequest();
-        if (!CanManageWarehouses()) return Forbid();
         if (access.IsEnforced("Warehouse"))
         {
             model.UserIds = (model.UserIds ?? []).Distinct().ToList();
             if (model.UserIds.Count != await userManager.Users.CountAsync(u => model.UserIds.Contains(u.Id) && u.IsEmployee, Ct))
                 return BadRequest("کاربران انبار باید از کارکنان معتبر انتخاب شوند.");
         }
-        if (model.IsMain && !User.IsAdmin()) return Forbid();
+        if (model.IsMain && !(await Has("Warehouse", "ManageSystem"))) return Forbid();
 
         Warehouse warehouse = null;
         if (model.Id != Guid.Empty) {
             warehouse = await warehouseRepository.FindAsync(model.Id, HttpContext.RequestAborted);
             if (warehouse == null) return NotFound();
-            if (!warehouse.CanManage(User.IsAdmin())) return Forbid();
+            if (!warehouse.CanManage((await Has("Warehouse", "ManageSystem")))) return Forbid();
             if (access.IsEnforced("Warehouse") && !await Can("Warehouse", "ManageUsers", warehouse.Id) &&
                 !(warehouse.WarehouseUsers ?? []).Select(u => u.UserId).ToHashSet().SetEquals(model.UserIds ?? [])) return Forbid();
         }
@@ -218,11 +211,10 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         if (access.IsEnforced("Warehouse") && (await db.WarehouseProducts.AnyAsync(p => p.WarehouseId == id, Ct) || await db.WarehouseVouchers.AnyAsync(v => v.WarehouseId == id, Ct))) return Conflict("انبار دارای کالا یا حواله است.");
         if (id == Guid.Empty) return BadRequest();
 
-        if (!CanManageWarehouses()) return Forbid();
         var warehouse = await warehouseRepository.FindAsync(id, HttpContext.RequestAborted);
         if (warehouse == null) return NotFound("رکوردی یافت نشد!");
 
-        if (!warehouse.CanManage(User.IsAdmin())) return Forbid();
+        if (!warehouse.CanManage((await Has("Warehouse", "ManageSystem")))) return Forbid();
 
         var user = await userManager.GetUserAsync(HttpContext.User);
 
@@ -582,7 +574,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             throw new ArgumentException("مقدار باید بیشتر از صفر باشد.");
 
         var warehouseProduct = await GetOrCreateWarehouseProduct(model, user);
-        if (!User.IsAdmin() && warehouseProduct.WarehouseId == SupplyAllocationRules.CirculationId)
+        if (!(await Has("Warehouse", "ManageSystem")) && warehouseProduct.WarehouseId == SupplyAllocationRules.CirculationId)
             throw new InvalidOperationException("گردش این انبار به‌صورت خودکار از فاکتور تامین ثبت می‌شود.");
 
         if (access.IsEnforced("WarehouseTransaction") && model.TransactionType == WarehouseTransactionTypeEnum.خروج && !model.WarehouseVoucherId.HasValue)
@@ -858,17 +850,8 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             .ThenInclude(x => x.WarehouseProduct)
             .AsQueryable();
 
-        var isManager = User.IsAdmin() || User.IsManagingDirector() || User.IsTaminAdmin() || User.IsSalesAdmin();
+        var isManager = await access.HasAnyAsync("Warehouse", "ManageUsers", Ct) || await access.HasAnyAsync("Warehouse", "Edit", Ct) || await access.HasAnyAsync("Warehouse", "Delete", Ct) || await Has("Warehouse", "Create");
 
-        if (!access.IsEnforced("WarehouseVoucher") && !isManager)
-        {
-            var userId = User.GetUserId();
-
-            query = query.Where(voucher => // حواله های مربوط به انبار خودش یا حواله هایی که خودش ثبت کرده
-                voucher.Warehouse.WarehouseUsers.Any(wu => wu.UserId == userId) ||
-                voucher.UserCreatorID == userId
-            );
-        }
 
         var warehouses = await query
             .Select(x => new WarehouseVModel {
@@ -1019,7 +1002,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
                 WarehouseProductVouchers = model.WarehouseProductVouchers.Select(p => new WarehouseProductVoucher { WarehouseProductId = p.WarehouseProductId, Weight = p.Weight }).ToList()
             };
         }
-        if (!User.IsAdmin() && warehouseId == SupplyAllocationRules.CirculationId)
+        if (!(await Has("Warehouse", "ManageSystem")) && warehouseId == SupplyAllocationRules.CirculationId)
             return BadRequest("خروج انبار گردشی از طریق تخصیص فاکتور تامین ثبت می‌شود.");
 
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -1112,7 +1095,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
                 if (warehouseProduct == null)
                     return NotFound("محصول مورد نظر یافت نشد.");
 
-                if (!User.IsAdmin() && warehouseProduct.WarehouseId == SupplyAllocationRules.CirculationId)
+                if (!(await Has("Warehouse", "ManageSystem")) && warehouseProduct.WarehouseId == SupplyAllocationRules.CirculationId)
                     return BadRequest("خروج انبار گردشی از طریق تخصیص فاکتور تامین ثبت می‌شود.");
                 await ValidateStock(warehouseProduct, item.Weight, voucher.Id);
             }

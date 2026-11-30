@@ -1,3 +1,4 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 <!-- Modal warehouse -->
 <div class="modal fade" id="warehouseModal" tabindex="-1" role="dialog" data-bs-focus="false">
     <div class="modal-dialog modal-dialog-centered modal-md">
@@ -17,7 +18,7 @@
 
                         <small class="text-muted">کاربرانی که به این انبار دسترسی دارند را انتخاب کنید.</small>
                     </div>
-                    @if (User.IsAdmin()) {
+                    @if ((await DocumentAccess.HasAsync("Warehouse", "ManageSystem", Context.RequestAborted))) {
                         <label class="d-flex align-items-center gap-2" for="warehouseIsMain">
                             <input type="checkbox" id="warehouseIsMain" name="isMain" />
                             انبار اصلی
