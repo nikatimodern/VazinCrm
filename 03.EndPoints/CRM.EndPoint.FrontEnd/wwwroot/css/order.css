@@ -241,7 +241,7 @@
 #productionOrderWorkspace .order-card-status-actions { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
 #productionOrderWorkspace .order-card-actions button { border-radius:5px; box-shadow:none; font:500 12px/1.7 IRANSansMedium; }
 #productionOrderWorkspace .order-card-actions button[data-title] { min-height:30px; color:var(--order-accent) !important; }
-#productionOrderWorkspace .order-card-actions button[data-title="حذف"] { color:#C2185B !important; }
+#productionOrderWorkspace .order-card-actions button[data-title="حذف"] { color:#A41350 !important; }
 #productionOrderWorkspace .order-card-actions button[data-title]:hover { background:#fff; }
 #productionOrderWorkspace .order-card-actions .buttonGray { background:#fff; border:1px solid var(--order-border); color:var(--order-accent); padding:4px 8px; }
 #productionOrderWorkspace .order-card-actions .buttonGreen2 { background:var(--order-action); color:#fff; padding:4px 8px; }

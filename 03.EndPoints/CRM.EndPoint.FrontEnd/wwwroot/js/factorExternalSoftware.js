@@ -26,9 +26,25 @@ async function loadFactorExternalSoftwares(factorId) {
         params: { factorId },
         showLoading: false,
         onSuccess: result => {
-            if (externalFactorHistory.factorId === factorId)
-                renderExternalSoftwareFactors(result.data ?? []);
+            if (externalFactorHistory.factorId === factorId) {
+                const items = result.data ?? [];
+                renderExternalSoftwareFactors(items);
+                updateFactorTransferCount(factorId, items);
+            }
         },
+    });
+}
+
+function updateFactorTransferCount(factorId, items) {
+    const count = new Set(items.map(item => item.mappingId).filter(Boolean)).size;
+    document.querySelectorAll("[data-factor-transfer-id]").forEach(button => {
+        if (button.dataset.factorTransferId !== factorId) return;
+        const badge = button.querySelector(".factor-transfer-count");
+        if (!badge) return;
+        badge.textContent = count;
+        badge.classList.toggle("d-none", count === 0);
+        button.setAttribute("aria-label", `ارتباط مالی، ${count} انتقال`);
+        button.dataset.titleRight = `ارتباط مالی (${count})`;
     });
 }
 

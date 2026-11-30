@@ -32,7 +32,7 @@ public class PreFactorService(
             .ThenByDescending(x => x.CreateDate);
     }
 
-    public async Task FillDetailsAsync(IList<PreFactor> data)
+    public async Task FillDetailsAsync(IList<PreFactor> data, bool combinedCartable = false)
     {
         if (data == null || data.Count == 0)
             return;
@@ -46,19 +46,20 @@ public class PreFactorService(
         var accountancyData = await db.Accountancies
             .AsNoTracking()
             .ForPreFactor()
-            .NotVosoled()
             .Where(x => x.pfid.HasValue && preFactorIds.Contains(x.pfid.Value))
             .GroupBy(x => x.pfid)
             .Select(g => new {
                 PreFactorId = g.Key,
-                ReciveAmount = g.Sum(x => x.AccType == AcEnum.واریزی ? x.credit : -x.BackWard)
+                StatementCount = g.Count(),
+                ReciveAmount = g.Where(x => (x.PayType != PayTypeEnum.اعتباری && x.PayType != PayTypeEnum.چکی) || !x.Vosoled)
+                    .Sum(x => x.AccType == AcEnum.واریزی ? x.credit : -x.BackWard)
             })
-            .ToDictionaryAsync(x => x.PreFactorId!.Value, x => x.ReciveAmount ?? 0);
+            .ToDictionaryAsync(x => x.PreFactorId!.Value);
 
         // Factor Counts
         Dictionary<Guid, int> factorCounts = new();
 
-        if (setting?.CrmFactors == true)
+        if (combinedCartable || setting?.CrmFactors == true)
         {
             factorCounts = await db.Factors
                 .AsNoTracking()
@@ -73,7 +74,7 @@ public class PreFactorService(
 
         // Sepidar
         Dictionary<Guid, int> sepidarCounts = null;
-        if (setting?.Sepidar == true)
+        if (!combinedCartable && setting?.Sepidar == true)
         {
             var serialNumbers = data
                 .Select(x => x.SerialNumber)
@@ -92,22 +93,23 @@ public class PreFactorService(
 
         foreach (var item in data)
         {
-            accountancyData.TryGetValue(item.Id, out var receiveAmount);
+            accountancyData.TryGetValue(item.Id, out var statement);
 
-            item.ReciveAmount = receiveAmount;
+            item.ReciveAmount = statement?.ReciveAmount ?? 0;
+            item.StatementCount = statement?.StatementCount ?? 0;
 
             item.PaymentAmount = item.SumTotalAmount + item.TotalTax - item.Discount - item.ReciveAmount;
 
             item.SumTotalAmountTax = item.SumTotalAmount + item.TotalTax - item.Discount;
 
-            if (setting?.Sepidar == true && sepidarCounts is not null)
+            if (!combinedCartable && setting?.Sepidar == true && sepidarCounts is not null)
             {
                 sepidarCounts.TryGetValue(item.Id, out var count);
 
                 item.CountFactorSepidar = count;
             }
 
-            if (setting?.CrmFactors == true)
+            if (combinedCartable || setting?.CrmFactors == true)
             {
                 factorCounts.TryGetValue(item.Id, out var count);
 

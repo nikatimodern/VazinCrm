@@ -389,7 +389,7 @@
 
 .customer-person-card__actions > .customer-person-card__reject {
 	background:#FCE8F0;
-	color:#C2185B;
+	color:#A41350;
 }
 
 .customer-person-card__pending {
@@ -534,7 +534,7 @@
 	grid-column:1 / -1;
 	text-align:center;
 	padding:20px;
-	color:#C2185B;
+	color:#A41350;
 	font-size:13px;
 	line-height:1.7;
 }

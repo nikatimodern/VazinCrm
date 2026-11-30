@@ -218,7 +218,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     public async Task<IActionResult> FactorPartial([FromBody] FactorVModel model, CancellationToken ct)
     {
         if (!await documentAccess.HasViewAsync("Factor", ct)) return Forbid();
-        return Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(model.FModel.ToApplicationFilter(), model.CustomerId, model.PassType), ct));
+        return Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(model.FModel.ToApplicationFilter(), model.CustomerId, model.PassType, model.IncludeExternal), ct));
     }
     [HttpGet]
     public async Task<IActionResult> GetAllFactorsPartialModal(Guid id, int type, CancellationToken ct)
