@@ -4,6 +4,7 @@ using CRM.Core.ApplicationServices.Abstractions.Services;
 using CRM.Core.Domain.LogSystems.Entities;
 using CRM.Framework;
 using CRM.Core.Domain.Accountancies.Entities;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.Accountancies.Repositories;
 using CRM.Core.Domain.Cartables.Enums;
@@ -19,7 +20,7 @@ using CRM.Core.ApplicationServices.Accountancies.Services;
 namespace CRM.Core.ApplicationServices.Accountancies.Commands.AcceptAccountancy;
 public sealed record AcceptAccountancyCommand(AccStatusEnum Status, Guid Id, string Description) : ICommand<AccountancyOutcome>;
 public sealed class AcceptAccountancyCommandHandler(IAccountancyRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit,
-    IAccountancyEffects effects, IDepositFinancialRepository financial) : ICommandHandler<AcceptAccountancyCommand, AccountancyOutcome>
+    IAccountancyEffects effects, IDepositFinancialRepository financial, IDocumentAccess access) : ICommandHandler<AcceptAccountancyCommand, AccountancyOutcome>
 {
     public async Task<AccountancyOutcome> HandleAsync(AcceptAccountancyCommand request, CancellationToken ct)
     {
@@ -32,6 +33,8 @@ public sealed class AcceptAccountancyCommandHandler(IAccountancyRepository repos
         var acc = await repository.GetAsync(request.Id, false, true, ct);
         if (acc == null)
             return new(404, "رکوردی یافت نشد!");
+        if (!await access.AllowsRowAsync(acc, "Approve", ct))
+            return new(403);
         if (acc.Status != status && acc.GetChequeModificationRestriction() is { } restriction)
             return new(409, restriction);
         acc.CommentText = request.Description;

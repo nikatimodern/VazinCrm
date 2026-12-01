@@ -157,9 +157,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
             else
             {
-                if (!await documentAccess.CanAsync("Accountancy", "Edit", row.Id, AccessCt)) return false;
-                var old = await db.Accountancies.AsNoTracking().SingleOrDefaultAsync(x => x.Id == row.Id, AccessCt);
-                if (old == null || old.FirstAcc || old.Vosoled || old.Status == AccStatusEnum.تایید_شده) return false;
+                var old = await db.Accountancies.AsNoTracking().Include(x => x.Deal)
+                    .SingleOrDefaultAsync(x => x.Id == row.Id, AccessCt);
+                if (old == null || !await documentAccess.AllowsRowAsync(old, "Edit", AccessCt)) return false;
                 row.pfid = old.pfid;
                 row.fid = old.fid;
                 row.CustomerId = old.CustomerId;
@@ -1743,6 +1743,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             [FromServices] IDepositFinancialRepository depositFinancial, CancellationToken ct)
         {
             if (model == null) return BadRequest();
+            if (!Enum.IsDefined(typeof(PayTypeEnum), model.PayType))
+                return BadRequest("روش پرداخت نامعتبر است.");
             if (!await CanWriteAccountancyAsync(model)) return Forbid();
             if (documentAccess.IsEnforced("Accountancy") && ListAtt != null)
                 foreach (var attachment in ListAtt.Where(x => x.Id != Guid.Empty))
@@ -1883,7 +1885,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             CancellationToken ct)
         {
             if (model?.AccData == null) return BadRequest();
-            if (model?.AccData == null) return BadRequest();
+            if (!Enum.IsDefined(typeof(PayTypeEnum), model.AccData.PayType))
+                return BadRequest("روش پرداخت نامعتبر است.");
             if (!await CanWriteAccountancyAsync(model.AccData)) return Forbid();
             if (documentAccess.IsEnforced("Accountancy") && model.ListAttach != null)
                 foreach (var attachment in model.ListAttach.Where(x => x.Id != Guid.Empty))
@@ -2159,11 +2162,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                     if (carizos.Any())
                         db.Carizos.RemoveRange(carizos);
-
-                    if (model.PayType == PayTypeEnum.انتقال && parent.PayType == PayTypeEnum.چکی)
-                    {
-                        model.PayTypeTxt = $"انتقال چک {parent.SerialNum}";
-                    }
                 }
 
                 await db.Accountancies.AddAsync(model);
@@ -3361,6 +3359,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!await CanPf("Delete", id)) return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
             var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
+            if (pf == null) return NotFound();
+            if (!await documentAccess.AllowsPreFactorAsync(pf, "Delete", AccessCt)) return Forbid();
 
             await preFactorService.DeletePreFactor(pf, user);
             await db.SaveChangesAsync();

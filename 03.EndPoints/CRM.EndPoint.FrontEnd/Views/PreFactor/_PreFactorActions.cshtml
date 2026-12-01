@@ -8,6 +8,7 @@
     var acceptedCard = ViewData["AcceptedCard"] as bool? ?? false;
     var closed = ViewData["DealClosed"] as bool? ?? false;
     var ct = Context.RequestAborted;
+    // The shared policy also requires workflow status 0 or 1 for Edit/Delete.
     var canEdit = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "Edit", ct);
     var canDelete = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "Delete", ct);
     var canChangeStatus = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "ChangeStatus", ct);
@@ -22,21 +23,19 @@
 <div class="@(acceptedCard ? "pf-accepted-card__action-list" : "d-flex flex-row flex-sm-column mt-2 mt-sm-0 mx-0 mx-sm-2 align-items-center justify-content-evenly")" style="@(acceptedCard ? null : "row-gap:8px;font-size:15px")">
 
     @if ((canEdit || canDelete) && Model.Pftype != (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) {
-        {
-            if (canDelete) {
-            <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id', @passType)">
-                <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
-                    <i class="mp fa fa-trash"></i>
-                </span>
-            </button>
-            }
-            if (canEdit) {
-            <button data-document-permission="PreFactor.Edit" type="button" class="flex-center" aria-label="ویرایش" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="upPfactor('@Model.Id', @passType)">
-                <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
-                    <i class="mp fa fa-pencil"></i>
-                </span>
-            </button>
-            }
+        if (canDelete) {
+        <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id', @passType)">
+            <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
+                <i class="mp fa fa-trash"></i>
+            </span>
+        </button>
+        }
+        if (canEdit) {
+        <button data-document-permission="PreFactor.Edit" type="button" class="flex-center" aria-label="ویرایش" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="upPfactor('@Model.Id', @passType)">
+            <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
+                <i class="mp fa fa-pencil"></i>
+            </span>
+        </button>
         }
     }
 

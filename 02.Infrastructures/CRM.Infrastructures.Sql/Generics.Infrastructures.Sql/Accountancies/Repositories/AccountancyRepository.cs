@@ -23,7 +23,7 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
     public Task<Accountancy?> GetAsync(Guid id, bool parent, bool tracking, CancellationToken ct) => (tracking ? db.Accountancies : db.Accountancies.AsNoTracking()).Include(a => a.AccountancyTransfer).FirstOrDefaultAsync(a => parent ? a.ParentId == id : a.Id == id, ct);
     public Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct) => db.Attachments.AsNoTracking().Where(a => a.EntityId == id).ToListAsync(ct);
     public Task<PreFactor?> GetPreFactorAsync(Guid? id, CancellationToken ct) => db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
-    public async Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct) => await (await access.ApplyAsync(db.Accountancies.AsNoTracking(), "View", ct)).ForCustomer(customerId).NotVosoled().Where(a => a.Wallet && a.PayType != PayTypeEnum.انتقال && a.AccType == AcEnum.واریزی).ToListAsync(ct);
+    public async Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct) => await (await access.ApplyAsync(db.Accountancies.AsNoTracking(), "View", ct)).ForCustomer(customerId).NotVosoled().Where(a => a.Wallet && a.AccType == AcEnum.واریزی).ToListAsync(ct);
     public async Task<List<BankAccount>> GetBankAccountsAsync(BankAccountTypeEnum? type, CancellationToken ct) => await (await access.ApplyAsync(db.BankAccounts.AsNoTracking(), "View", ct)).Where(b => !type.HasValue || b.BankAccountType == type).OrderBy(b => b.AccountName).ToListAsync(ct);
     public Task<BankAccount?> GetBankAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.BankAccounts : db.BankAccounts.AsNoTracking()).FirstOrDefaultAsync(b => b.Id == id, ct);
     public Task<List<Accountancy>> GetPendingAsync(Guid pfId, CancellationToken ct) => db.Accountancies.ForPreFactor(pfId).Where(a => a.Status == AccStatusEnum.ثبت_اولیه || a.Status == AccStatusEnum.رد_شده).ToListAsync(ct);
@@ -172,13 +172,11 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
     public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct)
     {
         var baseQuery = await access.ApplyAsync(db.Accountancies.AsNoTracking().Include(x => x.Deal).Include(x => x.AccountancyTransfer).ForPreFactor().OrderByDescending(x => x.CreateDate), "View", ct);
-        // Received checks use accountancy records rather than issued-check entities.
+        baseQuery = await access.ApplyAsync(baseQuery, "Approve", ct);
         if ((int)cartable == 7)
-            baseQuery = await access.ReceivedChecksAsync(baseQuery.Where(x => x.PayType == PayTypeEnum.چکی), ct);
-        if (cartable == CartableEnum.کارشناس_تامین)
-        {
+            baseQuery = baseQuery.OnlyFinancial();
+        else if (cartable == CartableEnum.کارشناس_تامین)
             baseQuery = baseQuery.OnlyTamin();
-        }
 
         if (payType.HasValue)
         {

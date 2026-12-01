@@ -79,7 +79,12 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
             else if (!await CanAcc("View", id, ct)) return Forbid();
         }
         var data = await dispatcher.QueryAsync(new GetAccountancyDetailsQuery(id, parent), ct);
-        return data.AccData == null ? NotFound("رکوردی یافت نشد!") : Ok(new AccViewModel { AccData = data.AccData, ListAttach = data.ListAttach });
+        if (data.AccData == null) return NotFound("رکوردی یافت نشد!");
+        return Ok(new
+        {
+            data.AccData, data.ListAttach,
+            capabilities = new { canEdit = await CanAcc("Edit", data.AccData.Id, ct) }
+        });
     }
 
     [HttpGet]
@@ -106,7 +111,9 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
     public async Task<IActionResult> GetAllPaymentCartablePartial(string serVal, CartableEnum cartable, int type = 1, PayTypeEnum? payType = null, CancellationToken ct = default)
     {
         if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();
-        if ((int)cartable == 7 && !await access.HasViewAsync("Check", ct)) return Forbid();
+        if ((int)cartable != 7 && cartable != CartableEnum.کارشناس_تامین) return BadRequest();
+        var cartableAccess = await access.GetCartableAccessAsync(ct);
+        if ((int)cartable == 7 ? !cartableAccess.FinancialInvoice : !cartableAccess.SupplyInvoice) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, cartable, type, payType), ct));
     }
     [HttpGet]

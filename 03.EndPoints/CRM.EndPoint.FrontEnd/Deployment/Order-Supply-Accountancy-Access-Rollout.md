@@ -1,6 +1,48 @@
 # OrderHead, Supply, SupplyFactor, Accountancy rollout
 Branch: AccLevel. UserConnection / UserContextDb only for catalog scripts.
 
+## Current Accountancy approval permissions
+
+Run `SplitAccountancyApprovalPermissions.sql` manually in SimuUserDb to upgrade existing
+installations or after applying historical migrations. Current registration scripts create
+the eight replacement keys directly. Its default `@Apply=1` applies
+the change; `@Apply=0` previews it. No schema migration is required.
+
+The entity title becomes `صورتحساب`. `Accountancy.Approve` is retired and never authorizes
+runtime operations. Its existing role scopes, user overrides (including denies), and
+selected/excluded owner lists are copied to all eight replacements. Existing replacement
+assignments are preserved. Rerunning the script after retirement does not restore revoked grants.
+After copying active grants, the source permission and its assignments are deleted.
+Rerun the updated script to delete the inactive source left by its previous version;
+existing replacement assignments and revocations are preserved.
+
+| Kind | Payment method | Exact permission |
+| --- | --- | --- |
+| Deposit | Cash | Accountancy.ApproveDepositCash |
+| Deposit | Cheque | Accountancy.ApproveDepositCheque |
+| Deposit | Credit | Accountancy.ApproveDepositCredit |
+| Deposit | Barter | Accountancy.ApproveDepositBarter |
+| Return | Cash | Accountancy.ApproveReturnCash |
+| Return | Cheque | Accountancy.ApproveReturnCheque |
+| Return | Credit | Accountancy.ApproveReturnCredit |
+| Return | Barter | Accountancy.ApproveReturnBarter |
+
+Each permission controls approval, rejection and undoing approval for its exact combination.
+Every operation also requires `Accountancy.View` on the record. Scope ownership remains
+the accountancy creator. Debt and retired payment methods 5/6 have no approval grant.
+The independent customer wallet (`Wallet`) and current transfer (`AccountancyTransfer`) remain intact.
+
+Cash/cheque permissions expose the financial approval queue; credit/barter permissions expose
+the supply queue. Queue records and counters use the same per-record predicate as Razor and
+the mutation handler. No role name grants approval. Migration preserves the former broad
+authority; administrators should then narrow finance/supply assignments as desired.
+
+Manual SQL does not publish live notifications. Reload open pages after applying the script
+and restart the local app to load the updated assemblies. Before the script runs, the new
+code denies approval unless the new exact grants already exist.
+
+## Historical initial rollout
+
 Registration: `RegisterOrderSupplyAccountancyAccessCatalog.sql` (default @Apply=0) or migration `20261124234500_RegisterOrderSupplyAccountancyAccess`. They are idempotent inserts; do not overwrite role grants or explicit overrides. Keep separately for the eventual AccessCatalog_CompleteSetup.sql.
 
 | Entity | Keys |

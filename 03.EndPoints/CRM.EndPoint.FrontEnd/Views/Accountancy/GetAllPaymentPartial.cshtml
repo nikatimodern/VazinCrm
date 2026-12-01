@@ -33,7 +33,7 @@
             var canOperate = !Model.ReadOnly && !Model.IsCustomer;
             var canDelete = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
             var canSend = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
-            var canEdit = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
+            var canEdit = canOperate && await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
             var canUndoSettle = canOperate && await DocumentAccess.AllowsRowAsync(item, "Settle", Context.RequestAborted);
             var canUndoTransfer = canOperate && await DocumentAccess.AllowsRowAsync(item, "Transfer", Context.RequestAborted);
             var canVosol = canUndoSettle && item.Status == AccStatusEnum.تایید_شده &&

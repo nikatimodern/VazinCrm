@@ -65,7 +65,6 @@
 #accessCatalog .ac-empty i { font-size: 24px; color: #838E98; display: block; margin-bottom: 10px; }
 #accessCatalog .ac-empty p { margin: 0; }
 #accessCatalog .ac-muted { padding: 15px; color: var(--ac-muted); font-size: 12px; margin: 0; }
-#accessCatalog .ac-modal { border: 0; border-radius: 10px; overflow: visible; }
 #accessCatalog .ac-modal .modal-header, #accessCatalog .ac-modal .modal-footer { padding: 10px 14px; }
 #accessCatalog .ac-modal .modal-body { padding: 12px 14px; }
 #accessCatalog .ac-modal .modal-title { font-size: 15px; font-weight: 700; }
@@ -1267,7 +1266,6 @@
 #accessCatalog .ac-permission-description { margin: 5px 0 0; color: var(--ac-muted); font-size: 12px; line-height: 1.8; }
 #accessCatalog .ac-permission-actions { flex-wrap: wrap; justify-content: flex-end; }
 #accessCatalog .ac-assignment-dialog { max-width: min(1120px, calc(100vw - 24px)); }
-#accessCatalog #acPermissionAssignmentsModal .modal-content { max-height: calc(100dvh - 28px); overflow: hidden; }
 #accessCatalog #acPermissionAssignmentsModal .modal-header { justify-content: space-between; gap: 8px; }
 #accessCatalog #acPermissionAssignmentsModal .modal-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
 #accessCatalog .ac-assignment-key { margin: 4px 0 0; direction: ltr; text-align: right; color: var(--ac-muted); font-size: 12px; overflow-wrap: anywhere; }

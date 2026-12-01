@@ -5,6 +5,7 @@ using System.Linq.Expressions;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.PreFactors.Enum;
 
 namespace CRM.Core.Domain.AccessCatalog.Policies;
 
@@ -19,8 +20,12 @@ public static class SalesDocumentAccessRules
         var excludedGuids = ToGuids(excluded);
         var view = action == "View";
         var supply = action is "ApproveTamin" or "EditSupply" or "ChangeSupplyExpert";
+        var requiresDraft = action is "Edit" or "Delete";
 
-        return row => (unrestricted ||
+        return row => (!requiresDraft ||
+                       row.Pftype == (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین ||
+                       row.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین) &&
+                      (unrestricted ||
                        (!supply && allowed.Contains((row.UserCreatorID ?? "").ToUpper())) ||
                        ((view || supply) && row.UserTaminId.HasValue && allowedGuids.Contains(row.UserTaminId.Value))) &&
                       !excluded.Contains((row.UserCreatorID ?? "").ToUpper()) &&

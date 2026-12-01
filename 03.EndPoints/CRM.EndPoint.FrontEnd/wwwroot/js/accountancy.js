@@ -303,17 +303,11 @@ function closeModalVosolInvoice() {
 }
 
 
-const ShowVosolEtebariInvoiceModal = async (parentId, pfId, payType) => {
+const ShowVosolEtebariInvoiceModal = async (parentId, pfId) => {
     suspendPaymentListModal();
     AccParentId = parentId;
     InvoiceType = 1;
     pfactorID = pfId;
-    
-    if (payType === 2 || payType === 6) { // وصول چکی بود یا ویرایش انتقال بود گزینه انتقال نمایش داده میشود
-        document.getElementById("TransferRadioWrapper")?.classList.remove("d-none");
-    } else {
-        document.getElementById("TransferRadioWrapper")?.classList.add("d-none");
-    }
     
     document.getElementById("DivEtebariId")?.classList.add("d-none");
     
@@ -324,7 +318,7 @@ const ShowVosolInvoiceModal = async (itemId, pfId, payType, isTransfered) => {
     if (payType === 2) { // چکی
         await ShowVosolCheckInvoiceModal(itemId, isTransfered);
     } else {
-        await ShowVosolEtebariInvoiceModal(itemId, pfId, payType);
+        await ShowVosolEtebariInvoiceModal(itemId, pfId);
     }
 };
 
@@ -335,7 +329,7 @@ const ShowEditVosolInvoiceModal = async (itemId) => {
     if (acc.payType === 2) {
         await ShowVosolCheckInvoiceModal(itemId, Boolean(acc.accountancyTransfer));
     } else {
-        await ShowVosolEtebariInvoiceModal(itemId, acc.pfid, acc.payType);
+        await ShowVosolEtebariInvoiceModal(itemId, acc.pfid);
     }
 };
 
@@ -485,34 +479,42 @@ async function getAccountancy(id, parent) {
 const ShowEditModalInvoice = async (id) => {
     if (window.AccessLive?.can("Accountancy", "edit") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
     FLshowLoading();
-    const result = await getAccountancy(id);
-    const data = result.accData;
+    try {
+        const result = await getAccountancy(id);
+        if (!result?.accData) return;
+        if (result.capabilities?.canEdit !== true) {
+            toastifyError("این صورتحساب با وضعیت یا دسترسی فعلی قابل ویرایش نیست.");
+            return;
+        }
+        const data = result.accData;
     
-    isEditInvoiceModal = true;
-    invoiceItemId = id;
-    InvoiceType = data.invoiceType;
+        isEditInvoiceModal = true;
+        invoiceItemId = id;
+        InvoiceType = data.invoiceType;
     
-    if (InvoiceType === 1) {
-        pfactorID = data.pfid;
-    } else if (InvoiceType === 2) {
-        factorID = data.fid;
+        if (InvoiceType === 1) {
+            pfactorID = data.pfid;
+        } else if (InvoiceType === 2) {
+            factorID = data.fid;
+        }
+    
+        if (data.parentId) {
+            await ShowVosolInvoiceModal(data.parentId, data.pfid, data.payType);
+        } else {
+            await ShowModalInvoice(data.accType);
+        }
+    
+        data.reciveAmount = data.accType === 2 ? data.backWard : data.credit;
+        mySer.convertJsonToForm(data, "PayFactorFormId");
+    
+        PayFormChange("InvoiceModalId", data.payType);
+    
+        document.getElementById("DivShowSanadPar").innerHTML = "";
+        window.SanadPayList = result.listAttach;
+        FileUpReload("upSanadPay");
+    } finally {
+        FLshowLoading(false);
     }
-    
-    if (data.parentId) {
-        await ShowVosolInvoiceModal(data.parentId, data.pfid, data.payType);
-    } else {
-        await ShowModalInvoice(data.accType);
-    }
-    
-    data.reciveAmount = data.accType === 2 ? data.backWard : data.credit;
-    mySer.convertJsonToForm(data, "PayFactorFormId");
-    
-    PayFormChange("InvoiceModalId", data.payType);
-    
-    document.getElementById("DivShowSanadPar").innerHTML = "";
-    window.SanadPayList = result.listAttach;
-    FileUpReload("upSanadPay");
-    FLshowLoading(false);
 };
 
 
@@ -611,7 +613,7 @@ const submitInvoice = async () => {
     
     const isSanadRequired = document.getElementById("upSanadPay").required;
     if (isSanadRequired) {
-        if (setting.attPfPayment && (accData.payType !== 3 && accData.payType !== 6) && window.SanadPayList.every(item => item.isDeleted)) {
+        if (setting.attPfPayment && accData.payType !== 3 && window.SanadPayList.every(item => item.isDeleted)) {
             toastifyError("سند واریزی اجباریست");
             document.getElementById("SanadParId").classList.add("AlertReqRadio");
             return;
@@ -646,7 +648,7 @@ const submitInvoice = async () => {
         accData.bankAccountTxt = null;
     }
     
-    if (accData.payType !== 4 && accData.payType !== 6) {
+    if (accData.payType !== 4) {
         accData.beneficiary = null;
         accData.toName = null;
     }
@@ -735,7 +737,6 @@ const resetInvoiceModal = () => {
     window.SanadPayList = [];
     invoiceModalId.querySelector("#SanadParId").classList.remove("AlertReqRadio");
     invoiceModalId.querySelector("#DivEtebariId")?.classList.remove("d-none");
-    invoiceModalId.querySelector("#TransferRadioWrapper")?.classList.add("d-none");
     toggleElementsRequired(document.getElementById("upSanadPay"), true);
     invoiceModalId.querySelector("#DivShowSanadPar").innerHTML = "";
     const upSanadPay = invoiceModalId.querySelector("#upSanadPay");
@@ -837,7 +838,6 @@ async function acceptFinancial(pfId) {
 }
 
 async function acceptAccountancy(id, status, description = null, offerFinancialTransfer = false) {
-    if (window.AccessLive?.can("Accountancy", "approve") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
     const result = await sendApiRequest({
         url: `/Accountancy/AcceptAccountancy`,
         method: "POST",
@@ -861,155 +861,6 @@ async function acceptAccountancy(id, status, description = null, offerFinancialT
     return result !== null;
 }
 
-
-/*const PayFormChange = (modalId, type) => {
-    const modal = document.getElementById(modalId);
-    const selectedType = Number(type);
-    
-    const elements = {
-        transactionTitle: modal.querySelector(".transactionBankBox .sectionTitle-invoice"),
-        
-        vosolDateDiv: modal.querySelector(".VosolDateDiv"),
-        vosolLabel: modal.querySelector(".VosolDateDiv label"),
-        vosolInput: modal.querySelector(".VosolDateDiv input"),
-        
-        amountWrapper: modal.querySelector(".transactionAmountWrapper"),
-        amountInput: modal.querySelector("input[name='reciveAmount']"),
-        
-        receiveDateDiv: modal.querySelector(".ReceiveDateDiv"),
-        receiveDateInput: modal.querySelector("input[name='reciveDate']"),
-        
-        beneficiaryWrapper: modal.querySelector(".beneficiaryWrapper"),
-        beneficiaryInput: modal.querySelector(".beneficiaryWrapper input"),
-        
-        toBankSelectWrapper: modal.querySelector(".toBankAccountWrapperSelect"),
-        toBankSelect: modal.querySelector(".toBankAccountWrapperSelect select"),
-        toBankTxtWrapper: modal.querySelector(".toBankAccountWrapperTxt"),
-        toBankTxtInput: modal.querySelector(".toBankAccountWrapperTxt input"),
-        
-        toNameWrapper: modal.querySelector(".toNameWrapper"),
-        toNameLabel: modal.querySelector(".toNameWrapper label"),
-        toNameInput: modal.querySelector(".toNameWrapper input"),
-        
-        sanadPayBox: modal.querySelector(".sanadPayBox"),
-        uploaderSpan: modal.querySelector(".sanadPayBox .container-uploader span"),
-    };
-    
-    const config = {
-        1: { // نقدی
-            transactionBankTitle: "اطلاعات تراکنش بانکی",
-            vosolText: "تاریخ پرداخت",
-            vosolDateVisible: true,
-            amountVisible: true,
-            receiveVisible: false,
-            beneficiaryVisible: false,
-            
-            toSelectVisible: true,
-            toTxtVisible: false,
-            toNameVisible: false,
-            
-            sanadPayVisible: true,
-            uploaderText: "تصویر رسید را انتخاب کنید یا اینجا رها کنید",
-        },
-        2: { // چکی
-            transactionBankTitle: "اطلاعات تراکنش بانکی",
-            vosolText: "تاریخ وصول",
-            vosolDateVisible: true,
-            amountVisible: true,
-            receiveVisible: true,
-            beneficiaryVisible: false,
-            
-            toSelectVisible: false,
-            toTxtVisible: false,
-            toNameVisible: false,
-            
-            sanadPayVisible: true,
-            uploaderText: "تصویر چک را انتخاب کنید یا اینجا رها کنید",
-        },
-        3: { // اعتباری
-            transactionBankTitle: "اطلاعات تراکنش بانکی",
-            vosolText: "تاریخ وصول",
-            vosolDateVisible: true,
-            amountVisible: true,
-            receiveVisible: false,
-            beneficiaryVisible: false,
-            
-            toSelectVisible: false,
-            toTxtVisible: false,
-            toNameVisible: false,
-            
-            sanadPayVisible: true,
-            uploaderText: "تصویر رسید را انتخاب کنید یا اینجا رها کنید",
-        },
-        4: { // تهاتری
-            transactionBankTitle: "اطلاعات تراکنش بانکی",
-            vosolText: "تاریخ پرداخت",
-            vosolDateVisible: true,
-            amountVisible: true,
-            receiveVisible: false,
-            beneficiaryVisible: true,
-            
-            toSelectVisible: false,
-            toTxtVisible: true,
-            toNameVisible: true,
-            toNameLabelVisible: true,
-            toNamePlaceholder: "نام صاحب حساب واریز شده",
-            
-            sanadPayVisible: true,
-            uploaderText: "تصویر رسید را انتخاب کنید یا اینجا رها کنید",
-        },
-        6: { // انتقال
-            transactionBankTitle: "انتقال به",
-            vosolDateVisible: false,
-            amountVisible: false,
-            receiveVisible: false,
-            beneficiaryVisible: true,
-            
-            toSelectVisible: false,
-            toTxtVisible: false,
-            toNameVisible: true,
-            toNameLabelVisible: false,
-            toNamePlaceholder: "انتقال به",
-            
-            sanadPayVisible: false,
-        },
-    };
-    
-    const current = config[selectedType];
-    if (!current) return;
-    
-    elements.transactionTitle.textContent = current.transactionBankTitle || "";
-    
-    elements.vosolDateDiv.classList.toggle("d-none", !current.vosolDateVisible);
-    elements.vosolInput.toggleAttribute("required", current.vosolDateVisible);
-    elements.vosolLabel.textContent = current.vosolText || "";
-    elements.vosolInput.placeholder = current.vosolText || "";
-    
-    elements.amountWrapper.classList.toggle("d-none", !current.amountVisible);
-    elements.amountInput.toggleAttribute("required", current.amountVisible);
-    
-    elements.receiveDateDiv.classList.toggle("d-none", !current.receiveVisible);
-    elements.receiveDateInput.toggleAttribute("required", current.receiveVisible);
-    
-    elements.beneficiaryWrapper.classList.toggle("d-none", !current.beneficiaryVisible);
-    elements.beneficiaryInput.toggleAttribute("required", current.beneficiaryVisible);
-    
-    elements.toBankSelectWrapper.classList.toggle("d-none", !current.toSelectVisible);
-    elements.toBankSelect.toggleAttribute("required", current.toSelectVisible);
-    
-    elements.toBankTxtWrapper.classList.toggle("d-none", !current.toTxtVisible);
-    elements.toBankTxtInput.toggleAttribute("required", current.toTxtVisible);
-    
-    elements.toNameWrapper.classList.toggle("d-none", !current.toNameVisible);
-    elements.toNameLabel.classList.toggle("d-none", !current.toNameLabelVisible);
-    elements.toNameInput.toggleAttribute("required", current.toNameVisible);
-    elements.toNameInput.placeholder = current.toNamePlaceholder || "";
-    
-    elements.sanadPayBox.classList.toggle("d-none", !current.sanadPayVisible);
-    
-    if (elements.uploaderSpan)
-        elements.uploaderSpan.textContent = current.uploaderText;
-};*/
 
 
 function PayFormChange(modalId, type) {
@@ -1060,13 +911,6 @@ function PayFormChange(modalId, type) {
             showToName: true,
             showToNameLabel: true,
             showSanadPay: true,
-            showInvoiceTypes: true,
-        },
-        6: { // انتقال
-            transactionTitle: "انتقال به",
-            toNamePlaceholder: "انتقال به",
-            showBeneficiary: true,
-            showToName: true,
             showInvoiceTypes: true,
         },
     };

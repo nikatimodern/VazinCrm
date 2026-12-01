@@ -11,6 +11,6 @@ public static class PaymentPermissions
         model.IsManagingDirector = roles.Contains("مدیر عامل") || user.NormalizedUserName == "A.NIROMAND";
         model.IsTamin = roles.Contains("مدیر تامین") || roles.Contains("کارشناس تامین");
         model.IsFinancial = roles.Contains("کارشناس مالی") || roles.Contains("مدیر مالی");
-        model.IsCustomer = roles.Contains("مشتری");
+        model.IsCustomer = !user.IsEmployee && user.IsCustomer;
     }
 }

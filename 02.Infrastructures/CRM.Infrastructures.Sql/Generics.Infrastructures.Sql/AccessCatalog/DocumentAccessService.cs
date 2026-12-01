@@ -48,7 +48,7 @@ public sealed partial class DocumentAccessService(
         var permission = typeof(T).Name + "." + action;
         var key = (typeof(T), permission);
         if (recordRules.TryGetValue(key, out var cached)) return (RecordAccessRule<T>)cached;
-        var rule = new RecordAccessRule<T>(DocumentOwnerAccessRules.For<T>(await OwnersAsync(permission, ct)));
+        var rule = new RecordAccessRule<T>(DocumentOwnerAccessRules.For<T>(await OwnersAsync(permission, ct), action));
         recordRules.Add(key, rule);
         return rule;
     }
@@ -126,12 +126,21 @@ public sealed partial class DocumentAccessService(
 
     public async Task<bool> HasAsync(string entity, string action, CancellationToken ct)
     {
+        if (entity == "Accountancy" && action == "Approve")
+        {
+            foreach (var permission in AccountancyApprovalAccessRules.Permissions)
+                if (await scopes.GetEffectiveScopeAsync(UserId, "Accountancy." + permission.Action, ct) != AccessScopes.All)
+                    return false;
+            return true;
+        }
 
         return await scopes.GetEffectiveScopeAsync(UserId, entity + "." + action, ct) == AccessScopes.All;
     }
 
     public async Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct)
     {
+        if (entity == "Accountancy" && action == "Approve")
+            return await HasAccountancyApprovalAsync(null, ct);
 
         var owners = await OwnersAsync(entity + "." + action, ct);
         return owners.AllowedOwnerIds is not { Length: 0 };
@@ -256,8 +265,7 @@ public sealed partial class DocumentAccessService(
             return await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.None &&
                    await scopes.GetEffectiveScopeAsync(UserId, entity + "." + action, ct) != AccessScopes.None;
         }
-        var canAccountancy = await Work("Accountancy", "Approve");
-        var canCheck = await scopes.GetEffectiveScopeAsync(UserId, "Check.View", ct) != AccessScopes.None;
+        var canViewAccountancy = await HasViewAsync("Accountancy", ct);
         return new CartableAccessState
         {
             CatalogEnforced = true,
@@ -266,8 +274,8 @@ public sealed partial class DocumentAccessService(
             FinancialPreFactor = await Work("PreFactor", "ApproveFinancial"),
             SupplyPreFactor = await Work("PreFactor", "ApproveTamin"),
             SalesPreFactor = await Work("PreFactor", "ApproveSales"),
-            FinancialInvoice = canAccountancy && canCheck,
-            SupplyInvoice = canAccountancy,
+            FinancialInvoice = canViewAccountancy && await HasAccountancyApprovalAsync(true, ct),
+            SupplyInvoice = canViewAccountancy && await HasAccountancyApprovalAsync(false, ct),
             FinancialRequest = await Work("RequestAmount", "Pay"),
             FinancialDeal = await Work("Deal", "ApproveFinancial"),
             ManagingRequest = await Work("RequestAmount", "Approve"),

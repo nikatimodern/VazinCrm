@@ -167,14 +167,13 @@ namespace CRM.EndPoint.FrontEnd.Services {
 
             if (permissions.Financial)
             {
-                // Match the financial invoice queue's existing received-check filter.
-                var checks = await documentAccess.ReceivedChecksAsync(accPf.Where(a => a.PayType == PayTypeEnum.چکی), ct);
+                var financialInvoices = accPf.OnlyFinancial();
                 countObj.Financial = new SubCartableCountVModel
                 {
                     PreFactorCount = permissions.FinancialPreFactor
                         ? await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial == null, ct) : 0,
                     InvoiceCount = permissions.FinancialInvoice
-                        ? await (await documentAccess.ApplyAsync(checks, "Approve", ct)).CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
+                        ? await (await documentAccess.ApplyAsync(financialInvoices, "Approve", ct)).CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
                     RequestCount = permissions.FinancialRequest
                         ? await (await documentAccess.ApplyAsync(requests, "Pay", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct) : 0
                 };

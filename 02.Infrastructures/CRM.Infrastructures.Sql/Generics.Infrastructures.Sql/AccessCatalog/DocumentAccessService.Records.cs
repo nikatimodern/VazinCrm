@@ -52,6 +52,9 @@ public sealed partial class DocumentAccessService
     private async Task<IQueryable<T>> ApplyActionAsync<T>(IQueryable<T> query, string action, CancellationToken ct) where T : BaseEntity
     {
         var entity = typeof(T).Name;
+        if (typeof(T) == typeof(Accountancy) && AccountancyApprovalAccessRules.IsApprovalAction(action))
+            return (IQueryable<T>)(object)((IQueryable<Accountancy>)(object)query)
+                .Where((await AccountancyApprovalRuleAsync(action, ct)).Filter);
         if (WarehouseEnforced && IsWarehouseEntity(entity))
             return await WarehouseScopeAsync(query, entity, action, ct);
 
@@ -132,6 +135,8 @@ public sealed partial class DocumentAccessService
         if (row is Customer || row is Deal) return await CanAsync(entity, action, row.Id, ct);
 
         if (action != "View" && !await AllowsRowAsync(row, "View", ct)) return false;
+        if (row is Accountancy accountancy && AccountancyApprovalAccessRules.IsApprovalAction(action))
+            return (await AccountancyApprovalRuleAsync(action, ct)).Allows(accountancy);
         if (WarehouseEnforced && IsWarehouseEntity(entity))
             return await CanAsync(entity, action, row.Id, ct);
         if (row is Carizo || row is CallRecording || row is Contact || row is Agent || row is Report)
