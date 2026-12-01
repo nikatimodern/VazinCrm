@@ -938,3 +938,51 @@
         margin-top: 0 !important;
     }
 }
+
+/* Icon wallpaper across viewport sizes. */
+.erp-login-page {
+    --erp-login-wallpaper: url("../Img/erp-login-mobile-wallpaper-v7.png");
+    background-image: var(--erp-login-wallpaper);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+}
+@media (min-width: 576px) {
+    .erp-login-page { --erp-login-wallpaper: url("../Img/erp-login-tablet-wallpaper-v7.png"); }
+}
+@media (min-width: 992px) {
+    .erp-login-page { --erp-login-wallpaper: url("../Img/erp-login-desktop-wallpaper-v7.png"); }
+}
+@media (max-width: 991.98px) {
+    .erp-login-page {
+        display: block;
+        padding: 0 16px 16px;
+    }
+    .erp-login-page .parentLogin.erp-login-shell {
+        display: grid;
+        align-items: safe center;
+        isolation: isolate;
+        width: 100%;
+        max-width: 480px;
+        min-height: calc(100dvh - 16px);
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+    .erp-login-page .erp-login-visual {
+        display: none;
+    }
+    .erp-login-page .loginRenderBody {
+        z-index: 1;
+        padding: 20px 18px 22px;
+        border-radius: 18px;
+        box-shadow: 0 10px 28px rgba(35, 49, 79, .16);
+    }
+    .erp-login-page .erp-brand { margin-bottom: 14px; }
+    .erp-login-page .erp-auth-heading { margin-bottom: 14px; }
+    .erp-login-page .erp-auth-tabs { margin-bottom: 16px; }
+    .erp-login-page .erp-login-footnote { margin-top: 16px; }
+    .erp-login-page #historyBackIcon { top: 14px; }
+}
