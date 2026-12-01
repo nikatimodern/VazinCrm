@@ -103,9 +103,9 @@ function invalidateProductSelectors() {
     }
     productSelectors.clear();
 }
-window.addEventListener("erp:access-changed", invalidateProductSelectors);
-window.addEventListener("erp:access-reconnected", invalidateProductSelectors);
-window.addEventListener("erp:access-state", invalidateProductSelectors);
+window.addEventListener("erp:access-state", event => {
+    if (event.detail?.entities?.some(entity => entity === "product")) invalidateProductSelectors();
+});
 
 const getAllProductOp = async (form) => {
     const formElement = resolveElement(form);

@@ -1,0 +1,268 @@
+/* Permission-centric inspection and narrow, revision-checked grant edits. */
+class AccessPermissionAssignments {
+    constructor({ root, csrf, signal, onSaved }) {
+        this.root = root;
+        this.modal = root.querySelector("#acPermissionAssignmentsModal");
+        this.controls = this.modal.querySelector("[data-assignment-controls]");
+        this.editor = this.modal.querySelector("[data-assignment-editor]");
+        this.mode = this.editor.elements.namedItem("mode");
+        this.members = this.editor.elements.namedItem("members");
+        this.csrf = csrf;
+        this.signal = signal;
+        this.onSaved = onSaved;
+        this.accessHandle = window.AccessLive?.registerEditor?.(this.editor, { isDirty: () => this.dirty() });
+        this.page = 1;
+        this.filter = "holders";
+        this.search = "";
+        this.readVersion = 0;
+        this.tab = "roles";
+        this.get("[data-assignment-user-search]").addEventListener("input", () => {
+            clearTimeout(this.searchTimer);
+            this.searchTimer = setTimeout(() => { void this.changeQuery(); }, 300);
+        }, { signal });
+        this.get("[data-assignment-filter]").addEventListener("change", () => { void this.changeQuery(); }, { signal });
+        this.get("[data-assignment-role-search]").addEventListener("input", () => this.renderRoles(), { signal });
+        this.get("[data-assignment-only-roles]").addEventListener("change", () => this.renderRoles(), { signal });
+        this.modal.addEventListener("click", event => {
+            const edit = event.target.closest("[data-assignment-edit]");
+            if (edit) { void this.openEditor(edit.dataset.assignmentEdit, edit.dataset.id); return; }
+            const tab = event.target.closest("[data-assignment-tab]");
+            if (tab) { void this.switchTab(tab.dataset.assignmentTab); return; }
+            if (event.target.closest("[data-assignment-cancel-editor]")) this.closeEditor();
+            if (event.target.closest("[data-assignment-reload]")) void this.reload();
+            if (event.target.closest("[data-assignment-prev]")) void this.turnPage(-1);
+            if (event.target.closest("[data-assignment-next]")) void this.turnPage(1);
+        }, { signal });
+        this.modal.addEventListener("keydown", event => {
+            const tab = event.target.closest("[data-assignment-tab]");
+            if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === "Home" ? "roles" : event.key === "End" ? "users" : this.tab === "roles" ? "users" : "roles";
+            void this.switchTab(next).then(() => this.get(`[data-assignment-tab='${this.tab}']`).focus());
+        }, { signal });
+        this.mode.addEventListener("change", () => this.syncMembers(), { signal });
+        this.editor.addEventListener("change", () => this.syncSaveState(), { signal });
+        this.editor.addEventListener("submit", event => { event.preventDefault(); void this.save(); }, { signal });
+        this.modal.addEventListener("hide.bs.modal", event => {
+            if (this.saving) { event.preventDefault(); return; }
+            if (!this.allowClose && this.dirty()) {
+                event.preventDefault();
+                void this.discard().then(confirmed => {
+                    if (confirmed) { this.allowClose = true; bootstrap.Modal.getInstance(this.modal)?.hide(); }
+                });
+            }
+        }, { signal });
+        this.modal.addEventListener("hidden.bs.modal", () => {
+            this.allowClose = false;
+            this.read?.abort();
+            this.readVersion++;
+            clearTimeout(this.searchTimer);
+            this.closeEditor();
+        }, { signal });
+        window.addEventListener("beforeunload", event => {
+            if (!this.dirty()) return;
+            event.preventDefault(); event.returnValue = "";
+        }, { signal });
+        this.scrollCleanup = typeof enableMomentumScroll === "function" ? enableMomentumScroll(this.get(".modal-body")) : null;
+    }
+    get(selector) { return this.modal.querySelector(selector); }
+    el(tag, value, className) {
+        const node = document.createElement(tag);
+        if (value != null) node.textContent = String(value);
+        if (className) node.className = className;
+        return node;
+    }
+    scopeLabel(scope) { return ({ 0: "بدون مجوز", 1: "فقط اطلاعات خود", 2: "همهٔ اطلاعات", 3: "خود + کاربران انتخابی", 4: "همه به‌جز کاربران انتخابی" })[scope] || "نامعتبر"; }
+    error(message = "") { const node = this.get("[data-assignment-error]"); node.textContent = message; node.hidden = !message; }
+    setBusy(busy) {
+        this.controls.disabled = busy;
+        this.get("[data-assignment-reload]").disabled = busy;
+        this.modal.setAttribute("aria-busy", String(busy));
+        if (busy) this.picker?.disable(); else this.picker?.enable();
+    }
+    async open(permission) {
+        if (!permission || !await this.discard()) return;
+        this.closeEditor();
+        this.permissionId = permission.id;
+        this.data = null;
+        this.page = 1; this.filter = "holders"; this.search = "";
+        this.get("[data-assignment-user-search]").value = "";
+        this.get("[data-assignment-filter]").value = this.filter;
+        this.get("[data-assignment-role-search]").value = "";
+        this.get("[data-assignment-only-roles]").checked = true;
+        this.get("#acAssignmentsTitle").textContent = "دارندگان و مدیریت «" + permission.title + "»";
+        this.get("[data-assignment-key]").textContent = permission.fullKey;
+        this.get("[data-assignment-summary]").replaceChildren();
+        this.get("[data-assignment-roles]").replaceChildren();
+        this.get("[data-assignment-users]").replaceChildren();
+        await this.switchTab("roles");
+        bootstrap.Modal.getOrCreateInstance(this.modal).show();
+        await this.load();
+    }
+    async load() {
+        this.read?.abort();
+        this.read = new AbortController();
+        const version = ++this.readVersion;
+        this.error(); this.setBusy(true);
+        this.get("[data-assignment-status]").textContent = "در حال دریافت دارندگان مجوز…";
+        try {
+            const data = await sendApiRequest({
+                url: "/AccessCatalogAdmin/PermissionAssignments", params: { permissionId: this.permissionId, search: this.search, filter: this.filter, page: this.page },
+                signal: AbortSignal.any([this.signal, this.read.signal]), showLoading: false, showError: false
+            });
+            if (this.signal.aborted || version !== this.readVersion) return;
+            if (!data?.roles || !data?.users) {
+                this.error("دریافت دارندگان انجام نشد؛ تازه‌سازی را بزنید.");
+                this.get("[data-assignment-status]").textContent = "اطلاعات دریافت نشد."; return;
+            }
+            this.data = data; this.page = data.page;
+            this.render();
+            this.get("[data-assignment-status]").textContent = data.isActive
+                ? "برای اعطای مجوز جدید، فیلتر نقش‌ها را بردارید یا در کاربران «همهٔ کاربران» را انتخاب کنید."
+                : "این مجوز یا انتیتی غیرفعال است؛ مجوزهای ثبت‌شده اجازهٔ اجرا نمی‌دهند. حذف و ارث‌بری همچنان ممکن است.";
+        } finally {
+            if (version === this.readVersion && !this.signal.aborted) this.setBusy(!!this.saving);
+        }
+    }
+    render() {
+        const summary = this.get("[data-assignment-summary]"); summary.replaceChildren();
+        for (const [key, label] of [["roleCount", "نقش دارای مجوز"], ["userCount", "کاربر دارای مجوز"], ["directGrantCount", "اجازهٔ شخصی"], ["denyCount", "منع شخصی"]]) {
+            const stat = this.el("div", null, "ac-assignment-stat");
+            stat.append(this.el("strong", this.data.summary[key].toLocaleString("fa-IR")), this.el("span", label)); summary.append(stat);
+        }
+        this.renderRoles(); this.renderUsers();
+    }
+    emptyRow(body, message) {
+        const row = this.el("tr"), cell = this.el("td", message, "ac-muted"); cell.colSpan = 4; row.append(cell); body.append(row);
+    }
+    editButton(type, id, label) {
+        const button = this.el("button", label, "ac-btn"); button.type = "button";
+        button.dataset.assignmentEdit = type; button.dataset.id = id; return button;
+    }
+    renderRoles() {
+        if (!this.data) return;
+        const body = this.get("[data-assignment-roles]"); body.replaceChildren();
+        const term = this.get("[data-assignment-role-search]").value.trim().toLocaleLowerCase();
+        const only = this.get("[data-assignment-only-roles]").checked;
+        const rows = this.data.roles.filter(role => (!only || role.scope > 0) && role.name.toLocaleLowerCase().includes(term));
+        for (const role of rows) {
+            const row = this.el("tr"), action = this.el("td");
+            action.append(this.editButton("role", role.id, "تغییر دامنه"));
+            const name = this.el("td", role.name), count = this.el("td", role.memberCount.toLocaleString("fa-IR")), scope = this.el("td", this.scopeLabel(role.scope));
+            count.dataset.label = "تعداد اعضا"; scope.dataset.label = "دامنهٔ مجوز نقش";
+            row.append(name, count, scope, action); body.append(row);
+        }
+        if (!rows.length) this.emptyRow(body, only ? "نقشی با این مجوز پیدا نشد؛ فیلتر «فقط نقش‌های دارای مجوز» را بردارید." : "نقشی پیدا نشد.");
+    }
+    renderUsers() {
+        const body = this.get("[data-assignment-users]"); body.replaceChildren();
+        for (const user of this.data.users) {
+            const row = this.el("tr"), identity = this.el("td"), scope = this.el("td"), source = this.el("td"), action = this.el("td");
+            scope.dataset.label = "دامنهٔ مجوز"; source.dataset.label = "منبع و تنظیم شخصی";
+            identity.append(this.el("strong", user.name || user.userName), this.el("small", user.userName, "ac-assignment-username"));
+            scope.append(this.el("span", this.scopeLabel(user.scope), "ac-pill" + (user.scope ? "" : " is-off")));
+            if (user.scope && !user.viewScope && !this.data.fullKey.endsWith(".View") && this.data.fullKey !== "Factor.ViewExternal")
+                scope.append(this.el("small", "مجوز دارد؛ مشاهدهٔ این بخش را ندارد.", "ac-assignment-warning"));
+            source.append(this.el("strong", user.isAllowed === null ? "ارث‌بری از نقش‌ها" : user.isAllowed ? "اجازهٔ شخصی؛ جایگزین نقش‌ها" : "منع شخصی؛ مسدودکنندهٔ نقش‌ها"));
+            source.append(this.el("small", user.sources.length ? "نقش‌ها: " + user.sources.join("، ") : "هیچ نقشی این مجوز را نمی‌دهد."));
+            if (user.isAllowed && user.selectedUsers.length) source.append(this.el("small", "کاربران محدوده: " + user.selectedUsers.map(person => person.name || person.userName).join("، ")));
+            if (user.canManage) action.append(this.editButton("user", user.id, "تنظیم مجوز")); else action.textContent = "حساب محافظت‌شده";
+            row.append(identity, scope, source, action); body.append(row);
+        }
+        if (!this.data.users.length) this.emptyRow(body, "کاربری در این فیلتر پیدا نشد.");
+        this.get("[data-assignment-page-label]").textContent = `${this.data.total.toLocaleString("fa-IR")} کاربر · صفحهٔ ${this.data.page.toLocaleString("fa-IR")} از ${this.data.totalPages.toLocaleString("fa-IR")}`;
+        this.get("[data-assignment-prev]").disabled = this.data.page <= 1;
+        this.get("[data-assignment-next]").disabled = this.data.page >= this.data.totalPages;
+    }
+    async switchTab(tab) {
+        if (this.saving || tab !== this.tab && !await this.discard()) return;
+        if (tab !== this.tab) this.closeEditor();
+        this.tab = tab;
+        this.modal.querySelectorAll("[data-assignment-tab]").forEach(button => {
+            const selected = button.dataset.assignmentTab === tab;
+            button.setAttribute("aria-selected", String(selected)); button.tabIndex = selected ? 0 : -1;
+        });
+        this.modal.querySelectorAll("[data-assignment-panel]").forEach(panel => panel.hidden = panel.dataset.assignmentPanel !== tab);
+    }
+    values() { return JSON.stringify([this.mode.value, [...this.members.selectedOptions].map(option => option.value).sort()]); }
+    dirty() { return !!this.target && this.values() !== this.original; }
+    async discard() {
+        return !this.dirty() || !!await confirmAlert({ title: "تغییرات ذخیره نشده", text: "تغییر همین مجوز ذخیره نشده است. بدون ذخیره ادامه می‌دهید؟", confirmText: "ادامه بدون ذخیره", cancelText: "انصراف", icon: "warning" });
+    }
+    closeEditor() {
+        if (this.picker && this.members.tomselect === this.picker) this.picker.destroy();
+        this.picker = null;
+        window.AccessLive?.markSaved(this.editor);
+        this.target = null; this.editor.hidden = true;
+    }
+    async openEditor(type, id) {
+        if (!this.data || this.saving || !await this.discard()) return;
+        this.closeEditor();
+        const record = (type === "role" ? this.data.roles : this.data.users).find(item => item.id === id);
+        if (!record || type === "user" && !record.canManage) return;
+        this.target = { type, record };
+        this.get("[data-assignment-editor-title]").textContent = (type === "role" ? "نقش: " : "کاربر: ") + (record.name || record.userName);
+        this.get("[data-assignment-mode-label]").textContent = type === "role" ? "دامنهٔ مجوز این نقش" : "تنظیم شخصی همین مجوز";
+        this.get("[data-assignment-editor-note]").textContent = type === "role"
+            ? `این تغییر فقط همین مجوز را برای نقش ثبت می‌کند. این نقش ${record.memberCount.toLocaleString("fa-IR")} عضو دارد؛ تنظیم شخصی کاربران همچنان مقدم است.`
+            : "تنظیم شخصی جایگزین مجوز نقش‌هاست. برای پیروی از نقش‌ها «ارث‌بری» را انتخاب کنید؛ «منع شخصی» اجازهٔ نقش‌ها را هم مسدود می‌کند.";
+        this.mode.replaceChildren();
+        if (type === "user") this.mode.add(new Option("ارث‌بری از نقش‌ها؛ حذف تنظیم شخصی", "-1"));
+        this.mode.add(new Option(type === "role" ? "بدون مجوز از این نقش" : "منع شخصی", "0"));
+        const choices = this.data.supportsScope ? [1, 2] : [2];
+        if (type === "user" && this.data.supportsSelectedUsers) choices.push(3, 4);
+        for (const scope of choices) { const option = new Option(this.scopeLabel(scope), String(scope)); option.disabled = !this.data.isActive; this.mode.add(option); }
+        this.mode.value = String(type === "role" ? record.scope : record.isAllowed === null ? -1 : record.isAllowed ? record.overrideScope : 0);
+        this.members.replaceChildren();
+        const initial = type === "user" ? record.selectedUsers : [];
+        initial.forEach(user => this.members.add(new Option(user.name || user.userName, user.id, true, true)));
+        if (type === "user" && this.data.supportsSelectedUsers && typeof TomSelect === "function") {
+            this.picker = new TomSelect(this.members, {
+                plugins: ["remove_button"], valueField: "id", labelField: "name", searchField: ["name", "userName"],
+                create: false, maxItems: 100, dropdownParent: "#acPermissionAssignmentsModal", options: initial,
+                shouldLoad: query => query.trim().length >= 2,
+                load: async (query, callback) => {
+                    const data = await sendApiRequest({ url: "/AccessCatalogAdmin/ScopeUsers", params: { search: query.trim() }, signal: this.signal, showLoading: false, showError: false });
+                    callback(this.target?.record.id === id && Array.isArray(data) ? data.filter(user => user.id !== id) : []);
+                },
+                render: { option: (user, escape) => `<div>${escape(user.name)}<small>${escape(user.userName)}</small></div>` }
+            });
+        }
+        this.editor.hidden = false; this.syncMembers(); this.original = this.values(); this.syncSaveState();
+        this.editor.scrollIntoView({ block: "nearest" }); this.mode.focus();
+    }
+    syncSaveState() { this.editor.querySelector("[type=submit]").disabled = !this.dirty() || !!this.mode.selectedOptions[0]?.disabled; }
+    syncMembers() { this.get("[data-assignment-members-label]").hidden = !this.target || this.target.type !== "user" || !["3", "4"].includes(this.mode.value); }
+    async changeQuery() {
+        if (!await this.discard()) {
+            this.get("[data-assignment-user-search]").value = this.search; this.get("[data-assignment-filter]").value = this.filter; return;
+        }
+        this.closeEditor(); this.page = 1;
+        this.search = this.get("[data-assignment-user-search]").value.trim(); this.filter = this.get("[data-assignment-filter]").value;
+        await this.load();
+    }
+    async reload() { if (this.saving || !await this.discard()) return; this.closeEditor(); await this.load(); }
+    async turnPage(direction) { if (this.saving || !await this.discard()) return; this.closeEditor(); this.page += direction; await this.load(); }
+    async save() {
+        if (!this.target || this.saving || !this.dirty() || !this.editor.reportValidity() || this.editor.dataset.accessLocked === "true") return;
+        const { type, record } = this.target, mode = Number(this.mode.value);
+        const selected = type === "user" && [3, 4].includes(mode) ? [...this.members.selectedOptions].map(option => option.value) : [];
+        if ([3, 4].includes(mode) && !selected.length) { this.error("حداقل یک کاربر برای محدوده انتخاب کنید."); return; }
+        this.saving = true; this.setBusy(true); this.error();
+        try {
+            const result = await sendApiRequest({ url: "/AccessCatalogAdmin/SavePermissionGrant", method: "POST",
+                data: { permissionId: this.permissionId, targetType: type, targetId: record.id, expectedRevision: record.revision,
+                    isAllowed: type === "user" ? mode === -1 ? null : mode > 0 : null, scope: Math.max(0, mode), selectedUserIds: selected },
+                headers: { RequestVerificationToken: this.csrf }, showLoading: false, showError: false, successMsg: null,
+                onError: error => this.error(error.response?.data?.message || "ذخیره انجام نشد. دوباره تلاش کنید.")
+            });
+            if (!result?.success || this.signal.aborted) return;
+            this.closeEditor(); this.onSaved?.(); toastifySuccess("مجوز ذخیره شد.");
+            await this.load();
+        } finally { this.saving = false; if (!this.signal.aborted) this.setBusy(false); }
+    }
+    dispose() {
+        clearTimeout(this.searchTimer); this.read?.abort(); this.readVersion++;
+        this.closeEditor(); this.accessHandle?.dispose(); this.scrollCleanup?.(); bootstrap.Modal.getInstance(this.modal)?.dispose();
+    }
+}

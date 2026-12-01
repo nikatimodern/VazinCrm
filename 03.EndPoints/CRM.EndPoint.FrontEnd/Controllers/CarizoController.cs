@@ -83,6 +83,7 @@ public class CarizoController(ICqrsDispatcher dispatcher, DocumentAccessPolicy a
         }
         if (_model.Id == Guid.Empty ? !await access.HasAsync("Carizo", "Create", ct) : !await access.CanAsync("Carizo", "Edit", _model.Id, ct)) return Forbid();
         var result = await dispatcher.CommandAsync(new SaveTaskCommand(_model), ct);
+        if (result is SaveTaskInputError error) return BadRequest(error.Message);
         return result is int status ? StatusCode(status) : Ok(result);
     }
     [HttpPost, ValidateAntiForgeryToken]
@@ -125,6 +126,7 @@ public class CarizoController(ICqrsDispatcher dispatcher, DocumentAccessPolicy a
     {
         if (!await access.CanAsync("Carizo", "ChangeStatus", id, ct)) return Forbid();
         var result = await dispatcher.CommandAsync(new UnCheckTaskCommand(id), ct);
+        if (result is SaveTaskInputError error) return BadRequest(error.Message);
         return result is int status ? StatusCode(status) : Ok(result);
     }
 
@@ -133,6 +135,7 @@ public class CarizoController(ICqrsDispatcher dispatcher, DocumentAccessPolicy a
     {
         if (!await access.CanAsync("Carizo", "ChangeStatus", id, ct)) return Forbid();
         var result = await dispatcher.CommandAsync(new FinishTaskCommand(id), ct);
+        if (result is SaveTaskInputError error) return BadRequest(error.Message);
         return result is int status ? StatusCode(status) : Ok(result);
     }
 

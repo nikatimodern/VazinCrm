@@ -339,7 +339,7 @@ function initWarehouseProductsTable(id) {
         ajax: {
             url: `/Warehouse/GetWarehouseProductsDt?warehouseId=${id}`,
             type: "POST",
-            dataSrc: json => { warehouseRights = json.permissions || {}; setWarehouseManualActions(canManuallyManageWarehouse()); return json.data || []; },
+            dataSrc: json => { warehouseRights = json.capabilities || {}; setWarehouseManualActions(canManuallyManageWarehouse()); return json.data || []; },
             error: handleApiError,
         },
         columnDefs: [
@@ -543,7 +543,7 @@ function initWarehouseTransaction(id) {
         ajax: {
             url: `/Warehouse/GetWarehouseTransactionsDt?productId=${id}`,
             type: "POST",
-            dataSrc: json => (json.data || []).map(row => ({ ...row, actionRights: json.permissions?.[row.id] })),
+            dataSrc: json => (json.data || []),
         },
         columnDefs: [
             { targets: "_all", defaultContent: "-" },
@@ -559,8 +559,8 @@ function initWarehouseTransaction(id) {
                 render: (data, type, row) => `
                     <div class="inline-flex-center gap-1">
                     ${canManuallyManageWarehouse() && row.transactionType === 1 ? `
-                        ${row.actionRights?.canEdit ? `<button data-document-permission="WarehouseTransaction.Edit" class="icon-button icon-button--green" data-action="warehouse-edit" onclick="editWarehouseTransaction('${data}')"><i class="fa fa-pencil"></i></button>` : ""}
-                        ${row.actionRights?.canDelete ? `<button data-document-permission="WarehouseTransaction.Delete" class="icon-button icon-button--red" data-action="warehouse-delete" onclick="deleteWarehouseTransaction('${data}')"><i class="fa fa-trash"></i></button>` : ""}
+                        ${row.capabilities?.canEdit ? `<button data-document-permission="WarehouseTransaction.Edit" class="icon-button icon-button--green" data-action="warehouse-edit" onclick="editWarehouseTransaction('${data}')"><i class="fa fa-pencil"></i></button>` : ""}
+                        ${row.capabilities?.canDelete ? `<button data-document-permission="WarehouseTransaction.Delete" class="icon-button icon-button--red" data-action="warehouse-delete" onclick="deleteWarehouseTransaction('${data}')"><i class="fa fa-trash"></i></button>` : ""}
                     ` : ""}
                     </div>
                 `,

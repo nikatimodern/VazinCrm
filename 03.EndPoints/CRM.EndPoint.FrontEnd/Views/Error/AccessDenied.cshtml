@@ -1,5 +1,7 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy AccountTypeAccess
+@{ var externalCustomer = await AccountTypeAccess.IsExternalCustomerAsync(Context.RequestAborted); }
 @{
-    Layout = User.IsCustomer() ? "_CustomerLayout" : "_Layout";
+    Layout = externalCustomer ? "_CustomerLayout" : "_Layout";
     ViewData["Title"] = "عدم دسترسی";
 }
 

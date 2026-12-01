@@ -1,4 +1,6 @@
 using System;
+using System.Data;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -13,10 +15,32 @@ using Generics.Infrastructures.Sql;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog;
 
-public sealed class AccessCatalogRepository(UserContextDb db, UserManager<AppUser> userManager) : IAccessCatalogRepository
+public sealed partial class AccessCatalogRepository(UserContextDb db, UserManager<AppUser> userManager) : IAccessCatalogRepository
 {
+    public async Task<string[]> GetChangeAudienceAsync(string? roleId, Guid? entityId, Guid? permissionId, CancellationToken ct, string? scopeOwnerUserId = null)
+    {
+        if (!string.IsNullOrEmpty(scopeOwnerUserId))
+            return await db.AccessUserScopeMembers.AsNoTracking().Where(m => m.TargetUserId == scopeOwnerUserId)
+                .Select(m => m.UserId).Union(db.Users.Where(u => u.Id == scopeOwnerUserId).Select(u => u.Id)).ToArrayAsync(ct);
+        if (!string.IsNullOrEmpty(roleId))
+            return await db.UserRoles.AsNoTracking().Where(r => r.RoleId == roleId).Select(r => r.UserId).Distinct().ToArrayAsync(ct);
+        var permissions = db.AccessPermissions.AsNoTracking().AsQueryable();
+        if (permissionId.HasValue) permissions = permissions.Where(p => p.Id == permissionId.Value);
+        else if (entityId.HasValue) permissions = permissions.Where(p => p.AccessEntityId == entityId.Value);
+        var ids = permissions.Select(p => p.Id);
+        var roleUsers = from grant in db.AccessRolePermissions.AsNoTracking()
+            join member in db.UserRoles.AsNoTracking() on grant.RoleId equals member.RoleId
+            where ids.Contains(grant.AccessPermissionId)
+            select member.UserId;
+        var directUsers = db.AccessUserPermissions.AsNoTracking().Where(p => ids.Contains(p.AccessPermissionId)).Select(p => p.UserId);
+        return await roleUsers.Union(directUsers).Distinct().ToArrayAsync(ct);
+    }
+
     public async Task<IReadOnlyList<AccessEntity>> ListAsync(CancellationToken ct) =>
         await db.AccessEntities.AsNoTracking().Include(x => x.Permissions).ToListAsync(ct);
+
+    public Task<AccessEntity?> GetEntityWithPermissionsAsync(Guid id, CancellationToken ct) =>
+        db.AccessEntities.AsNoTracking().Include(entity => entity.Permissions).SingleOrDefaultAsync(entity => entity.Id == id, ct);
 
     public Task<AccessEntity?> FindEntityAsync(Guid id, CancellationToken ct) =>
         db.AccessEntities.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -100,16 +124,18 @@ public sealed class AccessCatalogRepository(UserContextDb db, UserManager<AppUse
 
     // Update only active permissions. Disabled permissions retain their historical associations
     // but are not editable/grantable from this screen.
-    public async Task ReplaceActiveRolePermissionsAsync(string roleId, IReadOnlyCollection<Guid> activePermissionIds,
-        IReadOnlyCollection<AccessRoleGrantDraft> chosen, CancellationToken ct)
+    public async Task<string> ReplaceActiveRolePermissionsAsync(string roleId, IReadOnlyCollection<Guid> activePermissionIds,
+        IReadOnlyCollection<AccessRoleGrantDraft> chosen, string expectedRevision, CancellationToken ct)
     {
         // UserContextDb enables SQL Server retry; a manual transaction must run inside its execution strategy.
         var strategy = db.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        return await strategy.ExecuteAsync(async () =>
         {
             // A retried transaction must not reuse entity state from the previous failed attempt.
             db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var current = await GetRolePermissionGrantsAsync(roleId, ct);
+            if (AccessStateRevision.Role(current) != expectedRevision) throw new AccessCatalogConflictException();
             var active = activePermissionIds.ToArray();
             var desired = chosen.ToDictionary(x => x.AccessPermissionId, x => x.Scope);
             var existing = await db.AccessRolePermissions
@@ -132,8 +158,9 @@ public sealed class AccessCatalogRepository(UserContextDb db, UserManager<AppUse
             {
                 throw new AccessCatalogConflictException();
             }
+            var revision = AccessStateRevision.Role(await GetRolePermissionGrantsAsync(roleId, ct));
             await transaction.CommitAsync(ct);
-            return true;
+            return revision;
         });
     }
 
@@ -156,12 +183,13 @@ public sealed class AccessCatalogRepository(UserContextDb db, UserManager<AppUse
                     x.UserName ?? ""), ct);
         var groups = targets.GroupBy(x => x.AccessPermissionId)
             .ToDictionary(g => g.Key, g => g.Select(x => x.TargetUserId).OrderBy(id => id).ToArray());
-        return new AccessUserState(userId, roles, overrides.Select(x =>
+        var state = new AccessUserState(userId, roles, overrides.Select(x =>
         {
             var members = groups.GetValueOrDefault(x.AccessPermissionId) ?? [];
             return x with { SelectedUserIds = members, SelectedUsers = members.Select(id =>
                 named.GetValueOrDefault(id) ?? new AccessScopeUser(id, id, "")).ToArray() };
         }).ToArray());
+        return state with { Revision = AccessStateRevision.User(state) };
     }
 
     public async Task<IReadOnlyList<AccessScopeUser>> SearchScopeUsersAsync(string search, CancellationToken ct)
@@ -198,16 +226,18 @@ public sealed class AccessCatalogRepository(UserContextDb db, UserManager<AppUse
 
     public async Task<AccessUserWriteResult> ReplaceUserAccessAsync(
         string userId, IReadOnlyCollection<string> roleIds, IReadOnlyCollection<AccessUserOverride> overrides,
-        IReadOnlyCollection<Guid> activePermissionIds, CancellationToken ct)
+        IReadOnlyCollection<Guid> activePermissionIds, string expectedRevision, CancellationToken ct)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             var user = await userManager.FindByIdAsync(userId);
             if (user is null || user.OrganAdmin) return new AccessUserWriteResult(false, NotFound: true);
 
+            var currentState = await UserAccessAsync(userId, ct);
+            if (currentState == null || currentState.Revision != expectedRevision) throw new AccessCatalogConflictException();
             var selected = roleIds.ToHashSet(StringComparer.Ordinal);
             var roleMap = await db.Roles.AsNoTracking().Where(x => selected.Contains(x.Id))
                 .Select(x => new { x.Id, x.Name }).ToListAsync(ct);
@@ -272,14 +302,15 @@ public sealed class AccessCatalogRepository(UserContextDb db, UserManager<AppUse
             try
             {
                 await db.SaveChangesAsync(ct);
+                var updated = await UserAccessAsync(userId, ct);
                 await transaction.CommitAsync(ct);
+                return new AccessUserWriteResult(true, Revision: updated!.Revision);
             }
             catch (DbUpdateException ex) when (ex.InnerException is SqlException sql &&
                                                 sql.Number is 2601 or 2627 or 547)
             {
                 throw new AccessCatalogConflictException();
             }
-            return new AccessUserWriteResult(true);
         });
     }
 

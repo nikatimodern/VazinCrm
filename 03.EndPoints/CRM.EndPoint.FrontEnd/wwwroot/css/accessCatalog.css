@@ -5,12 +5,13 @@
     --ac-secondary: var(--color-secondary, #5811B4);
     --ac-border: var(--color-border, #DDE1E8);
     --ac-muted: var(--color-text-muted, #545961);
-    --ac-danger: var(--color-danger, #C2185B);
+    --ac-danger: var(--color-danger, #A41350);
     color: var(--color-text, #212529);
     width: 100%;
     padding: 12px;
-    max-width: 1440px;
-    margin-inline: auto;
+    max-width: none;
+    min-width: 0;
+    margin-inline: 0;
 }
 #accessCatalog, #accessCatalog * { box-sizing: border-box; }
 #accessCatalog .ac-header, #accessCatalog .ac-panel-heading, #accessCatalog .ac-toolbar-actions {
@@ -22,7 +23,7 @@
 #accessCatalog .ac-header p, #accessCatalog .ac-panel-heading p {
     font-size: 12px; color: var(--ac-muted); margin: 0;
 }
-#accessCatalog .ac-layout { display: grid; grid-template-columns: minmax(235px, 0.82fr) minmax(0, 1.9fr); align-items: start; gap: 12px; }
+#accessCatalog .ac-layout { display: grid; grid-template-columns: minmax(245px, 310px) minmax(0, 1fr); align-items: start; gap: 12px; }
 #accessCatalog .ac-panel { background: #fff; border: 1px solid var(--ac-border); border-radius: 10px; min-width: 0; overflow: hidden; }
 #accessCatalog .ac-panel-heading { padding: 12px; border-bottom: 1px solid var(--ac-border); }
 #accessCatalog .ac-panel-heading > div:first-child { min-width: 0; }
@@ -129,7 +130,7 @@
     color: var(--ac-primary-dark); border-bottom-color: var(--ac-primary);
 }
 #accessCatalog .ac-main-tabs button:hover { background: var(--ac-primary-light); }
-#accessCatalog .ac-role-layout { grid-template-columns: minmax(220px, .78fr) minmax(0, 1.92fr); }
+#accessCatalog .ac-role-layout { grid-template-columns: minmax(245px, 310px) minmax(0, 1fr); }
 #accessCatalog .ac-roles-list {
     padding: 4px 8px 10px; max-height: 63vh; overflow-y: auto;
 }
@@ -1257,4 +1258,62 @@
     #accessCatalog #acUsersPanel .ac-user-permission-nav-item {
         transition: none;
     }
+}
+
+/* Permission-centric management; scoped to the existing catalog workspace. */
+#accessCatalog .ac-page-intro { margin-block-end: 12px; }
+#accessCatalog .ac-page-intro p { margin: 0; color: var(--ac-muted); font-size: 12px; }
+#accessCatalog .ac-permission-search { margin-block-start: 10px; }
+#accessCatalog .ac-permission-description { margin: 5px 0 0; color: var(--ac-muted); font-size: 12px; line-height: 1.8; }
+#accessCatalog .ac-permission-actions { flex-wrap: wrap; justify-content: flex-end; }
+#accessCatalog .ac-assignment-dialog { max-width: min(1120px, calc(100vw - 24px)); }
+#accessCatalog #acPermissionAssignmentsModal .modal-content { max-height: calc(100dvh - 28px); overflow: hidden; }
+#accessCatalog #acPermissionAssignmentsModal .modal-header { justify-content: space-between; gap: 8px; }
+#accessCatalog #acPermissionAssignmentsModal .modal-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+#accessCatalog .ac-assignment-key { margin: 4px 0 0; direction: ltr; text-align: right; color: var(--ac-muted); font-size: 12px; overflow-wrap: anywhere; }
+#accessCatalog .ac-assignment-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#accessCatalog .ac-assignment-stat { background: var(--color-background, #F0F1F7); border-radius: 7px; padding: 8px 10px; }
+#accessCatalog .ac-assignment-stat strong { display: block; font-size: 18px; color: var(--ac-primary-dark); }
+#accessCatalog .ac-assignment-stat span { font-size: 11px; color: var(--ac-muted); }
+#accessCatalog .ac-assignment-note, #accessCatalog .ac-assignment-status { font-size: 12px; color: var(--ac-muted); line-height: 1.9; margin: 10px 0; }
+#accessCatalog .ac-assignment-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
+#accessCatalog .ac-assignment-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--ac-border); margin-block-end: 10px; }
+#accessCatalog .ac-assignment-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 10px; color: var(--ac-muted); font-size: 12px; }
+#accessCatalog .ac-assignment-tabs button[aria-selected=true] { border-bottom-color: var(--ac-primary); color: var(--ac-primary-dark); font-weight: bold; }
+#accessCatalog .ac-assignment-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 10px; }
+#accessCatalog .ac-assignment-toolbar .ac-search { flex: 1 1 200px; margin: 0; }
+#accessCatalog .ac-assignment-toolbar select, #accessCatalog .ac-assignment-table select { min-height: 34px; padding: 5px 8px; border: 1px solid var(--ac-border); border-radius: 6px; background: var(--color-surface, white); color: inherit; font-size: 12px; max-width: 100%; }
+#accessCatalog .ac-assignment-toolbar .ac-check { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+#accessCatalog .ac-assignment-table-wrap { width: 100%; overflow-x: auto; }
+#accessCatalog .ac-assignment-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#accessCatalog .ac-assignment-table th { background: var(--color-background, #F0F1F7); font-weight: 600; }
+#accessCatalog .ac-assignment-table th, #accessCatalog .ac-assignment-table td { text-align: start; padding: 9px 8px; border-bottom: 1px solid var(--ac-border); vertical-align: middle; }
+#accessCatalog .ac-assignment-table td:first-child { min-width: 150px; }
+#accessCatalog .ac-assignment-table td:last-child { white-space: nowrap; }
+#accessCatalog .ac-assignment-table small { display: block; color: var(--ac-muted); font-size: 11px; margin-top: 4px; max-width: 340px; overflow-wrap: anywhere; }
+#accessCatalog .ac-assignment-username { direction: ltr; text-align: right; }
+#accessCatalog .ac-assignment-table small.ac-assignment-warning { color: var(--ac-danger); }
+#accessCatalog .ac-assignment-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-block: 10px; font-size: 12px; color: var(--ac-muted); }
+#accessCatalog .ac-assignment-pagination > div { display: flex; gap: 6px; }
+#accessCatalog .ac-assignment-editor { border: 1px solid var(--ac-border); border-radius: 8px; background: var(--ac-primary-light); padding: 10px; margin-top: 12px; }
+#accessCatalog .ac-assignment-editor h3 { font-size: 13px; margin: 0; }
+#accessCatalog .ac-assignment-editor label { max-width: 540px; }
+#accessCatalog .ac-assignment-editor small { font-size: 11px; font-weight: normal; color: var(--ac-muted); }
+#accessCatalog #acPermissionAssignmentsModal .ts-dropdown { z-index: 1080; }
+#accessCatalog .ac-assignment-table .ac-pill { display: inline-block; white-space: normal; }
+@media (max-width: 767px) {
+    #accessCatalog .ac-permission-item { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+    #accessCatalog .ac-permission-actions { width: 100%; }
+    #accessCatalog .ac-assignment-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #accessCatalog .ac-assignment-dialog { margin: 10px auto; max-width: calc(100vw - 16px); }
+    #accessCatalog .ac-assignment-table { display: block; min-width: 0; }
+    #accessCatalog .ac-assignment-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #accessCatalog .ac-assignment-table tbody { display: grid; gap: 8px; }
+    #accessCatalog .ac-assignment-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; border: 1px solid var(--ac-border); border-radius: 7px; }
+    #accessCatalog .ac-assignment-table td { min-width: 0; border: 0; padding: 2px; display: block; overflow-wrap: anywhere; }
+    #accessCatalog .ac-assignment-table td:first-child, #accessCatalog .ac-assignment-table td:nth-child(3), #accessCatalog .ac-assignment-table td:last-child { grid-column: 1 / -1; }
+    #accessCatalog .ac-assignment-table td:last-child { justify-self: end; }
+    #accessCatalog .ac-assignment-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--ac-muted); margin-block-end: 4px; }
+    #accessCatalog .ac-assignment-toolbar > select { width: 100%; }
+    #accessCatalog .ac-assignment-tabs button, #accessCatalog .ac-assignment-editor .ac-btn, #accessCatalog .ac-assignment-table .ac-btn { min-height: 23px; font-size: 11px; padding: 1px 5px; margin-block: 0; }
 }

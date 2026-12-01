@@ -1,3 +1,4 @@
+using CRM.EndPoint.FrontEnd.Models.Access;
 using CRM.Core.Domain.Supplies.Rules;
 using System;
 using System.Collections.Generic;
@@ -369,7 +370,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
                 canReceive = await Has("WarehouseTransaction", "Create") && await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", warehouseId, Ct),
                 canIssue = await Has("WarehouseVoucher", "Create") && await access.CanWarehouseScopeAsync("WarehouseVoucher", "View", warehouseId, Ct)
             };
-            return Json(new { draw, recordsTotal, recordsFiltered = recordsTotal, data, permissions });
+            return Json(new { draw, recordsTotal, recordsFiltered = recordsTotal, data = CapabilityRows.Attach(data, _ => permissions), capabilities = permissions });
         }
         catch (Exception e)
         {
@@ -553,15 +554,21 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
 
         var data = await query.ToListAsync(Ct);
         var permissions = new Dictionary<Guid, object>();
+        var pageIds = data.Select(row => row.Id).ToArray();
+        var pageRows = db.WarehouseTransactions.AsNoTracking().Where(row => pageIds.Contains(row.Id));
+        var editableRows = await access.ApplyAsync(pageRows, "Edit", Ct);
+        var deletableRows = await access.ApplyAsync(pageRows, "Delete", Ct);
+        var editableIds = (await editableRows.Select(row => row.Id).ToListAsync(Ct)).ToHashSet();
+        var deletableIds = (await deletableRows.Select(row => row.Id).ToListAsync(Ct)).ToHashSet();
         foreach (var row in data)
         {
             var manual = !row.FactorItemId.HasValue && !row.SupplyFactorItemId.HasValue && !row.WarehouseVoucherId.HasValue;
             permissions[row.Id] = new {
-                canEdit = manual && await Can("WarehouseTransaction", "Edit", row.Id),
-                canDelete = manual && await Can("WarehouseTransaction", "Delete", row.Id)
+                canEdit = manual && editableIds.Contains(row.Id),
+                canDelete = manual && deletableIds.Contains(row.Id)
             };
         }
-        return Json(new { draw, recordsTotal, recordsFiltered = recordsTotal, data, permissions });
+        return Json(new { draw, recordsTotal, recordsFiltered = recordsTotal, data = CapabilityRows.Attach(data, row => permissions.GetValueOrDefault(row.Id)) });
     }
 
     private async Task AddTransaction(WarehouseTransactionVModel model, AppUser user)

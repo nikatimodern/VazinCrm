@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using CRM.EndPoint.FrontEnd.Models.Access;
 using System;
 using System.Linq;
 using System.Threading;
@@ -63,7 +65,7 @@ public sealed class TransferController(ICqrsDispatcher requests, DocumentAccessP
                 canChangeStatus = await access.AllowsRowAsync(row, "ChangeStatus", ct),
                 canApprove = await access.AllowsRowAsync(row, "Approve", ct)
             };
-        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, result.Data, result.FilterCounts, permissions });
+        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, data = CapabilityRows.Attach(result.Data, row => permissions.GetValueOrDefault(row.Id)), result.FilterCounts });
     }
 
     [HttpPost]

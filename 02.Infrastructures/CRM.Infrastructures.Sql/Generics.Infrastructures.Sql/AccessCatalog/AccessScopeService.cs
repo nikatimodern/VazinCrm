@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using Generics.Infrastructures.Sql;
 using Microsoft.EntityFrameworkCore;
@@ -18,49 +19,62 @@ namespace CRM.Infrastructures.Sql.AccessCatalog;
 /// </summary>
 public sealed class AccessScopeService(UserContextDb users, CRMContextDb crm) : IAccessScopeService
 {
+    private readonly System.Collections.Generic.Dictionary<string, Task<AccessSnapshot>> snapshots = new(StringComparer.Ordinal);
+
+    public Task<AccessSnapshot> GetSnapshotAsync(string userId, CancellationToken ct)
+    {
+        if (!snapshots.TryGetValue(userId ?? "", out var pending))
+            snapshots[userId ?? ""] = pending = LoadSnapshotAsync(userId ?? "", ct);
+        return pending;
+    }
+
+    private async Task<AccessSnapshot> LoadSnapshotAsync(string userId, CancellationToken ct)
+    {
+        var actor = await users.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => new { u.IsEmployee, u.IsCustomer, u.IsSupplier, u.PersonId }).SingleOrDefaultAsync(ct);
+        if (actor == null)
+            return new(userId, new(), new(), [], [], false, false, false, false);
+        var permissions = await users.AccessPermissions.AsNoTracking()
+            .Where(p => p.IsActive && p.AccessEntity.IsActive)
+            .Select(p => new { p.Id, Entity = p.AccessEntity.Key, p.Key, p.SupportsScope }).ToListAsync(ct);
+        var roleGrants = await (from membership in users.UserRoles.AsNoTracking()
+            join grant in users.AccessRolePermissions.AsNoTracking() on membership.RoleId equals grant.RoleId
+            where membership.UserId == userId
+            select new { grant.AccessPermissionId, grant.Scope }).ToListAsync(ct);
+        var overrides = await users.AccessUserPermissions.AsNoTracking().Where(p => p.UserId == userId)
+            .Select(p => new { p.AccessPermissionId, p.IsAllowed, p.Scope }).ToDictionaryAsync(p => p.AccessPermissionId, ct);
+        var members = await (from member in users.AccessUserScopeMembers.AsNoTracking()
+            join target in users.Users.AsNoTracking() on member.TargetUserId equals target.Id into targets
+            from target in targets.DefaultIfEmpty()
+            where member.UserId == userId
+            select new { member.AccessPermissionId, member.TargetUserId, Eligible = target != null && target.IsEmployee && !target.OrganAdmin }).ToListAsync(ct);
+        var roles = await (from membership in users.UserRoles.AsNoTracking()
+            join role in users.Roles.AsNoTracking() on membership.RoleId equals role.Id
+            where membership.UserId == userId
+            select role.Name).ToListAsync(ct);
+        var grantsByPermission = roleGrants.ToLookup(p => p.AccessPermissionId);
+        var membersByPermission = members.ToLookup(p => p.AccessPermissionId);
+        var effective = new System.Collections.Generic.Dictionary<string, byte>(StringComparer.Ordinal);
+        var selected = new System.Collections.Generic.Dictionary<string, string[]>(StringComparer.Ordinal);
+        foreach (var p in permissions)
+        {
+            var key = p.Entity + "." + p.Key;
+            overrides.TryGetValue(p.Id, out var custom);
+            effective[key] = AccessGrantRules.Resolve(p.Entity, p.SupportsScope,
+                grantsByPermission[p.Id].Select(grant => grant.Scope), custom?.IsAllowed, custom?.Scope ?? AccessScopes.None);
+            selected[key] = membersByPermission[p.Id].Select(m => m.TargetUserId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        return new(userId, effective, selected, members.Where(m => m.Eligible).Select(m => m.TargetUserId),
+            roles.OfType<string>(), actor.IsEmployee, actor.IsCustomer, actor.IsSupplier, actor.PersonId.HasValue);
+    }
+
     public async Task<byte> GetEffectiveScopeAsync(string userId, string permissionKey, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(permissionKey))
-            return AccessScopes.None;
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(permissionKey)) return AccessScopes.None;
         var dot = permissionKey.IndexOf('.');
-        if (dot <= 0 || dot == permissionKey.Length - 1 ||
-            permissionKey.IndexOf('.', dot + 1) >= 0)
+        if (dot <= 0 || dot == permissionKey.Length - 1 || permissionKey.IndexOf('.', dot + 1) >= 0)
             return AccessScopes.None;
-        var entityKey = permissionKey[..dot];
-        var key = permissionKey[(dot + 1)..];
-        var permission = await users.AccessPermissions.AsNoTracking()
-            .Where(p => p.Key == key && p.IsActive && p.AccessEntity.IsActive &&
-                        p.AccessEntity.Key == entityKey)
-            .Select(p => new { p.Id, p.SupportsScope })
-            .FirstOrDefaultAsync(ct);
-        if (permission is null || !await users.Users.AsNoTracking()
-                .AnyAsync(u => u.Id == userId, ct))
-            return AccessScopes.None;
-
-        var custom = await users.AccessUserPermissions.AsNoTracking()
-            .Where(x => x.UserId == userId && x.AccessPermissionId == permission.Id)
-            .Select(x => new { x.IsAllowed, x.Scope }).FirstOrDefaultAsync(ct);
-        if (custom is not null)
-        {
-            if (!custom.IsAllowed) return AccessScopes.None;
-            return AccessScopes.IsOverrideGrant(custom.Scope) &&
-                   (custom.Scope == AccessScopes.All || permission.SupportsScope) &&
-                   (custom.Scope is not (AccessScopes.SelectedUsers or AccessScopes.AllExceptSelectedUsers) ||
-                    AccessScopes.SupportsSelectedOwners(entityKey))
-                ? custom.Scope : AccessScopes.None;
-        }
-
-        var scopes = await (
-            from member in users.UserRoles.AsNoTracking()
-            join grant in users.AccessRolePermissions.AsNoTracking()
-                on member.RoleId equals grant.RoleId
-            where member.UserId == userId && grant.AccessPermissionId == permission.Id
-            select grant.Scope).ToArrayAsync(ct);
-        if (scopes.Length == 0) return AccessScopes.None;
-        // Validate rather than trusting potentially corrupt persisted scope values.
-        var valid = scopes.Where(s => AccessScopes.IsGrant(s) &&
-                                     (s != AccessScopes.Own || permission.SupportsScope));
-        return valid.DefaultIfEmpty(AccessScopes.None).Max();
+        return (await GetSnapshotAsync(userId, ct)).Scope(permissionKey);
     }
 
     // Retained for callers expecting inclusive-only filtering: the exclusion scope
@@ -83,13 +97,8 @@ public sealed class AccessScopeService(UserContextDb users, CRMContextDb crm) : 
             return new([], []);
         if (scope == AccessScopes.Own) return new([ownId], []);
 
-        var key = permissionKey["Customer.".Length..];
-        // For exclusions, do not join with the target's current employee status:
-        // historical assignments must remain blocked even if an employee leaves.
-        var selectedIds = await (from link in users.AccessUserScopeMembers.AsNoTracking()
-            join perm in users.AccessPermissions.AsNoTracking() on link.AccessPermissionId equals perm.Id
-            where link.UserId == userId && perm.Key == key && perm.AccessEntity.Key == "Customer"
-            select link.TargetUserId).ToArrayAsync(ct);
+        var snapshot = await GetSnapshotAsync(userId, ct);
+        var selectedIds = snapshot.SelectedOwners(permissionKey);
         if (selectedIds.Length == 0 || selectedIds.Any(id => !Guid.TryParse(id, out _)))
             return new([], []); // corrupted or missing selection must fail closed
         var ids = selectedIds.Select(Guid.Parse).Distinct().ToArray();
@@ -98,9 +107,7 @@ public sealed class AccessScopeService(UserContextDb users, CRMContextDb crm) : 
             return new(null, ids);
         if (scope != AccessScopes.SelectedUsers) return new([], []);
 
-        var validTargetIds = await users.Users.AsNoTracking()
-            .Where(u => selectedIds.Contains(u.Id) && u.IsEmployee && !u.OrganAdmin)
-            .Select(u => u.Id).ToArrayAsync(ct);
+        var validTargetIds = selectedIds.Where(snapshot.IsEligibleOwner).ToArray();
         var allowed = validTargetIds.Select(Guid.Parse).Append(ownId).Distinct().ToArray();
         return new(allowed, []);
     }
@@ -131,20 +138,14 @@ public sealed class AccessScopeService(UserContextDb users, CRMContextDb crm) : 
         if (scope is not (AccessScopes.SelectedUsers or AccessScopes.AllExceptSelectedUsers))
             return new([], []);
 
-        var key = permissionKey[(dot + 1)..];
-        var selected = await (from link in users.AccessUserScopeMembers.AsNoTracking()
-            join perm in users.AccessPermissions.AsNoTracking()
-                on link.AccessPermissionId equals perm.Id
-            where link.UserId == userId && perm.Key == key && perm.AccessEntity.Key == entity
-            select link.TargetUserId).ToArrayAsync(ct);
+        var snapshot = await GetSnapshotAsync(userId, ct);
+        var selected = snapshot.SelectedOwners(permissionKey);
         // Empty, corrupt or self-referential exclusions must never widen access.
         if (selected.Length == 0 ||
             selected.Any(id => !Guid.TryParse(id, out _) ||
                                string.Equals(id, userId, StringComparison.OrdinalIgnoreCase)))
             return new([], []);
-        var validEmployeeIds = await users.Users.AsNoTracking()
-            .Where(u => selected.Contains(u.Id) && u.IsEmployee && !u.OrganAdmin)
-            .Select(u => u.Id).ToArrayAsync(ct);
+        var validEmployeeIds = selected.Where(snapshot.IsEligibleOwner).ToArray();
         if (validEmployeeIds.Length != selected.Distinct(StringComparer.OrdinalIgnoreCase).Count())
             return new([], []);
         if (scope == AccessScopes.AllExceptSelectedUsers)

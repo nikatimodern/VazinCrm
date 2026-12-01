@@ -1,14 +1,17 @@
-﻿@using CRM.Core.Domain.Carizos.Enum
+﻿@using CRM.Core.Domain.Carizos.Repositories
+@using CRM.Core.Domain.Carizos.Enum
 @model CRM.EndPoint.FrontEnd.Models.Carizo.CarizoViewModel
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
 @{
     Layout = null;
+    var capabilities = ViewData["CarizoCapabilities"] as IReadOnlyDictionary<Guid, CarizoCapabilities>;
 }
 @foreach (var item in Model.Data) {
-    var canAssign = item.UserCreatorID == Model.CurrentUser.Id && await Access.CanAsync("Carizo", "Assign", item.Id, Context.RequestAborted);
-    var canEdit = await Access.AllowsRowAsync(item, "Edit", Context.RequestAborted);
-    var canDelete = await Access.AllowsRowAsync(item, "Delete", Context.RequestAborted);
-    var canStatus = await Access.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
+    var rights = capabilities?.GetValueOrDefault(item.Id) ?? new CarizoCapabilities(false, false, false, false);
+    var canAssign = rights.CanAssign;
+    var canEdit = rights.CanEdit;
+    var canDelete = rights.CanDelete;
+    var canStatus = rights.CanChangeStatus;
     <div data-task-id="@item.Id" data-task-group="@(item.ShareTaskId.HasValue && item.ShareTaskId != Guid.Empty ? item.ShareTaskId : item.Id)" data-task-date="@(item.DateMiladi?.ToString("O"))" data-task-created="@item.CreateDate.ToString("O")" class="w-100 py-2 px-lg-3" style="padding-inline:10px;border-radius:8px;background-color:@(Model._Type < 2 ? "var(--dashboard-secondary-light, rgba(128,128,255,.15))" : Model._Type == 2 ? "rgba(0,0,0,.10)" : "rgba(0,0,0,.20)") ;border:1px solid @(Model._Type < 2 ? "var(--dashboard-task-border, rgba(128,128,255,.2))" : Model._Type == 2 ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.18)");border-right:4px solid @(Model._Type < 2 ? "var(--dashboard-secondary, rgb(128,128,255))" : Model._Type == 2 ? "rgb(140,140,140)" : "rgb(70,70,70)"); box-shadow:-1px 2px 8px rgba(10, 10, 10, .1);">
         <div class="d-flex justify-content-between align-items-start mb-2 gap-2">
 

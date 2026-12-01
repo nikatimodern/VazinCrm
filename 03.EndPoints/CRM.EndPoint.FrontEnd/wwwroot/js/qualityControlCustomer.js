@@ -109,7 +109,8 @@
                 if (reviewButton && !canReview()) reviewButton.textContent = "مشاهده کنترل کیفیت";
             });
         };
-        const onAccessChanged = () => {
+        const onAccessChanged = event => {
+            if (!event.detail?.entities?.some(entity => ["qualitycontrol", "qualitycontrolquestion", "customer"].includes(entity))) return;
             if (!isActive()) return;
             accessInvalidated = true;
             listController?.abort();
@@ -118,18 +119,14 @@
             customerNotesController?.abort();
             noteTimers.forEach(timer => clearTimeout(timer));
             noteTimers.clear();
-            queue.replaceChildren();
+            // Preserve unsaved input; the access coordinator locks this editor.
             page.querySelectorAll("[data-qc-set-status], [data-qc-retry], [data-qc-note-action], [data-qc-history-action], #qcCustomerSaveAll, #qcCustomerNoteSave, #qcIssueSave").forEach(button => button.disabled = true);
             customerNoteText.readOnly = true;
             queueFeedback.textContent = "دسترسی شما تغییر کرده است؛ برای ادامه صفحه را تازه‌سازی کنید.";
         };
         window.addEventListener("erp:access-state", onAccessChanged);
-        window.addEventListener("erp:access-changed", onAccessChanged);
-        window.addEventListener("erp:access-reconnected", onAccessChanged);
         pageSignal?.addEventListener("abort", () => {
             window.removeEventListener("erp:access-state", onAccessChanged);
-            window.removeEventListener("erp:access-changed", onAccessChanged);
-            window.removeEventListener("erp:access-reconnected", onAccessChanged);
         }, { once: true });
         showControl(saveAllButton, canReview());
 

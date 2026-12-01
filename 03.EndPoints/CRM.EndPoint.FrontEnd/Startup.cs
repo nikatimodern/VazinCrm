@@ -171,6 +171,7 @@ namespace CRM.EndPoint.FrontEnd {
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess,
                 CRM.Infrastructures.Sql.AccessCatalog.DocumentAccessService>();
             services.AddScoped<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
+            services.AddScoped<CRM.EndPoint.FrontEnd.Services.Access.AccessClientState>();
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess>(sp =>
                 sp.GetRequiredService<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess>());
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessHistoryService,

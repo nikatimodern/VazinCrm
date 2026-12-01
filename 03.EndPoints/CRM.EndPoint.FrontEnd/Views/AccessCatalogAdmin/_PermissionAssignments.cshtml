@@ -1,0 +1,46 @@
+<div class="modal fade" id="acPermissionAssignmentsModal" tabindex="-1" aria-labelledby="acAssignmentsTitle" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered ac-assignment-dialog">
+        <div class="modal-content ac-modal">
+            <div class="modal-header">
+                <div><h2 class="modal-title" id="acAssignmentsTitle">دارندگان و مدیریت مجوز</h2><p class="ac-assignment-key" data-assignment-key></p></div>
+                <button type="button" class="ac-close crm-mobile-density-exempt" data-bs-dismiss="modal" aria-label="بستن">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="ac-assignment-summary" data-assignment-summary></div>
+                <p class="ac-assignment-note">مجوز شخصی جایگزین مجوز نقش‌ها می‌شود. «ارث‌بری از نقش‌ها» این استثنا را حذف می‌کند. اجرای عملیات همچنان به مشاهده و قواعد همان رکورد وابسته است.</p>
+                <p class="ac-error" data-assignment-error role="alert" hidden></p>
+                <p class="ac-assignment-status" data-assignment-status role="status" aria-live="polite"></p>
+                <fieldset class="ac-assignment-controls" data-assignment-controls>
+                    <nav class="ac-assignment-tabs" role="tablist" aria-label="دارندگان مجوز">
+                        <button type="button" role="tab" id="acAssignmentsRolesTab" aria-controls="acAssignmentsRoles" aria-selected="true" data-assignment-tab="roles">نقش‌ها</button>
+                        <button type="button" role="tab" id="acAssignmentsUsersTab" aria-controls="acAssignmentsUsers" aria-selected="false" tabindex="-1" data-assignment-tab="users">کاربران و منبع دسترسی</button>
+                    </nav>
+                    <section id="acAssignmentsRoles" role="tabpanel" aria-labelledby="acAssignmentsRolesTab" data-assignment-panel="roles">
+                        <div class="ac-assignment-toolbar">
+                            <label class="ac-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" data-assignment-role-search placeholder="جست‌وجوی نقش..." aria-label="جست‌وجوی نقش" /></label>
+                            <label class="ac-check"><input type="checkbox" data-assignment-only-roles checked /> فقط نقش‌های دارای مجوز</label>
+                        </div>
+                        <div class="ac-assignment-table-wrap"><table class="ac-assignment-table"><thead><tr><th>نقش</th><th>اعضا</th><th>دامنهٔ مجوز نقش</th><th>اقدام</th></tr></thead><tbody data-assignment-roles></tbody></table></div>
+                    </section>
+                    <section id="acAssignmentsUsers" role="tabpanel" aria-labelledby="acAssignmentsUsersTab" data-assignment-panel="users" hidden>
+                        <div class="ac-assignment-toolbar">
+                            <label class="ac-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" data-assignment-user-search maxlength="150" placeholder="نام یا نام کاربری..." aria-label="جست‌وجوی کاربر" /></label>
+                            <select data-assignment-filter aria-label="فیلتر وضعیت مجوز کاربران"><option value="holders">دارای مجوز</option><option value="direct">تنظیم شخصی، شامل منع دسترسی</option><option value="denied">منع شخصی</option><option value="all">همهٔ کاربران؛ برای اعطای مجوز جدید</option></select>
+                        </div>
+                        <div class="ac-assignment-table-wrap"><table class="ac-assignment-table"><thead><tr><th>کاربر</th><th>دامنهٔ مجوز</th><th>منبع و تنظیم شخصی</th><th>اقدام</th></tr></thead><tbody data-assignment-users></tbody></table></div>
+                        <div class="ac-assignment-pagination"><span data-assignment-page-label></span><div><button type="button" class="ac-btn" data-assignment-prev>قبلی</button><button type="button" class="ac-btn" data-assignment-next>بعدی</button></div></div>
+
+                    </section>
+                    <form class="ac-assignment-editor ac-fields" data-assignment-editor data-access-editor hidden>
+                        <h3 data-assignment-editor-title></h3>
+                        <label><span data-assignment-mode-label>تنظیم شخصی همین مجوز</span><select name="mode" required></select></label>
+                        <label data-assignment-members-label hidden>کاربران محدوده<select name="members" multiple aria-label="کاربران محدوده"></select><small>خود کاربر قابل انتخاب نیست؛ حداقل دو حرف از نام کاربر موردنظر را جست‌وجو کنید.</small></label>
+                        <p class="ac-assignment-note" data-assignment-editor-note>«منع شخصی» مجوز نقش‌ها را هم مسدود می‌کند. برای محدود کردن دامنهٔ نقش، یک دامنهٔ شخصی انتخاب کنید.</p>
+                        <div class="ac-toolbar-actions"><button class="ac-btn ac-btn-primary" type="submit">ذخیرهٔ مجوز</button><button class="ac-btn" type="button" data-assignment-cancel-editor data-access-cancel>انصراف</button></div>
+                    </form>
+                </fieldset>
+            </div>
+            <div class="modal-footer"><button type="button" class="ac-btn" data-assignment-reload>تازه‌سازی دارندگان</button><button type="button" class="ac-btn" data-bs-dismiss="modal">بستن</button></div>
+        </div>
+    </div>
+</div>

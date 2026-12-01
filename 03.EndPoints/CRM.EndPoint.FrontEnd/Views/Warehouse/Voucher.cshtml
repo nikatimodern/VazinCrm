@@ -2,7 +2,7 @@
 @{
     Guid? warehouseId = Guid.TryParse(Context.Request.Query["warehouseId"], out var id) ? id : null;
 }
-<div class="voucher-wrapper">
+<div data-access-primary="WarehouseVoucher" data-access-entities="WarehouseVoucher Warehouse WarehouseProduct" class="voucher-wrapper">
     <div class="filter-bar">
         <div class="search-group">
             <input class="form-control" type="text" id="WarehouseVoucherSearchId" placeholder="جستجو..." autocomplete="off">

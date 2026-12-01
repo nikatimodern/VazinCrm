@@ -1,271 +1,198 @@
-/* Live permission invalidation shared by all ERP pages. The server decides access. */
+/* Server-owned capabilities and live invalidation; no client-side scope evaluation. */
 (() => {
     "use strict";
-
     const token = document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']");
     if (!token) return;
+    const dirtyEditors = new Set();
+    const lockedEditors = new Set();
+    const registrations = new WeakMap();
+    const lockedEntities = new Set();
+    let state = bootstrap();
+    let pending = null;
+    let pageVersion = 0;
+    let queued = false;
+    let banner;
 
-    let state = null;
-    let formDirty = false;
-    let editorLocked = false;
-    let generation = 0;
-    let accessBanner = null;
-
-    // The destination page renders the notice on the server. No dependency
-    // on sessionStorage, toast initialization order, or a second JS load.
-    function redirectAfterViewRevoked() {
-        location.replace("/Dashboard/Index?accessRevoked=1");
+    function bootstrap(root = document) {
+        const script = root.querySelector("script[data-access-state]") ||
+            root.querySelector("template[data-page-body]")?.content.querySelector("script[data-access-state]");
+        if (!script) return null;
+        try { return JSON.parse(script.textContent); }
+        catch (error) { console.error("Invalid access bootstrap.", error); return null; }
     }
-
-    const moduleForPath = () => {
-        const path = location.pathname.toLowerCase();
-        if (/^\/dashboard(?:\/|$)/.test(path)) return "dashboard";
-        if (/^\/qualitycontrol(?:\/|$)/.test(path)) return "qualitycontrol";
-        if (/^\/amount(?:\/|$)/.test(path)) return "productamount";
-        if (/^\/contract(?:\/|$)/.test(path)) return "contract";
-        if (/^\/carizo(?:\/|$)/.test(path)) return "carizo";
-        if (/^\/report(?:\/|$)/.test(path)) return "report";
-        if (/^\/chat(?:\/|$)/.test(path)) return "chat";
-        if (/^\/email(?:\/|$)/.test(path)) return "email";
-        if (/^\/releasenotesadmin(?:\/|$)/.test(path)) return "releasenote";
-        if (/^\/sms(?:\/|$)/.test(path)) return "sms";
-        if (/^\/externalsoftware\/mapping(?:\/|$)/.test(path)) return "externalmapping";
-        if (/^\/externalsoftware(?:\/|$)/.test(path)) return "externalsoftware";
-        if (/^\/asetting\/(?:index)?\/?$/.test(path)) return "asetting";
-        if (/^\/baseitem(?:\/index)?\/?$/.test(path)) return "baseitem";
-        if (/^\/warehouse\/voucher(?:detail)?(?:\/|$)/.test(path)) return "warehousevoucher";
-        if (/^\/warehouse(?:\/|$)/.test(path)) return "warehouse";
-        if (/^\/transfer(?:\/|$)/.test(path)) return "transfer";
-        if (/^\/cash\/cashier(?:\/|$)/.test(path)) return "cashier";
-        if (/^\/cash(?:\/|$)/.test(path)) return "cash";
-        if (/^\/baseitem\/financial(?:\/|$)/.test(path)) return "basecash";
-        if (/^\/requestamount(?:\/|$)/.test(path)) return "requestamount";
-        if (/^\/supply\/payment(?:\/|$)/.test(path)) return "payment";
-        if (/^\/check\/received(?:\/|$)/.test(path)) return "check";
-        if (/^\/check(?:\/|$)/.test(path)) return "checkbook";
-        if (/^\/order(?:\/|$)/.test(path)) return "orderhead";
-        if (/^\/supply\/supplyfactor(?:\/|$)/.test(path)) return "supplyfactor";
-        if (/^\/accountancy(?:\/index)?\/?$/.test(path)) return "accountancy";
-        if (path.startsWith("/cartable/") || path === "/cartable" || path.startsWith("/factor/") || path === "/factor") return "cartable";
-        if (path.startsWith("/prefactor/") || path === "/prefactor") return "prefactor";
-        if (/^\/customer(?:\/|$)/.test(path)) return "customer";
-        if (/^\/(?:deal|overduedeal)(?:\/|$)/.test(path)) return "deal";
-        return null;
-    };
-    const can = (entity, permission) => {
-        const module = String(entity || "").toLowerCase();
-        const rawKey = String(permission || "");
-        const key = rawKey.charAt(0).toLowerCase() + rawKey.slice(1);
-        if (editorLocked) return false;
-        const permissions = state?.[module];
-        // If status has not been fetched, the existing server checks remain the authority.
-        if (!permissions) return true;
-        if (!Object.prototype.hasOwnProperty.call(permissions, key))
-            return permissions.view !== 0; // Detail scope is fetched when its page opens.
-        return Number(permissions[key]) > 0;
-    };
-
-    // Changed input in an actual form, not table searches/filters.
-    const recordEdit = event => {
+    function pageRoot() { return document.querySelector("#mainContent [data-page-root]") || document.querySelector("template[data-page-body]")?.content || document; }
+    function dependencies(root = pageRoot()) {
+        const entities = new Set();
+        root.querySelectorAll("[data-access-entities]").forEach(element =>
+            (element.dataset.accessEntities || "").split(/[ ,]+/).filter(Boolean).forEach(name => entities.add(name.toLowerCase())));
+        root.querySelectorAll("[data-document-permission]").forEach(element =>
+            entities.add(element.dataset.documentPermission.split(".")[0].toLowerCase()));
+        document.querySelectorAll(".modal.show[data-access-entities],.modal.show [data-access-entities]").forEach(element =>
+            (element.dataset.accessEntities || "").split(/[ ,]+/).filter(Boolean).forEach(name => entities.add(name.toLowerCase())));
+        return entities;
+    }
+    function can(entity, action) {
+        const name = String(entity || "").toLowerCase();
+        const key = String(action || "");
+        if (!key || lockedEntities.has(name)) return false;
+        const capability = "can" + key.charAt(0).toUpperCase() + key.slice(1);
+        return state?.entities?.[name]?.capabilities?.[capability] === true;
+    }
+    function markSaved(editor) {
+        if (!editor) return;
+        for (const candidate of dirtyEditors)
+            if (candidate === editor || editor.contains?.(candidate)) dirtyEditors.delete(candidate);
+    }
+    function editorFor(element) {
+        return element.closest?.("[data-access-editor]") ||
+            element.closest?.("form,[contenteditable='true']") || element;
+    }
+    function recordEdit(event) {
         const element = event.target;
-        if (!element.matches?.("input, textarea, select")) return;
-        if (element.matches("[type=search], [readonly], [disabled]")) return;
-        if (!element.closest("form")) return;
-        if (element.closest("#accessLiveToken")) return;
-        formDirty = true;
-    };
-    document.addEventListener("input", recordEdit, true);
-    document.addEventListener("change", recordEdit, true);
-    // A discarded modal or cancelled person form is no longer an open draft.
-    document.addEventListener("hidden.bs.modal", () => {
-        const personForm = document.getElementById("formAddCustom");
-        if (!document.querySelector(".modal.show") &&
-            (!personForm || personForm.style.display === "none"))
-            formDirty = false;
-    });
-    document.addEventListener("click", event => {
-        if (event.target.closest?.("#btnCancel")) formDirty = false;
-    });
-
-    const hasOpenEditor = () =>
-        formDirty ||
-        !!document.querySelector(".modal.show form, #dealModal.show, #updateCustomerModal.show, #changeUserPfModal.show, #depositFinancialWizard.show, #depositFinancialHistory.show, #qcCustomerNotesModal.show, #qcContactHistoryModal.show, #editTaskModal.show, #ModalReport.show, #chatInputWrapper textarea:focus") ||
-        (document.getElementById("formAddCustom")?.style.display !== "none" &&
-         !!document.getElementById("formAddCustom"));
-
-    function displayWarning(message, blocked = false) {
-        if (!accessBanner) {
-            accessBanner = document.createElement("div");
-            accessBanner.id = "accessLiveBanner";
-            accessBanner.setAttribute("role", "alert");
-            accessBanner.setAttribute("dir", "rtl");
-            Object.assign(accessBanner.style, {
-                position: "fixed", top: "75px", left: "50%",
-                transform: "translateX(-50%)", zIndex: "2147483000",
-                background: "#fff8e8", color: "#633d0a",
-                border: "1px solid #e5bc72", borderRadius: "9px",
-                boxShadow: "0 3px 18px rgba(0,0,0,.15)",
-                padding: "10px 14px", maxWidth: "min(94vw,630px)",
-                display: "flex", flexWrap: "wrap", alignItems: "center",
-                justifyContent: "space-between", gap: "10px", fontSize: "13px"
-            });
-            const label = document.createElement("span");
-            label.dataset.accessLiveMessage = "";
+        if (element.closest?.("[data-access-ignore-dirty],#accessLiveToken")) return;
+        if (!element.matches?.("input:not([type=search]):not([readonly]):not([disabled]),textarea,select,[contenteditable='true']") && !element.isContentEditable) return;
+        const editor = editorFor(element);
+        if (editor) dirtyEditors.add(editor);
+    }
+    function activeEditors() {
+        for (const editor of dirtyEditors) if (!editor.isConnected) dirtyEditors.delete(editor);
+        return [...dirtyEditors].filter(editor => registrations.get(editor)?.isDirty?.() !== false);
+    }
+    function warn(message, revoked = false) {
+        if (!banner) {
+            banner = document.createElement("div");
+            banner.id = "accessLiveBanner";
+            banner.className = "access-live-banner";
+            banner.setAttribute("role", "alert");
+            banner.setAttribute("dir", "rtl");
+            const text = document.createElement("span");
             const button = document.createElement("button");
             button.type = "button";
-            button.textContent = "بارگذاری مجدد";
-            Object.assign(button.style, {
-                background: "#00665c", color: "#fff", border: "none",
-                padding: "6px 12px", borderRadius: "6px", cursor: "pointer"
-            });
-            accessBanner.append(label, button);
-            document.body.append(accessBanner);
+            banner.append(text, button);
+            document.body.append(banner);
         }
-        accessBanner.querySelector("[data-access-live-message]").textContent = message;
-        accessBanner.querySelector("button").textContent = blocked ? "بازگشت به داشبورد" : "بارگذاری مجدد";
-        accessBanner.querySelector("button").onclick = blocked
-            ? redirectAfterViewRevoked
-            : () => location.reload();
+        banner.firstElementChild.textContent = message;
+        banner.lastElementChild.textContent = revoked ? "بازگشت به داشبورد" : "بارگذاری مجدد";
+        banner.lastElementChild.onclick = () => revoked ? location.replace("/Dashboard/Index?accessRevoked=1") : location.reload();
     }
-
-    function lockVisibleActions(module, permissions) {
-        // Preserve entered fields, but never allow submitting a stale form.
-        editorLocked = true;
-        if (module === "customer") {
-            const create = document.getElementById("btnNew");
-            if (create && !permissions?.create) create.disabled = true;
-            const createSubmit = document.getElementById("btnIn");
-            if (createSubmit) createSubmit.disabled = true;
-            document.querySelectorAll("#updateCustomerModal .buttonGreen3").forEach(button => {
-                button.disabled = true;
-            });
-        } else if (module === "deal") {
-            document.querySelectorAll(".deal-create-button, #dealModal .buttonGreen3").forEach(button => {
-                button.disabled = true;
-            });
+    function lock(editor) {
+        if (lockedEditors.has(editor)) return;
+        lockedEditors.add(editor);
+        editor.dataset.accessLocked = "true";
+        const custom = registrations.get(editor)?.lock;
+        if (custom) { custom(); return; }
+        editor.querySelectorAll("input,select,textarea,button:not([data-bs-dismiss]):not([data-access-cancel]),[contenteditable='true']").forEach(control => {
+            if (control.isContentEditable) control.contentEditable = "false";
+            else control.disabled = true;
+        });
+        if (editor.isContentEditable) editor.contentEditable = "false";
+        if (editor.matches?.("input,select,textarea,button")) editor.disabled = true;
+    }
+    function relevantChanges(previous, latest) {
+        return [...dependencies()].filter(entity => previous?.entities?.[entity]?.revision !== latest.entities?.[entity]?.revision);
+    }
+    async function readState() {
+        const response = await fetch("/AccessLive/Sync", {
+            method: "POST", credentials: "same-origin", cache: "no-store",
+            headers: { RequestVerificationToken: token.value, "X-Requested-With": "XMLHttpRequest", "X-Current-Page": location.pathname + location.search }
+        });
+        if (response.status === 401) {
+            location.assign(response.headers.get("X-Login-Url") || "/Account/Login");
+            throw new Error("Session expired.");
         }
-        document.querySelectorAll("#PreFactor button[onclick*='submitPreFactor'], #Factor button[onclick*='submitFactor'], [data-document-permission], [onclick*='submitRequestAmountModal('], [onclick*='submitReqAmountAttach('], [onclick*='submitCheckForm('], [onclick*='submitCheckbookModal('], [onclick*='submitOrder('], [onclick*='submitSupplyFactorModal('], [onclick*='submitInvoice('], [onclick*='submitTransferModal('], [onclick*='submitCashModal('], [onclick*='submitCashierModal('], [onclick*='submitBaseCashForm('], [onclick*='submitWarehouseTransactionModal('], [onclick*='submitWarehouseProductModal('], [onclick*='submitWarehouseVoucherModal(']").forEach(button => {
-            button.setAttribute("aria-disabled", "true");
-            if ("disabled" in button) button.disabled = true;
-        });
-    }
-
-    // Inline onclick handlers and JS-driven modals still run through here.
-    // Server actions independently check permissions; this only protects the open editor.
-    document.addEventListener("submit", event => {
-        if (!editorLocked || !moduleForPath()) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-    }, true);
-    document.addEventListener("click", event => {
-        if (!editorLocked || !moduleForPath()) return;
-        const action = event.target.closest(
-            "#btnIn, #updateCustomerModal .buttonGreen3, #dealModal .buttonGreen3, " +
-            ".deal-create-button, #btnNew, button[type=submit], [data-document-permission], [onclick*='submitRequestAmountModal('], [onclick*='submitReqAmountAttach('], [onclick*='submitCheckForm('], [onclick*='submitCheckbookModal('], [onclick*='submitOrder('], [onclick*='submitSupplyFactorModal('], [onclick*='submitInvoice('], [onclick*='submitTransferModal('], [onclick*='submitCashModal('], [onclick*='submitCashierModal('], [onclick*='submitBaseCashForm('], [onclick*='submitWarehouseTransactionModal('], [onclick*='submitWarehouseProductModal('], [onclick*='submitWarehouseVoucherModal('], #PreFactor button[onclick*=submitPreFactor], #Factor button[onclick*=submitFactor], #submitEditTaskModal, #submitTask-btn, #chatSendBtn, [onclick*=SubmitReportForm]"
-        );
-        if (!action) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-    }, true);
-
-    async function getState(refreshSession) {
-        const endpoint = refreshSession ? "/AccessLive/Sync" : "/AccessLive/State";
-        const module = moduleForPath();
-        const response = await fetch(endpoint + (module ? "?module=" + encodeURIComponent(module) : ""), {
-            method: refreshSession ? "POST" : "GET",
-            credentials: "same-origin",
-            cache: "no-store",
-            headers: refreshSession
-                ? { "RequestVerificationToken": token.value }
-                : { "Accept": "application/json" }
-        });
-        if (!response.ok) throw new Error("Access state request failed: " + response.status);
+        if (!response.ok) throw new Error("Access synchronization failed: " + response.status);
         return response.json();
     }
-
-    async function reconcile(event = { kind: "reconnect" }) {
-        const version = ++generation;
+    async function reconcile() {
         const previous = state;
-        // Lock before the asynchronous refresh; old permissions must not authorize an in-flight edit.
-        editorLocked = true;
+        const version = pageVersion;
         let latest;
-        try {
-            latest = await getState(true);
-        } catch (error) {
-            if (version !== generation) return;
-            console.error("Could not synchronize live access.", error);
-            editorLocked = true;
-            displayWarning("سطح دسترسی تغییر کرده اما بررسی دوباره آن انجام نشد. برای ادامه صفحه را تازه‌سازی کنید.");
+        try { latest = await readState(); }
+        catch (error) {
+            if (version !== pageVersion) return;
+            console.error("Could not synchronize access.", error);
+            const editors = activeEditors();
+            if (editors.length) {
+                dependencies().forEach(entity => lockedEntities.add(entity));
+                editors.forEach(lock);
+            }
+            warn("بررسی دسترسی انجام نشد؛ برای ادامه صفحه را تازه‌سازی کنید.");
             return;
         }
-        if (version !== generation) return;
+        if (version !== pageVersion) return; // A newer page response already supplied its own access state.
         state = latest;
-
-        const module = moduleForPath();
-        const changed = JSON.stringify(previous) !== JSON.stringify(latest);
-        const rolesChanged = !!previous &&
-            JSON.stringify(previous.roles) !== JSON.stringify(latest.roles);
-        // Selected/excluded owner memberships can change without changing the numeric scope.
-        const forceRefresh = event?.kind === "user" || event?.kind === "reconnect" ||
-            (event?.kind === "catalog" && Object.values(latest.enforced || {}).some(Boolean) &&
-                ["dashboard", "cartable", "customer", "deal", "prefactor", "factor", "orderhead", "supplyfactor", "accountancy", "requestamount", "payment", "checkbook", "check", "transfer", "cash", "cashier", "basecash", "warehouse", "warehousevoucher", "qualitycontrol", "productamount", "contract", "carizo", "report", "chat", "email", "releasenote", "sms", "externalmapping", "externalsoftware", "asetting", "baseitem"].includes(module));
-        if (!changed && !forceRefresh) { editorLocked = false; return; }
-
-        window.dispatchEvent(new CustomEvent("erp:access-state", {
-            detail: { previous, current: latest, module, reason: event?.kind }
+        const changed = relevantChanges(previous, latest);
+        const rolesChanged = !!previous && JSON.stringify(previous.roles) !== JSON.stringify(latest.roles);
+        if (rolesChanged) window.dispatchEvent(new CustomEvent("erp:roles-refreshed"));
+        const allChanges = [...new Set([...Object.keys(previous?.entities || {}), ...Object.keys(latest.entities)])]
+            .filter(entity => previous?.entities?.[entity]?.revision !== latest.entities[entity]?.revision);
+        // Menu entries may depend on actions and scope breadth as well as View.
+        if (allChanges.length) void window.erpMenu?.refresh?.();
+        if (allChanges.length) window.dispatchEvent(new CustomEvent("erp:access-state", {
+            detail: { previous, current: latest, entities: allChanges, affected: changed }
         }));
-
-        // The administrator page already reloads the management model on save.
-        if (/^\/accesscatalogadmin(?:\/|$)/i.test(location.pathname)) return;
-
-        const viewRevoked = module && latest[module]?.view === 0;
-        if (!hasOpenEditor()) {
-            if (viewRevoked && module !== "dashboard") redirectAfterViewRevoked();
-            else location.reload(); // New server HTML, cards, menu and scopes.
+        if (!changed.length) return;
+        const primary = pageRoot().querySelector("[data-access-primary]")?.dataset.accessPrimary?.toLowerCase();
+        const revoked = primary && latest.entities[primary]?.capabilities?.canView !== true;
+        const editors = activeEditors();
+        if (!editors.length) {
+            if (revoked && primary !== "dashboard") location.replace("/Dashboard/Index?accessRevoked=1");
+            else location.reload();
             return;
         }
-
-        if (rolesChanged) window.dispatchEvent(new CustomEvent("erp:roles-refreshed"));
-        lockVisibleActions(module, latest[module]);
-        displayWarning(viewRevoked
-            ? "مجوز مشاهده این صفحه لغو شده است. اطلاعات فرم باز حفظ شده‌اند، اما ثبت و ارسال غیرفعال است."
-            : "دسترسی شما تغییر کرده است. اطلاعات فرم باز حفظ شده‌اند؛ برای ادامه، صفحه را بارگذاری مجدد کنید.",
-            !!viewRevoked);
+        changed.forEach(entity => lockedEntities.add(entity));
+        editors.forEach(lock);
+        warn(revoked ? "مجوز مشاهده لغو شده است؛ اطلاعات واردشده حفظ شده‌اند، اما ثبت متوقف است."
+            : "دسترسی مرتبط تغییر کرده است؛ اطلاعات واردشده حفظ شده‌اند. برای ادامه صفحه را تازه‌سازی کنید.", !!revoked);
     }
-
-    // The shell uses in-place navigation; once a different page mounts, stale
-    // editor locks and form-dirty flags must not be carried into that page.
+    function refresh() {
+        queued = true;
+        if (pending) return pending;
+        pending = (async () => { do { queued = false; await reconcile(); } while (queued); })()
+            .finally(() => { pending = null; });
+        return pending;
+    }
+    document.addEventListener("input", recordEdit, true);
+    document.addEventListener("change", recordEdit, true);
+    document.addEventListener("reset", event => markSaved(event.target), true);
+    document.addEventListener("hidden.bs.modal", event => markSaved(event.target));
+    document.addEventListener("erp:editor-saved", event => markSaved(event.detail?.editor));
+    document.addEventListener("submit", event => {
+        if (!event.target.closest?.("[data-access-locked='true']")) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+    }, true);
+    document.addEventListener("click", event => {
+        if (event.target.closest?.("[data-bs-dismiss],[data-access-cancel]")) return;
+        const permission = event.target.closest?.("[data-document-permission]")?.dataset.documentPermission;
+        const blocked = permission && !can(...permission.split("."));
+        if (!blocked && !event.target.closest?.("[data-access-locked='true']")) return;
+        if (blocked || event.target.closest?.("button,a,[role=button],input,select,textarea,[contenteditable]")) {
+            event.preventDefault(); event.stopImmediatePropagation();
+        }
+    }, true);
     const workspace = document.getElementById("mainContent");
     if (workspace) {
-        let lastPage = workspace.querySelector("[data-page-root]");
-        let lastPageKey = lastPage?.dataset.pageKey;
+        let root = workspace.querySelector("[data-page-root]");
         new MutationObserver(() => {
-            const page = workspace.querySelector("[data-page-root]");
-            const currentKey = page?.dataset.pageKey;
-            if (page === lastPage && currentKey === lastPageKey) return;
-            lastPage = page;
-            lastPageKey = currentKey;
-            formDirty = false;
-            editorLocked = false;
-            accessBanner?.remove();
-            accessBanner = null;
-            const version = ++generation;
-            void getState(false).then(next => {
-                if (version === generation) state = next;
-            }).catch(error => console.warn("Could not refresh page access.", error));
+            const next = workspace.querySelector("[data-page-root]");
+            if (next === root) return;
+            root = next;
+            pageVersion++;
+            dirtyEditors.clear(); lockedEditors.clear(); lockedEntities.clear();
+            banner?.remove(); banner = null;
+            state = bootstrap(next || document);
         }).observe(workspace, { childList: true });
     }
-
     window.AccessLive = Object.freeze({
-        can,
-        isEditingLocked: () => editorLocked,
-        refresh: () => reconcile({ kind: "reconnect" })
+        can, refresh, markSaved,
+        isEditingLocked: () => lockedEditors.size > 0,
+        registerEditor(editor, behavior) {
+            registrations.set(editor, behavior);
+            return { markDirty: () => dirtyEditors.add(editor), markSaved: () => markSaved(editor), dispose: () => {
+                dirtyEditors.delete(editor); lockedEditors.delete(editor); registrations.delete(editor);
+            } };
+        }
     });
-    window.addEventListener("erp:access-changed", event => { void reconcile(event.detail); });
-    window.addEventListener("erp:access-reconnected", () => { void reconcile({ kind: "reconnect" }); });
-
-    // Get a baseline so a role/catalog change unrelated to this user does not
-    // reload the tab unnecessarily.
-    void getState(false).then(value => { if (!state) state = value; })
-        .catch(error => console.warn("Live access baseline unavailable.", error));
+    window.addEventListener("erp:access-changed", () => { void refresh(); });
+    window.addEventListener("erp:access-reconnected", () => { void refresh(); });
 })();

@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="~/css/settingsTheme.css?release=7.5.14" asp-append-version="true" />
 }
 
-<section id="settingsConnectionsWorkspace" data-create="@create.ToString().ToLowerInvariant()" data-edit="@edit.ToString().ToLowerInvariant()" data-delete="@delete.ToString().ToLowerInvariant()" data-manage-settings="@settings.ToString().ToLowerInvariant()" data-mapping="@mapping.ToString().ToLowerInvariant()" class="crm-settings-theme crm-operations-theme" dir="rtl">
+<section data-access-primary="ExternalSoftware" data-access-entities="ExternalSoftware ExternalMapping" id="settingsConnectionsWorkspace" data-create="@create.ToString().ToLowerInvariant()" data-edit="@edit.ToString().ToLowerInvariant()" data-delete="@delete.ToString().ToLowerInvariant()" data-manage-settings="@settings.ToString().ToLowerInvariant()" data-mapping="@mapping.ToString().ToLowerInvariant()" class="crm-settings-theme crm-operations-theme" dir="rtl">
     @Html.AntiForgeryToken()
 
     <header class="esw-page-header">

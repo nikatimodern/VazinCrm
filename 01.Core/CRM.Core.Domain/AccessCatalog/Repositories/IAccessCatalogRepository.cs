@@ -18,13 +18,17 @@ public sealed record AccessUserOverride(Guid AccessPermissionId, bool IsAllowed,
     string[]? SelectedUserIds = null, AccessScopeUser[]? SelectedUsers = null);
 public sealed record AccessRoleGrant(string RoleId, Guid AccessPermissionId, byte Scope = AccessScopes.All);
 public sealed record AccessRoleGrantDraft(Guid AccessPermissionId, byte Scope);
-public sealed record AccessUserState(string UserId, IReadOnlyList<string> RoleIds, IReadOnlyList<AccessUserOverride> Overrides);
-public sealed record AccessUserWriteResult(bool Success, bool NotFound = false, string? Error = null);
+public sealed record AccessUserState(string UserId, IReadOnlyList<string> RoleIds, IReadOnlyList<AccessUserOverride> Overrides, string Revision = "");
+public sealed record AccessUserWriteResult(bool Success, bool NotFound = false, string? Error = null, string? Revision = null);
 public sealed record PermissionAssignmentCounts(int RoleCount, int UserCount, int SelectedMemberCount);
 
 public interface IAccessCatalogRepository
 {
+    Task<string[]> GetChangeAudienceAsync(string? roleId, Guid? entityId, Guid? permissionId, CancellationToken ct, string? scopeOwnerUserId = null);
+    Task<PermissionAssignments?> PermissionAssignmentsAsync(Guid permissionId, string? search, string filter, int page, CancellationToken ct);
+    Task<PermissionGrantWriteResult> SavePermissionGrantAsync(PermissionGrantDraft draft, CancellationToken ct);
     Task<IReadOnlyList<AccessEntity>> ListAsync(CancellationToken ct);
+    Task<AccessEntity?> GetEntityWithPermissionsAsync(Guid id, CancellationToken ct);
     Task<AccessEntity?> FindEntityAsync(Guid id, CancellationToken ct);
     Task<AccessPermission?> FindPermissionAsync(Guid id, CancellationToken ct);
     Task<bool> EntityKeyExistsAsync(string key, Guid? exceptId, CancellationToken ct);
@@ -38,10 +42,10 @@ public interface IAccessCatalogRepository
     Task<bool> ValidateScopeUsersAsync(string ownerUserId, IReadOnlyCollection<string> ids, CancellationToken ct);
     Task<AccessUserWriteResult> ReplaceUserAccessAsync(
         string userId, IReadOnlyCollection<string> roleIds, IReadOnlyCollection<AccessUserOverride> overrides,
-        IReadOnlyCollection<Guid> activePermissionIds, CancellationToken ct);
+        IReadOnlyCollection<Guid> activePermissionIds, string expectedRevision, CancellationToken ct);
     Task<IReadOnlyList<AccessRoleGrant>> GetRolePermissionGrantsAsync(string roleId, CancellationToken ct);
-    Task ReplaceActiveRolePermissionsAsync(string roleId, IReadOnlyCollection<Guid> activePermissionIds,
-        IReadOnlyCollection<AccessRoleGrantDraft> chosen, CancellationToken ct);
+    Task<string> ReplaceActiveRolePermissionsAsync(string roleId, IReadOnlyCollection<Guid> activePermissionIds,
+        IReadOnlyCollection<AccessRoleGrantDraft> chosen, string expectedRevision, CancellationToken ct);
     Task<bool> HasOwnScopeAssignmentsAsync(Guid permissionId, CancellationToken ct);
     void Add(AccessEntity entity);
     void Add(AccessPermission permission);

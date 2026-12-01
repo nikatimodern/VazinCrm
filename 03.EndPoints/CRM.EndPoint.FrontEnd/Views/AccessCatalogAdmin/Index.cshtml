@@ -1,8 +1,9 @@
 @{
     ViewData["Title"] = "مدیریت سطح دسترسی";
 }
-<section id="accessCatalog" class="ac-page" dir="rtl">
+<section data-access-primary="ASetting" data-access-entities="ASetting" id="accessCatalog" class="ac-page" dir="rtl">
     @Html.AntiForgeryToken()
+    <header class="ac-page-intro"><h1>مدیریت سطح دسترسی</h1><p>مجوزها، دامنه‌ها و منبع دسترسی هر کاربر را در یک‌جا بررسی و مدیریت کنید.</p></header>
     <div class="ac-main-tab-bar">
     <nav class="ac-main-tabs" role="tablist" aria-label="بخش‌های مدیریت سطح دسترسی">
         <button type="button" id="acCatalogTab" data-main-tab="catalog" class="is-active"
@@ -53,8 +54,9 @@
             </div>
             <div class="ac-permission-guide">
                 <i class="fas fa-info-circle" aria-hidden="true"></i>
-                تعریف دسترسی در این مرحله فقط برای ثبت در فهرست است و هنوز روی عملیات برنامه اعمال نمی‌شود.
+                برای دیدن نقش‌ها، کاربران، مجوزهای شخصی و تغییر دامنه، «دارندگان و مدیریت» را کنار هر مجوز انتخاب کنید.
             </div>
+            <label class="ac-search ac-permission-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" data-permission-search placeholder="جست‌وجوی نام یا کلید مجوز..." aria-label="جست‌وجوی مجوز" maxlength="150" /></label>
             <div class="ac-permissions" data-permissions aria-live="polite">
                 <div class="ac-empty"><i class="fas fa-shield-alt" aria-hidden="true"></i><p>یک انتیتی را از فهرست انتخاب کنید.</p></div>
             </div>
@@ -542,11 +544,13 @@
             </form>
         </div>
     </div>
+    <partial name="_PermissionAssignments" />
 </section>
 @section Styles {
     <link rel="stylesheet" href="~/css/accessCatalog.css?release=7.5.5" asp-append-version="true" />
 }
 @section Scripts {
+    <script src="~/js/accessPermissionAssignments.js?release=7.5.5" data-page-bindings="AccessPermissionAssignments" asp-append-version="true"></script>
     <script src="~/js/accessCatalog.js?release=7.5.5" asp-append-version="true"></script>
     <script src="~/js/accessHistory.js" asp-append-version="true"></script>
 }

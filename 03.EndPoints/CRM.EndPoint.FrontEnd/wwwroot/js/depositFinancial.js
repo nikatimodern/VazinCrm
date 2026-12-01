@@ -10,7 +10,7 @@ async function openDepositFinancial(id) {
     const historyCard = ExternalFinancialHistory;
     const historyUi = new historyCard({ modal: history, list: records });
     const send = document.getElementById("sendDepositFinancial");
-    const wizard = new ExternalFinancialWizard({
+    const wizard = new ExternalFinancialWizard({ accessEntity: "Accountancy",
         modal: "depositFinancialWizard", container: "depositFinancialBody",
         back: "depositFinancialBack", confirm: "depositFinancialConfirm"
     });
@@ -956,7 +956,7 @@ async function openDepositFinancial(id) {
         ModalToggle(wizard.modal, "hide");
     }
     wizard.confirm.addEventListener("click", async () => {
-        if (busy || !action) return;
+        if (busy || !action || wizard.modal.dataset.accessLocked === "true") return;
         busy = true;
         wizard.confirm.disabled = wizard.back.disabled = true;
         try { await action(); }

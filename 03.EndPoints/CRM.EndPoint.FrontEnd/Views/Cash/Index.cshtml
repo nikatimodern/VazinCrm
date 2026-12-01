@@ -9,7 +9,7 @@
 }
 
 
-<div>
+<div data-access-primary="Cash" data-access-entities="Cash CashGroup Cashier BaseCash BaseCenterCash BankAccount">
     <div class="d-flex justify-content-between flex-row-reverse gap-1 flex-wrap mb-2">
 
         <div id="cashBalanceContainer" class="flex-grow-1 d-flex justify-content-end">
@@ -53,18 +53,22 @@
                             <i class="fa fa-list me-1"></i> ریز تنخواه‌ها
                         </label>
                     </li>
-                    <li hidden="@(!canViewGroups)" class="filter-switch-item">
-                        <input type="radio" name="cashViewType" id="cashViewTypeGroups" value="groups" @(isFinancial ? "checked" : "")>
-                        <label for="cashViewTypeGroups" class="flex-center gap-2">
-                            <i class="fa fa-folder-open me-1"></i> گروه‌های ارسالی
-                        </label>
-                    </li>
+                    @if (canViewGroups) {
+                        <li class="filter-switch-item">
+                            <input type="radio" name="cashViewType" id="cashViewTypeGroups" value="groups" @(isFinancial ? "checked" : "")>
+                            <label for="cashViewTypeGroups" class="flex-center gap-2">
+                                <i class="fa fa-folder-open me-1"></i> گروه‌های ارسالی
+                            </label>
+                        </li>
+                    }
                 </ul>
             </div>
-            <button hidden="@(!canCreateCash)" data-document-permission="Cash.Create" id="cashModalBtn" class="buttonGray2 d-flex align-items-center gap-1 @(isFinancial ? "d-none" : "")" style="padding: 4px 8px" data-bs-toggle="modal" data-bs-target="#cashModal">
-                <span style="line-height: 1">ثبت تنخواه</span>
-                <svg style="width: 20px" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" /></svg>
-            </button>
+            @if (canCreateCash) {
+                <button data-document-permission="Cash.Create" id="cashModalBtn" class="buttonGray2 d-flex align-items-center gap-1 @(isFinancial ? "d-none" : "")" style="padding: 4px 8px" data-bs-toggle="modal" data-bs-target="#cashModal">
+                    <span style="line-height: 1">ثبت تنخواه</span>
+                    <svg style="width: 20px" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" /></svg>
+                </button>
+            }
         </div>
     </div>
 

@@ -7,7 +7,7 @@
     var canSyncSent = canSent && await DocumentAccess.HasAsync("SentSms", "Sync", Context.RequestAborted);
 }
 
-<div id="settingsSmsWorkspace" class="crm-settings-theme crm-operations-theme sms-page">
+<div data-access-entities="ReceivedSms SentSms" id="settingsSmsWorkspace" class="crm-settings-theme crm-operations-theme sms-page">
     <div class="sms-page-header">
         <div>
             <div class="sms-page-title">مدیریت پیامک</div>
@@ -21,128 +21,142 @@
         </button>*@
     </div>
 
-    <div class="sms-summary-grid @(!(canReceive && canSent) ? "d-none" : "")" data-sms-dashboard>
-        <div class="sms-summary-card">
-            <div class="sms-summary-icon sms-summary-icon-credit">
-                <i class="fas fa-wallet"></i>
+    @if (canReceive && canSent) {
+        <div class="sms-summary-grid" data-sms-dashboard>
+            <div class="sms-summary-card">
+                <div class="sms-summary-icon sms-summary-icon-credit">
+                    <i class="fas fa-wallet"></i>
+                </div>
+                <div class="sms-summary-content">
+                    <span>موجودی حساب</span>
+                    <div class="d-inline-flex gap-1">
+                        <strong id="smsCredit">-</strong>
+                        @* <svg onclick="loadSmsDashboard()" class="cursor-pointer" style="width: 16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clip-rule="evenodd" /></svg> *@
+                    </div>
+                </div>
             </div>
-            <div class="sms-summary-content">
-                <span>موجودی حساب</span>
-                <div class="d-inline-flex gap-1">
-                    <strong id="smsCredit">-</strong>
-                    @* <svg onclick="loadSmsDashboard()" class="cursor-pointer" style="width: 16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clip-rule="evenodd" /></svg> *@
+
+            <div class="sms-summary-card">
+                <div class="sms-summary-icon sms-summary-icon-provider">
+                    <i class="fas fa-signal"></i>
+                </div>
+                <div class="sms-summary-content">
+                    <span>سرویس فعال</span>
+                    <strong id="smsProvider">-</strong>
+                </div>
+            </div>
+
+            <div class="sms-summary-card">
+                <div class="sms-summary-icon sms-summary-icon-lines">
+                    <i class="fas fa-sim-card"></i>
+                </div>
+                <div class="sms-summary-content">
+                    <span>خطوط خدماتی</span>
+                    <strong id="smsLines">-</strong>
                 </div>
             </div>
         </div>
-
-        <div class="sms-summary-card">
-            <div class="sms-summary-icon sms-summary-icon-provider">
-                <i class="fas fa-signal"></i>
-            </div>
-            <div class="sms-summary-content">
-                <span>سرویس فعال</span>
-                <strong id="smsProvider">-</strong>
-            </div>
-        </div>
-
-        <div class="sms-summary-card">
-            <div class="sms-summary-icon sms-summary-icon-lines">
-                <i class="fas fa-sim-card"></i>
-            </div>
-            <div class="sms-summary-content">
-                <span>خطوط خدماتی</span>
-                <strong id="smsLines">-</strong>
-            </div>
-        </div>
-    </div>
+    }
 
     <div class="sms-content-card">
         <div class="sms-tabs" role="group" aria-label="نمایش پیامک‌ها">
-            <button type="button" class="sms-tab @(canReceive ? "active" : "d-none")" data-target="receivesTab" data-document-permission="ReceivedSms.View" aria-controls="receivesTab" aria-pressed="@(canReceive ? "true" : "false")">
-                <i class="fas fa-comment-dots" aria-hidden="true"></i>
-                پیامک‌های دریافتی
-                <span class="sms-tab-count d-none" id="receivesCount">0</span>
-            </button>
+            @if (canReceive) {
+                <button type="button" class="sms-tab active" data-target="receivesTab" data-document-permission="ReceivedSms.View" aria-controls="receivesTab" aria-pressed="@(canReceive ? "true" : "false")">
+                    <i class="fas fa-comment-dots" aria-hidden="true"></i>
+                    پیامک‌های دریافتی
+                    <span class="sms-tab-count d-none" id="receivesCount">0</span>
+                </button>
+            }
 
-            <button type="button" class="sms-tab @(!canSent ? "d-none" : !canReceive ? "active" : "")" data-target="reportsTab" data-document-permission="SentSms.View" aria-controls="reportsTab" aria-pressed="@(!canReceive && canSent ? "true" : "false")">
-                <i class="fas fa-paper-plane" aria-hidden="true"></i>
-                گزارش ارسال
-                <span class="sms-tab-count d-none" id="reportsCount">0</span>
-            </button>
+            @if (canSent) {
+                <button type="button" class="sms-tab @(!canReceive ? "active" : "")" data-target="reportsTab" data-document-permission="SentSms.View" aria-controls="reportsTab" aria-pressed="@(!canReceive && canSent ? "true" : "false")">
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                    گزارش ارسال
+                    <span class="sms-tab-count d-none" id="reportsCount">0</span>
+                </button>
+            }
         </div>
 
 
-        <div class="sms-tab-content @(!canReceive ? "d-none" : "")" id="receivesTab" data-sms-can-view="@canReceive.ToString().ToLowerInvariant()">
-            <div class="sms-table-toolbar">
-                <div class="sms-table-header">
-                    <h6>پیامک‌های دریافتی</h6>
-                    <span>پیام‌های دریافت‌شده روی خطوط</span>
-                </div>
-                <div class="sms-table-actions">
-                    <button type="button" class="btn sms-refresh-btn @(!canSyncReceive ? "d-none" : "")" id="syncReceivesBtn" data-document-permission="ReceivedSms.Sync">
-                        <svg class="sync-icon" style="width: 16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clip-rule="evenodd" /></svg>
-                        <div class="spinner-border spinner-border-sm d-none"></div>
-                        همگام‌سازی دریافتی‌ها
-                    </button>
-                </div>
-            </div>
-            <div class="table-responsive p-1">
-                <table id="smsReceivesTable" class="table sms-table align-middle table-bordered w-100">
-                    <thead>
-                    <tr>
-                        <th>شناسه</th>
-                        <th>شماره فرستنده</th>
-                        <th>نام فرستنده</th>
-                        <th>متن پیام</th>
-                        <th>تاریخ دریافت</th>
-                        <th>خط</th>
-                    </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="sms-tab-content @(!canSent || canReceive ? "d-none" : "")" id="reportsTab" data-sms-can-view="@canSent.ToString().ToLowerInvariant()">
-            <div class="sms-table-toolbar">
-                <div class="sms-table-header">
-                    <h6>گزارش ارسال پیامک</h6>
-                    <span>وضعیت و جزئیات پیامک‌های ارسال‌شده</span>
-                </div>
-                <div class="sms-table-actions">
-                    <select class="form-select sms-select" id="patternTypeFilter">
-                        <option value="">همه</option>
-
-                        @foreach (var type in Enum.GetValues<SmsPatternType>()) {
-                            <option value="@type">@type.GetDescription()</option>
+        @if (canReceive) {
+            <div class="sms-tab-content" id="receivesTab" data-sms-can-view="@canReceive.ToString().ToLowerInvariant()">
+                <div class="sms-table-toolbar">
+                    <div class="sms-table-header">
+                        <h6>پیامک‌های دریافتی</h6>
+                        <span>پیام‌های دریافت‌شده روی خطوط</span>
+                    </div>
+                    <div class="sms-table-actions">
+                        @if (canSyncReceive) {
+                            <button type="button" class="btn sms-refresh-btn" id="syncReceivesBtn" data-document-permission="ReceivedSms.Sync">
+                                <svg class="sync-icon" style="width: 16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clip-rule="evenodd" /></svg>
+                                <div class="spinner-border spinner-border-sm d-none"></div>
+                                همگام‌سازی دریافتی‌ها
+                            </button>
                         }
-                    </select>
-                    <button type="button" class="btn sms-refresh-btn @(!canSyncSent ? "d-none" : "")" id="syncSentSmsBtn" data-document-permission="SentSms.Sync">
-                        <svg class="sync-icon" style="width: 16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clip-rule="evenodd" /></svg>
-                        <div class="spinner-border spinner-border-sm d-none"></div>
-                        همگام‌سازی ارسال‌ها
-                    </button>
+                    </div>
+                </div>
+                <div class="table-responsive p-1">
+                    <table id="smsReceivesTable" class="table sms-table align-middle table-bordered w-100">
+                        <thead>
+                        <tr>
+                            <th>شناسه</th>
+                            <th>شماره فرستنده</th>
+                            <th>نام فرستنده</th>
+                            <th>متن پیام</th>
+                            <th>تاریخ دریافت</th>
+                            <th>خط</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
                 </div>
             </div>
+        }
 
-            <div class="table-responsive p-1">
-                <table id="smsReportsTable" class="table sms-table align-middle table-bordered w-100">
-                    <thead>
-                    <tr>
-                        <th>شناسه</th>
-                        <th>شماره گیرنده</th>
-                        <th>نام گیرنده</th>
-                        <th>متن پیام</th>
-                        <th>خط</th>
-                        <th>نوع</th>
-                        <th>تاریخ ارسال</th>
-                        <th>وضعیت</th>
-                    </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
+        @if (canSent) {
+            <div class="sms-tab-content @(canReceive ? "d-none" : "")" id="reportsTab" data-sms-can-view="@canSent.ToString().ToLowerInvariant()">
+                <div class="sms-table-toolbar">
+                    <div class="sms-table-header">
+                        <h6>گزارش ارسال پیامک</h6>
+                        <span>وضعیت و جزئیات پیامک‌های ارسال‌شده</span>
+                    </div>
+                    <div class="sms-table-actions">
+                        <select class="form-select sms-select" id="patternTypeFilter">
+                            <option value="">همه</option>
+
+                            @foreach (var type in Enum.GetValues<SmsPatternType>()) {
+                                <option value="@type">@type.GetDescription()</option>
+                            }
+                        </select>
+                        @if (canSyncSent) {
+                            <button type="button" class="btn sms-refresh-btn" id="syncSentSmsBtn" data-document-permission="SentSms.Sync">
+                                <svg class="sync-icon" style="width: 16px" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clip-rule="evenodd" /></svg>
+                                <div class="spinner-border spinner-border-sm d-none"></div>
+                                همگام‌سازی ارسال‌ها
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="table-responsive p-1">
+                    <table id="smsReportsTable" class="table sms-table align-middle table-bordered w-100">
+                        <thead>
+                        <tr>
+                            <th>شناسه</th>
+                            <th>شماره گیرنده</th>
+                            <th>نام گیرنده</th>
+                            <th>متن پیام</th>
+                            <th>خط</th>
+                            <th>نوع</th>
+                            <th>تاریخ ارسال</th>
+                            <th>وضعیت</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
-        </div>
+        }
 
     </div>
 </div>

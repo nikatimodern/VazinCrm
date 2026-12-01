@@ -1,0 +1,2 @@
+﻿@inject CRM.EndPoint.FrontEnd.Services.Access.AccessClientState ClientAccess
+<script type="application/json" data-access-state>@Html.Raw(Json.Serialize(await ClientAccess.GetAsync(Context.RequestAborted)))</script>

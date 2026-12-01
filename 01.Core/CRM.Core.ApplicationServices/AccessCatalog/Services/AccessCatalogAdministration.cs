@@ -14,10 +14,10 @@ public sealed record PermissionRemovalPreview(Guid Id, string Title, string Full
     int RoleCount, int UserCount, int SelectedMemberCount);
 public sealed record PermissionRemovalDraft(bool ConfirmRemoval,
     int RoleCount, int UserCount, int SelectedMemberCount);
-public sealed record AccessCatalogResult(int Status, string? Message = null, Guid? Id = null, string? RoleId = null, string? UserId = null);
+public sealed record AccessCatalogResult(int Status, string? Message = null, Guid? Id = null, string? RoleId = null, string? UserId = null, string? Revision = null);
 public sealed record RoleAccessPermissionInfo(Guid Id, string Key, string Title, bool SupportsScope, bool SupportsSelectedUsers);
 public sealed record RoleAccessEntityInfo(Guid Id, string Key, string Title, IReadOnlyList<RoleAccessPermissionInfo> Permissions);
-public sealed record RolePermissionsSaveDraft(string RoleId, Guid[]? PermissionIds, AccessRoleGrantDraft[]? Scopes);
+public sealed record RolePermissionsSaveDraft(string RoleId, Guid[]? PermissionIds, AccessRoleGrantDraft[]? Scopes, string? ExpectedRevision = null);
 public sealed record AccessRoleDraft(string? RoleId, string? Name, string? ExpectedName);
 public sealed record AccessRoleDeleteDraft(string? RoleId, string? ExpectedName,
     string? Revision, RoleRemovalChoice[]? Decisions);
@@ -28,9 +28,9 @@ public sealed record AccessUserProfileDraft(
 public sealed record ManagedRoleInfo(string Id, string Name);
 public sealed record AccessUserListItem(string Id, string Name, string UserName, string Position, IReadOnlyList<string> Roles, bool IsEmployee, bool IsCustomer, bool IsSupplier);
 public sealed record AccessUsersPage(int Total, int Page, int TotalPages, IReadOnlyList<AccessUserListItem> Items);
-public sealed record AccessUserSaveDraft(string UserId, string[]? RoleIds, AccessUserOverride[]? Overrides, int? ScopeEditorVersion = null);
+public sealed record AccessUserSaveDraft(string UserId, string[]? RoleIds, AccessUserOverride[]? Overrides, int? ScopeEditorVersion = null, string? ExpectedRevision = null);
 
-public sealed class AccessCatalogAdministration(IAccessCatalogRepository repository, IAccessModelCatalog models, IAdminUserRepository adminUsers)
+public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository repository, IAccessModelCatalog models, IAdminUserRepository adminUsers)
 {
     private static readonly Regex KeyPattern = new("^[A-Za-z][A-Za-z0-9]{0,63}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static bool ValidRoleName(string? name) =>
@@ -177,7 +177,7 @@ public sealed class AccessCatalogAdministration(IAccessCatalogRepository reposit
     {
         if (draft is null || string.IsNullOrWhiteSpace(draft.UserId) || draft.UserId.Length > 450 ||
             draft.RoleIds is null || draft.RoleIds.Length > 100 || draft.Overrides is null ||
-            draft.Overrides.Length > 5000 || draft.ScopeEditorVersion != 3)
+            draft.Overrides.Length > 5000 || draft.ScopeEditorVersion != 3 || draft.ExpectedRevision?.Length != 64)
             return new(400, "اطلاعات کاربر یا نسخه صفحه معتبر نیست؛ صفحه مدیریت دسترسی را تازه‌سازی کنید.");
         var roleIds = draft.RoleIds.ToHashSet(StringComparer.Ordinal);
         if (roleIds.Count != draft.RoleIds.Length || roleIds.Any(x => string.IsNullOrWhiteSpace(x)))
@@ -186,14 +186,15 @@ public sealed class AccessCatalogAdministration(IAccessCatalogRepository reposit
         if (roleIds.Any(id => allRoles.All(r => r.Id != id)))
             return new(400, "نقش نامعتبر انتخاب شده است.");
 
-        var permissionIds = (await repository.ListAsync(ct)).Where(e => e.IsActive)
+        var catalog = await repository.ListAsync(ct);
+        var permissionIds = catalog.Where(e => e.IsActive)
             .SelectMany(e => e.Permissions.Where(p => p.IsActive).Select(p => p.Id)).ToHashSet();
         var overrideIds = draft.Overrides.Select(x => x.AccessPermissionId).ToArray();
         if (overrideIds.Distinct().Count() != overrideIds.Length || overrideIds.Any(id => !permissionIds.Contains(id)))
             return new(400, "یک یا چند دسترسی اختصاصی تکراری یا نامعتبر است.");
-        var scopedPermissions = (await repository.ListAsync(ct)).SelectMany(e => e.Permissions)
+        var scopedPermissions = catalog.SelectMany(e => e.Permissions)
             .Where(p => p.SupportsScope).Select(p => p.Id).ToHashSet();
-        var selectedCapable = (await repository.ListAsync(ct))
+        var selectedCapable = catalog
             .Where(e => e.IsActive && AccessScopes.SupportsSelectedOwners(e.Key))
             .SelectMany(e => e.Permissions.Where(p => p.IsActive && p.SupportsScope).Select(p => p.Id))
             .ToHashSet();
@@ -223,9 +224,9 @@ public sealed class AccessCatalogAdministration(IAccessCatalogRepository reposit
         try
         {
             var result = await repository.ReplaceUserAccessAsync(draft.UserId, roleIds.ToArray(),
-                draft.Overrides, permissionIds.ToArray(), ct);
+                draft.Overrides, permissionIds.ToArray(), draft.ExpectedRevision!, ct);
             if (result.NotFound) return new(404, "کاربر پیدا نشد.");
-            return result.Success ? new(200) : new(409, result.Error ?? "ثبت تغییرات موفق نبود.");
+            return result.Success ? new(200, Revision: result.Revision) : new(409, result.Error ?? "ثبت تغییرات موفق نبود.");
         }
         catch (AccessCatalogConflictException)
         {
@@ -252,12 +253,13 @@ public sealed class AccessCatalogAdministration(IAccessCatalogRepository reposit
     public async Task<AccessCatalogResult> SaveRolePermissionsAsync(RolePermissionsSaveDraft? draft, CancellationToken ct)
     {
         if (draft is null || string.IsNullOrWhiteSpace(draft.RoleId) || draft.RoleId.Length > 450 ||
-            draft.PermissionIds is null || draft.PermissionIds.Length > 5000 || draft.Scopes is null)
+            draft.PermissionIds is null || draft.PermissionIds.Length > 5000 || draft.Scopes is null || draft.ExpectedRevision?.Length != 64)
             return new(400, "اطلاعات نقش یا مجوزها معتبر نیست.");
         if (!(await adminUsers.GetRolesAsync(ct)).Any(r => r.Id == draft.RoleId))
             return new(404, "نقش موردنظر پیدا نشد.");
 
-        var activeIds = (await repository.ListAsync(ct)).Where(e => e.IsActive)
+        var catalog = await repository.ListAsync(ct);
+        var activeIds = catalog.Where(e => e.IsActive)
             .SelectMany(e => e.Permissions.Where(p => p.IsActive).Select(p => p.Id)).ToHashSet();
         var requested = draft.PermissionIds.ToHashSet();
         if (requested.Count != draft.PermissionIds.Length || requested.Any(id => !activeIds.Contains(id)))
@@ -268,14 +270,14 @@ public sealed class AccessCatalogAdministration(IAccessCatalogRepository reposit
             choices.Select(x => x.AccessPermissionId).Distinct().Count() != choices.Length ||
             choices.Any(x => !requested.Contains(x.AccessPermissionId) || !AccessScopes.IsGrant(x.Scope)))
             return new(400, "محدوده مجوزهای نقش معتبر نیست.");
-        var supportsScope = (await repository.ListAsync(ct)).SelectMany(e => e.Permissions)
+        var supportsScope = catalog.SelectMany(e => e.Permissions)
             .Where(p => p.SupportsScope).Select(p => p.Id).ToHashSet();
         if (choices.Any(x => x.Scope == AccessScopes.Own && !supportsScope.Contains(x.AccessPermissionId)))
             return new(400, "برای این دسترسی امکان محدودکردن به اطلاعات خود وجود ندارد.");
         try
         {
-            await repository.ReplaceActiveRolePermissionsAsync(draft.RoleId, activeIds.ToArray(), choices, ct);
-            return new(200);
+            var revision = await repository.ReplaceActiveRolePermissionsAsync(draft.RoleId, activeIds.ToArray(), choices, draft.ExpectedRevision!, ct);
+            return new(200, Revision: revision);
         }
         catch (AccessCatalogConflictException)
         {
@@ -291,7 +293,7 @@ public sealed class AccessCatalogAdministration(IAccessCatalogRepository reposit
 
     public async Task<IReadOnlyList<AccessPermissionInfo>?> PermissionsAsync(Guid entityId, CancellationToken ct)
     {
-        var entity = (await repository.ListAsync(ct)).FirstOrDefault(x => x.Id == entityId);
+        var entity = await repository.GetEntityWithPermissionsAsync(entityId, ct);
         return entity is null ? null : entity.Permissions.OrderBy(x => x.Title)
             .Select(x => new AccessPermissionInfo(x.Id, entity.Id, x.Key, entity.Key + "." + x.Key, x.Title, x.Description, x.IsActive, x.SupportsScope)).ToArray();
     }

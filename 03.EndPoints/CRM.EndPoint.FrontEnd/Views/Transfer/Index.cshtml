@@ -12,15 +12,19 @@
 }
 
 
-<div id="transferWorkspace" class="crm-operations-theme">
+<div data-access-primary="Transfer" data-access-entities="Transfer BankAccount" id="transferWorkspace" class="crm-operations-theme">
     <div class="d-flex align-items-center justify-content-between">
         <div class="d-flex align-items-center gap-1 mb-3">
-            <button hidden="@(!canCreateTransfer)" data-document-permission="Transfer.Create" class="buttonGreen0 py-1 px-2" style="font-size: 12px" onclick="showModalTransfer(1)">
-                ثبت واریز
-            </button>
-            <button hidden="@(!canCreateTransfer)" data-document-permission="Transfer.Create" class="buttonCancel2 py-1 px-2" style="font-size: 12px" onclick="showModalTransfer(2)">
-                ثبت برداشت
-            </button>
+            @if (canCreateTransfer) {
+                <button data-document-permission="Transfer.Create" class="buttonGreen0 py-1 px-2" style="font-size: 12px" onclick="showModalTransfer(1)">
+                    ثبت واریز
+                </button>
+            }
+            @if (canCreateTransfer) {
+                <button data-document-permission="Transfer.Create" class="buttonCancel2 py-1 px-2" style="font-size: 12px" onclick="showModalTransfer(2)">
+                    ثبت برداشت
+                </button>
+            }
         </div>
         <div class="d-flex column-gap-2 align-items-center justify-content-between flex-wrap">
             <ul class="filter-switch mt-2 mt-md-0">

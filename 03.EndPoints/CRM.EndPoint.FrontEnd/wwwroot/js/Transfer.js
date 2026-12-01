@@ -139,7 +139,7 @@ function getAllTransfersDt(selector, isMdCartable = false) {
                         },
                     });
                 }
-                return (json.data || []).map(row => ({ ...row, actionRights: json.permissions?.[row.id] }));
+                return (json.data || []);
             },
         },
         columns: [
@@ -166,20 +166,20 @@ function getAllTransfersDt(selector, isMdCartable = false) {
                 data: "status",
                 orderable: false,
                 render: (data, _, row) => {
-                    if (isMdCartable && data === 1 && row.actionRights?.canChangeStatus && row.actionRights?.canApprove) {
+                    if (isMdCartable && data === 1 && row.capabilities?.canChangeStatus && row.capabilities?.canApprove) {
                         return `
                             <button class="buttonGreen2" onclick="changeStatusTransfer('${row.id}', 2)">تایید</button>
                             <button class="buttonCancel3" onclick="changeStatusTransfer('${row.id}', 0)">برگشت</button>
                         `;
                     }
                     
-                    if (!isMdCartable && data === 0 && row.actionRights?.canChangeStatus) {
+                    if (!isMdCartable && data === 0 && row.capabilities?.canChangeStatus) {
                         return `<button class="buttonGreen2" onclick="changeStatusTransfer('${row.id}', 1)">ارسال به مدیرعامل</button>`;
                     }
                     
                     const STATUS_COLORS = { 0: "#777", 1: "#CC9900", 2: "#006400", 3: "#8b0000" };
                     let label = `<span class="fbold" style="color: ${STATUS_COLORS[data]}">${row.statusTxt}</span>`;
-                    if (isMdCartable && data === 2 && row.actionRights?.canChangeStatus && row.actionRights?.canApprove) {
+                    if (isMdCartable && data === 2 && row.capabilities?.canChangeStatus && row.capabilities?.canApprove) {
                         label += `
                             <span style="cursor:pointer;color:#333" onclick="changeStatusTransfer('${row.id}', 1)" data-title-right="بازگشت">
                               <svg style="width:16px" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3"></path></svg>
@@ -194,8 +194,8 @@ function getAllTransfersDt(selector, isMdCartable = false) {
                 render: (data, _, row) => {
                     if (!isMdCartable && (row.status === 0 || row.status === 3)) return `
                         <div class="inline-flex-center gap-1">
-                            ${row.actionRights?.canEdit ? `<button type="button" data-document-permission="Transfer.Edit" class="icon-button icon-button--green" onclick="editTransfer('${data}')"><i class="fa fa-pencil"></i></button>` : ""}
-                            ${row.actionRights?.canDelete ? `<button type="button" data-document-permission="Transfer.Delete" class="icon-button icon-button--red" onclick="deleteTransfer('${data}')"><i class="fa fa-trash"></i></button>` : ""}
+                            ${row.capabilities?.canEdit ? `<button type="button" data-document-permission="Transfer.Edit" class="icon-button icon-button--green" onclick="editTransfer('${data}')"><i class="fa fa-pencil"></i></button>` : ""}
+                            ${row.capabilities?.canDelete ? `<button type="button" data-document-permission="Transfer.Delete" class="icon-button icon-button--red" onclick="deleteTransfer('${data}')"><i class="fa fa-trash"></i></button>` : ""}
                         </div>
                     `;
                     

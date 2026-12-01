@@ -151,11 +151,11 @@ const getAllDeals = async ({ showSkeleton = true } = {}) => {
             onSuccess: async (res) => {
                 if (dealListRequest !== request || request.signal.aborted) return;
                 const items = res.data.items;
-                dealCapabilities = res.data.permissionsByDeal || {};
-                dealCreateAllowed = res.data.canCreate !== false;
+                dealCapabilities = Object.fromEntries([...items.open, ...items.success, ...items.failed].map(row => [row.id, row.capabilities]));
+                dealCreateAllowed = res.data.capabilities?.canCreate === true;
                 const createButton = document.querySelector(".deal-create-button");
                 if (createButton && !dealCreateAllowed)
-                    createButton.style.setProperty("display", "none", "important");
+                    createButton.remove();
                 if (window.innerWidth < 1200) {
                     updateTabSwitchState({
                         wrapperSelector: "#dealTabs",

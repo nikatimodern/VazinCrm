@@ -20,7 +20,7 @@
     var canCreateBankAccounts = canManageBankAccounts && await DocumentAccess.HasAsync("BankAccount", "Create", Context.RequestAborted);
 }
 
-<div id="settingsCompanyWorkspace" class="crm-settings-theme crm-operations-theme">
+<div data-access-primary="BaseItem" data-access-entities="BaseItem Product ProductGroup BankAccount Company" id="settingsCompanyWorkspace" class="crm-settings-theme crm-operations-theme">
     @Html.AntiForgeryToken()
     <div class="col-12" style="display:flex; flex-flow:wrap">
         <div class="col-12 col-xl-4 pt-0" style="padding:4px">
@@ -99,54 +99,56 @@
         </div>
         }
 
-        <div hidden="@(!canViewBankAccounts)" class="col-12" style="padding:4px">
-            <h2 id="bankAccountsHeading" class="bank-accounts-section-title">حساب‌های بانکی</h2>
-            <section class="InfoData bank-accounts-panel" aria-labelledby="bankAccountsHeading">
-                <div class="bank-accounts-toolbar">
-                    <div class="bank-accounts-toolbar__filters">
-                        <input type="search" id="bankAccountSearchId" class="form-control form-control-sm bank-accounts-toolbar__search" placeholder="جستجو" aria-label="جستجو در حساب‌های بانکی" />
-                        <label for="bankAccountTypeId" class="bank-accounts-toolbar__filter-label">نمایش:</label>
-                        <select class="form-select form-select-sm" id="bankAccountTypeId" aria-label="فیلتر حساب‌های بانکی">
-                            <option value="-1" selected>همه</option>
-                            @foreach (var accountType in Enum.GetValues<BankAccountTypeEnum>())
-                            {
-                                <option value="@((int)accountType)">@(accountType.GetDescription())</option>
-                            }
-                        </select>
-                        <label for="bankAccountPageSize" class="bank-accounts-toolbar__filter-label">نمایش</label>
-                        <select class="form-select form-select-sm" id="bankAccountPageSize" aria-label="تعداد ردیف حساب‌های بانکی در هر صفحه">
-                            <option value="5" selected>۵</option>
-                            <option value="20">۲۰</option>
-                            <option value="100">۱۰۰</option>
-                            <option value="-1">همه</option>
-                        </select>
-                        <span class="bank-accounts-toolbar__filter-label">ردیف</span>
+        @if (canViewBankAccounts) {
+            <div class="col-12" style="padding:4px">
+                <h2 id="bankAccountsHeading" class="bank-accounts-section-title">حساب‌های بانکی</h2>
+                <section class="InfoData bank-accounts-panel" aria-labelledby="bankAccountsHeading">
+                    <div class="bank-accounts-toolbar">
+                        <div class="bank-accounts-toolbar__filters">
+                            <input type="search" id="bankAccountSearchId" class="form-control form-control-sm bank-accounts-toolbar__search" placeholder="جستجو" aria-label="جستجو در حساب‌های بانکی" />
+                            <label for="bankAccountTypeId" class="bank-accounts-toolbar__filter-label">نمایش:</label>
+                            <select class="form-select form-select-sm" id="bankAccountTypeId" aria-label="فیلتر حساب‌های بانکی">
+                                <option value="-1" selected>همه</option>
+                                @foreach (var accountType in Enum.GetValues<BankAccountTypeEnum>())
+                                {
+                                    <option value="@((int)accountType)">@(accountType.GetDescription())</option>
+                                }
+                            </select>
+                            <label for="bankAccountPageSize" class="bank-accounts-toolbar__filter-label">نمایش</label>
+                            <select class="form-select form-select-sm" id="bankAccountPageSize" aria-label="تعداد ردیف حساب‌های بانکی در هر صفحه">
+                                <option value="5" selected>۵</option>
+                                <option value="20">۲۰</option>
+                                <option value="100">۱۰۰</option>
+                                <option value="-1">همه</option>
+                            </select>
+                            <span class="bank-accounts-toolbar__filter-label">ردیف</span>
+                        </div>
+                        @if (canCreateBankAccounts) {
+                            <button type="button" data-document-permission="BankAccount.Create" class="buttonGreen2 bank-accounts-toolbar__add" onclick="openAddBankAccountFromSettings()">
+                                <i class="fas fa-plus" aria-hidden="true"></i>
+                                <span>افزودن حساب بانکی</span>
+                            </button>
+                        }
                     </div>
-                    @if (canCreateBankAccounts) {
-                        <button type="button" data-document-permission="BankAccount.Create" class="buttonGreen2 bank-accounts-toolbar__add" onclick="openAddBankAccountFromSettings()">
-                            <i class="fas fa-plus" aria-hidden="true"></i>
-                            <span>افزودن حساب بانکی</span>
-                        </button>
-                    }
-                </div>
-                <table class="table-hover table table-bordered table-striped" id="bankAccountTable">
-                    <thead>
-                    <tr>
-                        <th>نام حساب</th>
-                        <th>نام بانک</th>
-                        <th>شماره کارت</th>
-                        <th>شماره حساب</th>
-                        <th>شماره شبا</th>
-                        <th>نوع حساب</th>
-                        <th>وضعیت</th>
-                        <th>عملیات</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </section>
-        </div>
+                    <table class="table-hover table table-bordered table-striped" id="bankAccountTable">
+                        <thead>
+                        <tr>
+                            <th>نام حساب</th>
+                            <th>نام بانک</th>
+                            <th>شماره کارت</th>
+                            <th>شماره حساب</th>
+                            <th>شماره شبا</th>
+                            <th>نوع حساب</th>
+                            <th>وضعیت</th>
+                            <th>عملیات</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </section>
+            </div>
+        }
 
         <div class="col-12" style="padding: 4px">
             <label style="font-family:IRANSansBold!important;font-size:large">اطلاعات شرکت یا فروشگاه </label>
@@ -598,7 +600,7 @@
                     ajax: {
                         url: "/Accountancy/GetAllBankAccount",
                         type: "POST",
-                        dataSrc: json => (json.data || []).map(row => ({ ...row, actionRights: json.permissions?.[row.id] })),
+                        dataSrc: json => (json.data || []),
                         data: (d) => {
                             d.model = JSON.stringify(modelGetBankAccounts);
                         },
@@ -627,7 +629,7 @@
                         {
                             data: "active", name: "Active", autoWidth: true,
                             render: function (data, type, row) {
-                                if (!canManageBankAccounts || row.actionRights?.canChangeActive !== true || window.AccessLive?.can("BankAccount", "changeActive") === false) return data ? "فعال" : "غیرفعال";
+                                if (!canManageBankAccounts || row.capabilities?.canChangeActive !== true || window.AccessLive?.can("BankAccount", "changeActive") === false) return data ? "فعال" : "غیرفعال";
                                 return `
                                 <div class="d-flex flex-column justify-content-between align-items-center gap-2">
                                     <label class="form-check-label ${data ? "" : "text-muted"}" for="activeBank">${data ? "فعال" : "غیرفعال"}</label>
@@ -643,8 +645,8 @@
                                 if (!canManageBankAccounts) return "-";
                                 return `
                                 <div class="inline-flex-center gap-1">
-                                    ${row.actionRights?.canEdit === true && window.AccessLive?.can("BankAccount", "edit") !== false ? `<button type="button" data-document-permission="BankAccount.Edit" class="icon-button icon-button--green" onclick='ShowUpdateBankAccountItem("${row.id}")'><i class="fa fa-pencil"></i></button>` : ""}
-                                    ${row.actionRights?.canDelete === true && window.AccessLive?.can("BankAccount", "delete") !== false ? `<button type="button" data-document-permission="BankAccount.Delete" class="icon-button icon-button--red" onclick='DelBankAccountItem("${row.id}")'><i class="fa fa-trash"></i></button>` : ""}
+                                    ${row.capabilities?.canEdit === true && window.AccessLive?.can("BankAccount", "edit") !== false ? `<button type="button" data-document-permission="BankAccount.Edit" class="icon-button icon-button--green" onclick='ShowUpdateBankAccountItem("${row.id}")'><i class="fa fa-pencil"></i></button>` : ""}
+                                    ${row.capabilities?.canDelete === true && window.AccessLive?.can("BankAccount", "delete") !== false ? `<button type="button" data-document-permission="BankAccount.Delete" class="icon-button icon-button--red" onclick='DelBankAccountItem("${row.id}")'><i class="fa fa-trash"></i></button>` : ""}
                                 </div>
                             `;
                             },

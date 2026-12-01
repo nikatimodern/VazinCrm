@@ -65,6 +65,7 @@
 
     <main id="mainContent" role="main">
         @RenderBody()
+        <partial name="~/Views/Shared/_AccessBootstrap.cshtml" />
     </main>
 </div>
 
@@ -99,6 +100,8 @@
 <script src="~/js/tomSelectOverflow.js?release=7.0.4" asp-append-version="true"></script>
 
 
+<div id="accessLiveToken" hidden>@Html.AntiForgeryToken()</div>
+<script src="~/js/accessLive.js?release=7.5.6" asp-append-version="true"></script>
 <script src="~/js/TaskSignalR.js?release=7.5.6" asp-append-version="true"></script>
 <script src="~/js/pwa.js?release=7.5.6" asp-append-version="true"></script>
 <script src="~/js/site.js?release=7.5.6" asp-append-version="true"></script>

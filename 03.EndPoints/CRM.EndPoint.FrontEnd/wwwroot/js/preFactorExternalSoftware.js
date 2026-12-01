@@ -114,7 +114,7 @@ async function openPreFactorSynchronization(button, key, historyModal) {
 }
 
 function renderPreFactorSynchronization(modal, key, { preview, items }) {
-    const wizard = new ExternalFinancialWizard({
+    const wizard = new ExternalFinancialWizard({ accessEntity: "PreFactor",
         modal, container: "preFactorDestinationSyncBody",
         back: "preFactorDestinationSyncBack", confirm: "preFactorDestinationSyncSave",
     });
@@ -242,7 +242,7 @@ function renderPreFactorSynchronization(modal, key, { preview, items }) {
 }
 
 function renderPreFactorDestinationEdit(modal, key, { document: quote, saleTypes, customers, items, stocks }) {
-    const wizard = new ExternalFinancialWizard({
+    const wizard = new ExternalFinancialWizard({ accessEntity: "PreFactor",
         modal, container: "preFactorDestinationEditBody", back: "preFactorDestinationEditBack", confirm: "preFactorDestinationEditSave",
     });
     const element = ExternalFinancialHistory.element;
@@ -383,7 +383,7 @@ const getBackExternalMappingBtn = () => document.querySelector("#sendPreFactorTo
 let preFactorFinancialWizard = null;
 function getPreFactorFinancialWizard() {
     if (!preFactorFinancialWizard?.modal.isConnected) {
-        preFactorFinancialWizard = new ExternalFinancialWizard({
+        preFactorFinancialWizard = new ExternalFinancialWizard({ accessEntity: "PreFactor",
             modal: getExternalMappingModal(),
             container: getExternalMappingList(),
             back: getBackExternalMappingBtn(),

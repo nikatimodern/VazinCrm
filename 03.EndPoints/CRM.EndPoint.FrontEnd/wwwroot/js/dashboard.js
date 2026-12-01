@@ -1,11 +1,7 @@
-﻿let modelDash = { filt: {} };
+let modelDash = { filt: {} };
 var systematicTask = 0;
 var filterDashboardConfig = { filterVar: {} };
 
-window.addEventListener("erp:access-state", () => {
-    const workspace = document.getElementById("dashboardWorkspace");
-    if (workspace) { workspace.hidden = true; workspace.replaceChildren(); }
-});
 
 document.addEventListener("DOMContentLoaded", async () => {
     enableMomentumScrollScope(document.getElementById("dashboardWorkspace"));

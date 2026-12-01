@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="~/css/qualityControlCustomer.css?release=7.5.6" asp-append-version="true" />
 }
 
-<section id="qualityControlCustomerPage" class="qc-customer-page" dir="rtl"
+<section data-access-primary="QualityControl" data-access-entities="QualityControl QualityControlQuestion Customer Contact Report" id="qualityControlCustomerPage" class="qc-customer-page" dir="rtl"
          data-qc-create="@((await QcPermissions.HasAsync("QualityControl", "Create", Context.RequestAborted)).ToString().ToLowerInvariant())"
          data-qc-edit="@((await QcPermissions.HasAsync("QualityControl", "Edit", Context.RequestAborted)).ToString().ToLowerInvariant())"
          data-qc-delete="@((await QcPermissions.HasAsync("QualityControl", "Delete", Context.RequestAborted)).ToString().ToLowerInvariant())"

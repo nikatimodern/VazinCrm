@@ -13,7 +13,7 @@
     Layout = "_Layout";
 }
 
-<div id="settingsFinancialWorkspace" class="crm-settings-theme crm-operations-theme p-1">
+<div data-access-primary="BaseCash" data-access-entities="BaseCash BaseCenterCash" id="settingsFinancialWorkspace" class="crm-settings-theme crm-operations-theme p-1">
     <div class="col-12">
         <label class="fbold mb-1" style="font-size:18px">عنوان های هزینه تنخواه</label>
         <div class="InfoData">
@@ -45,7 +45,9 @@
                 </div>
 
                 <div class="col-12 col-lg-auto d-flex justify-content-center align-items-end p-1">
-                    <span hidden="@(!canCreateBaseCash)" data-document-permission="BaseCash.Create" id="submitBaseCashFormId" class="buttonGreen2 flex-center" style="height: 2rem;width: 3rem" type="button" onclick="submitBaseCashForm()">ثبت</span>
+                    @if (canCreateBaseCash) {
+                        <span data-document-permission="BaseCash.Create" id="submitBaseCashFormId" class="buttonGreen2 flex-center" style="height: 2rem;width: 3rem" type="button" onclick="submitBaseCashForm()">ثبت</span>
+                    }
                     <div id="UpBaseCashFormId" class="d-flex flex-lg-column gap-1 gap-lg-0 d-none">
                         <button class="buttonGreen2 flex-center" onclick="submitBaseCashForm()" type="button" style="height: 24px;padding-inline: 10px">
                             <svg style="width: 18px;height: 18px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
@@ -102,7 +104,7 @@
                 ajax: {
                     url: "/Cash/GetAllBaseCashesDt",
                     type: "POST",
-                    dataSrc: json => (json.data || []).map(row => ({ ...row, actionRights: json.permissions?.[row.id] })),
+                    dataSrc: json => (json.data || []),
                 },
                 language: languageDatatable,
                 columns: [
@@ -117,8 +119,8 @@
                         render: function (data, type, row) {
                             return `
                                 <div class="inline-flex-center gap-1">
-                                    ${row.actionRights?.canEdit ? `<button type="button" data-document-permission="BaseCash.Edit" class="icon-button icon-button--green" onclick='ShowUpdateBaseCash("${data}")'><i class="fa fa-pencil"></i></button>` : ""}
-                                    ${row.actionRights?.canDelete ? `<button type="button" data-document-permission="BaseCash.Delete" class="icon-button icon-button--red" onclick='DelBaseCashItem("${data}")'><i class="fa fa-trash"></i></button>` : ""}
+                                    ${row.capabilities?.canEdit ? `<button type="button" data-document-permission="BaseCash.Edit" class="icon-button icon-button--green" onclick='ShowUpdateBaseCash("${data}")'><i class="fa fa-pencil"></i></button>` : ""}
+                                    ${row.capabilities?.canDelete ? `<button type="button" data-document-permission="BaseCash.Delete" class="icon-button icon-button--red" onclick='DelBaseCashItem("${data}")'><i class="fa fa-trash"></i></button>` : ""}
                                 </div>
                             `;
                         },

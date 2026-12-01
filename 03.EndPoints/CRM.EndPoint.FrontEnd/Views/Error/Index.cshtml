@@ -1,10 +1,12 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy AccountTypeAccess
+@{ var externalCustomer = await AccountTypeAccess.IsExternalCustomerAsync(Context.RequestAborted); }
 @{
     var statusCode = (int)ViewBag.StatusCode;
     var errorMessage = ViewBag.ErrorMessage as string;
     var originalPath = ViewBag.OriginalPath as string;
 
     Layout = statusCode == 404
-        ? User.IsCustomer() ? "_CustomerLayout" : "_Layout"
+        ? externalCustomer ? "_CustomerLayout" : "_Layout"
         : null;
 
     var errorImage = statusCode switch {

@@ -1,3 +1,7 @@
+#nullable enable
+using TaskEntity = CRM.Core.Domain.Carizos.Entities.Carizo;
+using System.Linq;
+using CRM.Core.Domain.Carizos.Repositories;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.AccessCatalog.Entities;
 using System;
@@ -15,10 +19,20 @@ using CRM.EndPoint.FrontEnd.Services.SignalR;
 using Microsoft.AspNetCore.SignalR;
 
 namespace CRM.EndPoint.FrontEnd.Services.Carizos;
-public sealed class CarizoEffects(IHubContext<TaskHub> hub, IPushQueue push, IViewRenderService views, IAccessScopeService scopes) : ICarizoEffects
+public sealed class CarizoEffects(IHubContext<TaskHub> hub, IPushQueue push, IViewRenderService views, IAccessScopeService scopes, ICarizoRepository repository) : ICarizoEffects
 {
-    public Task RefreshAsync(CancellationToken ct, Guid? taskId = null) => hub.Clients.All.SendAsync("RefreshTasks", ct);
-    public Task<string> RenderCardsAsync(List<CRM.Core.Domain.Carizos.Entities.Carizo> tasks, AppUser user, int type, int location, CancellationToken ct) => views.RenderToStringAsync("~/Views/Carizo/GetAllTask.cshtml", new CarizoViewModel { CurrentUser = user, Data = tasks, _Type = type, loc = location });
+    public Task RefreshAsync(CancellationToken ct, Guid? taskId = null) =>
+        taskId.HasValue && taskId.Value != Guid.Empty
+            ? hub.Clients.All.SendAsync("TaskChanged", taskId.Value, ct)
+            : hub.Clients.All.SendAsync("RefreshTasks", ct);
+    public async Task<string> RenderCardsAsync(List<TaskEntity> tasks, AppUser user, int type, int location, CancellationToken ct, IReadOnlyDictionary<Guid, CarizoCapabilities>? capabilities = null) =>
+        await views.RenderToStringAsync("~/Views/Carizo/GetAllTask.cshtml",
+            new CarizoViewModel { CurrentUser = user, Data = tasks, _Type = type, loc = location },
+            capabilities == null ? await CardCapabilitiesAsync(tasks, user.Id, ct) : new Dictionary<string, object> { ["CarizoCapabilities"] = capabilities });
+
+    private async Task<Dictionary<string, object>> CardCapabilitiesAsync(List<TaskEntity> tasks, string userId, CancellationToken ct) =>
+        new() { ["CarizoCapabilities"] = await repository.GetCapabilitiesAsync(tasks, userId, ct) };
+
     public async Task NotifyAsync(string userId, string message, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(userId)) return;
@@ -35,6 +49,6 @@ public sealed class CarizoEffects(IHubContext<TaskHub> hub, IPushQueue push, IVi
     public async Task<object> RenderAsync(List<CRM.Core.Domain.Carizos.Entities.Carizo> tasks, AppUser user, int type, int location, bool reminders, CancellationToken ct) => new
     {
         count = tasks.Count,
-        html = reminders ? await views.RenderToStringAsync("GetRemind", tasks) : await RenderCardsAsync(tasks, user, type, location, ct)
+        html = reminders ? await views.RenderToStringAsync("GetRemind", tasks, await CardCapabilitiesAsync(tasks, user.Id, ct)) : await RenderCardsAsync(tasks, user, type, location, ct)
     };
 }

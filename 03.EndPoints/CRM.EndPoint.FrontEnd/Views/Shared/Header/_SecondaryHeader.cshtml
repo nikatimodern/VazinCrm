@@ -1,3 +1,5 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy AccountTypeAccess
+@{ var externalCustomer = await AccountTypeAccess.IsExternalCustomerAsync(Context.RequestAborted); }
 @inject UserManager<AppUser> UserManager
 @{
     var currentUser = await UserManager.GetUserAsync(User);
@@ -6,8 +8,8 @@
         ? Url.Content("~/Img/User.png")
         : Url.Content(currentUser.PersonImageUrl);
     
-    var urlLogo = User.IsCustomer() ? "//vazinplast.com" : Url.Action("Index", "Dashboard");
-    var targetLogo = User.IsCustomer() ? "_blank" : "_self";
+    var urlLogo = externalCustomer ? "//vazinplast.com" : Url.Action("Index", "Dashboard");
+    var targetLogo = externalCustomer ? "_blank" : "_self";
 }
 
 <header id="mainHeader">

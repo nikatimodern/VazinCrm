@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="~/css/legacyMappingReport.css?release=7.0.29" asp-append-version="true" />
 }
 
-<section id="legacyMappingReport" class="legacy-mapping-report" dir="rtl"
+<section data-access-primary="ExternalMapping" data-access-entities="ExternalMapping ExternalSoftware" id="legacyMappingReport" class="legacy-mapping-report" dir="rtl"
          data-create="@create.ToString().ToLowerInvariant()" data-edit="@edit.ToString().ToLowerInvariant()" data-delete="@delete.ToString().ToLowerInvariant()" data-software-id="@ViewData["SoftwareId"]" data-software-title="@ViewData["SoftwareTitle"]">
     @Html.AntiForgeryToken()
 

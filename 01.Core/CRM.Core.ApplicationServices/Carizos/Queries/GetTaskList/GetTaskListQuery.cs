@@ -12,12 +12,12 @@ using CRM.Core.ApplicationServices.Carizos.Services;
 
 namespace CRM.Core.ApplicationServices.Carizos.Queries.GetTaskList;
 public sealed record GetTaskListQuery(int Type, int Location, int Systematic) : IQuery<object>;
-public sealed class GetTaskListQueryHandler(ICarizoRepository repository, CurrentActor actor, ICarizoEffects effects, IDocumentReadAccess access) : IQueryHandler<GetTaskListQuery, object>
+public sealed class GetTaskListQueryHandler(ICarizoRepository repository, CurrentActor actor, ICarizoEffects effects, IDocumentAccess access) : IQueryHandler<GetTaskListQuery, object>
 {
     public async Task<object> HandleAsync(GetTaskListQuery request, CancellationToken ct)
     {
         if (request.Location == 2 && access.IsEnforced("Dashboard") &&
-            (!await access.HasAsync("Dashboard", "View", ct) || !await access.HasAsync("Dashboard", "ViewTasks", ct)))
+            (!await access.HasAsync("Dashboard", "View", ct) || !await access.HasAnyAsync("Dashboard", "ViewTasks", ct)))
             throw new UnauthorizedAccessException();
         var user = (await actor.GetAsync(ct)).User;
         var tasks = await repository.GetTasksAsync(user.Id, request.Type, request.Systematic, DateTime.Now, ct);

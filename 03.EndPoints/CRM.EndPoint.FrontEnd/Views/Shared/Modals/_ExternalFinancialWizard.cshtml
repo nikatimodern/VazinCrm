@@ -1,6 +1,6 @@
 @model (string ModalId, string TitleId, string SubtitleId, string BodyId, string BackId, string ConfirmId)
 
-<div class="modal fade" id="@Model.ModalId" data-bs-backdrop="static" tabindex="-1" aria-labelledby="@Model.TitleId" data-bs-focus="false">
+<div data-access-editor class="modal fade" id="@Model.ModalId" data-bs-backdrop="static" tabindex="-1" aria-labelledby="@Model.TitleId" data-bs-focus="false">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content external-mapping-modal">
             @Html.AntiForgeryToken()
@@ -18,7 +18,7 @@
                 <div id="@Model.BodyId" aria-live="polite"></div>
             </div>
             <div class="modal-footer justify-content-end">
-                <button type="button" class="buttonCancel-white" id="@Model.BackId">
+                <button type="button" data-access-cancel class="buttonCancel-white" id="@Model.BackId">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                     <span data-external-mapping-back-label>برگشت</span>
                 </button>

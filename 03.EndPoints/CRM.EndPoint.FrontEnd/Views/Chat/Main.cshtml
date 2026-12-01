@@ -5,7 +5,7 @@
 }
 
 
-<div id="chatAccessToken" hidden>@Html.AntiForgeryToken()</div>
+<div data-access-primary="Chat" data-access-entities="Chat" id="chatAccessToken" hidden>@Html.AntiForgeryToken()</div>
 <div id="chatAccessRights" hidden data-create="@(canCreate ? "true" : "false")" data-edit="@((await Access.HasAsync("Chat", "Edit", Context.RequestAborted)) ? "true" : "false")" data-delete="@((await Access.HasAsync("Chat", "Delete", Context.RequestAborted)) ? "true" : "false")"></div>
 <div style="padding-bottom: 10px;height: 100%">
     <div class="email-container">

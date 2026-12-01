@@ -1,4 +1,4 @@
-var showFlag = 0;
+﻿var showFlag = 0;
 
 
 // var userRol = null;
@@ -156,7 +156,7 @@ connection.on("TaskChanged", id => {
 
 connection.on("RefreshTasks", async () => {
     if (typeof systematicTask !== "undefined") {
-        await Promise.all([getAllTask(0, systematicTask), getAllTask(1, systematicTask), getAllTask(1, systematicTask, 2), getAllTask(2, systematicTask)]);
+        await Promise.all([getAllTask(0, systematicTask), getAllTask(1, systematicTask), getAllTask(1, systematicTask, 2), getAllTask(Number(document.getElementById("finishedTaskId")?.dataset.taskColumn ?? 2), systematicTask)]);
     }
     await getRemind();
 });
@@ -948,9 +948,9 @@ function invalidatePriceCatalog() {
     document.getElementById("ListProductId")?.replaceChildren();
     document.querySelectorAll("[onclick*=showModalAmount]").forEach(button => button.setAttribute("aria-disabled", "true"));
 }
-window.addEventListener("erp:access-changed", invalidatePriceCatalog);
-window.addEventListener("erp:access-reconnected", invalidatePriceCatalog);
-window.addEventListener("erp:access-state", invalidatePriceCatalog);
+window.addEventListener("erp:access-state", event => {
+    if (event.detail?.entities?.some(entity => ["product", "productamount"].includes(entity))) invalidatePriceCatalog();
+});
 
 const getAllProduct = async (searchValue = "", from) => {
     if (!canViewPriceCatalog()) return null;
@@ -2493,14 +2493,20 @@ function showTaminDropdown() {
 }
 /////////
 
-window.addEventListener("erp:access-state", () => {
-    document.getElementById("emailListContainer")?.replaceChildren();
-    document.getElementById("emailContentContainer")?.replaceChildren();
-    document.getElementById("notification-dropdown")?.replaceChildren();
-    document.querySelectorAll("[data-task-id]").forEach(card => card.remove());
-    document.querySelectorAll(".report-wrapper audio").forEach(audio => { audio.pause(); audio.removeAttribute("src"); audio.load(); });
-    document.querySelectorAll(".report-wrapper").forEach(card => card.remove());
-    document.querySelectorAll("#CountChatId, #CountEmailId, #notificationIconBadge").forEach(el => { el.textContent = ""; el.classList.add("d-none"); });
+window.addEventListener("erp:access-state", event => {
+    const changed = new Set(event.detail?.entities || []);
+    if (changed.has("carizo")) {
+        document.getElementById("notification-dropdown")?.replaceChildren();
+        const badge = document.getElementById("notificationIconBadge");
+        if (badge) { badge.textContent = ""; badge.classList.add("d-none"); }
+    }
+    for (const [entity, id] of [["chat", "CountChatId"], ["email", "CountEmailId"]]) {
+        const badge = changed.has(entity) && document.getElementById(id);
+        if (badge) { badge.textContent = ""; badge.classList.add("d-none"); }
+    }
+    // Page content and drafts belong to the access coordinator, not shell invalidation.
+    if (changed.has("report") && window.AccessLive?.can("Report", "View") === false)
+        document.querySelectorAll(".report-wrapper audio").forEach(audio => audio.pause());
 });
 const accessMutationHeaders = () => ({ RequestVerificationToken: document.querySelector("#accessLiveToken [name=__RequestVerificationToken]")?.value || "" });
 const canCarizoAction = action => window.AccessLive?.can("Carizo", action) !== false && !window.AccessLive?.isEditingLocked();
@@ -2909,6 +2915,7 @@ function beginTaskCardUpdate(id) {
 }
 
 const carizoListReads = new Map();
+const carizoListControllers = new Map();
 const carizoCardReads = new Map();
 const carizoAppliedGroups = new Map();
 let carizoCardVersion = 0;
@@ -2993,7 +3000,10 @@ async function refreshTaskCards(id) {
     }
 }
 
-window.addEventListener("pagehide", () => carizoCardReads.forEach(request => request.abort()));
+window.addEventListener("pagehide", () => {
+    carizoCardReads.forEach(request => request.abort());
+    carizoListControllers.forEach(request => request.abort());
+});
 
 async function getAllTask(type, systematic = 0, loc = 1) {
     const isDashboard = loc === 2;
@@ -3004,7 +3014,11 @@ async function getAllTask(type, systematic = 0, loc = 1) {
     const containerElm = document.getElementById(containerName + "Id");
     const countElm = document.getElementById(containerName + "Count");
     const noTaskImgDash = document.getElementById("noTaskImg");
-    if (isDashboard && !containerElm) return;
+    if (!containerElm) return;
+    carizoListControllers.get(containerName)?.abort();
+    const request = new AbortController();
+    carizoListControllers.set(containerName, request);
+    const isCurrent = () => !request.signal.aborted && containerElm.isConnected && carizoListControllers.get(containerName) === request;
     const load = async () => {
         try {
             if (!canRead()) {
@@ -3014,10 +3028,12 @@ async function getAllTask(type, systematic = 0, loc = 1) {
             const res = await sendApiRequest({
                 url: "/Carizo/GetAllTask",
                 params: { type, loc, systematic },
+                signal: request.signal,
                 returnFullResponse: true,
                 skeleton: loc === 1 && containerElm ? { target: containerElm, retry: () => getAllTask(type, systematic, loc) } : null,
                 showLoading: false,
             });
+            if (!isCurrent()) return;
             if (!res) {
                 if (loc === 2) throw new Error("Task read failed");
                 return;
@@ -3041,6 +3057,7 @@ async function getAllTask(type, systematic = 0, loc = 1) {
                 throw new Error();
             }
         } catch (err) {
+            if (!isCurrent()) return;
             console.error(err);
             containerElm && (containerElm.innerHTML = "خطا در بارگذاری فعالیت ها :(!");
             if (loc === 2 && typeof dashboardLoading !== "undefined") throw err;
@@ -3052,6 +3069,7 @@ async function getAllTask(type, systematic = 0, loc = 1) {
         return await read;
     } finally {
         if (carizoListReads.get(containerName) === read) carizoListReads.delete(containerName);
+        if (carizoListControllers.get(containerName) === request) carizoListControllers.delete(containerName);
     }
 }
 

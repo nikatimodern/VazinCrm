@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using CRM.EndPoint.FrontEnd.Models.Access;
 using System;
 using System.Linq;
 using System.Threading;
@@ -193,7 +195,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
                 canChangeActive = await access.AllowsRowAsync(row, "ChangeActive", ct)
             };
         }
-        return Ok(new { result.Draw, result.RecordsFiltered, result.RecordsTotal, result.Data, permissions });
+        return Ok(new { result.Draw, result.RecordsFiltered, result.RecordsTotal, data = CapabilityRows.Attach(result.Data, row => permissions.GetValueOrDefault(row.Id)) });
     }
 
     [Authorize(Policy = "NotCustomerOnly")]

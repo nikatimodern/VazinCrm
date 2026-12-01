@@ -241,7 +241,10 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
     public async Task<IActionResult> GetAllPaymentsByRequestAmount([FromQuery] Guid id, CancellationToken ct)
     {
         if (!await Can("View", id, ct) || !await access.HasViewAsync("Payment", ct)) return Forbid();
-        return Json(await dispatcher.QueryAsync(new GetRequestPaymentsTableQuery(id, await ReadTableAsync(ct)), ct));
+        var result = await dispatcher.QueryAsync(new GetRequestPaymentsTableQuery(id, await ReadTableAsync(ct)), ct);
+        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered,
+            data = result.Data.Select(row => new { row.Payment, row.RequestPaymentAmount,
+                capabilities = new { row.CanEdit, row.CanDelete } }) });
     }
     public async Task<IActionResult> GetAllRequestAmountsPartial(int type = -1, string search = "", Guid? orderHeadId = null, CancellationToken ct = default)
     {

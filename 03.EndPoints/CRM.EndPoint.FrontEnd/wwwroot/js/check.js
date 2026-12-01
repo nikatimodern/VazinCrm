@@ -77,7 +77,7 @@ function initCheckbookTable(id) {
             url: `/Check/GetCheckListByCheckbookId?checkbookId=${id}`,
             dataSrc: json => {
                 checkStatuses = json.statuses || [];
-                checkPermissions = json.permissions || {};
+                checkPermissions = Object.fromEntries((json.data || []).map(row => [row.id, row.capabilities]));
                 return json.data;
             },
         },

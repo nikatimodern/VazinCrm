@@ -1,3 +1,5 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy AccountTypeAccess
+@{ var externalCustomer = await AccountTypeAccess.IsExternalCustomerAsync(Context.RequestAborted); }
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @using CRM.Core.Domain.PreFactors.Enum
 @model PreFactor
@@ -62,7 +64,7 @@
         </button>
     }
 
-    @if (!User.IsCustomer()) {
+    @if (!externalCustomer) {
         if (canEdit) {
             <button type="button" class="flex-center" aria-label="پیوست ها" data-title-right="پیوست ها" style="color:var(--DarkColor)" data-document-permission="PreFactor.Edit" onclick="AttachDoc('@Model.Id')">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">

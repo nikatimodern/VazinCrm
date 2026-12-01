@@ -18,7 +18,7 @@ async function openSupplyFinancial(sourceId) {
         modal: historyModal, list: historyList,
     });
     const historyCard = ExternalFinancialHistory;
-    const wizardUi = new ExternalFinancialWizard({
+    const wizardUi = new ExternalFinancialWizard({ accessEntity: "SupplyFactor",
         modal: wizard, container: stageContainer, back, confirm,
     });
     let version = 0, fieldId = 0, busy = false, choosing = false, closing = false;
@@ -818,7 +818,7 @@ async function openSupplyFinancial(sourceId) {
     };
 
     confirm.addEventListener("click", async () => {
-        if (confirm.disabled) return;
+        if (confirm.disabled || wizard.dataset.accessLocked === "true") return;
         busy = true;
         updateButtons();
         try { await onConfirm(); }

@@ -56,7 +56,7 @@ let paymentData = {};
 var reqAmountAttachment = [];
 let reqAmountId;
 let paymentTable;
-let canEditPaymentTable;
+
 
 let reqAmountAttachModal = document.getElementById("reqAmountAttachModal");
 
@@ -94,7 +94,6 @@ const initPaymentTable = () => {
             url: ``,
             type: "POST",
             dataSrc: function (json) {
-                canEditPaymentTable = json.hasAccess;
                 return json.data;
             },
         },
@@ -135,9 +134,9 @@ const initPaymentTable = () => {
                     return `
                         <div class="inline-flex-center gap-1">
                             <button type="button" class="icon-button icon-button--gray" onclick="showAttachments('${row.payment.id}', 9)"><i class="fa fa-paperclip"></i></button>
-                          ${canEditPaymentTable && row.canEdit === true && window.AccessLive?.can("Payment", "edit") !== false
+                          ${row.capabilities?.canEdit === true && window.AccessLive?.can("Payment", "edit") !== false
                         ? `<button type="button" data-document-permission="Payment.Edit" class="icon-button icon-button--green" onclick="showEditPaymentModal('${row.payment.id}')"><i class="fa fa-pencil"></i></button>` : ""}
-                          ${canEditPaymentTable && row.canDelete === true && window.AccessLive?.can("Payment", "delete") !== false
+                          ${row.capabilities?.canDelete === true && window.AccessLive?.can("Payment", "delete") !== false
                         ? `<button type="button" data-document-permission="Payment.Delete" class="icon-button icon-button--red" onclick="deletePayment('${row.payment.id}')"><i class="fa fa-trash"></i></button>` : ""}
                             
                         </div>

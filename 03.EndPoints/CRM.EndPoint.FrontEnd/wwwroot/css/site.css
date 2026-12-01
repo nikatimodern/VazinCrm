@@ -9309,3 +9309,6 @@ div:where(.swal2-container) div:where(.swal2-html-container) {
     #InvoiceListModalId .invoice-list-summary { padding:10px; }
     #InvoiceListModalId .invoice-list-summary > div > div { width:100%; max-width:100%; flex:0 0 100%; }
 }
+
+.access-live-banner { position:fixed;top:75px;left:50%;transform:translateX(-50%);z-index:2147483000;background:#fff8e8;color:#633d0a;border:1px solid #e5bc72;border-radius:9px;box-shadow:0 3px 18px rgba(0,0,0,.15);padding:10px 14px;max-width:min(94vw,630px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:13px }
+.access-live-banner button { background:#00665c;color:#fff;border:0;padding:6px 12px;border-radius:6px;cursor:pointer }

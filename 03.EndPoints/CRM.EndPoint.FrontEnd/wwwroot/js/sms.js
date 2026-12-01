@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     initSmsTabs();
     initSmsReportsTable();
     initSmsReceivesTable();
-    if (!document.querySelector('[data-sms-dashboard]')?.classList.contains('d-none')) await loadSmsDashboard();
+    if (document.querySelector('[data-sms-dashboard]')) await loadSmsDashboard();
     
     document.getElementById("patternTypeFilter")?.addEventListener("change", () => {
         if ($.fn.DataTable.isDataTable("#smsReportsTable")) $("#smsReportsTable").DataTable().ajax.reload();

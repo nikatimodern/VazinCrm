@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using CRM.Core.Domain.AccessCatalog.Policies;
+using System.Linq;
 #nullable enable
 using System;
 using System.Security.Claims;
@@ -22,7 +25,7 @@ public sealed record AccessHistoryRestoreDraft(Guid Id, string? Mode, string? Re
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AccessCatalogAdminController(
     AccessCatalogAdministration administration, IAccessHistoryService history,
-    IHubContext<TaskHub> hub, ILogger<AccessCatalogAdminController> logger) : Controller
+    IHubContext<TaskHub> hub, ILogger<AccessCatalogAdminController> logger, IAccessCatalogRepository audience) : Controller
 {
     [HttpGet]
     public IActionResult Index() => View();
@@ -42,12 +45,25 @@ public sealed class AccessCatalogAdminController(
     }
 
     [HttpGet]
+    public async Task<IActionResult> PermissionAssignments(Guid permissionId, string? search, string? filter, int page = 1, CancellationToken ct = default)
+    {
+        var result = await administration.PermissionAssignmentsAsync(permissionId, search, filter, page, ct);
+        return result == null ? NotFound(new { message = "دسترسی پیدا نشد." }) : Json(result);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
+    public async Task<IActionResult> SavePermissionGrant([FromBody] PermissionGrantDraft draft, CancellationToken ct) =>
+        await Recorded("SavePermissionGrant", () => administration.SavePermissionGrantAsync(draft, ct), ct,
+            targetUserId: draft?.TargetType == "user" ? draft.TargetId : null,
+            roleId: draft?.TargetType == "role" ? draft.TargetId : null, permissionId: draft?.PermissionId);
+
+    [HttpGet]
     public async Task<IActionResult> Roles(CancellationToken ct) =>
         Json(await administration.RolesAsync(ct));
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(8192)]
     public async Task<IActionResult> SaveRole([FromBody] AccessRoleDraft draft, CancellationToken ct) =>
-        await Recorded("SaveRole", () => administration.SaveRoleAsync(draft, ct), ct);
+        await Recorded("SaveRole", () => administration.SaveRoleAsync(draft, ct), ct, roleId: draft?.RoleId);
 
     [HttpGet]
     public async Task<IActionResult> RoleRemovalPreview(string roleId, CancellationToken ct)
@@ -58,7 +74,7 @@ public sealed class AccessCatalogAdminController(
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(1048576)]
     public async Task<IActionResult> DeleteRole([FromBody] AccessRoleDeleteDraft draft, CancellationToken ct) =>
-        await Recorded("DeleteRole", () => administration.DeleteRoleAsync(draft, ct), ct);
+        await Recorded("DeleteRole", () => administration.DeleteRoleAsync(draft, ct), ct, roleId: draft?.RoleId);
 
     [HttpGet]
     public async Task<IActionResult> RoleCatalog(CancellationToken ct) =>
@@ -68,7 +84,9 @@ public sealed class AccessCatalogAdminController(
     public async Task<IActionResult> RolePermissions(string roleId, CancellationToken ct)
     {
         var ids = await administration.RolePermissionsAsync(roleId, ct);
-        return ids is null ? NotFound(new { message = "نقش موردنظر پیدا نشد." }) : Json(ids);
+        if (ids == null) return NotFound(new { message = "نقش موردنظر پیدا نشد." });
+        Response.Headers["X-Access-Revision"] = AccessStateRevision.Role(ids);
+        return Json(ids);
     }
 
     [HttpGet]
@@ -88,7 +106,8 @@ public sealed class AccessCatalogAdminController(
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(16384)]
     public async Task<IActionResult> SaveUserProfile([FromBody] AccessUserProfileDraft draft, CancellationToken ct) =>
-        await Recorded("SaveUserProfile", () => administration.SaveUserProfileAsync(draft, User.FindFirstValue(ClaimTypes.NameIdentifier), ct), ct);
+        await Recorded("SaveUserProfile", () => administration.SaveUserProfileAsync(draft, User.FindFirstValue(ClaimTypes.NameIdentifier), ct), ct,
+            targetUserId: draft?.UserId);
 
     [HttpGet]
     public async Task<IActionResult> UserAccess(string userId, CancellationToken ct)
@@ -113,19 +132,19 @@ public sealed class AccessCatalogAdminController(
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
     public async Task<IActionResult> SaveRolePermissions([FromBody] RolePermissionsSaveDraft draft, CancellationToken ct) =>
-        await Recorded("SaveRolePermissions", () => administration.SaveRolePermissionsAsync(draft, ct), ct);
+        await Recorded("SaveRolePermissions", () => administration.SaveRolePermissionsAsync(draft, ct), ct, roleId: draft?.RoleId);
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
     public async Task<IActionResult> SaveEntity(Guid? id, [FromBody] AccessEntityDraft draft, CancellationToken ct) =>
-        await Recorded("SaveEntity", () => administration.SaveEntityAsync(id, draft, ct), ct);
+        await Recorded("SaveEntity", () => administration.SaveEntityAsync(id, draft, ct), ct, entityId: id);
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
     public async Task<IActionResult> SavePermission(Guid? id, [FromBody] AccessPermissionDraft draft, CancellationToken ct) =>
-        await Recorded("SavePermission", () => administration.SavePermissionAsync(id, draft, ct), ct);
+        await Recorded("SavePermission", () => administration.SavePermissionAsync(id, draft, ct), ct, entityId: draft?.AccessEntityId, permissionId: id);
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteEntity(Guid id, CancellationToken ct) =>
-        await Recorded("DeleteEntity", () => administration.DeleteEntityAsync(id, ct), ct);
+        await Recorded("DeleteEntity", () => administration.DeleteEntityAsync(id, ct), ct, entityId: id);
 
     [HttpGet]
     public async Task<IActionResult> PermissionRemovalPreview(Guid id, CancellationToken ct)
@@ -141,7 +160,7 @@ public sealed class AccessCatalogAdminController(
         if (confirmation is null || !confirmation.ConfirmRemoval)
             return BadRequest(new { success = false, message = "تأیید حذف ضروری است." });
         return await Recorded("DeletePermission",
-            () => administration.DeletePermissionAsync(id, confirmation, ct), ct);
+            () => administration.DeletePermissionAsync(id, confirmation, ct), ct, permissionId: id);
     }
 
     [HttpGet]
@@ -180,20 +199,27 @@ public sealed class AccessCatalogAdminController(
             return BadRequest(new { success = false, message = "درخواست بازگردانی معتبر نیست." });
         var result = await history.RestoreAsync(draft.Id, draft.Mode!, draft.Revision!,
             User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
-        if (result.Status == 200) await PublishAccessChangeAsync(null, ct);
+        if (result.Status == 200) await PublishAccessChangeAsync(null);
         return StatusCode(result.Status, new { success = result.Status == 200, message = result.Message });
     }
 
     private async Task<IActionResult> Recorded(string action, Func<Task<AccessCatalogResult>> operation,
-        CancellationToken ct, string? targetUserId = null)
+        CancellationToken ct, string? targetUserId = null, string? roleId = null, Guid? entityId = null, Guid? permissionId = null)
     {
         // A before-image is persisted before any write, and completed only on success.
         // Incomplete events are never offered as restore points.
+        // Account type affects users who selected this account as a scope owner, too.
+        var recipients = action == "SaveUserProfile"
+            ? string.IsNullOrWhiteSpace(targetUserId) ? Array.Empty<string>() :
+                await audience.GetChangeAudienceAsync(null, null, null, ct, scopeOwnerUserId: targetUserId)
+            : targetUserId != null ? new[] { targetUserId } :
+                await audience.GetChangeAudienceAsync(roleId, entityId, permissionId, ct);
         var eventId = await history.BeginAsync(action, User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
         try
         {
             var result = await operation();
-            await history.FinishAsync(eventId, result.Status == 200, ct);
+            using var completion = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await history.FinishAsync(eventId, result.Status == 200, completion.Token);
             if (result.Status == 200)
             {
                 // Only personal edits are targeted; role/catalog changes can
@@ -201,10 +227,11 @@ public sealed class AccessCatalogAdminController(
                 var userId = action switch
                 {
                     "SaveUserAccess" => targetUserId,
-                    "SaveUserProfile" => result.UserId,
+                    "SavePermissionGrant" when targetUserId != null => targetUserId,
+                    "SaveUserProfile" when string.IsNullOrWhiteSpace(targetUserId) => result.UserId,
                     _ => null
                 };
-                await PublishAccessChangeAsync(userId, ct);
+                await PublishAccessChangeAsync(userId, recipients);
             }
             return Result(result);
         }
@@ -216,13 +243,17 @@ public sealed class AccessCatalogAdminController(
         }
     }
 
-    private async Task PublishAccessChangeAsync(string? userId, CancellationToken ct)
+    private async Task PublishAccessChangeAsync(string? userId, IReadOnlyList<string>? recipients = null)
     {
+        // A disconnected administration request must not cancel delivery after a successful save.
+        using var delivery = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var ct = delivery.Token;
         try
         {
             // Clients.User targets every active SignalR connection of this
             // Identity user, including multiple tabs and devices.
-            var target = !string.IsNullOrWhiteSpace(userId) ? hub.Clients.User(userId) : hub.Clients.All;
+            var target = !string.IsNullOrWhiteSpace(userId) ? hub.Clients.User(userId) :
+                hub.Clients.Users(recipients ?? await audience.GetChangeAudienceAsync(null, null, null, ct));
             await target.SendCoreAsync("AccessPermissionsChanged",
                 new object[] { new { kind = userId is null ? "catalog" : "user",
                     revision = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() } }, ct);
@@ -236,5 +267,5 @@ public sealed class AccessCatalogAdminController(
     }
 
     private IActionResult Result(AccessCatalogResult result) =>
-        StatusCode(result.Status, new { success = result.Status == 200, message = result.Message, id = result.Id, roleId = result.RoleId, userId = result.UserId });
+        StatusCode(result.Status, new { success = result.Status == 200, message = result.Message, id = result.Id, roleId = result.RoleId, userId = result.UserId, revision = result.Revision });
 }

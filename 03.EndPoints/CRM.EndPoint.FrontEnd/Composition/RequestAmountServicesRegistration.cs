@@ -43,7 +43,7 @@ public static class RequestAmountServicesRegistration
         services.AddScoped<IQueryHandler<GetRequestAmountListQuery, object>, GetRequestAmountListQueryHandler>();
         services.AddScoped<IQueryHandler<GetRequestsByPaymentQuery, List<RequestAmount>>, GetRequestsByPaymentQueryHandler>();
         services.AddScoped<IQueryHandler<GetSelectedRequestsQuery, SelectedRequests>, GetSelectedRequestsQueryHandler>();
-        services.AddScoped<IQueryHandler<GetRequestPaymentsTableQuery, object>, GetRequestPaymentsTableQueryHandler>();
+        services.AddScoped<IQueryHandler<GetRequestPaymentsTableQuery, CRM.Core.Domain.RequestAmounts.Repositories.RequestPaymentsTable>, GetRequestPaymentsTableQueryHandler>();
         services.AddScoped<IQueryHandler<GetRequestAmountsTableQuery, RequestAmountsTable>, GetRequestAmountsTableQueryHandler>();
         return services;
     }

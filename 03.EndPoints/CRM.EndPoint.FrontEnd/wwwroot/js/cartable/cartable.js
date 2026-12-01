@@ -834,7 +834,7 @@ function getAllDealsDt() {
                 
                 return (json.data || []).map(row => ({
                     ...row,
-                    canApproveFinancial: json.permissionsByDeal?.[row.id]?.canApproveFinancial === true
+                    canApproveFinancial: row.capabilities?.canApproveFinancial === true
                 }));
             },
         },

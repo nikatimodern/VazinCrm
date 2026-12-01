@@ -5,7 +5,7 @@
     var hasWarehouseId = Context.Request.Query.ContainsKey("warehouse");
 }
 
-<div id="warehouseWorkspace" class="crm-operations-theme">
+<div data-access-primary="Warehouse" data-access-entities="Warehouse WarehouseProduct WarehouseTransaction Product" id="warehouseWorkspace" class="crm-operations-theme">
     <div id="warehouses-section" class="@(hasWarehouseId ? "d-none" : "")">
         <div class="d-flex align-items-center gap-2 mb-3">
             <span class="section-title-dot" style="background-color: var(--warehouse-primary);"></span>

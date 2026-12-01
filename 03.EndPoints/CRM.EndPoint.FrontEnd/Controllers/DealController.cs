@@ -1,3 +1,4 @@
+using CRM.EndPoint.FrontEnd.Models.Access;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -190,8 +191,7 @@ public class DealController : Controller {
             draw,
             recordsTotal,
             recordsFiltered = recordsTotal,
-            data,
-            permissionsByDeal,
+            data = CapabilityRows.Attach(data, row => permissionsByDeal.GetValueOrDefault(row.Id)),
             filterCounts
         });
     }
@@ -291,10 +291,13 @@ public class DealController : Controller {
             });
 
             return Ok(new {
-                items = new { open, success, failed },
+                items = new {
+                    open = CapabilityRows.Attach(open, row => permissionMap.GetValueOrDefault(row.Id.ToString())),
+                    success = CapabilityRows.Attach(success, row => permissionMap.GetValueOrDefault(row.Id.ToString())),
+                    failed = CapabilityRows.Attach(failed, row => permissionMap.GetValueOrDefault(row.Id.ToString()))
+                },
                 isAdmin,
-                canCreate = await HasPermissionAsync("Create", HttpContext.RequestAborted),
-                permissionsByDeal = permissionMap
+                capabilities = new { canCreate = await HasPermissionAsync("Create", HttpContext.RequestAborted) }
             });
         }
         catch (Exception)

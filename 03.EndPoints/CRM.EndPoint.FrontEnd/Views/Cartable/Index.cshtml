@@ -15,7 +15,7 @@
 }
 
 
-<div id="cartableWorkspace" data-pf-view="@canViewPreFactor.ToString().ToLowerInvariant()" data-factor-view="@canViewFactor.ToString().ToLowerInvariant()" data-pf-financial="@canFinancialPreFactor.ToString().ToLowerInvariant()" data-pf-tamin="@canTaminPreFactor.ToString().ToLowerInvariant()">
+<div data-access-primary="Cartable" data-access-entities="Cartable PreFactor Factor OrderHead Supply SupplyFactor Accountancy RequestAmount Payment Check Transfer Cash CashGroup Deal" id="cartableWorkspace" data-pf-view="@canViewPreFactor.ToString().ToLowerInvariant()" data-factor-view="@canViewFactor.ToString().ToLowerInvariant()" data-pf-financial="@canFinancialPreFactor.ToString().ToLowerInvariant()" data-pf-tamin="@canTaminPreFactor.ToString().ToLowerInvariant()">
     <div id="CartableTabs" class="d-flex justify-content-center flex-wrap-reverse">
         @if (canViewPreFactor || canViewFactor) {
             <div class="TCar" id="TPrefactorFactorId" onclick="GetCartable('TPrefactorFactorId')">

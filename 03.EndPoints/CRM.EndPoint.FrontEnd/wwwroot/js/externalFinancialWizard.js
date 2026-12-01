@@ -3,8 +3,9 @@
  * Feature modules own requests, validation, navigation and persistence.
  */
 class ExternalFinancialWizard {
-    constructor({ modal, container, back, confirm }) {
+    constructor({ modal, container, back, confirm, accessEntity }) {
         this.modal = typeof modal === "string" ? document.getElementById(modal) : modal;
+        if (this.modal && accessEntity) this.modal.dataset.accessEntities = accessEntity;
         this.container = typeof container === "string" ? document.getElementById(container) : container;
         this.back = typeof back === "string" ? document.getElementById(back) : back;
         this.confirm = typeof confirm === "string" ? document.getElementById(confirm) : confirm;

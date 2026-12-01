@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CRM.Core.Domain.Carizos.Entities;
 using CRM.Core.Domain.Carizos.Repositories;
 using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Entities;
 using Generics.Infrastructures.Sql;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,23 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructures.Sql.Carizos.Repositories;
 public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access, IAccessScopeService scopes, UserContextDb users) : ICarizoRepository
 {
+    public async Task<Dictionary<Guid, CarizoCapabilities>> GetCapabilitiesAsync(IReadOnlyCollection<Carizo> visibleTasks, string userId, CancellationToken ct)
+    {
+        if (visibleTasks.Count == 0) return [];
+        // Callers supply rows already filtered by View and linked-document access.
+        // Only action ownership varies; do not requery the same links for every action/card.
+        var assignments = await scopes.GetDocumentOwnerAccessAsync(userId, "Carizo.Assign", ct);
+        async Task<RecordAccessRule<Carizo>> Rule(string action) => new(CarizoAccessRules.For(action,
+            await scopes.GetDocumentOwnerAccessAsync(userId, "Carizo." + action, ct), assignments));
+        var editable = await Rule("Edit");
+        var deletable = await Rule("Delete");
+        var changeable = await Rule("ChangeStatus");
+        var assignable = await Rule("Assign");
+        return visibleTasks.ToDictionary(row => row.Id, row => new CarizoCapabilities(
+            editable.Allows(row), deletable.Allows(row), changeable.Allows(row),
+            row.UserCreatorID == userId && !row.Systematic && assignable.Allows(row)));
+    }
+
     public async Task<bool> CanAccessAsync(Guid id, string action, CancellationToken ct)
     {
         var query = await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && t.Id == id), "View", ct);
@@ -60,7 +78,9 @@ public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access
     private async Task<IQueryable<Carizo>> WithVisibleParticipantsAsync(IQueryable<Carizo> query, string userId, CancellationToken ct)
     {
         var ownId = Guid.TryParse(userId, out var parsed) ? parsed : Guid.Empty;
-        var assignable = await access.ApplyAsync(db.Carizos.AsNoTracking(), "Assign", ct);
+        var assignments = await scopes.GetDocumentOwnerAccessAsync(userId, "Carizo.Assign", ct);
+        // The parent query already enforces View/link visibility for this same task.
+        var assignable = db.Carizos.AsNoTracking().Where(CarizoAccessRules.For("Assign", assignments, assignments));
         return query.Include(task => task.TaskUsers.Where(member => !member.IsDeleted &&
             (member.UserId == ownId || assignable.Any(row => row.Id == member.TaskId))));
     }

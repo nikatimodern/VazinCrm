@@ -142,7 +142,7 @@ async function openFactorDestinationSync(button, key, historyModal) {
 }
 
 function renderFactorDestinationSync(modal, key, { preview, items, settings }) {
-    const wizard = new ExternalFinancialWizard({ modal, container: "factorDestinationSyncBody",
+    const wizard = new ExternalFinancialWizard({ accessEntity: "Factor", modal, container: "factorDestinationSyncBody",
         back: "factorDestinationSyncBack", confirm: "factorDestinationSyncSave" });
     const { impact } = preview;
     const element = ExternalFinancialHistory.element;
@@ -572,7 +572,7 @@ let externalFactorExportState = null;
 let factorFinancialWizard = null;
 function getFactorFinancialWizard() {
     if (!factorFinancialWizard?.modal.isConnected) {
-        factorFinancialWizard = new ExternalFinancialWizard({
+        factorFinancialWizard = new ExternalFinancialWizard({ accessEntity: "Factor",
             modal: "sendFactorToExternalSoftwareModal",
             container: "externalFactorPreviewContent",
             back: "backExternalFactorStepBtn",

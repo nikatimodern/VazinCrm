@@ -24,11 +24,14 @@
     const csrf = root.querySelector("input[name=__RequestVerificationToken]").value;
     let entities = [], permissions = [], currentEntityId = null, entityEditId = null, permissionEditId = null;
     let saving = false, requestGeneration = 0, modelSelect = null;
+    let entityLoadGeneration = 0;
+    let permissionsLoading = false, permissionsFailed = false, permissionRead = null, modelsReady = false, modelRead = null;
     const rolesList = root.querySelector("[data-roles-list]");
     const roleGroups = root.querySelector("[data-role-groups]");
     let roles = [], roleCatalog = [], currentRoleId = null, activeTab = "catalog";
     let roleChosen = new Set(), roleOriginal = new Set();
     let roleScopes = new Map(), roleOriginalScopes = new Map();
+    let roleRevision = null;
     let roleReady = false, roleSaving = false, roleMutating = false, roleEditId = null;
     let roleLoadGeneration = 0, roleSelectionGeneration = 0, roleDeleteGeneration = 0;
     let roleDeletePreview = null, roleDeleteChoices = new Map();
@@ -47,10 +50,12 @@
     // Remember the active permission in each entity while editing a user's grants.
     const selectedUserPermissions = new Map();
     let userRolePicker = null;
+    let userRevision = null;
     let userReady = false, userSaving = false, userLoading = false;
     let userTabGeneration = 0, userPageGeneration = 0, userSelectionGeneration = 0, userSearchTimer = null;
     let userProfileSaving = false, userProfileGeneration = 0, userProfileId = null, userProfileStamp = null;
     let userPositions = null;
+    const assignmentEditor = new AccessPermissionAssignments({ root, csrf, signal, onSaved: () => { roleReady = false; userReady = false; } });
     const cleanupScroll = typeof enableMomentumScroll === "function" ? enableMomentumScroll(entityList) : null;
     const cleanupRoleListScroll = typeof enableMomentumScroll === "function" ? enableMomentumScroll(rolesList) : null;
     const cleanupRoleGroupsScroll = typeof enableMomentumScroll === "function" ? enableMomentumScroll(roleGroups) : null;
@@ -60,10 +65,12 @@
     const dispose = () => {
         lifetime.abort();
         requestGeneration++;
-        modelSelect?.destroy();
-        for (const editor of scopePickers.values()) editor.destroy();
+        permissionRead?.abort();
+        assignmentEditor.dispose();
+        if (modelSelect && modelInput.tomselect === modelSelect) modelSelect.destroy();
+        for (const editor of scopePickers.values()) if (editor.input?.tomselect === editor) editor.destroy();
         scopePickers.clear();
-        userRolePicker?.destroy();
+        if (userRolePicker && userRolePicker.input?.tomselect === userRolePicker) userRolePicker.destroy();
         userRolePicker = null;
         if (typeof cleanupScroll === "function") cleanupScroll();
         if (typeof cleanupRoleListScroll === "function") cleanupRoleListScroll();
@@ -170,8 +177,14 @@
         const hasEntity = !!item;
         root.querySelector("[data-selected-title]").textContent = hasEntity ? "دسترسی‌های " + item.title : "دسترسی‌های انتیتی";
         root.querySelector("[data-selected-key]").textContent = hasEntity ? item.key + " · " + item.modelFullName : "برای شروع یک انتیتی انتخاب کنید.";
-        root.querySelector("[data-action='new-permission']").disabled = !hasEntity;
+        root.querySelector("[data-action='new-permission']").disabled = !hasEntity || permissionsLoading || permissionsFailed;
+        permissionList.setAttribute("aria-busy", String(permissionsLoading));
         if (!hasEntity) { showEmpty(permissionList, "یک انتیتی را از فهرست انتخاب کنید."); return; }
+        if (permissionsLoading) { showEmpty(permissionList, "در حال دریافت مجوزها…", "fa-spinner"); return; }
+        if (permissionsFailed) {
+            showEmpty(permissionList, "دریافت مجوزها انجام نشد.", "fa-exclamation-circle");
+            const retry = text("button", "تلاش دوباره", "ac-btn"); retry.type = "button"; retry.dataset.action = "reload-permissions"; permissionList.append(retry); return;
+        }
         if (!permissions.length) {
             showEmpty(permissionList, "هنوز دسترسی تعریف نشده است. می‌توانید یکی از مجوزهای پیشنهادی را انتخاب کنید.", "fa-key");
             const presets = text("div", null, "ac-presets");
@@ -187,13 +200,19 @@
             permissionList.append(presets);
             return;
         }
-        for (const permission of permissions) {
+        const term = root.querySelector("[data-permission-search]").value.trim().toLocaleLowerCase();
+        const visible = permissions.filter(permission => (permission.title + " " + permission.fullKey + " " + (permission.description || "")).toLocaleLowerCase().includes(term));
+        if (!visible.length) { showEmpty(permissionList, "مجوزی مطابق جست‌وجو پیدا نشد."); return; }
+        for (const permission of visible) {
             const card = text("div", null, "ac-permission-item");
             const info = text("div");
             info.append(text("strong", permission.title), text("small", permission.fullKey));
-            if (permission.description) info.append(text("p", permission.description, "ac-muted"));
+            if (permission.description) info.append(text("p", permission.description, "ac-permission-description"));
             const actions = text("div", null, "ac-permission-actions");
             if (!permission.isActive) actions.append(text("span", "غیرفعال", "ac-pill is-off"));
+            const holders = text("button", "دارندگان و مدیریت", "ac-btn ac-btn-muted");
+            holders.type = "button"; holders.dataset.action = "permission-assignments"; holders.dataset.id = permission.id;
+            actions.append(holders);
             actions.append(actionButton("ویرایش دسترسی", "edit-permission", permission.id),
                            actionButton("حذف دسترسی", "delete-permission", permission.id, true));
             card.append(info, actions);
@@ -202,24 +221,28 @@
     }
 
     async function loadModels() {
-        const data = await sendApiRequest({ url: "/AccessCatalogAdmin/Models", showLoading: false });
-        if (!Array.isArray(data) || signal.aborted) return;
-        modelInput.replaceChildren(new Option("انتخاب مدل...", ""));
-        for (const model of data) {
-            const option = new Option(model.modelName + "  (" + model.dbContextName + ")", model.dbContextName + "|" + model.modelFullName);
-            modelInput.append(option);
-        }
-        if (typeof TomSelect === "function") {
-            modelSelect = new TomSelect(modelInput, {
+        if (modelsReady) return true;
+        if (modelRead) return modelRead;
+        modelRead = (async () => {
+            const data = await sendApiRequest({ url: "/AccessCatalogAdmin/Models", signal, showLoading: false });
+            if (!Array.isArray(data) || signal.aborted) return false;
+            modelInput.replaceChildren(new Option("انتخاب مدل...", ""));
+            for (const model of data)
+                modelInput.add(new Option(model.modelName + "  (" + model.dbContextName + ")", model.dbContextName + "|" + model.modelFullName));
+            if (typeof TomSelect === "function") modelSelect = new TomSelect(modelInput, {
                 create: false, allowEmptyOption: true, maxItems: 1, searchField: ["text", "value"]
             });
-        }
+            modelsReady = true; return true;
+        })();
+        try { return await modelRead; } finally { modelRead = null; }
     }
 
     async function loadEntities(preserve = true) {
+        const generation = ++entityLoadGeneration;
         const previous = preserve ? currentEntityId : null;
-        const data = await sendApiRequest({ url: "/AccessCatalogAdmin/Entities", showLoading: false });
-        if (!Array.isArray(data) || signal.aborted) return;
+        const data = await sendApiRequest({ url: "/AccessCatalogAdmin/Entities", signal, showLoading: false });
+        if (signal.aborted || generation !== entityLoadGeneration) return;
+        if (!Array.isArray(data)) { showEmpty(entityList, "دریافت انتیتی‌ها انجام نشد؛ دکمهٔ تازه‌سازی را بزنید.", "fa-exclamation-circle"); return; }
         entities = data;
         const id = entities.some(x => x.id === previous) ? previous : (entities[0]?.id || null);
         currentEntityId = null;
@@ -229,14 +252,17 @@
     }
 
     async function selectEntity(id) {
-        currentEntityId = id;
-        permissions = [];
-        renderEntities();
-        renderPermissions();
-        if (!id) return;
+        permissionRead?.abort();
+        permissionRead = new AbortController();
         const generation = ++requestGeneration;
-        const data = await sendApiRequest({ url: "/AccessCatalogAdmin/Permissions", params: { entityId: id }, showLoading: false });
+        if (currentEntityId !== id) root.querySelector("[data-permission-search]").value = "";
+        currentEntityId = id; permissions = []; permissionsLoading = !!id; permissionsFailed = false;
+        renderEntities(); renderPermissions();
+        if (!id) return;
+        const data = await sendApiRequest({ url: "/AccessCatalogAdmin/Permissions", params: { entityId: id },
+            signal: AbortSignal.any([signal, permissionRead.signal]), showLoading: false });
         if (signal.aborted || generation !== requestGeneration || currentEntityId !== id) return;
+        permissionsLoading = false; permissionsFailed = !Array.isArray(data);
         permissions = Array.isArray(data) ? data : [];
         renderPermissions();
     }
@@ -253,7 +279,8 @@
         }
     }
 
-    function openEntityEditor(entity = null) {
+    async function openEntityEditor(entity = null) {
+        if (!await loadModels() || signal.aborted) return;
         entityEditId = entity?.id || null;
         entityForm.reset();
         showError("entity", "");
@@ -307,6 +334,7 @@
                 isActive: field(entityForm, "isActive").checked
             }, entityEditId);
             if (response?.success) {
+                window.AccessLive?.markSaved(entityForm);
                 ModalToggle(entityModal, "hide");
                 toastifySuccess("انتیتی ذخیره شد.");
                 currentEntityId = response.id;
@@ -332,6 +360,7 @@
                 supportsScope: field(permissionForm, "supportsScope").checked
             }, permissionEditId);
             if (response?.success) {
+                window.AccessLive?.markSaved(permissionForm);
                 ModalToggle(permissionModal, "hide");
                 toastifySuccess("دسترسی ذخیره شد.");
                 await loadEntities();
@@ -533,13 +562,15 @@
         showError("role", "");
         renderRoles();
         renderRolePermissions();
-        const ids = await sendApiRequest({
+        const response = await sendApiRequest({
             url: "/AccessCatalogAdmin/RolePermissions",
-            params: { roleId },
+            params: { roleId }, returnFullResponse: true,
             showLoading: false
         });
         if (signal.aborted || generation !== roleSelectionGeneration || currentRoleId !== roleId) return;
-        if (!Array.isArray(ids)) {
+        const ids = response?.data;
+        roleRevision = response?.headers?.["x-access-revision"] || null;
+        if (!Array.isArray(ids) || !roleRevision) {
             showEmpty(roleGroups, "دریافت دسترسی‌های نقش موفق نبود. مجدداً تلاش کنید.", "fa-exclamation-circle");
             return;
         }
@@ -625,7 +656,7 @@
             root.querySelector("#" + id).hidden = panel !== next;
         if (next === "roles") await loadRoleTab();
         if (next === "users") await loadUserTab();
-        if (next === "catalog") await loadEntities(false);
+        if (next === "catalog") await loadEntities();
         if (next === "history") root.dispatchEvent(new CustomEvent("access-history-open"));
     }
 
@@ -675,13 +706,15 @@
             syncRoleState();
             showError("role", "");
             const result = await post("SaveRolePermissions", {
-                roleId, permissionIds: [...roleChosen],
+                roleId, expectedRevision: roleRevision, permissionIds: [...roleChosen],
                 scopes: [...roleChosen].map(accessPermissionId => ({
                     accessPermissionId, scope: roleScopes.get(accessPermissionId) ?? 2
                 }))
             });
             if (signal.aborted || currentRoleId !== roleId) return;
             if (result?.success) {
+                roleRevision = result.revision;
+                window.AccessLive?.markSaved(roleGroups);
                 roleOriginal = new Set(roleChosen);
                 roleOriginalScopes = new Map(roleScopes);
                 toastifySuccess("دسترسی‌ها و محدوده نقش ذخیره شدند.");
@@ -1065,6 +1098,7 @@
             });
             if (signal.aborted) return;
             if (response?.success) {
+                window.AccessLive?.markSaved(userProfileForm);
                 ModalToggle(userProfileModal, "hide");
                 userProfileForm.reset();
                 toastifySuccess(userProfileId ? "اطلاعات کاربر و نقش‌ها ویرایش شد." : "کاربر جدید ثبت شد.");
@@ -1527,10 +1561,11 @@
             params: { userId }, showLoading: false
         });
         if (signal.aborted || generation !== userSelectionGeneration || currentUserId !== userId || activeTab !== "users") return;
-        if (!result || !Array.isArray(result.roleIds) || !Array.isArray(result.overrides)) {
+        if (!result?.revision || !Array.isArray(result.roleIds) || !Array.isArray(result.overrides)) {
             showEmpty(userPermissions, "دریافت تنظیمات کاربر ناموفق بود. دوباره تلاش کنید.", "fa-exclamation-circle");
             return;
         }
+        userRevision = result.revision;
         const available = new Set(userAvailableRoles.map(x => x.id));
         const active = new Set(userCatalog.flatMap(x => x.permissions.map(p => p.id)));
         userRoleIds = new Set(result.roleIds.filter(id => available.has(id)));
@@ -1683,7 +1718,7 @@
             syncUserState();
             showError("user", "");
             const result = await post("SaveUserAccess", {
-                userId, roleIds: [...userRoleIds], scopeEditorVersion: 3,
+                userId, roleIds: [...userRoleIds], scopeEditorVersion: 3, expectedRevision: userRevision,
                 overrides: [...userOverrides].map(([accessPermissionId, scope]) =>
                     ({ accessPermissionId, isAllowed: scope > 0, scope: scope || 2,
                         selectedUserIds: (scope === 3 || scope === 4) ?
@@ -1691,6 +1726,9 @@
             });
             if (signal.aborted || currentUserId !== userId) return;
             if (result?.success) {
+                userRevision = result.revision;
+                window.AccessLive?.markSaved(userPermissions);
+                window.AccessLive?.markSaved(root.querySelector("[data-user-roles]"));
                 userOriginalRoles = new Set(userRoleIds);
                 userOriginalOverrides = new Map(userOverrides);
                 userOriginalSelectedUsers = copySelectedUsers(userSelectedUsers);
@@ -1803,6 +1841,8 @@
             field(permissionForm, "supportsScope").checked = ["View", "Edit", "Delete"].includes(target.dataset.key);
             updateKeyPreview();
         }
+        else if (action === "permission-assignments") void assignmentEditor.open(permissions.find(x => x.id === target.dataset.id));
+        else if (action === "reload-permissions") void selectEntity(currentEntityId);
         else if (action === "edit-permission") openPermissionEditor(permissions.find(x => x.id === target.dataset.id));
         else if (action === "delete-permission") void deleteItem("Permission", target.dataset.id);
         else if (action === "reload") void loadEntities();
@@ -1831,6 +1871,7 @@
         void switchMainTab(tabs[nextIndex].dataset.mainTab);
     }, { signal });
 
+    root.querySelector("[data-permission-search]").addEventListener("input", renderPermissions, { signal });
     root.querySelector("[data-entity-search]").addEventListener("input", renderEntities, { signal });
     root.querySelector("[data-role-search]").addEventListener("input", renderRoles, { signal });
     root.querySelector("[data-role-permission-search]").addEventListener("input", renderRolePermissions, { signal });
@@ -1914,8 +1955,9 @@
         userProfileStamp = null;
     }, { signal });
 
-    void (async () => {
-        await loadModels();
-        if (!signal.aborted) await loadEntities(false);
-    })();
+    window.addEventListener("beforeunload", event => {
+        if (!(roleReady && roleDirty()) && !(userReady && userDirty())) return;
+        event.preventDefault(); event.returnValue = "";
+    }, { signal });
+    void loadEntities(false);
 })();

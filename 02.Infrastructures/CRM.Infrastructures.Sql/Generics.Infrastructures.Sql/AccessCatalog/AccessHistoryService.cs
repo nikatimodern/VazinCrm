@@ -111,6 +111,7 @@ public sealed partial class AccessHistoryService : IAccessHistoryService
     {
         "SaveRole" => ("roles", "ایجاد یا ویرایش نقش"),
         "DeleteRole" => ("roles", "حذف نقش و تعیین تکلیف مجوزها"),
+        "SavePermissionGrant" => ("catalog", "مدیریت دارندگان یک مجوز"),
         "SaveRolePermissions" => ("roles", "تغییر مجوزهای نقش"),
         "SaveUserAccess" => ("users", "تغییر نقش‌ها و مجوزهای کاربر"),
         "SaveUserProfile" => ("users", "تغییر نقش‌های کاربر"),

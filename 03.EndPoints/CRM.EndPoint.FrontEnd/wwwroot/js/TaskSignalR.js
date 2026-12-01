@@ -7,19 +7,23 @@ const connection = new signalR.HubConnectionBuilder()
     .build();
 
 let signalRRetryTimer = null;
+let signalRRetryDelay = 5000;
+let signalRSessionEnded = false;
 let signalRStartAttempt = null;
 let signalRNeedsAccessRefresh = false;
 
 function scheduleSignalRRetry() {
-    if (signalRRetryTimer !== null) return;
+    if (signalRRetryTimer !== null || signalRSessionEnded) return;
     signalRRetryTimer = setTimeout(() => {
         signalRRetryTimer = null;
         void startSignalR();
-    }, 5000);
+    }, signalRRetryDelay);
+    signalRRetryDelay = Math.min(signalRRetryDelay * 2, 30000);
 }
 
 connection.onreconnected(connectionId => {
     signalRNeedsAccessRefresh = false;
+    signalRRetryDelay = 5000;
     window.signalRConnectionId = connectionId;
     // Changes could have happened while this tab was disconnected.
     window.dispatchEvent(new CustomEvent("erp:access-reconnected"));
@@ -46,15 +50,30 @@ window.addEventListener("erp:roles-refreshed", async () => {
     }
 });
 
-connection.onclose(() => {
+connection.onclose(async () => {
     signalRNeedsAccessRefresh = true;
     window.signalRConnectionId = null;
     // Automatic reconnect has a finite retry budget and does not cover initial failures.
-    if (!accessRoleReconnect) scheduleSignalRRetry();
+    if (!accessRoleReconnect && await signalRSessionIsValid()) scheduleSignalRRetry();
 });
 
+async function signalRSessionIsValid() {
+    try {
+        const response = await fetch("/AccessLive/Session", { credentials: "same-origin", cache: "no-store",
+            headers: { "X-Requested-With": "XMLHttpRequest", "X-Current-Page": location.pathname + location.search } });
+        if (response.status === 401 || response.status === 403) {
+            signalRSessionEnded = true;
+            if (signalRRetryTimer !== null) clearTimeout(signalRRetryTimer);
+            signalRRetryTimer = null;
+            location.assign(response.status === 401 ? response.headers.get("X-Login-Url") || "/Account/Login" : "/Dashboard/Index?accessRevoked=1");
+            return false;
+        }
+    } catch { /* A network outage is retried; it never grants access. */ }
+    return true;
+}
+
 async function startSignalR() {
-    if (signalRStartAttempt || connection.state !== signalR.HubConnectionState.Disconnected) return;
+    if (signalRSessionEnded || signalRStartAttempt || connection.state !== signalR.HubConnectionState.Disconnected) return;
     if (signalRRetryTimer !== null) {
         clearTimeout(signalRRetryTimer);
         signalRRetryTimer = null;
@@ -68,10 +87,11 @@ async function startSignalR() {
             window.dispatchEvent(new CustomEvent("erp:access-reconnected"));
         }
         signalRNeedsAccessRefresh = false;
+        signalRRetryDelay = 5000;
     } catch (err) {
         console.error("SignalR Error:", err);
         signalRNeedsAccessRefresh = true;
-        scheduleSignalRRetry();
+        if (await signalRSessionIsValid()) scheduleSignalRRetry();
     } finally {
         signalRStartAttempt = null;
     }

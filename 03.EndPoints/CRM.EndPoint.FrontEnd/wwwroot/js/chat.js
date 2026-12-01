@@ -10,14 +10,11 @@ const canChatAction = action => !chatAccessInvalidated && document.getElementByI
 const chatHeaders = () => ({ RequestVerificationToken: document.querySelector("#chatAccessToken [name=__RequestVerificationToken]").value });
 function invalidateChatAccess() {
     chatAccessInvalidated = true;
-    chatContainerElm?.replaceChildren();
-    document.getElementById("chatListContainer")?.replaceChildren();
-    chatAttachment = [];
-    location.reload();
+    // The coordinator owns reload/locking. Keep draft text and attachments intact.
 }
-window.addEventListener("erp:access-changed", invalidateChatAccess);
-window.addEventListener("erp:access-reconnected", invalidateChatAccess);
-
+window.addEventListener("erp:access-state", event => {
+    if (event.detail?.entities?.some(entity => entity === "chat")) invalidateChatAccess();
+});
 
 document.addEventListener("DOMContentLoaded", async () => {
     const { mci } = getUrlParams();
@@ -413,5 +410,3 @@ function initChatDateSticky() {
     
     wrapper.addEventListener("scroll", updateDate);
 }
-
-    

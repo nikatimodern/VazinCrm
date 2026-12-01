@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using CRM.EndPoint.FrontEnd.Models.Access;
 using System;
 using System.Linq;
 using System.Threading;
@@ -72,7 +74,7 @@ public sealed class CheckController(ICqrsDispatcher requests, DocumentAccessPoli
                 canChangeStatus = await access.AllowsRowAsync(row, "ChangeStatus", ct)
             };
         }
-        return Ok(new { result.Data, result.Statuses, permissions });
+        return Ok(new { data = CapabilityRows.Attach(result.Data, row => permissions.GetValueOrDefault(row.Id)), result.Statuses });
     }
     [HttpPost]
     public async Task<IActionResult> AddCheckbook([FromBody] Checkbook model, CancellationToken ct)

@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,8 @@ namespace CRM.EndPoint.FrontEnd.Services.SetInterval {
         private readonly ILogger<TimedHostedService> _logger;
         private readonly IServiceScopeFactory serviceScopeFactory;
 
+        private readonly SemaphoreSlim reminderGate = new(1, 1);
+        private readonly HashSet<(Guid TaskId, string UserId, DateTime DueAt)> deliveredReminders = new();
         private Timer _timerShowNotif;
         private Timer _timerPrefactors;
         private Timer _timerCarizo;
@@ -175,49 +178,36 @@ namespace CRM.EndPoint.FrontEnd.Services.SetInterval {
 
         private async Task ShowNotif()
         {
-            using (var scope = serviceScopeFactory.CreateScope())
+            // Timer callbacks can overlap; a due reminder is delivered once per schedule/recipient.
+            if (!await reminderGate.WaitAsync(0)) return;
+            try
             {
+                using var scope = serviceScopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<CRMContextDb>();
-                var dts = scope.ServiceProvider.GetRequiredService<DateTimeServices>();
                 var hub = scope.ServiceProvider.GetRequiredService<IHubContext<TaskHub>>();
-                var pushQueue = scope.ServiceProvider.GetRequiredService<IPushQueue>();
                 var accessScopes = scope.ServiceProvider.GetRequiredService<IAccessScopeService>();
-                var _data = await db.Carizos.AsNoTracking().Where(f =>
-                    f.TaskStatus == false
-                    && f.Remind == true
-                    && f.DateMiladi.Value <= DateTime.Now
-                    && f.RemindDismiss == false
-                ).ToListAsync();
-                foreach (var item in _data)
+                var due = await db.Carizos.AsNoTracking().Where(task => !task.IsDeleted &&
+                    !task.TaskStatus && task.Remind == true && task.DateMiladi.HasValue &&
+                    task.DateMiladi.Value <= DateTime.Now && task.RemindDismiss == false &&
+                    task.AssignUserId != null && task.AssignUserId != "")
+                    .Select(task => new { task.Id, task.AssignUserId, DueAt = task.DateMiladi!.Value }).ToListAsync();
+                var current = due.Select(task => (task.Id, task.AssignUserId, task.DueAt)).ToHashSet();
+                deliveredReminders.IntersectWith(current);
+                foreach (var group in current.Where(task => !deliveredReminders.Contains(task)).GroupBy(task => task.AssignUserId))
                 {
-                    if (string.IsNullOrWhiteSpace(item.AssignUserId)) continue;
-                    var owners = await accessScopes.GetDocumentOwnerAccessAsync(item.AssignUserId, "Carizo.View", CancellationToken.None);
-                    if (!owners.Allows(item.AssignUserId)) continue;
-                    // Fetch task details only through the recipient's authorized endpoints.
-                    await hub.Clients.User(item.AssignUserId).SendAsync("RefreshTasks");
+                    var owners = await accessScopes.GetDocumentOwnerAccessAsync(group.Key, "Carizo.View", CancellationToken.None);
+                    if (!owners.Allows(group.Key)) continue;
+                    // No task details are sent; endpoints recheck the recipient's record access.
+                    await hub.Clients.User(group.Key).SendAsync("RefreshTasks");
+                    deliveredReminders.UnionWith(group);
                 }
-
-                /*if (_data.Count > 0)
-                {
-                    var usersWithTasks = _data
-                        .Select(x => x.AssignUserId)
-                        .Where(x => !string.IsNullOrEmpty(x))
-                        .Distinct();
-
-                    foreach (var userId in usersWithTasks)
-                    {
-                        pushQueue.Enqueue(new PushQueueItem {
-                            UserId = userId,
-                            Title = "یادآوری کاربان",
-                            Body = "یک یا چند کاریزوی شما موعد آن سررسیده است.",
-                            Url = "/Carizo/Index",
-                            Tag = "carizo-remind"
-                        });
-                    }
-                }*/
             }
+            catch (Exception error)
+            {
+                _logger.LogError(error, "Could not deliver Carizo reminder invalidations.");
+            }
+            finally { reminderGate.Release(); }
         }
-
 
         /// <summary>
         /// دو تا کار انجام میده

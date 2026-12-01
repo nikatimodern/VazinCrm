@@ -27,6 +27,7 @@ public sealed record DealOwnerAccess(string[]? AllowedOwnerIds, string[] Exclude
 
 public interface IAccessScopeService
 {
+    Task<AccessSnapshot> GetSnapshotAsync(string userId, CancellationToken ct);
     Task<byte> GetEffectiveScopeAsync(string userId, string permissionKey, CancellationToken ct);
     Task<bool> CanAccessCustomerAsync(string userId, string permissionKey, Guid customerId, CancellationToken ct);
     // null means All, an empty array means None; otherwise database queries must

@@ -1,3 +1,4 @@
+using CRM.EndPoint.FrontEnd.Models.Access;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -340,7 +341,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
         } : null;
         var groupActions = groupRights == null ? "" : await views.RenderToStringAsync("~/Views/Cash/Modals/_CashGroupActions.cshtml",
             (groupRights.canApprove && result.Data.Any() && result.Data.Any(row => row.Status != CashStatusEnum.تایید_شده), groupRights.canReject));
-        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, result.Data, result.IsExported, result.CashierBalance, permissions, groupActions });
+        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, data = CapabilityRows.Attach(result.Data, row => permissions.GetValueOrDefault(row.Id)), result.IsExported, result.CashierBalance, groupActions });
     }
 
     [HttpPost]
@@ -358,7 +359,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
                 canEdit = await access.AllowsRowAsync(row.Cashier, "Edit", ct),
                 canDelete = await access.AllowsRowAsync(row.Cashier, "Delete", ct)
             };
-        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, result.Data, permissions });
+        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, data = CapabilityRows.Attach(result.Data, row => permissions.GetValueOrDefault(row.Cashier.Id)) });
     }
     public async Task<IActionResult> GetAllBaseCashesDt(CancellationToken ct) {
         if (!await access.HasViewAsync("BaseCash", ct)) return Forbid();
@@ -370,7 +371,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
                 canEdit = await access.AllowsRowAsync(row, "Edit", ct),
                 canDelete = await access.AllowsRowAsync(row, "Delete", ct)
             };
-        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, result.Data, permissions });
+        return Json(new { result.Draw, result.RecordsTotal, result.RecordsFiltered, data = CapabilityRows.Attach(result.Data, row => permissions.GetValueOrDefault(row.Id)) });
     }
     [Authorize]
     public async Task<IActionResult> SendCashesToExternalSoftware([FromBody] SendToExternalSoftwaresDto model, CancellationToken ct)

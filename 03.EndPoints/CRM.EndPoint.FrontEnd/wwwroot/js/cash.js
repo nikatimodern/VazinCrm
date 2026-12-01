@@ -346,9 +346,9 @@ const getAllCashesDt = () => {
                     
                     if (data === 0) { // ثبت موقت
                         //if (isManager) return `<span class="fMedium" style="color: #666">${row.statusTxt}</span>`;
-                        statusContent = row.actionRights?.canChangeStatus && window.AccessLive?.can("CashGroup", "create") !== false ? `<button data-document-permission="Cash.ChangeStatus" class="buttonGreen2" onclick="changeStatusCash('${row.id}', 1)">ارسال به مالی</button>` : row.statusTxt;
+                        statusContent = row.capabilities?.canChangeStatus && window.AccessLive?.can("CashGroup", "create") !== false ? `<button data-document-permission="Cash.ChangeStatus" class="buttonGreen2" onclick="changeStatusCash('${row.id}', 1)">ارسال به مالی</button>` : row.statusTxt;
                     } else if (data === 1) { // در دست تایید
-                        statusContent = window.isAdminOrFinancial && row.actionRights?.canApprove && row.actionRights?.canChangeStatus
+                        statusContent = window.isAdminOrFinancial && row.capabilities?.canApprove && row.capabilities?.canChangeStatus
                             ? `<div class="inline-flex-center gap-1">
                                     <button class="buttonGreen2" onclick="changeStatusCash('${row.id}', 2)">تایید</button>
                                     <button class="buttonCancel3" onclick="changeStatusCash('${row.id}', 0)">برگشت</button>
@@ -362,7 +362,7 @@ const getAllCashesDt = () => {
                             <div class="d-inline-flex flex-column align-items-center gap-1">
                                 <div class="inline-flex-center gap-1">
                                     <span class="fMedium" style="color:darkgreen">${row.statusTxt}</span>
-                                    ${window.isAdminOrFinancial && row.actionRights?.canApprove && row.actionRights?.canChangeStatus ? `
+                                    ${window.isAdminOrFinancial && row.capabilities?.canApprove && row.capabilities?.canChangeStatus ? `
                                         <button data-document-permission="Cash.Approve" style="color:#333" onclick="changeStatusCash('${row.id}', 1)" data-title-left="بازگشت">
                                             <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3"/></svg>
                                         </button>` : ""}
@@ -383,13 +383,13 @@ const getAllCashesDt = () => {
                 render: function (data, type, row) {
                     return `
                         <div class="inline-flex-center gap-1">
-                        ${window.isAdminOrFinancial && row.status === 2 && row.actionRights?.canExport ? `
+                        ${window.isAdminOrFinancial && row.status === 2 && row.capabilities?.canExport ? `
                             <button type="button" class="buttonGray" onclick="sendCashToExternalSoftwares('${row.id}')">ارسال به نرم‌افزار مالی</button>                       
                         ` : ""}
                             <button type="button" class="icon-button icon-button--gray" onclick="showAttachments('${row.id}', 10)"><i class="fa fa-paperclip"></i></button>
                             ${row.status === 0 ? `
-                                ${row.actionRights?.canEdit ? `<button type="button" data-document-permission="Cash.Edit" class="icon-button icon-button--green" onclick="showEditCashModal('${row.id}')"><i class="fa fa-pencil"></i></button>` : ""}
-                                ${row.actionRights?.canDelete ? `<button type="button" data-document-permission="Cash.Delete" class="icon-button icon-button--red" onclick="deleteCash('${row.id}')"><i class="fa fa-trash"></i></button>` : ""}
+                                ${row.capabilities?.canEdit ? `<button type="button" data-document-permission="Cash.Edit" class="icon-button icon-button--green" onclick="showEditCashModal('${row.id}')"><i class="fa fa-pencil"></i></button>` : ""}
+                                ${row.capabilities?.canDelete ? `<button type="button" data-document-permission="Cash.Delete" class="icon-button icon-button--red" onclick="deleteCash('${row.id}')"><i class="fa fa-trash"></i></button>` : ""}
                             ` : ""}
                         </div>
                     `;
@@ -424,7 +424,7 @@ const getAllCashesDt = () => {
             
             if (!container) return;
             
-            const shouldShow = window.AccessLive?.can("CashGroup", "create") !== false && json?.data?.some(i => i.status === 0 && json.permissions?.[i.id]?.canChangeStatus);
+            const shouldShow = window.AccessLive?.can("CashGroup", "create") !== false && json?.data?.some(i => i.status === 0 && i.capabilities?.canChangeStatus);
             
             let groupBtn = container.querySelector(".groupSelectCashBtn");
             let sendAllBtn = container.querySelector(".sendAllBtn");
@@ -469,7 +469,7 @@ const getAllCashesDt = () => {
         
         isSelectable: item => {
             const row = cashTbl.row(item);
-            return row.any() && row.data().status === 0 && row.data().actionRights?.canChangeStatus === true;
+            return row.any() && row.data().status === 0 && row.data().capabilities?.canChangeStatus === true;
         },
         
         onAction: async (ids, selection) => {
@@ -479,14 +479,14 @@ const getAllCashesDt = () => {
         
         onSelectionModeEnter() {
             document.querySelector("#cashBalanceContainer").classList.add("d-none");
-            document.querySelector("#cashModalBtn").classList.add("d-none");
+            document.querySelector("#cashModalBtn")?.classList.add("d-none");
             document.querySelector(".buttonExcel").classList.add("d-none");
             document.querySelector(".sendAllBtn").classList.add("d-none");
         },
         
         onSelectionModeExit() {
             document.querySelector("#cashBalanceContainer").classList.remove("d-none");
-            document.querySelector("#cashModalBtn").classList.remove("d-none");
+            document.querySelector("#cashModalBtn")?.classList.remove("d-none");
             document.querySelector(".buttonExcel").classList.remove("d-none");
             document.querySelector(".sendAllBtn").classList.remove("d-none");
         },
@@ -607,7 +607,7 @@ function switchCashView(viewType) {
     if (viewType === "cashes") {
         itemsContainer.classList.remove("d-none");
         groupsContainer.classList.add("d-none");
-        document.querySelector("#cashModalBtn").classList.remove("d-none");
+        document.querySelector("#cashModalBtn")?.classList.remove("d-none");
         if (!cashTbl) {
             getAllCashesDt();
             getBalanceCashier().then(data => initCashierBalanceUI(data));
@@ -618,7 +618,7 @@ function switchCashView(viewType) {
     } else { // viewType === "groups"
         groupsContainer.classList.remove("d-none");
         itemsContainer.classList.add("d-none");
-        document.querySelector("#cashModalBtn").classList.add("d-none");
+        document.querySelector("#cashModalBtn")?.classList.add("d-none");
         if (!cashGroupTbl) {
             getAllCashesGroupDt();
         } else {
@@ -746,7 +746,7 @@ function getAllCashesModalDt() {
             },
             dataSrc: function (json) {
                 currentCashGroupExported = json.isExported;
-                return (json.data || []).map(row => ({ ...row, actionRights: json.permissions?.[row.id] }));
+                return (json.data || []);
             },
         },
         language: languageDatatable,
@@ -784,10 +784,10 @@ function getAllCashesModalDt() {
                     if (data === 0) {
                         // ثبت موقت
                         //if (isManager) return `<span class="fMedium" style="color: #666">${row.statusTxt}</span>`;
-                        statusContent = row.actionRights?.canChangeStatus && window.AccessLive?.can("CashGroup", "create") !== false ? `<button data-document-permission="Cash.ChangeStatus" class="buttonGreen2" onclick="changeStatusCash('${row.id}', 1)">ارسال به مالی</button>` : row.statusTxt;
+                        statusContent = row.capabilities?.canChangeStatus && window.AccessLive?.can("CashGroup", "create") !== false ? `<button data-document-permission="Cash.ChangeStatus" class="buttonGreen2" onclick="changeStatusCash('${row.id}', 1)">ارسال به مالی</button>` : row.statusTxt;
                     } else if (data === 1) {
                         // در دست تایید
-                        statusContent = window.isAdminOrFinancial && row.actionRights?.canApprove && row.actionRights?.canChangeStatus
+                        statusContent = window.isAdminOrFinancial && row.capabilities?.canApprove && row.capabilities?.canChangeStatus
                             ? `<div class="inline-flex-center gap-1">
                                     <button class="buttonGreen2" onclick="changeStatusCash('${row.id}', 2)">تایید</button>
                                     <button class="buttonCancel3" onclick="changeStatusCash('${row.id}', 0)">برگشت</button>
@@ -800,7 +800,7 @@ function getAllCashesModalDt() {
                             <div class="d-inline-flex flex-column align-items-center gap-1">
                                 <div class="inline-flex-center gap-1">
                                     <span class="fMedium" style="color:darkgreen">${row.statusTxt}</span>
-                                    ${window.isAdminOrFinancial && row.actionRights?.canApprove && row.actionRights?.canChangeStatus ? `
+                                    ${window.isAdminOrFinancial && row.capabilities?.canApprove && row.capabilities?.canChangeStatus ? `
                                         <button data-document-permission="Cash.Approve" style="color:#333" onclick="changeStatusCash('${row.id}', 1)" data-title-left="بازگشت">
                                             <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3"/></svg>
                                         </button>` : ""}
@@ -822,13 +822,13 @@ function getAllCashesModalDt() {
                 render: function (data, type, row) {
                     return `
                         <div class="inline-flex-center gap-1">
-                        ${window.isAdminOrFinancial && row.status === 2 && row.actionRights?.canExport ? `
+                        ${window.isAdminOrFinancial && row.status === 2 && row.capabilities?.canExport ? `
                             <button type="button" class="buttonGray" onclick="sendCashToExternalSoftwares('${row.id}')">ارسال به نرم‌افزار مالی</button>                       
                         ` : ""}
                             <button type="button" class="icon-button icon-button--gray" onclick="showAttachments('${row.id}', 10)"><i class="fa fa-paperclip"></i></button>
                             ${row.status === 0 ? `
-                                ${row.actionRights?.canEdit ? `<button type="button" data-document-permission="Cash.Edit" class="icon-button icon-button--green" onclick="showEditCashModal('${row.id}')"><i class="fa fa-pencil"></i></button>` : ""}
-                                ${row.actionRights?.canDelete ? `<button type="button" data-document-permission="Cash.Delete" class="icon-button icon-button--red" onclick="deleteCash('${row.id}')"><i class="fa fa-trash"></i></button>` : ""}
+                                ${row.capabilities?.canEdit ? `<button type="button" data-document-permission="Cash.Edit" class="icon-button icon-button--green" onclick="showEditCashModal('${row.id}')"><i class="fa fa-pencil"></i></button>` : ""}
+                                ${row.capabilities?.canDelete ? `<button type="button" data-document-permission="Cash.Delete" class="icon-button icon-button--red" onclick="deleteCash('${row.id}')"><i class="fa fa-trash"></i></button>` : ""}
                             ` : ""}
                         </div>
                     `;
@@ -876,7 +876,7 @@ function getAllCashesModalDt() {
         
         isSelectable: item => {
             const data = cashModalTbl.row(item).data();
-            return data.status === 2 && data.actionRights?.canExport === true;
+            return data.status === 2 && data.capabilities?.canExport === true;
         },
         
         onAction: async (ids, selection) => {
