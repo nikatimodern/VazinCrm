@@ -12,17 +12,18 @@ class AccessPermissionAssignments {
         this.onSaved = onSaved;
         this.accessHandle = this.editor && window.AccessLive?.registerEditor?.(this.editor, { isDirty: () => this.dirty() });
         this.page = 1;
-        this.filter = "holders";
+        this.filter = "all";
         this.search = "";
         this.readVersion = 0;
         this.tab = "roles";
+        this.roleNameOrder = new Intl.Collator("fa", { sensitivity: "base", numeric: true });
         this.get("[data-assignment-user-search]").addEventListener("input", () => {
             clearTimeout(this.searchTimer);
             this.searchTimer = setTimeout(() => { void this.changeQuery(); }, 300);
         }, { signal });
         this.get("[data-assignment-filter]").addEventListener("change", () => { void this.changeQuery(); }, { signal });
         this.get("[data-assignment-role-search]").addEventListener("input", () => this.renderRoles(), { signal });
-        this.get("[data-assignment-only-roles]").addEventListener("change", () => this.renderRoles(), { signal });
+        this.get("[data-assignment-role-filter]").addEventListener("change", () => this.renderRoles(), { signal });
         this.modal.addEventListener("click", event => {
             const edit = event.target.closest("[data-assignment-edit]");
             if (edit) { void this.openEditor(edit.dataset.assignmentEdit, edit.dataset.id); return; }
@@ -72,7 +73,10 @@ class AccessPermissionAssignments {
         if (className) node.className = className;
         return node;
     }
-    scopeLabel(scope) { return ({ 0: "بدون مجوز", 1: "فقط اطلاعات خود", 2: "همهٔ اطلاعات", 3: "خود + کاربران انتخابی", 4: "همه به‌جز کاربران انتخابی" })[scope] || "نامعتبر"; }
+    scopeLabel(scope) {
+        if (scope === 2 && this.data?.supportsScope === false) return "دارای مجوز";
+        return ({ 0: "بدون مجوز", 1: "فقط اطلاعات خود", 2: "همهٔ اطلاعات", 3: "خود + کاربران انتخابی", 4: "همه به‌جز کاربران انتخابی" })[scope] || "نامعتبر";
+    }
     error(message = "") { const node = this.get("[data-assignment-error]"); node.textContent = message; node.hidden = !message; }
     setBusy(busy) {
         this.controls.disabled = busy;
@@ -85,11 +89,11 @@ class AccessPermissionAssignments {
         this.closeEditor();
         this.permissionId = permission.id;
         this.data = null;
-        this.page = 1; this.filter = "holders"; this.search = "";
+        this.page = 1; this.filter = "all"; this.search = "";
         this.get("[data-assignment-user-search]").value = "";
         this.get("[data-assignment-filter]").value = this.filter;
         this.get("[data-assignment-role-search]").value = "";
-        this.get("[data-assignment-only-roles]").checked = true;
+        this.get("[data-assignment-role-filter]").value = "all";
         this.get("#acAssignmentsTitle").textContent = "دارندگان و مدیریت «" + permission.title + "»";
         this.get("[data-assignment-key]").textContent = permission.fullKey;
         this.get("[data-assignment-summary]").replaceChildren();
@@ -118,7 +122,7 @@ class AccessPermissionAssignments {
             this.data = data; this.page = data.page;
             this.render();
             this.get("[data-assignment-status]").textContent = data.isActive
-                ? "برای اعطای مجوز جدید، فیلتر نقش‌ها را بردارید یا در کاربران «همهٔ کاربران» را انتخاب کنید."
+                ? "دارندگان مجوز در ابتدای فهرست‌اند؛ برای اعطای مجوز جدید، «همه» یا «بدون مجوز» را انتخاب کنید."
                 : "این مجوز یا انتیتی غیرفعال است؛ مجوزهای ثبت‌شده اجازهٔ اجرا نمی‌دهند. حذف و ارث‌بری همچنان ممکن است.";
         } finally {
             if (version === this.readVersion && !this.signal.aborted) this.setBusy(!!this.saving);
@@ -130,6 +134,7 @@ class AccessPermissionAssignments {
             const stat = this.el("div", null, "ac-assignment-stat");
             stat.append(this.el("strong", this.data.summary[key].toLocaleString("fa-IR")), this.el("span", label)); summary.append(stat);
         }
+        this.syncScopeFilters();
         this.renderRoles(); this.renderUsers();
     }
     emptyRow(body, message) {
@@ -139,34 +144,63 @@ class AccessPermissionAssignments {
         const button = this.el("button", label, "ac-btn"); button.type = "button";
         button.dataset.assignmentEdit = type; button.dataset.id = id; return button;
     }
+    syncScopeFilters() {
+        // Fixed native filters need no search widget; unavailable scopes are not selectable.
+        for (const select of [this.get("[data-assignment-role-filter]"), this.get("[data-assignment-filter]")]) {
+            for (const option of select.querySelectorAll("[data-scoped-filter], [data-selected-filter]")) {
+                option.hidden = option.hasAttribute("data-selected-filter") ? !this.data.supportsSelectedUsers : !this.data.supportsScope;
+                option.disabled = option.hidden;
+            }
+        }
+    }
+    decorateRow(row, scope, personal = null) {
+        row.className = "ac-assignment-row " + (scope > 0 ? "is-allowed" : "is-denied");
+        if (personal === true) row.classList.add("is-custom");
+        if (personal === false) row.classList.add("is-explicit-deny");
+    }
+    roleMatchesScope(scope, filter) {
+        switch (filter) {
+            case "holders": return scope > 0;
+            case "none": return scope === 0;
+            case "own": return scope === 1;
+            case "allScope": return scope === 2;
+            default: return true;
+        }
+    }
     renderRoles() {
         if (!this.data) return;
         const body = this.get("[data-assignment-roles]"); body.replaceChildren();
         const term = this.get("[data-assignment-role-search]").value.trim().toLocaleLowerCase();
-        const only = this.get("[data-assignment-only-roles]").checked;
-        const rows = this.data.roles.filter(role => (!only || role.scope > 0) && role.name.toLocaleLowerCase().includes(term));
+        const filter = this.get("[data-assignment-role-filter]").value;
+        const rows = this.data.roles
+            .filter(role => this.roleMatchesScope(role.scope, filter) && role.name.toLocaleLowerCase().includes(term))
+            .sort((a, b) => Number(b.scope > 0) - Number(a.scope > 0) || this.roleNameOrder.compare(a.name, b.name));
         for (const role of rows) {
             const row = this.el("tr"), action = this.el("td");
+            this.decorateRow(row, role.scope);
             if (this.editor) action.append(this.editButton("role", role.id, "تغییر دامنه"));
-            const name = this.el("td", role.name), count = this.el("td", role.memberCount.toLocaleString("fa-IR")), scope = this.el("td", this.scopeLabel(role.scope));
+            const name = this.el("td", role.name), count = this.el("td", role.memberCount.toLocaleString("fa-IR")), scope = this.el("td");
+            scope.append(this.el("span", this.scopeLabel(role.scope), "ac-assignment-scope"));
             count.dataset.label = "تعداد اعضا"; scope.dataset.label = "دامنهٔ مجوز نقش";
             row.append(name, count, scope, action); body.append(row);
         }
-        if (!rows.length) this.emptyRow(body, only ? "نقشی با این مجوز پیدا نشد؛ فیلتر «فقط نقش‌های دارای مجوز» را بردارید." : "نقشی پیدا نشد.");
+        if (!rows.length) this.emptyRow(body, "نقشی مطابق جست‌وجو و دامنهٔ انتخاب‌شده پیدا نشد.");
     }
     renderUsers() {
         const body = this.get("[data-assignment-users]"); body.replaceChildren();
         for (const user of this.data.users) {
             const row = this.el("tr"), identity = this.el("td"), scope = this.el("td"), source = this.el("td"), action = this.el("td");
+            this.decorateRow(row, user.scope, user.isAllowed);
             scope.dataset.label = "دامنهٔ مجوز"; source.dataset.label = "منبع و تنظیم شخصی";
             identity.append(this.el("strong", user.name || user.userName), this.el("small", user.userName, "ac-assignment-username"));
-            scope.append(this.el("span", this.scopeLabel(user.scope), "ac-pill" + (user.scope ? "" : " is-off")));
+            scope.append(this.el("span", this.scopeLabel(user.scope), "ac-assignment-scope"));
             if (user.scope && !user.viewScope && !this.data.fullKey.endsWith(".View") && this.data.fullKey !== "Factor.ViewExternal")
                 scope.append(this.el("small", "مجوز دارد؛ مشاهدهٔ این بخش را ندارد.", "ac-assignment-warning"));
             source.append(this.el("strong", user.isAllowed === null ? "ارث‌بری از نقش‌ها" : user.isAllowed ? "اجازهٔ شخصی؛ جایگزین نقش‌ها" : "منع شخصی؛ مسدودکنندهٔ نقش‌ها"));
             source.append(this.el("small", user.sources.length ? "نقش‌ها: " + user.sources.join("، ") : "هیچ نقشی این مجوز را نمی‌دهد."));
             if (user.isAllowed && user.selectedUsers.length) source.append(this.el("small", "کاربران محدوده: " + user.selectedUsers.map(person => person.name || person.userName).join("، ")));
-            if (user.canManage && this.editor) action.append(this.editButton("user", user.id, "تنظیم مجوز")); else action.textContent = "حساب محافظت‌شده";
+            if (user.canManage && this.editor) action.append(this.editButton("user", user.id, "تنظیم مجوز"));
+            else action.textContent = user.canManage ? "فقط مشاهده" : "حساب محافظت‌شده";
             row.append(identity, scope, source, action); body.append(row);
         }
         if (!this.data.users.length) this.emptyRow(body, "کاربری در این فیلتر پیدا نشد.");

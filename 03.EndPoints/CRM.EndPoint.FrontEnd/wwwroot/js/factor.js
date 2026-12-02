@@ -113,6 +113,7 @@ const AddFactor = async (pfId, type = 1) => {
     Unit(2);
     
     const baseDesFactor = await getBaseDescription(1);
+    if (!Array.isArray(baseDesFactor)) return;
     const pfData = await getPreFactor(pfId);
     
     supplyData = await getSuppliesByPfId(pfId);

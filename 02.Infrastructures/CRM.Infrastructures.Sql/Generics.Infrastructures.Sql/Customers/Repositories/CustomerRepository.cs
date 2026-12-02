@@ -236,13 +236,13 @@ public sealed class CustomerRepository(CRMContextDb db, UserContextDb users, CRM
     public async Task BeginWriteAsync(CancellationToken ct) { transaction = await db.Database.BeginTransactionAsync(ct); }
     public async Task CommitAsync(CancellationToken ct) { if (transaction != null) await transaction.CommitAsync(ct); }
     public async ValueTask DisposeAsync() { if (transaction != null) await transaction.DisposeAsync(); }
-    public async Task<List<PreFactor>> GetPreFactorsAsync(Guid? customerId, Guid? dealId, bool includeDeleted, CancellationToken ct, Guid? requiredCustomerId = null)
+    public async Task<List<PreFactor>> GetPreFactorsAsync(Guid? customerId, Guid? dealId, bool includeDeleted, CancellationToken ct)
     {
-        if (!customerId.HasValue && !dealId.HasValue) return [];
+        // Exactly one parent is required; a deal does not need a customer relationship.
+        if (customerId.HasValue == dealId.HasValue || customerId == Guid.Empty || dealId == Guid.Empty) return [];
         IQueryable<PreFactor> query = await documentAccess.PreFactorsAsync(db.PreFactors.AsNoTracking().Include(p => p.Deal).Include(p => p.CustomerEntity), "View", ct);
         if (includeDeleted) query = query.IgnoreQueryFilters();
         query = dealId.HasValue ? query.Where(p => p.DealId == dealId) : query.Where(p => p.CustomerId == customerId);
-        if (requiredCustomerId.HasValue) query = query.Where(p => p.CustomerId == requiredCustomerId.Value);
         var data = await query.OrderByDescending(p => p.DateMiladi).ThenByDescending(p => p.CreateDate).ToListAsync(ct);
         var ids = data.Select(p => p.Id).ToArray();
         var amounts = await db.Accountancies.AsNoTracking().ForPreFactor().NotVosoled().Where(a => a.pfid.HasValue && ids.Contains(a.pfid.Value)).GroupBy(a => a.pfid)
@@ -253,7 +253,6 @@ public sealed class CustomerRepository(CRMContextDb db, UserContextDb users, CRM
         return data;
     }
     public Task<PreFactor?> GetPreFactorAsync(Guid id, CancellationToken ct) => db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
-    public Task<Guid?> GetDealCustomerIdAsync(Guid dealId, CancellationToken ct) => db.Deals.AsNoTracking().Where(d => d.Id == dealId).Select(d => (Guid?)d.CustomerId).FirstOrDefaultAsync(ct);
     public async Task ChangePreFactorUsersAsync(Guid pfId, AppUser? salesUser, AppUser? supplyUser, CancellationToken ct)
     {
         var pf = await db.PreFactors.FirstAsync(p => p.Id == pfId, ct);

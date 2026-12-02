@@ -73,10 +73,19 @@ public sealed partial class AccessCatalogRepository
             rows.Count(u => u.IsAllowed == false), rows.Count(u => u.Scope > 0));
         IEnumerable<PermissionUserAssignment> query = filter switch {
             "direct" => rows.Where(u => u.IsAllowed.HasValue), "denied" => rows.Where(u => u.IsAllowed == false),
+            "none" => rows.Where(u => u.Scope == AccessScopes.None),
+            "own" => rows.Where(u => u.Scope == AccessScopes.Own),
+            "allScope" => rows.Where(u => u.Scope == AccessScopes.All),
+            "selected" => rows.Where(u => u.Scope == AccessScopes.SelectedUsers),
+            "excluded" => rows.Where(u => u.Scope == AccessScopes.AllExceptSelectedUsers),
             "all" => rows, _ => rows.Where(u => u.Scope > 0)
         };
         if (!string.IsNullOrWhiteSpace(search)) query = query.Where(u => u.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || u.UserName.Contains(search, StringComparison.OrdinalIgnoreCase));
-        var filtered = query.OrderBy(u => u.Name).ThenBy(u => u.Id).ToArray();
+        // Order the complete filtered result before paging, not just the visible 25 users.
+        var filtered = query.OrderByDescending(u => u.Scope > 0)
+            .ThenByDescending(u => u.IsAllowed == true)
+            .ThenBy(u => u.IsAllowed == false)
+            .ThenBy(u => u.Name).ThenBy(u => u.Id).ToArray();
         var totalPages = Math.Max(1, (filtered.Length + 24) / 25);
         page = Math.Clamp(page, 1, totalPages);
         return new(permissionId, permission.Title, permission.AccessEntity.Key + "." + permission.Key, active, permission.SupportsScope,

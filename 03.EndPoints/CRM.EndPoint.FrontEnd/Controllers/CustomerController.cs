@@ -36,7 +36,7 @@ using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerByMobile;
 using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerExperts;
 using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerPhonebook;
 using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerSepidarInvoices;
-using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerPreFactors;
+using CRM.Core.ApplicationServices.PreFactors.Queries.GetRelatedPreFactors;
 using CRM.Core.ApplicationServices.Customers.Queries.GetPreFactorUsers;
 using CRM.Core.ApplicationServices.Customers.Commands.RemoveCustomerExpert;
 using CRM.Core.ApplicationServices.Customers.Commands.AssignCustomerExperts;
@@ -357,28 +357,14 @@ public sealed class CustomerController(
         catch (Exception) when (!cancellationToken.IsCancellationRequested) { return BadRequest(); }
     }
     [HttpGet]
-    public async Task<IActionResult> GetAllPreFactorPartial(Guid? customerId, Guid? dealId, bool showDeleted = false, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetAllPreFactorPartial(Guid customerId, bool showDeleted = false, CancellationToken cancellationToken = default)
     {
-        if (!await documentAccess.HasViewAsync("PreFactor", cancellationToken)) return Forbid();
-        Guid? requiredCustomerId = null;
-        // Deal ownership is independent of Customer.View. Reject a forged Deal ID
-        // even when the person directory rollout flag is not yet enabled.
-        if (dealId.HasValue && true &&
-            !await accessScopes.CanAccessDealAsync(UserId, "Deal.View", dealId.Value, cancellationToken))
-            return Forbid();
-        if (Enforce)
-        {
-            if (!customerId.HasValue && !dealId.HasValue) return BadRequest();
-            // The query prioritizes DealId; never trust a different CustomerId passed alongside it.
-            var personId = dealId.HasValue ? await customers.GetDealCustomerIdAsync(dealId.Value, cancellationToken) : customerId;
-            if (!personId.HasValue || (customerId.HasValue && customerId != personId) ||
-                !await CanAccessAsync("View", personId.Value, cancellationToken)) return Forbid();
-            requiredCustomerId = personId;
-        }
+        if (!ModelState.IsValid || customerId == Guid.Empty) return BadRequest();
         try
         {
-            var result = await requests.QueryAsync(new GetCustomerPreFactorsQuery(customerId, dealId, showDeleted, requiredCustomerId), cancellationToken);
-            return Ok(new { count = result.Count, html = result.Html });
+            var result = await requests.QueryAsync(
+                new GetRelatedPreFactorsQuery(customerId, PreFactorListSource.CustomerProfile, showDeleted), cancellationToken);
+            return result.Status == 200 ? Ok(new { count = result.Count, html = result.Html }) : StatusCode(result.Status);
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested) { return BadRequest(); }
     }

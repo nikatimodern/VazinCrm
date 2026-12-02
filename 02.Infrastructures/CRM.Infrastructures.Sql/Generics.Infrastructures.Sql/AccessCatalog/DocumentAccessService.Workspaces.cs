@@ -15,6 +15,15 @@ namespace CRM.Infrastructures.Sql.AccessCatalog;
 
 public sealed partial class DocumentAccessService
 {
+    // Reading defaults for a document form does not grant access to template administration.
+    public async Task<bool> CanReadDescriptionDefaultsAsync(string entity, Guid? documentId, CancellationToken ct)
+    {
+        if (entity is not ("PreFactor" or "Factor") || documentId == Guid.Empty) return false;
+        return documentId.HasValue
+            ? await CanAsync(entity, "Edit", documentId.Value, ct)
+            : await HasCapabilityAsync(entity, "Create", ct);
+    }
+
     public async Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct)
     {
         var rows = db.Accountancies.AsNoTracking().Where(row => row.pfid == preFactorId);

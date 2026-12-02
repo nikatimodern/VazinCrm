@@ -1,4 +1,6 @@
 using CRM.EndPoint.FrontEnd.Models.Access;
+using CRM.Core.ApplicationServices.Abstractions.Cqrs;
+using CRM.Core.ApplicationServices.PreFactors.Queries.GetRelatedPreFactors;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -72,6 +74,20 @@ public class DealController : Controller {
         this.documentAccess = documentAccess;
     }
 
+
+    [HttpGet]
+    public async Task<IActionResult> GetAllPreFactorPartial(Guid dealId,
+        [FromServices] ICqrsDispatcher requests, bool showDeleted = false, CancellationToken ct = default)
+    {
+        if (!ModelState.IsValid || dealId == Guid.Empty) return BadRequest();
+        try
+        {
+            var result = await requests.QueryAsync(
+                new GetRelatedPreFactorsQuery(dealId, PreFactorListSource.Deal, showDeleted), ct);
+            return result.Status == 200 ? Ok(new { count = result.Count, html = result.Html }) : StatusCode(result.Status);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested) { return BadRequest(); }
+    }
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {

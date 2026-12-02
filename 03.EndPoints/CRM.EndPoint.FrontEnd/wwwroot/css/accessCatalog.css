@@ -1331,10 +1331,11 @@
 #accessCatalog .ac-assignment-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--ac-border); margin-block-end: 10px; }
 #accessCatalog .ac-assignment-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 10px; color: var(--ac-muted); font-size: 12px; }
 #accessCatalog .ac-assignment-tabs button[aria-selected=true] { border-bottom-color: var(--ac-primary); color: var(--ac-primary-dark); font-weight: bold; }
-#accessCatalog .ac-assignment-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 10px; }
+#accessCatalog .ac-assignment-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-block-end: 10px; }
 #accessCatalog .ac-assignment-toolbar .ac-search { flex: 1 1 200px; margin: 0; }
 #accessCatalog .ac-assignment-toolbar select, #accessCatalog .ac-assignment-table select { min-height: 34px; padding: 5px 8px; border: 1px solid var(--ac-border); border-radius: 6px; background: var(--color-surface, white); color: inherit; font-size: 12px; max-width: 100%; }
-#accessCatalog .ac-assignment-toolbar .ac-check { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+#accessCatalog .ac-assignment-filter { display: flex; flex: 0 1 235px; min-width: 170px; flex-direction: column; gap: 4px; font-size: 11px; color: var(--ac-muted); }
+#accessCatalog .ac-assignment-filter select { width: 100%; color: var(--color-text, #212529); }
 #accessCatalog .ac-assignment-table-wrap { width: 100%; overflow-x: auto; }
 #accessCatalog .ac-assignment-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 #accessCatalog .ac-assignment-table th { background: var(--color-background, #F0F1F7); font-weight: 600; }
@@ -1342,6 +1343,36 @@
 #accessCatalog .ac-assignment-table td:first-child { min-width: 150px; }
 #accessCatalog .ac-assignment-table td:last-child { white-space: nowrap; }
 #accessCatalog .ac-assignment-table small { display: block; color: var(--ac-muted); font-size: 11px; margin-top: 4px; max-width: 340px; overflow-wrap: anywhere; }
+#accessCatalog .ac-assignment-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px 12px; }
+#accessCatalog .ac-assignment-row, #accessCatalog .ac-assignment-legend > span {
+    --ac-assignment-accent: var(--ac-muted);
+    --ac-assignment-surface: var(--color-background, #F0F1F7);
+    --ac-assignment-edge: var(--ac-border);
+}
+#accessCatalog .ac-assignment-row.is-allowed, #accessCatalog .ac-assignment-legend > .is-allowed {
+    --ac-assignment-accent: var(--ac-primary-dark);
+    --ac-assignment-surface: var(--ac-primary-light);
+    --ac-assignment-edge: var(--ac-primary);
+}
+#accessCatalog .ac-assignment-row.is-custom.is-allowed, #accessCatalog .ac-assignment-legend > .is-custom {
+    --ac-assignment-accent: var(--ac-secondary);
+    --ac-assignment-surface: var(--color-secondary-light, #F3EDFC);
+    --ac-assignment-edge: var(--ac-secondary);
+}
+#accessCatalog .ac-assignment-row.is-explicit-deny, #accessCatalog .ac-assignment-legend > .is-explicit-deny {
+    --ac-assignment-accent: var(--ac-danger);
+    --ac-assignment-surface: var(--color-danger-light, #FCE8F0);
+    --ac-assignment-edge: var(--ac-danger);
+}
+#accessCatalog .ac-assignment-scope, #accessCatalog .ac-assignment-legend > span {
+    display: inline-block; padding: 3px 8px; border: 1px solid var(--ac-assignment-edge); border-radius: 6px;
+    color: var(--ac-assignment-accent); background: var(--ac-assignment-surface); font-size: 11px; line-height: 1.8;
+}
+#accessCatalog .ac-assignment-row.is-denied .ac-assignment-scope,
+#accessCatalog .ac-assignment-legend > .is-denied, #accessCatalog .ac-assignment-legend > .is-explicit-deny { border-style: dashed; }
+#accessCatalog .ac-assignment-table .ac-assignment-row > td:first-child {
+    border-inline-start: 3px solid var(--ac-assignment-edge); padding-inline-start: 12px; color: var(--ac-assignment-accent);
+}
 #accessCatalog .ac-assignment-username { direction: ltr; text-align: right; }
 #accessCatalog .ac-assignment-table small.ac-assignment-warning { color: var(--ac-danger); }
 #accessCatalog .ac-assignment-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-block: 10px; font-size: 12px; color: var(--ac-muted); }
@@ -1366,5 +1397,8 @@
     #accessCatalog .ac-assignment-table td:last-child { justify-self: end; }
     #accessCatalog .ac-assignment-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--ac-muted); margin-block-end: 4px; }
     #accessCatalog .ac-assignment-toolbar > select { width: 100%; }
+    #accessCatalog .ac-assignment-filter { flex-basis: 100%; min-width: 0; width: 100%; }
+    #accessCatalog .ac-assignment-table tr.ac-assignment-row { border-inline-start: 3px solid var(--ac-assignment-edge); }
+    #accessCatalog .ac-assignment-table .ac-assignment-row > td:first-child { border-inline-start: 0; padding-inline-start: 2px; }
     #accessCatalog .ac-assignment-tabs button, #accessCatalog .ac-assignment-editor .ac-btn, #accessCatalog .ac-assignment-table .ac-btn { min-height: 23px; font-size: 11px; padding: 1px 5px; margin-block: 0; }
 }

@@ -1,4 +1,4 @@
-﻿var customerId = null;
+var customerId = null;
 
 const prepareResponsiveForms = () => {
     if (window.innerWidth >= 992) return;
@@ -141,10 +141,10 @@ const getAllProductOp = async (form) => {
 
 /* ----------------------------------------------------------------------------- */
 
-const getBaseDescription = async (type = null) => {  // 0: preFactor | 1: Factor | 2: termsPrefactor
+const getBaseDescription = async (type = null, documentId = null) => {  // Document defaults: 0 pre-factor, 1 factor; pass documentId when editing.
     return await sendApiRequest({
-        url: "/Factor/GetItemsDescription",
-        params: { type },
+        url: "/Factor/GetDocumentDescriptionDefaults",
+        params: { type, documentId },
     });
 };
 

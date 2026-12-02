@@ -9,7 +9,7 @@ public sealed partial class AccessCatalogAdministration
     {
         var term = search?.Trim();
         if (term?.Length > 150) term = term[..150];
-        return repository.PermissionAssignmentsAsync(id, term, filter is "all" or "direct" or "denied" ? filter : "holders",
+        return repository.PermissionAssignmentsAsync(id, term, filter is "all" or "direct" or "denied" or "none" or "own" or "allScope" or "selected" or "excluded" ? filter : "holders",
             Math.Clamp(page, 1, 100000), ct);
     }
 

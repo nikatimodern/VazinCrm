@@ -50,3 +50,17 @@ Release build passed. Focused checks covered the real `admin` overdue-page gate,
 Customer/Deal/catalog presence checks, independent Own/All/None scopes, composite Accountancy approval isolation,
 workflow restrictions, assigned ownership, unknown-entity denial and EF translation of warehouse and linked-record filters.
 These are focused checks, not the deferred comprehensive access simulation or a full migration acceptance of every module.
+
+## Document description defaults versus template administration
+
+BaseDescription.View continues to protect PrefactorTerms administration and the legacy catalog read endpoints. Document editors call GetDocumentDescriptionDefaults with a required type (pre-factor or factor) and an optional existing document ID. IDocumentAccess.CanReadDescriptionDefaultsAsync authorizes new documents with the source Create capability; existing documents require Edit and record Scope through the registered entity policy. Unknown types/entities and empty IDs are denied. This grants no BaseDescription permissions and does not expose an unfiltered catalog.
+
+The SMS acceptance page receives its terms in the already-authorized page response, instead of making a BaseDescription.View administration request. Existing SMS/public-link validation is unchanged. No catalog/DB migration is required for this fix.
+
+Verification: Release frontend build passed with zero errors; changed JS syntax and direct Onion references passed. A lightweight check confirmed that document Create grants permit defaults without BaseDescription.View, catalog administration remains denied, and removing Create denies the defaults. Browser interaction was not exercised.
+
+## Pre-factor lists in deals and customer profiles
+
+Deal/GetAllPreFactorPartial accepts a deal ID and requires View on that deal. Customer/GetAllPreFactorPartial accepts a customer ID and requires View on that customer. Both dispatch GetRelatedPreFactorsQuery, require PreFactor.View, and apply the registered pre-factor View scope before loading data. The deal path does not require Customer.View or a customer relationship; CustomerId may be null. Parent source is selected by the server action, not an HTTP parameter.
+
+Both paths retain the same count/html response and shared pre-factor cards, with their existing presentation context. No permission keys or database changes are needed. Release build and JS syntax checks passed; a small check with fake dependencies covered an unlinked deal, denied customer access, denied deal access, and the shared rendering contract. Real browser/database behavior was not exercised.

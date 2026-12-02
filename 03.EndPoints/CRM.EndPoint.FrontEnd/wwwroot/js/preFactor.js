@@ -41,6 +41,7 @@ const showModalAddPfactor = async (type, cusId = null, deal) => {
     dealData = deal;
     FLshowLoading();
     baseDesPfactor = await getBaseDescription(0);
+    if (!Array.isArray(baseDesPfactor)) { FLshowLoading(false); return; }
     pFactor.customerId = cusId;
     
     baseDesPfactor.filter(f => !f.official).map(item => {
@@ -76,7 +77,8 @@ const upPfactor = async (id, type) => {
     
     await getAllProductOp("PreFacItem");
     Unit(1, "PreFacItem");
-    baseDesPfactor = await getBaseDescription(0);
+    baseDesPfactor = await getBaseDescription(0, id);
+    if (!Array.isArray(baseDesPfactor)) return;
     
     const data = await getPreFactor(id);
     

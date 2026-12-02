@@ -28,7 +28,7 @@ using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerByMobile;
 using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerExperts;
 using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerPhonebook;
 using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerSepidarInvoices;
-using CRM.Core.ApplicationServices.Customers.Queries.GetCustomerPreFactors;
+using CRM.Core.ApplicationServices.PreFactors.Queries.GetRelatedPreFactors;
 using CRM.Core.ApplicationServices.Customers.Queries.GetPreFactorUsers;
 using CRM.Core.ApplicationServices.Customers.Commands.RemoveCustomerExpert;
 using CRM.Core.ApplicationServices.Customers.Commands.AssignCustomerExperts;
@@ -69,7 +69,7 @@ public static class CustomerServicesRegistration
         services.AddScoped<IQueryHandler<GetCustomerExpertsQuery, List<AppUser>>, GetCustomerExpertsQueryHandler>();
         services.AddScoped<IQueryHandler<GetCustomerPhonebookQuery, List<CustomerPhone>>, GetCustomerPhonebookQueryHandler>();
         services.AddScoped<IQueryHandler<GetCustomerSepidarInvoicesQuery, CustomerHtmlResult>, GetCustomerSepidarInvoicesQueryHandler>();
-        services.AddScoped<IQueryHandler<GetCustomerPreFactorsQuery, CustomerHtmlResult>, GetCustomerPreFactorsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetRelatedPreFactorsQuery, CustomerHtmlResult>, GetRelatedPreFactorsQueryHandler>();
         services.AddScoped<IQueryHandler<GetPreFactorUsersQuery, PreFactorUsersResult>, GetPreFactorUsersQueryHandler>();
         services.AddScoped<ICommandHandler<RemoveCustomerExpertCommand, CustomerMutationResult>, RemoveCustomerExpertCommandHandler>();
         services.AddScoped<ICommandHandler<AssignCustomerExpertsCommand, CustomerMutationResult>, AssignCustomerExpertsCommandHandler>();

@@ -30,6 +30,16 @@ No new permission keys, database schema changes, migrations or registration SQL 
 - A local headless-browser fixture used the actual page markup, feature CSS, Bootstrap, TomSelect and feature scripts. It verified full-width desktop layout, lazy model loading, source display, returning a user to inheritance, role-only changes, selected-user payloads, conflict draft preservation, and version exchange in both existing bulk editors. Desktop/mobile screenshots were visually inspected.
 - Browser Save calls were mocked. No real grants, memberships, user accounts or database records were changed by verification. No real SignalR notifications were sent by the checks. Authenticated end-to-end saves on the running application and the final full access simulation remain release acceptance work.
 
-## Existing policy observation
+## Historical policy observation (superseded by the administration split)
 
 The existing self/last-administrator safeguards still identify the protected role by `AppRoles.Admin` / its fixed name in `AccessCatalogAdministration.SaveUserProfileAsync`, `SaveUserAccessAsync` and `AdminUserRepository.SaveUserProfileAsync`. These are role-lifecycle restrictions, not a fallback that grants access, but they are inconsistent with treating roles solely as permission bundles. Their business policy was preserved in this UI/inspection change. A follow-up should define self-revocation and last-manager behavior using effective ASetting.View and ASetting.ManageAccess, then apply that policy consistently to role deletion, bulk edits, profile edits and single-grant edits; changing only one path would leave a bypass. No application-wide role-name elimination or last-manager policy acceptance is claimed here.
+
+## Scope filters and assignment states
+
+The role-only checkbox is replaced by a native scope select: all roles (default), holders, none, Own and All. User filtering additionally supports Own, All, selected owners, exclusions, personal settings and personal denies. Scope-only choices are unavailable for permissions whose catalog metadata does not support them. Search, filters and page position reset when opening a different permission; dirty-editor discard handling is preserved.
+
+Granted roles are sorted before ungranted roles, with Persian name ordering within each group. Users are ordered before pagination: positive scopes first, personal allows before inherited grants, and personal denies after other ungranted users. This prevents a client-only page sort from hiding holders on later pages. Saving a grant reloads the same filters and order.
+
+Role/inherited access uses the existing green tokens, personal allows purple, no access gray with dashed scope badges, and personal denies pink with dashed badges. Text labels and a compact legend accompany colors. Styling is limited to this inspector and preserves the existing mobile row-card layout. Read-only viewers no longer see ordinary accounts incorrectly labeled as protected accounts.
+
+Verification for this update: Release frontend build passed with zero errors, JavaScript syntax passed, and a lightweight render check verified granted-role ordering, Own filtering and personal/none/deny row states. The project-reference architecture check passed. New browser screenshots were not produced; historical browser checks above refer to the earlier inspector implementation. No database or authorization-grant changes were made, and no SQL script or migration is required.

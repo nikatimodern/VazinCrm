@@ -1,4 +1,4 @@
-﻿@using CRM.Core.Domain.PreFactors.Enum
+@using CRM.Core.Domain.PreFactors.Enum
 @using CRM.EndPoint.FrontEnd.Models.Factor
 
 @model UpdateCustomerVModel
@@ -249,7 +249,7 @@
         // terms Sheet
         const termsSheet = new BottomSheet({
             title: "شرایط و توضیحات تکمیلی",
-            content: generateTermsHtml(await getPrefactorTerms()),
+            content: generateTermsHtml(@Html.Raw(Json.Serialize(ViewData["PreFactorTerms"]))),
             snapPoints: [0.8, 1],
             actions: [
                 {
@@ -297,19 +297,6 @@
                 </ol>
             </div>
         `;
-    };
-
-    const getPrefactorTerms = async () => {
-        try {
-            const res = await fetch(`/Factor/GetPrefactorTerms`);
-            if (res.status === 200) {
-                return await res.json();
-            }
-            return null;
-        } catch (err) {
-            console.error(err);
-            return null;
-        }
     };
 
     async function sendSignature(officialType = null) {

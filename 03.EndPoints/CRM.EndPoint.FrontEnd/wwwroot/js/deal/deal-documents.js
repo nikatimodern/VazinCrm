@@ -64,7 +64,7 @@ const getPreFactorFromDeal = async (dealId, isRefresh = false, showDeleted = fal
     if (isRefresh) dealPreFactorsElm.innerHTML = "";
     
     await sendApiRequest({
-        url: "/Customer/GetAllPreFactorPartial",
+        url: "/Deal/GetAllPreFactorPartial",
         params: { dealId, showDeleted },
         onSuccess: (res) => {
             if (res.data.count === 0) {

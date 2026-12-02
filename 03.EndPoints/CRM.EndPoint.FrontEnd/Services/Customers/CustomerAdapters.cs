@@ -31,5 +31,5 @@ public sealed class CustomerPresentation(IViewRenderService views) : ICustomerPr
     public Task<string> RenderInvoicesAsync(List<Invoice> invoices, int passType, CancellationToken ct)
     { ct.ThrowIfCancellationRequested(); return views.RenderToStringAsync("GetSepidarFactors", invoices, new Dictionary<string, object> { { "PassType", passType } }); }
     public Task<string> RenderPreFactorsAsync(List<PreFactor> preFactors, IList<AppUser> supplyUsers, ASetting settings, int passType, CancellationToken ct)
-    { ct.ThrowIfCancellationRequested(); return views.RenderToStringAsync("GetAllPreFactorPartial", new PrefactorViewModel { data = preFactors, UserTamin = supplyUsers, _Setting = settings }, new Dictionary<string, object> { { "PassType", passType } }); }
+    { ct.ThrowIfCancellationRequested(); return views.RenderToStringAsync("~/Views/Customer/GetAllPreFactorPartial.cshtml", new PrefactorViewModel { data = preFactors, UserTamin = supplyUsers, _Setting = settings }, new Dictionary<string, object> { { "PassType", passType } }); }
 }

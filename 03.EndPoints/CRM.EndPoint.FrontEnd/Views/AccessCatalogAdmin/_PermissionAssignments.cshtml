@@ -12,6 +12,12 @@
                 <p class="ac-assignment-note">مجوز شخصی جایگزین مجوز نقش‌ها می‌شود. «ارث‌بری از نقش‌ها» این استثنا را حذف می‌کند. اجرای عملیات همچنان به مشاهده و قواعد همان رکورد وابسته است.</p>
                 <p class="ac-error" data-assignment-error role="alert" hidden></p>
                 <p class="ac-assignment-status" data-assignment-status role="status" aria-live="polite"></p>
+                <div class="ac-assignment-legend" aria-label="راهنمای وضعیت مجوز">
+                    <span class="is-allowed">دارای مجوز از نقش</span>
+                    <span class="is-custom">اجازهٔ اختصاصی</span>
+                    <span class="is-denied">بدون مجوز</span>
+                    <span class="is-explicit-deny">منع اختصاصی</span>
+                </div>
                 <fieldset class="ac-assignment-controls" data-assignment-controls>
                     <nav class="ac-assignment-tabs" role="tablist" aria-label="دارندگان مجوز">
                         <button type="button" role="tab" id="acAssignmentsRolesTab" aria-controls="acAssignmentsRoles" aria-selected="true" data-assignment-tab="roles">نقش‌ها</button>
@@ -20,14 +26,34 @@
                     <section id="acAssignmentsRoles" role="tabpanel" aria-labelledby="acAssignmentsRolesTab" data-assignment-panel="roles">
                         <div class="ac-assignment-toolbar">
                             <label class="ac-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" data-assignment-role-search placeholder="جست‌وجوی نقش..." aria-label="جست‌وجوی نقش" /></label>
-                            <label class="ac-check"><input type="checkbox" data-assignment-only-roles checked /> فقط نقش‌های دارای مجوز</label>
+                            <label class="ac-assignment-filter">دامنهٔ مجوز نقش
+                                <select data-assignment-role-filter aria-label="فیلتر دامنهٔ مجوز نقش‌ها">
+                                    <option value="all">همهٔ نقش‌ها</option>
+                                    <option value="holders">دارای مجوز</option>
+                                    <option value="none">بدون مجوز</option>
+                                    <option value="own" data-scoped-filter>فقط اطلاعات خود</option>
+                                    <option value="allScope" data-scoped-filter>همهٔ اطلاعات</option>
+                                </select>
+                            </label>
                         </div>
                         <div class="ac-assignment-table-wrap"><table class="ac-assignment-table"><thead><tr><th>نقش</th><th>اعضا</th><th>دامنهٔ مجوز نقش</th><th>اقدام</th></tr></thead><tbody data-assignment-roles></tbody></table></div>
                     </section>
                     <section id="acAssignmentsUsers" role="tabpanel" aria-labelledby="acAssignmentsUsersTab" data-assignment-panel="users" hidden>
                         <div class="ac-assignment-toolbar">
                             <label class="ac-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" data-assignment-user-search maxlength="150" placeholder="نام یا نام کاربری..." aria-label="جست‌وجوی کاربر" /></label>
-                            <select data-assignment-filter aria-label="فیلتر وضعیت مجوز کاربران"><option value="holders">دارای مجوز</option><option value="direct">تنظیم شخصی، شامل منع دسترسی</option><option value="denied">منع شخصی</option><option value="all">همهٔ کاربران؛ برای اعطای مجوز جدید</option></select>
+                            <label class="ac-assignment-filter">وضعیت و دامنهٔ مجوز
+                                <select data-assignment-filter aria-label="فیلتر وضعیت و دامنهٔ مجوز کاربران">
+                                    <option value="all">همهٔ کاربران</option>
+                                    <option value="holders">دارای مجوز</option>
+                                    <option value="none">بدون مجوز</option>
+                                    <option value="own" data-scoped-filter>فقط اطلاعات خود</option>
+                                    <option value="allScope" data-scoped-filter>همهٔ اطلاعات</option>
+                                    <option value="selected" data-selected-filter>خود + کاربران انتخابی</option>
+                                    <option value="excluded" data-selected-filter>همه به‌جز کاربران انتخابی</option>
+                                    <option value="direct">دارای تنظیم اختصاصی</option>
+                                    <option value="denied">منع اختصاصی</option>
+                                </select>
+                            </label>
                         </div>
                         <div class="ac-assignment-table-wrap"><table class="ac-assignment-table"><thead><tr><th>کاربر</th><th>دامنهٔ مجوز</th><th>منبع و تنظیم شخصی</th><th>اقدام</th></tr></thead><tbody data-assignment-users></tbody></table></div>
                         <div class="ac-assignment-pagination"><span data-assignment-page-label></span><div><button type="button" class="ac-btn" data-assignment-prev>قبلی</button><button type="button" class="ac-btn" data-assignment-next>بعدی</button></div></div>

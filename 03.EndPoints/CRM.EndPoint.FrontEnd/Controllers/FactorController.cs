@@ -1323,6 +1323,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var setting = await db.ASettings.AsNoTracking().FirstOrDefaultAsync();
 
                 var model = await BuildAcceptingSmsViewModel(pf, cus, setting);
+                ViewData["PreFactorTerms"] = await GetBaseDescriptions(BaseDescriptionTypeEnum.PrefactorTerms);
                 return View(model);
             }
             catch
@@ -3249,6 +3250,17 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
 
             return model;
+        }
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> GetDocumentDescriptionDefaults(BaseDescriptionTypeEnum? type, Guid? documentId = null)
+        {
+            if (!ModelState.IsValid || type is not (BaseDescriptionTypeEnum.Prefactor or BaseDescriptionTypeEnum.Factor) || documentId == Guid.Empty)
+                return BadRequest();
+            var entity = type == BaseDescriptionTypeEnum.Prefactor ? "PreFactor" : "Factor";
+            if (!await documentAccess.CanReadDescriptionDefaultsAsync(entity, documentId, AccessCt)) return Forbid();
+            return Ok(await GetBaseDescriptions(type));
         }
 
         [Authorize]
