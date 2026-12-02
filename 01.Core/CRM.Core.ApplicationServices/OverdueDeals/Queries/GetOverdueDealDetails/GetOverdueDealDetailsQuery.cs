@@ -17,7 +17,7 @@ public sealed class GetOverdueDealDetailsQueryHandler(IOverdueDealRepository rep
     public async Task<OverdueDealDetails?> HandleAsync(GetOverdueDealDetailsQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        var scope = await scopes.GetDealOwnerAccessAsync(current.User.Id, "Deal.View", ct);
+        var scope = await scopes.GetDealOwnerAccessAsync(current.User.Id, "Deal.ViewOverdue", ct);
         const bool own = false;
         return await repository.GetDetailsAsync(request.Id, DateTime.Now.AddDays(-OverdueDealRules.OverdueAfterDays), own, current.User.Id, ct, scope.AllowedOwnerIds, scope.ExcludedOwnerIds, true);
     }

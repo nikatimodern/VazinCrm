@@ -14,7 +14,7 @@ namespace CRM.Core.ApplicationServices.OverdueDeals.Commands.UpdateOverdueFollow
 public sealed record FollowUpResult(int Status, string? Message = null);
 public sealed record UpdateOverdueFollowUpCommand(Guid Id, string? FollowUpDate, DealStatusEnum Status, string? Note) : ICommand<FollowUpResult>;
 public sealed class UpdateOverdueFollowUpCommandHandler(IDealRepository repository, CurrentActor actor, IApplicationDates dates,
-    IAccessScopeService accessScopes, IConfiguration configuration) : ICommandHandler<UpdateOverdueFollowUpCommand, FollowUpResult>
+    IAccessScopeService accessScopes, IDocumentAccess documentAccess) : ICommandHandler<UpdateOverdueFollowUpCommand, FollowUpResult>
 {
     public async Task<FollowUpResult> HandleAsync(UpdateOverdueFollowUpCommand request, CancellationToken ct)
     {
@@ -34,7 +34,7 @@ public sealed class UpdateOverdueFollowUpCommandHandler(IDealRepository reposito
         if (current == null)
             return new(401);
         {
-            if (!await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.View", request.Id, ct) ||
+            if (!await documentAccess.CanAsync("Deal", "ViewOverdue", request.Id, ct) ||
                 !await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.ManageFollowUp", request.Id, ct) ||
                 (request.Status != DealStatusEnum.باز &&
                  !await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.ChangeStatus", request.Id, ct)))

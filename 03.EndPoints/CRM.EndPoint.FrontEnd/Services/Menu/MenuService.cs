@@ -34,7 +34,7 @@ public class MenuService(
             foreach (var entry in new[] {
                 ("Dashboard", "/Dashboard/Index"), ("Customer", "/Customer/Index"),
                 ("Customer", "/Customer/Index?roleType=1"), ("Customer", "/Customer/Index?roleType=2"),
-                ("Deal", "/Deal/Index"), ("Deal", "/OverdueDeal/Index"), ("OrderHead", "/Order/Index"),
+                ("Deal", "/Deal/Index"), ("OrderHead", "/Order/Index"),
                 ("SupplyFactor", "/Supply/SupplyFactor"), ("Accountancy", "/Accountancy/Index"),
                 ("RequestAmount", "/RequestAmount/Index"), ("Payment", "/Supply/Payment"),
                 ("Checkbook", "/Check/Index"), ("Check", "/Check/Received"),
@@ -52,6 +52,7 @@ public class MenuService(
                 var allowed = await scopes.GetEffectiveScopeAsync(userId, entry.Item1 + ".View", default) != AccessScopes.None;
                 catalogViews[entry.Item2] = allowed && catalogViews.GetValueOrDefault(entry.Item2, true);
             }
+            catalogViews["/OverdueDeal/Index"] = await access.HasAnyAsync("Deal", "ViewOverdue", default);
             var canManage = await access.HasAsync("ASetting", "View", default) && await access.HasAsync("ASetting", "ManageAccess", default);
             catalogViews["/AccessCatalogAdmin/Index"] = canManage;
             catalogViews["/Admin/Index"] = canManage;

@@ -19,6 +19,7 @@ INSERT INTO @Prerequisites VALUES
 (N'Customer',N'ManageExperts'),
 (N'Customer',N'AssignSelf'),
 (N'Deal',N'View'),
+(N'Deal',N'ViewOverdue'),
 (N'Deal',N'Create'),
 (N'Deal',N'Edit'),
 (N'Deal',N'Delete'),

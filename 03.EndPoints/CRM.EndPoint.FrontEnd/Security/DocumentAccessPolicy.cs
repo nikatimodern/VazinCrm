@@ -44,6 +44,9 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
     public Task<bool> HasAsync(string entity, string action, CancellationToken ct) =>
         access.HasAsync(entity, action, ct);
 
+    public Task<bool> HasCapabilityAsync(string entity, string action, CancellationToken ct) =>
+        access.HasCapabilityAsync(entity, action, ct);
+
     public Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct) =>
         access.HasAnyAsync(entity, action, ct);
 

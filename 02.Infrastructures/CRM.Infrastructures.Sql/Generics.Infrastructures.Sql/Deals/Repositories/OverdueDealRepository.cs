@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.Accountancies.Enum;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Deals;
 using CRM.Core.Domain.Deals.Enums;
 using CRM.Core.Domain.Deals.Repositories;
@@ -12,7 +13,7 @@ using CRM.Infrastructures.Sql.Querying;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.Deals.Repositories;
-public sealed class OverdueDealRepository(CRMContextDb db) : IOverdueDealRepository
+public sealed class OverdueDealRepository(CRMContextDb db, IDocumentAccess access) : IOverdueDealRepository
 {
     public async Task<OverdueDealsResult> GetListAsync(QueryFilter filter, OverdueSearch options, CancellationToken ct)
     {
@@ -25,7 +26,7 @@ public sealed class OverdueDealRepository(CRMContextDb db) : IOverdueDealReposit
         var sortBy = options.SortBy;
         var sortDirection = options.SortDirection;
         var withFollowUp = options.WithFollowUp;
-        var query = db.Deals.AsNoTracking().Where(deal => deal.Status == DealStatusEnum.باز && deal.CreateDate >= OverdueDealRules.StartDate && deal.CreateDate <= overdueBefore);
+        var query = (await access.ApplyAsync(db.Deals.AsNoTracking(), "ViewOverdue", ct)).Where(deal => deal.Status == DealStatusEnum.باز && deal.CreateDate >= OverdueDealRules.StartDate && deal.CreateDate <= overdueBefore);
         if (options.ScopeEnforced)
         {
             if (options.AllowedOwnerIds is { } allowed)
@@ -86,7 +87,7 @@ public sealed class OverdueDealRepository(CRMContextDb db) : IOverdueDealReposit
     public async Task<OverdueDealDetails?> GetDetailsAsync(Guid id, DateTime overdueBefore, bool restrictToOwnDeals, string creatorId, CancellationToken ct,
         string[]? allowedOwnerIds = null, string[]? excludedOwnerIds = null, bool scopeEnforced = false)
     {
-        var query = db.Deals.AsNoTracking().Where(deal => deal.Id == id &&
+        var query = (await access.ApplyAsync(db.Deals.AsNoTracking(), "ViewOverdue", ct)).Where(deal => deal.Id == id &&
             deal.Status == DealStatusEnum.باز && deal.CreateDate >= OverdueDealRules.StartDate &&
             deal.CreateDate <= overdueBefore);
         if (scopeEnforced)

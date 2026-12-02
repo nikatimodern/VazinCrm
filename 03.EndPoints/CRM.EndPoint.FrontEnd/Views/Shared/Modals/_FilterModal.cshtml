@@ -23,7 +23,7 @@
                             </select>
                         </div>
                     </div>
-                    @if (await FilterAccess.HasViewAsync("Customer", Context.RequestAborted) || await FilterAccess.HasViewAsync("PreFactor", Context.RequestAborted) || await FilterAccess.HasViewAsync("Factor", Context.RequestAborted) || await FilterAccess.HasViewAsync("OrderHead", Context.RequestAborted) || await FilterAccess.HasViewAsync("Deal", Context.RequestAborted) || await FilterAccess.HasViewAsync("Dashboard", Context.RequestAborted)) {
+                    @if (ViewBag.CanFilterSalesExperts != false && (ViewBag.CanFilterSalesExperts == true || await FilterAccess.HasViewAsync("Customer", Context.RequestAborted) || await FilterAccess.HasViewAsync("PreFactor", Context.RequestAborted) || await FilterAccess.HasViewAsync("Factor", Context.RequestAborted) || await FilterAccess.HasViewAsync("OrderHead", Context.RequestAborted) || await FilterAccess.HasViewAsync("Deal", Context.RequestAborted) || await FilterAccess.HasViewAsync("Dashboard", Context.RequestAborted))) {
                         <div id="selFilterItem" class="filter-modal-section">
                             <div class="checkbox-wrapper-20">
                                 <div class="switch">

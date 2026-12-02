@@ -80,6 +80,7 @@
         if (userSearchTimer !== null) clearTimeout(userSearchTimer);
         bootstrap.Modal.getInstance(entityModal)?.dispose();
         bootstrap.Modal.getInstance(permissionModal)?.dispose();
+        disposeUserPermissionPopovers();
         bootstrap.Modal.getInstance(roleModal)?.dispose();
         bootstrap.Modal.getInstance(roleDeleteModal)?.dispose();
         bootstrap.Modal.getInstance(userProfileModal)?.dispose();
@@ -1224,7 +1225,7 @@
             select.addEventListener("change", () => {
                 if (!userReady || userSaving) return;
                 userRoleIds = new Set([...select.selectedOptions].map(x => x.value));
-                syncUserState();
+                renderUserPermissions();
             }, { signal });
             return;
         }
@@ -1238,7 +1239,7 @@
             onChange: ids => {
                 if (!userReady || userSaving) return;
                 userRoleIds = new Set(ids);
-                syncUserState();
+                renderUserPermissions();
             }
         });
         userRolePicker.setValue([...userRoleIds], true);
@@ -1256,15 +1257,18 @@
             row.querySelector("[data-user-sources]").textContent =
                 effective.sources.length ? "از نقش: " + effective.sources.join("، ") : "بدون مجوز از نقش‌ها";
             row.classList.toggle("is-custom", effective.isCustom);
+            row.classList.toggle("is-allowed", effective.allowed);
+            row.classList.toggle("is-denied", !effective.allowed);
             row.querySelector("[data-user-override-id]").disabled = !userReady || userSaving;
         }
         for (const nav of userPermissions.querySelectorAll("[data-nav-effective]")) {
             const effective = effectivePermission(nav.dataset.navEffective);
             nav.textContent = effective.isCustom ?
-                (effective.allowed ? "اختصاصی" : "محدود شده") :
+                (effective.allowed ? "اجازه اختصاصی" : "محدودیت اختصاصی") :
                 (effective.allowed ? "مجاز از نقش" : "بدون دسترسی");
             const button = nav.closest(".ac-user-permission-nav-item");
             button.classList.toggle("is-custom", effective.isCustom);
+            button.classList.toggle("is-allowed", effective.allowed);
             button.classList.toggle("is-denied", !effective.allowed);
         }
         for (const group of userPermissions.querySelectorAll("[data-user-entity]")) {
@@ -1319,12 +1323,18 @@
         syncUserPermissionRows();
     }
 
+    function disposeUserPermissionPopovers() {
+        for (const info of userPermissions.querySelectorAll(".ac-permission-info-button"))
+            bootstrap.Popover.getInstance(info)?.dispose();
+    }
+
     function renderUserPermissions() {
         const scrollPosition = userPermissions.scrollTop;
         const navPositions = new Map([...userPermissions.querySelectorAll("[data-user-permission-nav]")]
             .map(nav => [nav.dataset.userPermissionNav, nav.scrollTop]));
         for (const editor of scopePickers.values()) editor.destroy();
         scopePickers.clear();
+        disposeUserPermissionPopovers();
         userPermissions.replaceChildren();
         if (!currentUserId) {
             showEmpty(userPermissions, "یک کاربر را از فهرست انتخاب کنید.", "fa-user-shield");
@@ -1346,6 +1356,9 @@
                 (!onlyCustom || userOverrides.has(permission.id)) &&
                 (wholeEntity || [permission.title, permission.key].some(x => x.toLocaleLowerCase().includes(term))));
             if (!visible.length) continue;
+            // Stable sorting preserves catalog order within each access group.
+            const states = new Map(visible.map(permission => [permission.id, effectivePermission(permission.id)]));
+            visible.sort((a, b) => Number(states.get(b.id).allowed) - Number(states.get(a.id).allowed));
             shown++;
             const section = text("section", null, "ac-role-group");
             section.dataset.userEntity = entity.id;
@@ -1384,14 +1397,14 @@
             content.setAttribute("role", "tabpanel");
             content.setAttribute("aria-labelledby", "ac-user-permission-tab-" + selected.id);
 
-            for (const [index, permission] of visible.entries()) {
+            for (const permission of visible) {
                 const kind = String(permission.key || "").split(".").pop().trim().toLowerCase();
                 const iconName = kind === "view" ? "fa-eye" :
                     kind === "create" ? "fa-plus" :
                     kind === "edit" ? "fa-pen" :
                     kind === "delete" ? "fa-trash-alt" : "fa-key";
                 const tab = text("button", null, "ac-user-permission-nav-item" +
-                    (index % 2 ? " is-alt" : "") + (permission.id === selected.id ? " is-selected" : ""));
+                    (permission.id === selected.id ? " is-selected" : ""));
                 tab.type = "button";
                 tab.id = "ac-user-permission-tab-" + permission.id;
                 tab.dataset.action = "select-user-permission";
@@ -1409,12 +1422,21 @@
                 state.dataset.navEffective = permission.id;
                 caption.append(state);
                 tab.append(icon, caption);
-                nav.append(tab);
+                const choice = text("div", null, "ac-user-permission-choice");
+                choice.setAttribute("role", "presentation");
+                const info = text("button", "i", "ac-permission-info-button");
+                info.type = "button";
+                info.dataset.bsToggle = "popover";
+                info.dataset.bsTitle = permission.key;
+                info.dataset.bsContent = permission.description?.trim() || "برای این مجوز توضیحی ثبت نشده است.";
+                info.dataset.bsHtml = "false";
+                info.setAttribute("aria-label", "توضیحات مجوز " + permission.title);
+                choice.append(tab, info);
+                nav.append(choice);
             }
 
             const permission = selected;
-            const item = text("div", null, "ac-user-permission-item" +
-                (visible.indexOf(permission) % 2 ? " is-alt" : ""));
+            const item = text("div", null, "ac-user-permission-item");
             item.dataset.userPermissionId = permission.id;
             const title = text("div", null, "ac-user-permission-title");
             const kind = String(permission.key || "").split(".").pop().trim().toLowerCase();
@@ -1850,7 +1872,7 @@
     root.addEventListener("keydown", event => {
         const tab = event.target.closest(".ac-user-permission-nav-item[role='tab']");
         if (!tab || !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-        const tabs = [...tab.parentElement.querySelectorAll(".ac-user-permission-nav-item")];
+        const tabs = [...tab.closest("[data-user-permission-nav]").querySelectorAll(".ac-user-permission-nav-item")];
         const index = tabs.indexOf(tab);
         const nextIndex = event.key === "Home" ? 0 :
             event.key === "End" ? tabs.length - 1 :

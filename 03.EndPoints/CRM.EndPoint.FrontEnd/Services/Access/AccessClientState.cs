@@ -31,20 +31,13 @@ public sealed class AccessClientState(IAccessScopeService scopes, DocumentAccess
         var entities = new Dictionary<string, ClientEntityAccess>(StringComparer.OrdinalIgnoreCase);
         foreach (var group in snapshot.Permissions.GroupBy(p => p.Key[..p.Key.IndexOf('.')]))
         {
-            var view = snapshot.Scope(group.Key + ".View") > 0;
-            var capabilities = group.ToDictionary(p => "can" + p.Key[(p.Key.IndexOf('.') + 1)..],
-                p => p.Value > 0 && (view || p.Key == "Factor.ViewExternal"), StringComparer.Ordinal);
-            if (snapshot.IsExternalCustomer && group.Key is "Customer" or "PreFactor" or "Factor")
-                capabilities["canView"] = true;
-            entities[group.Key.ToLowerInvariant()] = new(snapshot.Revision(group.Key), capabilities);
-        }
-        // Dashboard widgets have source-permission dependencies; reuse their SSR rules.
-        if (entities.TryGetValue("dashboard", out var dashboard))
-        {
             var capabilities = new Dictionary<string, bool>(StringComparer.Ordinal);
-            foreach (var key in dashboard.Capabilities.Keys)
-                capabilities[key] = await DashboardAccess.CanAsync(access, http.HttpContext!.User, key[3..], ct);
-            entities["dashboard"] = dashboard with { Capabilities = capabilities };
+            foreach (var permission in group)
+            {
+                var action = permission.Key[(permission.Key.IndexOf('.') + 1)..];
+                capabilities["can" + action] = await access.HasCapabilityAsync(group.Key, action, ct);
+            }
+            entities[group.Key.ToLowerInvariant()] = new(snapshot.Revision(group.Key), capabilities);
         }
         var cartable = await access.GetCartableAccessAsync(ct);
         var dependencies = new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Transfer", "Deal" };

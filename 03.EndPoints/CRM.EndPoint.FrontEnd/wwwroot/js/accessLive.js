@@ -132,8 +132,11 @@
             detail: { previous, current: latest, entities: allChanges, affected: changed }
         }));
         if (!changed.length) return;
-        const primary = pageRoot().querySelector("[data-access-primary]")?.dataset.accessPrimary?.toLowerCase();
-        const revoked = primary && latest.entities[primary]?.capabilities?.canView !== true;
+        const required = pageRoot().querySelector("[data-access-primary]")?.dataset.accessPrimary?.split(".") || [];
+        const primary = required[0]?.toLowerCase();
+        const action = required[1] || "View";
+        const capability = "can" + action.charAt(0).toUpperCase() + action.slice(1);
+        const revoked = primary && latest.entities[primary]?.capabilities?.[capability] !== true;
         const editors = activeEditors();
         if (!editors.length) {
             if (revoked && primary !== "dashboard") location.replace("/Dashboard/Index?accessRevoked=1");

@@ -15,7 +15,7 @@ public sealed record PermissionRemovalPreview(Guid Id, string Title, string Full
 public sealed record PermissionRemovalDraft(bool ConfirmRemoval,
     int RoleCount, int UserCount, int SelectedMemberCount);
 public sealed record AccessCatalogResult(int Status, string? Message = null, Guid? Id = null, string? RoleId = null, string? UserId = null, string? Revision = null);
-public sealed record RoleAccessPermissionInfo(Guid Id, string Key, string Title, bool SupportsScope, bool SupportsSelectedUsers);
+public sealed record RoleAccessPermissionInfo(Guid Id, string Key, string Title, bool SupportsScope, bool SupportsSelectedUsers, string? Description = null);
 public sealed record RoleAccessEntityInfo(Guid Id, string Key, string Title, IReadOnlyList<RoleAccessPermissionInfo> Permissions);
 public sealed record RolePermissionsSaveDraft(string RoleId, Guid[]? PermissionIds, AccessRoleGrantDraft[]? Scopes, string? ExpectedRevision = null);
 public sealed record AccessRoleDraft(string? RoleId, string? Name, string? ExpectedName);
@@ -239,7 +239,7 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
             .Select(e => new RoleAccessEntityInfo(e.Id, e.Key, e.Title,
                 e.Permissions.Where(p => p.IsActive).OrderBy(p => p.Title)
                     .Select(p => new RoleAccessPermissionInfo(p.Id, e.Key + "." + p.Key, p.Title, p.SupportsScope,
-                        p.SupportsScope && AccessScopes.SupportsSelectedOwners(e.Key)))
+                        p.SupportsScope && AccessScopes.SupportsSelectedOwners(e.Key), p.Description))
                     .ToArray())).ToArray();
 
     public async Task<IReadOnlyList<AccessRoleGrant>?> RolePermissionsAsync(string roleId, CancellationToken ct)

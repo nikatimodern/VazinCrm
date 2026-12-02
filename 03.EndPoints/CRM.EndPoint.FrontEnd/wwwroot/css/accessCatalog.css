@@ -919,13 +919,6 @@
     background: #fff;
     overflow: visible;
 }
-#accessCatalog #acUsersPanel .ac-user-permission-item:nth-child(even) {
-    --ac-perm-accent: #6d28bd;
-    --ac-perm-border: #dbc3f7;
-    --ac-perm-header: #f0e5fd;
-    --ac-perm-soft: #faf6ff;
-    --ac-perm-faint: #87719d;
-}
 #accessCatalog #acUsersPanel .ac-user-permission-item.is-custom {
     border-color: var(--ac-perm-accent);
 }
@@ -1132,6 +1125,41 @@
     border-radius: 9px;
     scrollbar-width: thin;
 }
+#accessCatalog #acUsersPanel .ac-user-permission-choice {
+    position: relative;
+    min-width: 0;
+}
+#accessCatalog #acUsersPanel .ac-user-permission-choice > .ac-user-permission-nav-item {
+    padding-inline-end: 30px;
+}
+#accessCatalog .ac-permission-info-button {
+    position: absolute;
+    inset-inline-end: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    min-height: 18px;
+    padding: 0;
+    border: 1px solid var(--ac-border);
+    border-radius: 50%;
+    background: var(--color-surface, #fff);
+    color: var(--ac-muted);
+    font: 700 11px Georgia, serif;
+    cursor: pointer;
+}
+#accessCatalog .ac-permission-info-button:hover,
+#accessCatalog .ac-permission-info-button:focus-visible {
+    color: var(--ac-secondary);
+    border-color: var(--ac-secondary);
+}
+#accessCatalog .ac-permission-info-button:focus-visible {
+    outline: 2px solid var(--ac-secondary);
+    outline-offset: 2px;
+}
 #accessCatalog #acUsersPanel .ac-user-permission-nav-item {
     display: flex;
     gap: 6px;
@@ -1148,10 +1176,26 @@
     cursor: pointer;
     transition: border-color .15s ease, background-color .15s ease;
 }
-#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-alt {
-    border-color: #dbc3f7;
-    background: #faf6ff;
-    color: #6d28bd;
+#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-allowed {
+    border-color: var(--ac-primary);
+    background: var(--ac-primary-light);
+    color: var(--ac-primary-dark);
+}
+#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-custom.is-allowed {
+    border-color: var(--ac-secondary);
+    background: var(--color-secondary-light, #F3EDFC);
+    color: var(--ac-secondary);
+}
+#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-denied {
+    border-style: dashed;
+    border-color: var(--ac-border);
+    background: var(--color-background, #F0F1F7);
+    color: var(--ac-muted);
+}
+#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-custom.is-denied {
+    border-color: var(--ac-danger);
+    background: var(--color-danger-light, #FCE8F0);
+    color: var(--ac-danger);
 }
 #accessCatalog #acUsersPanel .ac-user-permission-nav-item > i {
     flex-shrink: 0;
@@ -1176,24 +1220,17 @@
     color: #527b6c;
     font-weight: 400;
 }
-#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-alt .ac-user-nav-state {
-    color: #8062a2;
+#accessCatalog #acUsersPanel .ac-user-permission-nav-item .ac-user-nav-state {
+    color: inherit;
 }
 #accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-custom .ac-user-nav-state {
     font-weight: 700;
 }
-#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-denied .ac-user-nav-state {
-    color: #8a6670;
-}
 #accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-selected {
     border-width: 2px;
     border-color: currentColor;
-    background: #e7f6ee;
     padding: 4px 7px;
     box-shadow: inset 3px 0 0 currentColor;
-}
-#accessCatalog #acUsersPanel .ac-user-permission-nav-item.is-selected.is-alt {
-    background: #f0e5fd;
 }
 #accessCatalog #acUsersPanel .ac-user-permission-nav-item:hover {
     border-color: currentColor;
@@ -1213,12 +1250,28 @@
     min-height: 192px;
     margin: 0;
 }
-#accessCatalog #acUsersPanel .ac-user-permission-content > .ac-user-permission-item.is-alt {
-    --ac-perm-accent: #6d28bd;
-    --ac-perm-border: #dbc3f7;
-    --ac-perm-header: #f0e5fd;
-    --ac-perm-soft: #faf6ff;
-    --ac-perm-faint: #87719d;
+/* The selected editor reflects the same status as its tab. */
+#accessCatalog #acUsersPanel .ac-user-permission-content > .ac-user-permission-item {
+    --ac-perm-accent: var(--ac-primary-dark);
+    --ac-perm-border: var(--ac-primary);
+    --ac-perm-header: var(--ac-primary-light);
+    --ac-perm-faint: var(--ac-muted);
+}
+#accessCatalog #acUsersPanel .ac-user-permission-content > .ac-user-permission-item.is-custom.is-allowed {
+    --ac-perm-accent: var(--ac-secondary);
+    --ac-perm-border: var(--ac-secondary);
+    --ac-perm-header: var(--color-secondary-light, #F3EDFC);
+}
+#accessCatalog #acUsersPanel .ac-user-permission-content > .ac-user-permission-item.is-denied {
+    --ac-perm-accent: var(--ac-muted);
+    --ac-perm-border: var(--ac-border);
+    --ac-perm-header: var(--color-background, #F0F1F7);
+    border-style: dashed;
+}
+#accessCatalog #acUsersPanel .ac-user-permission-content > .ac-user-permission-item.is-custom.is-denied {
+    --ac-perm-accent: var(--ac-danger);
+    --ac-perm-border: var(--ac-danger);
+    --ac-perm-header: var(--color-danger-light, #FCE8F0);
 }
 #accessCatalog #acUsersPanel .ac-user-permission-content .ac-user-permission-row {
     align-items: flex-start;
@@ -1240,7 +1293,7 @@
         padding: 5px;
         scroll-snap-type: x proximity;
     }
-    #accessCatalog #acUsersPanel .ac-user-permission-nav-item {
+    #accessCatalog #acUsersPanel .ac-user-permission-choice {
         min-width: 136px;
         max-width: 185px;
         flex: 0 0 auto;

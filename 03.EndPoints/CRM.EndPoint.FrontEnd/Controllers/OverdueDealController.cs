@@ -5,8 +5,6 @@ using System.Security.Claims;
 using System.Linq;
 using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
-using CRM.Core.ApplicationServices.Security;
-using Microsoft.Extensions.Configuration;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Workspaces.Queries.GetWorkspacePage;
 using CRM.Core.ApplicationServices.OverdueDeals.Queries.GetOverdueDeals;
@@ -20,14 +18,16 @@ using Microsoft.AspNetCore.Mvc;
 namespace CRM.EndPoint.FrontEnd.Controllers;
 [Authorize(Policy = "NotCustomerOnly")]
 public sealed class OverdueDealController(ICqrsDispatcher requests, IAccessScopeService accessScopes,
-    IConfiguration configuration) : Controller
+    IDocumentAccess documentAccess) : Controller
 {
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        if (await accessScopes.GetEffectiveScopeAsync(UserId, "Deal.View", ct) == AccessScopes.None) return Forbid();
+        if (!await documentAccess.HasAnyAsync("Deal", "ViewOverdue", ct)) return Forbid();
+        ViewBag.CanFilterSalesExperts =
+            await accessScopes.GetEffectiveScopeAsync(UserId, "Deal.ViewOverdue", ct) != AccessScopes.Own;
         ViewBag.CanManageFollowUp = await accessScopes.GetEffectiveScopeAsync(UserId, "Deal.ManageFollowUp", ct) != AccessScopes.None;
         return View(await requests.QueryAsync(new GetWorkspacePageQuery("OverdueDeal"), ct));
     }
@@ -38,7 +38,7 @@ public sealed class OverdueDealController(ICqrsDispatcher requests, IAccessScope
         string sortDirection = "desc", bool withFollowUp = false, CancellationToken ct = default)
     {
 
-        var access = await accessScopes.GetDealOwnerAccessAsync(UserId, "Deal.View", ct);
+        var access = await accessScopes.GetDealOwnerAccessAsync(UserId, "Deal.ViewOverdue", ct);
         {
             if (access.AllowedOwnerIds is { Length: 0 }) return Forbid();
         }
@@ -59,10 +59,10 @@ public sealed class OverdueDealController(ICqrsDispatcher requests, IAccessScope
     public async Task<IActionResult> GetOverdueDealDetails(Guid id, CancellationToken ct)
     {
 
-        var access = await accessScopes.GetDealOwnerAccessAsync(UserId, "Deal.View", ct);
+        var access = await accessScopes.GetDealOwnerAccessAsync(UserId, "Deal.ViewOverdue", ct);
         {
             if (access.AllowedOwnerIds is { Length: 0 }) return Forbid();
-            if (!await accessScopes.CanAccessDealAsync(UserId, "Deal.View", id, ct))
+            if (!await documentAccess.CanAsync("Deal", "ViewOverdue", id, ct))
                 return Forbid();
         }
         var result = await requests.QueryAsync(new GetOverdueDealDetailsQuery(id,
@@ -79,7 +79,7 @@ public sealed class OverdueDealController(ICqrsDispatcher requests, IAccessScope
         if (request == null)
             return BadRequest(new { message = "توضیحات پیگیری نباید بیشتر از ۴۰۰۰ نویسه باشد." });
 
-        if ((!await accessScopes.CanAccessDealAsync(UserId, "Deal.View", request.Id, cancellationToken) ||
+        if ((!await documentAccess.CanAsync("Deal", "ViewOverdue", request.Id, cancellationToken) ||
              !await accessScopes.CanAccessDealAsync(UserId, "Deal.ManageFollowUp", request.Id, cancellationToken) ||
              (request.Status != DealStatusEnum.باز &&
               !await accessScopes.CanAccessDealAsync(UserId, "Deal.ChangeStatus", request.Id, cancellationToken))))

@@ -24,18 +24,18 @@
 
     @if ((canEdit || canDelete) && Model.Pftype != (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) {
         if (canDelete) {
-        <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id', @passType)">
-            <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
-                <i class="mp fa fa-trash"></i>
-            </span>
-        </button>
+            <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id', @passType)">
+                <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
+                    <i class="mp fa fa-trash"></i>
+                </span>
+            </button>
         }
         if (canEdit) {
-        <button data-document-permission="PreFactor.Edit" type="button" class="flex-center" aria-label="ویرایش" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="upPfactor('@Model.Id', @passType)">
-            <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
-                <i class="mp fa fa-pencil"></i>
-            </span>
-        </button>
+            <button data-document-permission="PreFactor.Edit" type="button" class="flex-center" aria-label="ویرایش" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="upPfactor('@Model.Id', @passType)">
+                <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
+                    <i class="mp fa fa-pencil"></i>
+                </span>
+            </button>
         }
     }
 
