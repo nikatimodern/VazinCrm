@@ -1,6 +1,5 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
 @{ var canPassword = await Access.HasAsync("ASetting", "ResetUserPassword", Context.RequestAborted); }
-@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
 @model AppUser
 @{
     ViewData["Title"] = "Create";
