@@ -31,6 +31,8 @@ public sealed partial class PreFactorDestinationRepository
 
     public async Task<PreFactorSyncPreview> GetSyncPreviewAsync(PreFactorDestinationKey key, CancellationToken ct)
     {
+        if (!await access.CanAsync("PreFactor", "SynchronizeExternal", key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         var state = await ReadSyncStateAsync(key, false, ct);
         var blockers = HasSyncDifference(state)
             ? await GetSyncBlockersAsync(state, ct)
@@ -55,6 +57,8 @@ public sealed partial class PreFactorDestinationRepository
 
     public async Task<bool> SynchronizeAsync(PreFactorSyncRequest request, int externalUserId, CancellationToken ct)
     {
+        if (!await access.CanAsync("PreFactor", "SynchronizeExternal", request.Key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         await using var sourceTransaction = await crm.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var (destination, _, _, _) = await ResolveAsync(request.Key, ct);
         await using var transaction = await destination.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

@@ -1,4 +1,5 @@
 using System;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -23,14 +24,21 @@ public sealed record DepositTransferRequest(Guid Id, Guid SoftwareId, int Custom
     string? NoteDescription, int DebitAccountId, SepidarService.DepositPartyType DebitType,
     SepidarService.DepositPartyType CreditType, int DebitDetailId, int CreditDetailId, string? ChequeAmount = null);
 
+public sealed record DepositDestinationCapabilities(bool CanExport, bool CanEdit, bool CanSynchronize, bool CanDelete);
+
 public sealed partial class DepositFinancialService(IDepositFinancialRepository repository, Sepidar1Service first,
-    Sepidar2Service second, SepidarUserResolver users)
+    Sepidar2Service second, SepidarUserResolver users, IDocumentAccess access)
 {
     private const ExternalMappingTypeEnum DepositType = ExternalMappingTypeEnum.واریزی;
 
     public async Task<object> HistoryAsync(Guid id, CancellationToken ct)
     {
-        var source = await SourceAsync(id, ct);
+        var source = await SourceAsync(id, ct, "View");
+        var capabilities = new DepositDestinationCapabilities(
+            await access.AllowsRowAsync(source, "ExportExternal", ct),
+            await access.AllowsRowAsync(source, "EditExternal", ct),
+            await access.AllowsRowAsync(source, "SynchronizeExternal", ct),
+            await access.AllowsRowAsync(source, "DeleteExternal", ct));
         var maps = await GetSyncMappingsAsync(source, ct);
         var bankCollectionRestriction = await GetBankCollectionRestrictionAsync(source, ct);
         var entries = await Task.WhenAll((await repository.GetDestinationsAsync(ct))
@@ -48,7 +56,7 @@ public sealed partial class DepositFinancialService(IDepositFinancialRepository 
                     DateText = BaseServices.GetDatePersian(document?.Date), Missing = mapping != null && document == null && !mapping.HasPendingExternalId(),
                     Pending = mapping?.HasPendingExternalId() == true, Cheque = cheque, Synchronization = synchronization };
             }));
-        return new { PayType = (int)source.PayType, source.SerialNum, source.CustomerName, Entries = entries };
+        return new { PayType = (int)source.PayType, source.SerialNum, source.CustomerName, Entries = entries, Capabilities = capabilities };
     }
 
     public async Task<object> PrepareAsync(DepositTransferRequest request, CancellationToken ct)
@@ -166,6 +174,7 @@ public sealed partial class DepositFinancialService(IDepositFinancialRepository 
 
     public async Task DeleteMissingAsync(Guid id, Guid softwareId, CancellationToken ct)
     {
+        if (!await access.CanAsync("Accountancy", "DeleteExternal", id, ct)) throw new UnauthorizedAccessException();
         await using var guard = await repository.LockAsync(id, ct);
         var mapping = (await repository.GetMappingsAsync(id, null, null, ct))
             .SingleOrDefault(x => x.ExternalSoftwareId == softwareId)
@@ -222,8 +231,9 @@ public sealed partial class DepositFinancialService(IDepositFinancialRepository 
         return Destination(request.SoftwareId).PrepareDepositAsync(input, amount, date, due, validateFiscalYear, ct);
     }
 
-    private async Task<Accountancy> SourceAsync(Guid id, CancellationToken ct)
+    private async Task<Accountancy> SourceAsync(Guid id, CancellationToken ct, string action = "ExportExternal")
     {
+        if (!await access.CanAsync("Accountancy", action, id, ct)) throw new UnauthorizedAccessException();
         var source = await repository.GetDepositAsync(id, ct);
         if (source == null || source.AccType != AcEnum.واریزی || source.Status != AccStatusEnum.تایید_شده
             || source.PayType is not (PayTypeEnum.نقدی or PayTypeEnum.چکی or PayTypeEnum.تهاتری))

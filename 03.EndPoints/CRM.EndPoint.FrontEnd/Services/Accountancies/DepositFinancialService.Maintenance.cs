@@ -1,4 +1,5 @@
 using System;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +20,7 @@ public sealed partial class DepositFinancialService
 {
     public async Task<object> PreviewMaintenanceAsync(DepositMaintenanceRequest request, CancellationToken ct)
     {
-        var (source, mapping, destination) = await ResolveDepositMaintenanceAsync(request, ct);
+        var (source, mapping, destination) = await ResolveDepositMaintenanceAsync(request, ct, AccountancyAccessRules.DestinationMaintenanceAction(request.Edit));
         await EnsureDepositMaintenanceSyncedAsync(request, source, mapping, destination, ct);
         var type = (int)source.PayType;
         var details = await destination.GetDepositMaintenanceAsync(ReadId(mapping), type, request.Action,
@@ -38,7 +39,7 @@ public sealed partial class DepositFinancialService
         if (string.IsNullOrWhiteSpace(request.Token))
             throw new SepidarTransferValidationException("تأیید عملیات معتبر نیست.");
         await using var guard = await repository.LockAsync(request.Id, ct);
-        var (source, mapping, destination) = await ResolveDepositMaintenanceAsync(request, ct);
+        var (source, mapping, destination) = await ResolveDepositMaintenanceAsync(request, ct, AccountancyAccessRules.DestinationMaintenanceAction(request.Edit));
         await EnsureDepositMaintenanceSyncedAsync(request, source, mapping, destination, ct);
         DepositInput? input = null;
         DateTime? due = null;
@@ -81,11 +82,11 @@ public sealed partial class DepositFinancialService
     }
 
     private async Task<(Accountancy Source, ExternalMapping Mapping, SepidarService Destination)> ResolveDepositMaintenanceAsync(
-        DepositMaintenanceRequest request, CancellationToken ct)
+        DepositMaintenanceRequest request, CancellationToken ct, string action)
     {
         if (request.Id == Guid.Empty || request.MappingId == Guid.Empty || !Enum.IsDefined(request.Action))
             throw new SepidarTransferValidationException("ارتباط مالی واریزی معتبر نیست.");
-        var source = await SourceAsync(request.Id, ct);
+        var source = await SourceAsync(request.Id, ct, action);
         if (request.Action != DepositChequeAction.None && source.PayType != PayTypeEnum.چکی)
             throw new SepidarTransferValidationException("عملیات چک برای این واریزی معتبر نیست.");
         var destination = Destination(request.SoftwareId);

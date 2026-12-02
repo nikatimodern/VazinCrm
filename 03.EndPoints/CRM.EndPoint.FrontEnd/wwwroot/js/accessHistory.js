@@ -180,7 +180,7 @@
             for (const warning of result.warnings || [])
                 warnings.append(el("p", warning, "ac-history-warning"));
             renderDiffs(q("[data-history-preview-diffs]"), result.changes);
-            q("[data-action='history-restore']").disabled =
+            if (q("[data-action='history-restore']")) q("[data-action='history-restore']").disabled =
                 result.conflictCount > 0 || !result.changes?.length;
         } finally { busy = false; }
     }
@@ -196,7 +196,7 @@
         });
         if (!approved || signal.aborted || busy) return;
         busy = true;
-        q("[data-action='history-restore']").disabled = true;
+        if (q("[data-action='history-restore']")) q("[data-action='history-restore']").disabled = true;
         try {
             error("");
             const result = await post("RestoreHistory", {
@@ -262,11 +262,11 @@
             if (!q("#acHistoryPanel").hidden) void load(1);
         }, 300);
     }, { signal });
-    pointForm.addEventListener("submit", event => { void createManual(event); }, { signal });
+    pointForm?.addEventListener("submit", event => { void createManual(event); }, { signal });
     const cleanup = () => {
         lifetime.abort();
         if (searchTimer !== null) clearTimeout(searchTimer);
-        bootstrap.Modal.getInstance(pointModal)?.dispose();
+        if (pointModal) bootstrap.Modal.getInstance(pointModal)?.dispose();
     };
     if (page) page.cleanups.push(cleanup);
     else window.addEventListener("pagehide", cleanup, { once: true });

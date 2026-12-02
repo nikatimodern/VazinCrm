@@ -6,8 +6,7 @@ async function openSupplyFinancial(sourceId) {
 
     const token = historyModal.querySelector('[name="__RequestVerificationToken"]').value;
     const historyList = document.getElementById("externalSoftwareSupplyFactors");
-    const send = document.getElementById("sendSupplyFinancialBtn");
-    const sendLabel = send.querySelector("[data-financial-history-send-label]");
+    let send = ExternalFinancialHistory.setSendPermission(historyModal, false);
     const historyHeading = historyModal.querySelector("[data-financial-history-heading]");
     const stageContainer = document.getElementById("supplyFinancialStage");
     const back = document.getElementById("backSupplyFinancialBtn");
@@ -23,7 +22,7 @@ async function openSupplyFinancial(sourceId) {
     });
     let version = 0, fieldId = 0, busy = false, choosing = false, closing = false;
     let destinations = [], position = 0;
-    let canDeleteDestination = false;
+    let canDeleteDestination = false, canEditDestination = false, canSynchronizeDestination = false;
     let onBack, onConfirm, canConfirm;
 
     const make = (tag, text, classes) => {
@@ -164,12 +163,12 @@ async function openSupplyFinancial(sourceId) {
 
     const destinationOperations = (software, purchase, receipt) => {
         const key = destinationKey(software, purchase, receipt);
-        const edit = historyCard.action("ویرایش انتقال", { icon: "fa-pencil-alt",
+        const edit = canEditDestination ? historyCard.action("ویرایش انتقال", { icon: "fa-pencil-alt",
             onClick: () => {
                 if (purchase.requiresSynchronization) return toastifyError("ابتدا فاکتور خرید را همگام‌سازی کنید.");
                 if (receipt?.requiresSynchronization) return toastifyError("ابتدا رسید انبار را همگام‌سازی کنید.");
                 return receipt ? openReceiptEdit(software, key) : openPurchaseEdit(software, key);
-            } });
+            } }) : null;
         const remove = canDeleteDestination ? historyCard.action("حذف از مقصد", { icon: "fa-trash-alt", danger: true,
             onClick: event => deleteDestination(event.currentTarget, software, key) }) : null;
         return [edit, remove].filter(Boolean);
@@ -177,7 +176,7 @@ async function openSupplyFinancial(sourceId) {
 
     const discrepancy = (software, purchase, receipt) => ({
         message: receipt ? "رسید انبار با فاکتور خرید مغایرت دارد." : "اقلام یا مبالغ فاکتور خرید با ERP مغایرت دارد.",
-        onSynchronize: event => openSynchronization(event.currentTarget, software, purchase, receipt),
+        onSynchronize: canSynchronizeDestination ? event => openSynchronization(event.currentTarget, software, purchase, receipt) : null,
     });
 
     const openSynchronization = async (button, software, purchase, receipt) => {
@@ -497,7 +496,7 @@ async function openSupplyFinancial(sourceId) {
 
     const loadHistory = async () => {
         const current = ++version;
-        send.disabled = true;
+        if (send) send.disabled = true;
         const result = await request("FinancialHistory", { sourceId }, "GET", false);
         if (signal.aborted || current !== version) return;
         historyList.replaceChildren();
@@ -506,7 +505,11 @@ async function openSupplyFinancial(sourceId) {
             return;
         }
         historyModal.querySelector(".modal-title").textContent = "مدیریت ارسال فاکتور تأمین " + (result.serialNumber ?? "");
+        send = ExternalFinancialHistory.setSendPermission(historyModal, result.canExport === true);
+        if (send) send.querySelector("[data-financial-history-send-label]").textContent = "ارسال فاکتور خرید به نرم‌افزار مالی";
         canDeleteDestination = result.canDeleteDestination === true;
+        canEditDestination = result.canEditDestination === true;
+        canSynchronizeDestination = result.canSynchronizeDestination === true;
         const records = result.softwares.filter(row => row.purchase || row.receipts.length);
         historyUi.render(records, {
             emptyText: "این فاکتور خرید هنوز در نرم‌افزار مالی ثبت نشده است.",
@@ -514,7 +517,7 @@ async function openSupplyFinancial(sourceId) {
                 const { purchase, receipts } = row;
                 const invoice = purchase?.document;
                 let related;
-                if (invoice && receipts.length === 0) {
+                if (invoice && receipts.length === 0 && result.canExport === true) {
                     const register = historyCard.action("ثبت رسید انبار");
                     register.addEventListener("click", async () => {
                         if (choosing || send.disabled || isModalOpen(wizard)) return;
@@ -569,8 +572,7 @@ async function openSupplyFinancial(sourceId) {
                 };
             },
         });
-        send.disabled = result.softwares.length === 0;
-        send.onclick = () => choose(result.softwares);
+        if (send) { send.disabled = result.softwares.length === 0; send.onclick = () => choose(result.softwares); }
     };
 
     const choose = async softwares => {
@@ -834,17 +836,16 @@ async function openSupplyFinancial(sourceId) {
         disposeDateTimePickers(stageContainer);
         stageContainer.replaceChildren();
         await loadHistory();
-        if (!signal.aborted) (send.disabled ? historyModal.querySelector(".btn-close") : send)?.focus();
+        if (!signal.aborted) (!send || send.disabled ? historyModal.querySelector(".btn-close") : send)?.focus();
     }, { signal });
     historyModal.addEventListener("hidden.bs.modal", () => {
         lifecycle.abort();
         wizardUi.destroy();
-        send.onclick = null;
+        if (send) send.onclick = null;
         historyModal.dataset.active = "";
     }, { once: true });
     enableMomentumScrollScope(wizard, { signal });
     historyHeading.textContent = "سوابق فاکتور خرید";
-    sendLabel.textContent = "ارسال فاکتور خرید به نرم‌افزار مالی";
     historyUi.show({
         title: "مدیریت ارسال فاکتور تأمین",
         loadingText: "در حال دریافت سوابق ثبت...",

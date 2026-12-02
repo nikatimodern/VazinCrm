@@ -1,7 +1,16 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
 @{
+    var ct = Context.RequestAborted;
+    var canManage = await Access.HasAsync("ASetting", "ManageAccess", ct);
+    var canRoles = await Access.HasAsync("ASetting", "ManageRoles", ct);
+    var canRestore = await Access.HasAsync("ASetting", "RestoreAccessHistory", ct);
+    var canViewUsers = await Access.HasAsync("ASetting", "ViewUsers", ct);
+    var canCreateUser = canViewUsers && await Access.HasAsync("ASetting", "CreateUser", ct);
+    var canEditUser = canViewUsers && await Access.HasAsync("ASetting", "EditUser", ct);
+    var canResetPassword = canViewUsers && await Access.HasAsync("ASetting", "ResetUserPassword", ct);
     ViewData["Title"] = "مدیریت سطح دسترسی";
 }
-<section data-access-primary="ASetting" data-access-entities="ASetting" id="accessCatalog" class="ac-page" dir="rtl">
+<section data-access-primary="ASetting.ViewAccess" data-access-entities="ASetting" id="accessCatalog" class="ac-page" dir="rtl">
     @Html.AntiForgeryToken()
     <header class="ac-page-intro"><h1>مدیریت سطح دسترسی</h1><p>مجوزها، دامنه‌ها و منبع دسترسی هر کاربر را در یک‌جا بررسی و مدیریت کنید.</p></header>
     <div class="ac-main-tab-bar">
@@ -24,9 +33,11 @@
             <div class="ac-panel-heading">
                 <h2>انتیتی‌ها <span class="ac-count" data-entity-count>۰</span></h2>
                 <div class="ac-toolbar-actions">
-                    <button type="button" class="ac-btn ac-btn-primary" data-action="new-entity">
+                    @if (canManage) {
+<button type="button" class="ac-btn ac-btn-primary" data-action="new-entity">
                         <i class="fas fa-plus" aria-hidden="true"></i> افزودن انتیتی
                     </button>
+}
                     <button type="button" class="ac-icon-button" data-action="reload" title="تازه‌سازی" aria-label="تازه‌سازی">
                         <i class="fas fa-sync-alt" aria-hidden="true"></i>
                     </button>
@@ -47,9 +58,11 @@
                     <p data-selected-key>برای شروع یک انتیتی انتخاب کنید.</p>
                 </div>
                 <div class="ac-toolbar-actions">
-                    <button type="button" class="ac-btn ac-btn-primary" data-action="new-permission" disabled>
+                    @if (canManage) {
+<button type="button" class="ac-btn ac-btn-primary" data-action="new-permission" disabled>
                         <i class="fas fa-plus" aria-hidden="true"></i> افزودن دسترسی
                     </button>
+}
                 </div>
             </div>
             <div class="ac-permission-guide">
@@ -70,9 +83,11 @@
                 <div class="ac-panel-heading">
                     <h2>نقش‌ها <span class="ac-count" data-role-count>۰</span></h2>
                     <div class="ac-toolbar-actions">
-                        <button class="ac-btn ac-btn-primary" type="button" data-action="new-role">
+                        @if (canRoles) {
+<button class="ac-btn ac-btn-primary" type="button" data-action="new-role">
                             <i class="fas fa-plus" aria-hidden="true"></i> افزودن نقش
                         </button>
+}
                         <button class="ac-icon-button" type="button" data-action="reload-roles"
                                 title="تازه‌سازی نقش‌ها" aria-label="تازه‌سازی نقش‌ها">
                             <i class="fas fa-sync-alt" aria-hidden="true"></i>
@@ -95,10 +110,14 @@
                         <p data-role-subtitle>برای شروع یک نقش انتخاب کنید.</p>
                     </div>
                     <div class="ac-toolbar-actions">
-                        <button class="ac-btn ac-btn-muted" type="button" data-action="reset-role" disabled>بازگرداندن تغییرات</button>
-                        <button class="ac-btn ac-btn-primary" type="button" data-action="save-role" disabled>
+                        @if (canManage) {
+<button class="ac-btn ac-btn-muted" type="button" data-action="reset-role" disabled>بازگرداندن تغییرات</button>
+}
+                        @if (canManage) {
+<button class="ac-btn ac-btn-primary" type="button" data-action="save-role" disabled>
                             <i class="fas fa-save" aria-hidden="true"></i> ذخیره دسترسی‌ها
                         </button>
+}
                     </div>
                 </div>
                 <div class="ac-role-tools">
@@ -129,9 +148,11 @@
                 <div class="ac-panel-heading">
                     <h2>کاربران <span class="ac-count" data-users-count>۰</span></h2>
                     <div class="ac-toolbar-actions">
-                        <button type="button" class="ac-btn ac-btn-primary" data-action="new-user">
+                        @if (canCreateUser) {
+<button type="button" class="ac-btn ac-btn-primary" data-action="new-user">
                             <i class="fas fa-user-plus" aria-hidden="true"></i> افزودن کاربر
                         </button>
+}
                         <button type="button" class="ac-icon-button" data-action="reload-users"
                                 title="تازه‌سازی" aria-label="تازه‌سازی کاربران">
                             <i class="fas fa-sync-alt" aria-hidden="true"></i>
@@ -168,20 +189,28 @@
                         <p data-user-position>برای شروع یک کاربر را انتخاب کنید.</p>
                     </div>
                     <div class="ac-toolbar-actions ac-user-action-buttons">
-                        <button class="ac-btn ac-btn-muted" type="button" data-action="edit-user" disabled>
+                        @if (canEditUser) {
+<button class="ac-btn ac-btn-muted" type="button" data-action="edit-user" disabled>
                             <i class="fas fa-pen" aria-hidden="true"></i> ویرایش کاربر
                         </button>
-                        <button class="ac-btn ac-btn-outline-purple" type="button" data-action="reset-user"
+}
+                        @if (canManage) {
+<button class="ac-btn ac-btn-outline-purple" type="button" data-action="reset-user"
                                 title="لغو تغییرات ذخیره‌نشده و بازگشت به آخرین وضعیت ذخیره‌شده" disabled>
                             <i class="fas fa-undo-alt" aria-hidden="true"></i> بازگردانی
                         </button>
-                        <button class="ac-btn ac-btn-purple" type="button" data-action="user-clear-overrides"
+}
+                        @if (canManage) {
+<button class="ac-btn ac-btn-purple" type="button" data-action="user-clear-overrides"
                                 title="حذف استثناهای اختصاصی و استفاده از مجوزهای نقش‌ها" disabled>
                             <i class="fas fa-history" aria-hidden="true"></i> بازگردانی به نقش‌ها
                         </button>
-                        <button class="ac-btn ac-btn-primary" type="button" data-action="save-user" disabled>
+}
+                        @if (canManage) {
+<button class="ac-btn ac-btn-primary" type="button" data-action="save-user" disabled>
                             <i class="fas fa-save" aria-hidden="true"></i> ذخیره دسترسی‌ها
                         </button>
+}
                     </div>
                 </div>
                 <div class="ac-role-tools">
@@ -241,9 +270,11 @@
                 <button class="ac-btn ac-btn-muted" type="button" data-action="history-reload">
                     <i class="fas fa-sync-alt" aria-hidden="true"></i> تازه‌سازی
                 </button>
-                <button class="ac-btn ac-btn-primary" type="button" data-action="history-new-point">
+                @if (canRestore) {
+<button class="ac-btn ac-btn-primary" type="button" data-action="history-new-point">
                     <i class="fas fa-camera" aria-hidden="true"></i> نقطه بازگردانی دستی
                 </button>
+}
             </div>
         </div>
         <div class="ac-layout ac-history-layout">
@@ -294,12 +325,16 @@
                                 <p>برای مشاهده تفاوت نسخه‌ها یک تغییر انتخاب کنید.</p></div>
                         </div>
                         <div class="ac-history-actions" data-history-actions hidden>
-                            <button class="ac-btn ac-btn-primary" data-action="history-preview-single" type="button">
+                            @if (canRestore) {
+<button class="ac-btn ac-btn-primary" data-action="history-preview-single" type="button">
                                 <i class="fas fa-undo" aria-hidden="true"></i> بازگردانی فقط همین تغییر
                             </button>
-                            <button class="ac-btn ac-btn-muted" data-action="history-preview-point" type="button">
+}
+                            @if (canRestore) {
+<button class="ac-btn ac-btn-muted" data-action="history-preview-point" type="button">
                                 <i class="fas fa-history" aria-hidden="true"></i> بازگردانی کل تنظیمات به این نقطه
                             </button>
+}
                         </div>
                     </div>
                     <div class="ac-history-preview" data-history-preview-pane hidden>
@@ -309,9 +344,11 @@
                         <div class="ac-history-diffs" data-history-preview-diffs></div>
                         <div class="ac-history-actions">
                             <button class="ac-btn ac-btn-muted" data-action="history-preview-cancel" type="button">بازگشت</button>
-                            <button class="ac-btn ac-btn-primary" data-action="history-restore" type="button" disabled>
+                            @if (canRestore) {
+<button class="ac-btn ac-btn-primary" data-action="history-restore" type="button" disabled>
                                 <i class="fas fa-check-circle" aria-hidden="true"></i> تأیید بازگردانی
                             </button>
+}
                         </div>
                     </div>
                     <p class="ac-error" data-history-error role="alert" hidden></p>
@@ -320,7 +357,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="acHistoryPointModal" tabindex="-1" aria-hidden="true"
+    @if (canRestore) {
+<div class="modal fade" id="acHistoryPointModal" tabindex="-1" aria-hidden="true"
          aria-labelledby="acHistoryPointTitle">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <form class="modal-content ac-modal" data-history-point-form>
@@ -343,8 +381,10 @@
             </form>
         </div>
     </div>
+}
 
-    <div class="modal fade" id="acUserProfileModal" tabindex="-1" aria-hidden="true" aria-labelledby="acUserProfileModalTitle">
+    @if (canCreateUser || canEditUser) {
+<div class="modal fade" id="acUserProfileModal" tabindex="-1" aria-hidden="true" aria-labelledby="acUserProfileModalTitle">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <form class="modal-content ac-modal" data-user-profile-form autocomplete="off">
                 <div class="modal-header">
@@ -379,10 +419,7 @@
                                 <option value="">بدون سمت کاری</option>
                             </select>
                         </label>
-                        <label>رمز عبور <span data-user-password-hint>برای حساب جدید الزامی است</span>
-                            <input name="password" type="password" minlength="3" maxlength="128"
-                                   autocomplete="new-password" required />
-                        </label>
+
                     </div>
                     <fieldset class="ac-user-profile-fieldset">
                         <legend>نوع حساب</legend>
@@ -393,13 +430,15 @@
                         </div>
                         <p>حداقل یک نوع حساب انتخاب کنید. نوع حساب مستقل از نقش‌های دسترسی است.</p>
                     </fieldset>
-                    <fieldset class="ac-user-profile-fieldset">
+                    @if (canManage) {
+<fieldset class="ac-user-profile-fieldset">
                         <legend>نقش‌های دسترسی <span data-user-profile-role-count>۰ انتخاب</span></legend>
                         <div class="ac-user-profile-roles" data-user-profile-roles>
                             <p class="ac-muted">در حال دریافت نقش‌ها...</p>
                         </div>
                         <p>انتخاب نقش‌ها اختیاری است. مجوزهای اختصاصی را می‌توانید در صفحه اصلی تنظیم کنید.</p>
                     </fieldset>
+}
                     <p class="ac-error" data-user-profile-error role="alert" hidden></p>
                 </div>
                 <div class="modal-footer">
@@ -409,8 +448,10 @@
             </form>
         </div>
     </div>
+}
 
-    <div class="modal fade" id="acRoleDeleteModal" tabindex="-1" aria-hidden="true"
+    @if (canRoles) {
+<div class="modal fade" id="acRoleDeleteModal" tabindex="-1" aria-hidden="true"
          data-bs-backdrop="static" aria-labelledby="acRoleDeleteTitle">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <form class="modal-content ac-modal" data-role-delete-form>
@@ -453,8 +494,10 @@
             </form>
         </div>
     </div>
+}
 
-    <div class="modal fade" id="acRoleModal" tabindex="-1" aria-hidden="true" aria-labelledby="acRoleModalTitle">
+    @if (canRoles) {
+<div class="modal fade" id="acRoleModal" tabindex="-1" aria-hidden="true" aria-labelledby="acRoleModalTitle">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <form class="modal-content ac-modal" data-role-form>
                 <div class="modal-header">
@@ -478,8 +521,10 @@
             </form>
         </div>
     </div>
+}
 
-    <div class="modal fade" id="acEntityModal" tabindex="-1" aria-hidden="true" aria-labelledby="acEntityModalTitle">
+    @if (canManage) {
+<div class="modal fade" id="acEntityModal" tabindex="-1" aria-hidden="true" aria-labelledby="acEntityModalTitle">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <form class="modal-content ac-modal" data-entity-form>
                 <div class="modal-header"><h2 class="modal-title" id="acEntityModalTitle">انتیتی جدید</h2>
@@ -510,8 +555,10 @@
             </form>
         </div>
     </div>
+}
 
-    <div class="modal fade" id="acPermissionModal" tabindex="-1" aria-hidden="true" aria-labelledby="acPermissionModalTitle">
+    @if (canManage) {
+<div class="modal fade" id="acPermissionModal" tabindex="-1" aria-hidden="true" aria-labelledby="acPermissionModalTitle">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <form class="modal-content ac-modal" data-permission-form>
                 <div class="modal-header"><h2 class="modal-title" id="acPermissionModalTitle">دسترسی جدید</h2>
@@ -544,6 +591,11 @@
             </form>
         </div>
     </div>
+}
+    @if (canCreateUser || canResetPassword) { <template id="acProfilePasswordTemplate"><label>رمز عبور <span data-user-password-hint>برای حساب جدید الزامی است</span>
+                            <input name="password" type="password" minlength="3" maxlength="128"
+                                   autocomplete="new-password" required />
+                        </label></template> }
     <partial name="_PermissionAssignments" />
 </section>
 @section Styles {

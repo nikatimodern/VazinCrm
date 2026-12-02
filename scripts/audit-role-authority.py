@@ -17,6 +17,7 @@ PATTERNS = {
     "role-attribute": re.compile(r"Authorize\s*\([^\n]*\bRoles\s*=|\bRequireRole\s*\("),
     "role-check": re.compile(r"\b(?:IsInRole|HasRole|IsAdmin|IsSales(?:Admin|Expert)?|IsTamin(?:Admin|Expert)?|IsFinancial(?:Admin|Expert)?|IsManagingDirector|IsTanKhah|IsCustomer)\s*\("),
     "role-membership": re.compile(r"\b(?:GetRolesAsync|GetInRoleAsync|GetUsersInRoleAsync|IsInRoleAsync|GetRoleNames)\s*\("),
+    "role-value-gate": re.compile(r"\b(?:roles|Roles|AllowedRoles)\s*\.\s*(?:Contains|Any)\s*\(|\bIsInRole\b"),
     "role-dependent-ui": re.compile(r"\b(?:checkRoles|rollNames|roleNames|CanEditOthers|ReadAssigned)\b|\bRoles\s*\.\s*(?:Contains|Any)\s*\("),
 }
 
@@ -32,7 +33,8 @@ def tracked_sources():
             continue
         if parts & {"migrations", "bin", "obj", "lib", "libs", "vendor", "vendors", "node_modules", "plugins"} or path.name.endswith(".min.js"):
             continue
-        yield path
+        if (ROOT / path).is_file():
+            yield path
 
 
 def main():

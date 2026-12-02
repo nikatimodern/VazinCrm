@@ -9,10 +9,11 @@ using CRM.Core.ApplicationServices.Administration.Dtos;
 
 namespace CRM.Core.ApplicationServices.Administration.Queries.GetAdminUser;
 public sealed record GetAdminUserQuery(string Id) : IQuery<AppUser?>;
-public sealed class GetAdminUserQueryHandler(IAdminUserRepository repository) : IQueryHandler<GetAdminUserQuery, AppUser?>
+public sealed class GetAdminUserQueryHandler(IAdminUserRepository repository, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : IQueryHandler<GetAdminUserQuery, AppUser?>
 {
     public async Task<AppUser?> HandleAsync(GetAdminUserQuery request, CancellationToken ct)
     {
+        await CRM.Core.ApplicationServices.Security.AdministrationAccess.DemandAsync(access, "ViewUsers", ct);
         var user = await repository.FindByIdAsync(request.Id, false, ct);
         if (user != null)
             user.PasswordHash = "";

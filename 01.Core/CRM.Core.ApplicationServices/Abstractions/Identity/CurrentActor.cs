@@ -3,10 +3,7 @@ using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.AppUsers.Repositories;
 
 namespace CRM.Core.ApplicationServices.Abstractions.Identity;
-public sealed record ApplicationActor(AppUser User, IList<string> Roles)
-{
-    public bool HasRole(params string[] roles) => roles.Any(Roles.Contains);
-}
+public sealed record ApplicationActor(AppUser User, IList<string> Roles);
 
 public sealed class CurrentActor(IAccountUserRepository users, IAccountRequestContext context)
 {

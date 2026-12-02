@@ -7,11 +7,8 @@ public class PaymentPartialData
     public IList<CRM.Core.Domain.Accountancies.Entities.Accountancy> Items { get; set; } = [];
     public string UserId { get; set; } = string.Empty;
     public bool IsCreatorParent { get; set; }
-    public bool IsAdmin { get; set; }
-    public bool IsSalesAdmin { get; set; }
-    public bool IsManagingDirector { get; set; }
-    public bool IsTamin { get; set; }
-    public bool IsFinancial { get; set; }
+    public bool CanApprovePreFactor { get; set; }
+    public bool CanSubmitAll { get; set; }
     public bool IsCustomer { get; set; }
     public int Type { get; set; }
     public int PassType { get; set; }

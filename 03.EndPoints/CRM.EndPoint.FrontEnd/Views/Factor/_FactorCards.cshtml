@@ -18,7 +18,10 @@
     var canCancel = !isReadOnly && await DocumentAccess.AllowsFactorAsync(item, "Cancel", Context.RequestAborted);
     var canEdit = !isReadOnly && await DocumentAccess.AllowsFactorAsync(item, "Edit", Context.RequestAborted);
     var canDelete = !isReadOnly && await DocumentAccess.AllowsFactorAsync(item, "Delete", Context.RequestAborted);
-    var canExport = !isReadOnly && await DocumentAccess.AllowsFactorAsync(item, "ExportExternal", Context.RequestAborted);
+    var canExport = !isReadOnly && (await DocumentAccess.AllowsFactorAsync(item, "ExportExternal", Context.RequestAborted) ||
+        await DocumentAccess.AllowsFactorAsync(item, "EditExternal", Context.RequestAborted) ||
+        await DocumentAccess.AllowsFactorAsync(item, "SynchronizeExternal", Context.RequestAborted) ||
+        await DocumentAccess.AllowsFactorAsync(item, "DeleteExternal", Context.RequestAborted));
     var canReturn = !isReadOnly && (canEdit && await DocumentAccess.HasAsync("Factor", "Create", Context.RequestAborted));
     var canViewCustomer = item.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(item.CustomerId.Value, "View", Context.RequestAborted);
     var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", Context.RequestAborted);
@@ -150,7 +153,7 @@
                                 data-factor-transfer-id="@item.Id"
                                 aria-label="ارتباط مالی، @item.ExternalTransferCount انتقال"
                                 data-title-right="ارتباط مالی (@item.ExternalTransferCount)"
-                                data-document-permission="Factor.ExportExternal" onclick="showFactorExternalSoftwaresModal('@item.Id', '@item.SerialNumber')">
+                                 onclick="showFactorExternalSoftwaresModal('@item.Id', '@item.SerialNumber')">
                             <span class="pf-accepted-card__action-icon" aria-hidden="true">
                                 <i class="fa fa-link"></i>
                             </span>

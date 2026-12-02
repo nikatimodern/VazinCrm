@@ -18,6 +18,7 @@ using CRM.Core.ApplicationServices.Administration.Commands.DeleteAdminUser;
 using CRM.Core.ApplicationServices.Administration.Commands.UpdateAdminUser;
 using CRM.Core.ApplicationServices.Administration.Commands.RemoveAdminUserRole;
 using CRM.Core.ApplicationServices.Administration.Commands.UpdateAdminUserRoles;
+using CRM.Core.ApplicationServices.Administration.Commands.ResetAdminUserPassword;
 
 namespace CRM.EndPoint.FrontEnd.Composition;
 public static class AdminServicesRegistration
@@ -28,10 +29,12 @@ public static class AdminServicesRegistration
         services.AddScoped<IAccessCatalogRepository, AccessCatalogRepository>();
         services.AddScoped<IAccessModelCatalog, AccessModelCatalog>();
         services.AddScoped<AccessCatalogAdministration>();
+        services.AddScoped<CRM.Core.ApplicationServices.AccessCatalog.Services.IAccessChangeNotifier, CRM.EndPoint.FrontEnd.Services.Access.AccessChangeNotifier>();
         services.AddScoped<IQueryHandler<GetAdminPageQuery, List<AdminRole>>, GetAdminPageQueryHandler>();
         services.AddScoped<IQueryHandler<GetAdminUsersQuery, AdminUserPage>, GetAdminUsersQueryHandler>();
         services.AddScoped<IQueryHandler<GetAdminUserQuery, AppUser?>, GetAdminUserQueryHandler>();
         services.AddScoped<IQueryHandler<GetAdminUserRolesQuery, IList<string>?>, GetAdminUserRolesQueryHandler>();
+        services.AddScoped<ICommandHandler<ResetAdminUserPasswordCommand, AdminMutationResult>, ResetAdminUserPasswordCommandHandler>();
         services.AddScoped<ICommandHandler<CreateAdminUserCommand, AdminMutationResult>, CreateAdminUserCommandHandler>();
         services.AddScoped<ICommandHandler<CreateLegacyAdminUserCommand, List<AccountIdentityError>>, CreateLegacyAdminUserCommandHandler>();
         services.AddScoped<ICommandHandler<DeleteAdminUserCommand, AdminMutationResult>, DeleteAdminUserCommandHandler>();

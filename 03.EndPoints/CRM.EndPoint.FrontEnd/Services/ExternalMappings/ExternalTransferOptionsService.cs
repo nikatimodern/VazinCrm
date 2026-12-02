@@ -33,7 +33,6 @@ public sealed class ExternalTransferOptionsService(
 
     public sealed record TransferRule(
         string SourceEntity,
-        string[] AllowedRoles = null,
         bool SupportedDestinationsOnly = false,
         ExternalMappingTypeEnum? Prerequisite = null,
         string PrerequisiteMessage = null,
@@ -46,21 +45,18 @@ public sealed class ExternalTransferOptionsService(
 
     // Adding a transfer type requires one configuration entry, not another controller branch.
     // Never enable automatic cleanup for a type that has a manual history/delete UI.
-    private static readonly string[] FinancialRoles = ["مدیر ارشد", "مدیر عامل", "مدیر مالی", "کارشناس مالی"];
 
     public static IReadOnlyDictionary<ExternalMappingTypeEnum, TransferRule> Rules { get; } =
         new Dictionary<ExternalMappingTypeEnum, TransferRule> {
             [ExternalMappingTypeEnum.تنخواه] =
                 new(nameof(Cash), CleanupMissingCashDocuments: true),
-            [ExternalMappingTypeEnum.پیش_فاکتور] = new(nameof(PreFactor), AllowedRoles: FinancialRoles),
-            [ExternalMappingTypeEnum.فاکتور] = new(nameof(Factor), AllowedRoles: FinancialRoles),
+            [ExternalMappingTypeEnum.پیش_فاکتور] = new(nameof(PreFactor)),
+            [ExternalMappingTypeEnum.فاکتور] = new(nameof(Factor)),
             [ExternalMappingTypeEnum.واریزی] = new(nameof(CRM.Core.Domain.Accountancies.Entities.Accountancy),
-                AllowedRoles: FinancialRoles, SupportedDestinationsOnly: true),
+                SupportedDestinationsOnly: true),
             [ExternalMappingTypeEnum.فاکتور_خرید] = new(nameof(SupplyFactor),
-                AllowedRoles: FinancialRoles,
                 SupportedDestinationsOnly: true),
             [ExternalMappingTypeEnum.رسید_انبار] = new(nameof(SupplyFactor),
-                AllowedRoles: FinancialRoles,
                 SupportedDestinationsOnly: true,
                 Prerequisite: ExternalMappingTypeEnum.فاکتور_خرید,
                 PrerequisiteMessage: "برای ثبت رسید انبار، ابتدا فاکتور خرید را در نرم‌افزار مالی ثبت کنید.",
@@ -79,15 +75,13 @@ public sealed class ExternalTransferOptionsService(
         ArgumentNullException.ThrowIfNull(user);
         if (!TryGetRule(mapType, out var rule))
             throw new ArgumentOutOfRangeException(nameof(mapType));
-        if (rule.AllowedRoles != null && !rule.AllowedRoles.Any(user.IsInRole))
-            throw new UnauthorizedAccessException();
 
         var ids = sourceIds.Distinct().ToArray();
         if (ids.Length == 0 || ids.Any(id => id == Guid.Empty))
             throw new ArgumentException("Source IDs must be nonempty.", nameof(sourceIds));
 
         foreach (var id in ids)
-            if (!await access.CanAsync(rule.SourceEntity, "View", id, ct))
+            if (!await access.CanAsync(rule.SourceEntity, "ExportExternal", id, ct))
                 throw new UnauthorizedAccessException();
         var mappings = await LoadMappingsAsync(ids, mapType, rule, ct);
         var existence = await CheckExternalRecordsAsync(mappings, ct);

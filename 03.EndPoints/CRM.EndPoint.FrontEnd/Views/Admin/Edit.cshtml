@@ -1,4 +1,6 @@
-﻿@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
+@{ var canPassword = await Access.HasAsync("ASetting", "ResetUserPassword", Context.RequestAborted); }
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
 @model AppUser
 @{
     ViewData["Title"] = "Create";
@@ -104,10 +106,12 @@
                     <label asp-for="UserName" >نام کاربری:</label>
                     <input asp-for="UserName" class="form-control" style="direction: ltr;" autocomplete="new-username" required />
                 </div>
-                <div style="display: grid;grid-template-columns: 100px 1fr 1fr;gap: 12px;padding-block: 12px;border-bottom: 1px solid #f3f4f6">
+                @if (canPassword) {
+<div style="display: grid;grid-template-columns: 100px 1fr 1fr;gap: 12px;padding-block: 12px;border-bottom: 1px solid #f3f4f6">
                     <label asp-for="PasswordHash" >رمز عبور:</label>
                     <input asp-for="PasswordHash" class="form-control" style="direction: ltr;" type="password" autocomplete="new-password" />
                 </div>
+}
                 <div class="text-end">
                     <a asp-action="Index" class="buttonCancel2 d-inline-block">انصراف</a>
                     <button type="submit" class="buttonGreen3">ثبت</button>

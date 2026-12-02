@@ -1,3 +1,11 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
+@{
+    var ct = Context.RequestAborted;
+    var canPassword = await Access.HasAsync("ASetting", "ResetUserPassword", ct);
+    var canEdit = await Access.HasAsync("ASetting", "EditUser", ct);
+    var canDelete = await Access.HasAsync("ASetting", "DeleteUser", ct);
+    var canAssign = await Access.HasAsync("ASetting", "ManageAccess", ct);
+}
 @model IEnumerable<CRM.Core.Domain.AppUsers.Entities.AppUser>
 
 @foreach (var user in Model)
@@ -34,9 +42,11 @@
                     foreach (var role in user.RolsUsers)
                     {
                         <span class="user-role-chip">
-                            <button type="button" class="role-remove-button" title="حذف نقش" aria-label="حذف نقش @role" onclick="DelUserRole(this, '@user.Id', '@role', '@user.UserName')">
+                            @if (canAssign) {
+<button type="button" class="role-remove-button" title="حذف نقش" aria-label="حذف نقش @role" onclick="DelUserRole(this, '@user.Id', '@role', '@user.UserName')">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                             </button>
+}
                             <span>@role</span>
                         </span>
                     }
@@ -48,9 +58,18 @@
             </div>
         </div>
         <div class="user-card-actions">
-            <a class="user-action user-action-edit" href="@Url.Action("Edit", "Admin", new { id = user.Id })"><i class="fa fa-pencil"></i> ویرایش</a>
-            <button type="button" class="user-action user-action-roles" onclick="openUserRolesModal('@user.UserName')"><i class="fa fa-shield"></i> مدیریت نقش‌ها</button>
-            <button type="button" class="user-action user-action-delete" onclick="deleteUser(this, '@user.Id')"><i class="fa fa-trash"></i> حذف</button>
+            @if (canPassword) {
+                <button type="button" class="user-action" data-reset-user-password="@user.Id" data-user-label="@user.FullName"><i class="fa fa-key"></i> تغییر رمز</button>
+            }
+            @if (canEdit) {
+<a class="user-action user-action-edit" href="@Url.Action("Edit", "Admin", new { id = user.Id })"><i class="fa fa-pencil"></i> ویرایش</a>
+}
+            @if (canAssign) {
+<button type="button" class="user-action user-action-roles" onclick="openUserRolesModal('@user.UserName')"><i class="fa fa-shield"></i> مدیریت نقش‌ها</button>
+}
+            @if (canDelete) {
+<button type="button" class="user-action user-action-delete" onclick="deleteUser(this, '@user.Id')"><i class="fa fa-trash"></i> حذف</button>
+}
         </div>
     </article>
 }

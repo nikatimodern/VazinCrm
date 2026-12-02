@@ -1,5 +1,5 @@
 async function openDepositFinancial(id) {
-    if (window.AccessLive?.can("Accountancy", "ExportExternal") === false) return;
+    if (window.AccessLive?.can("Accountancy", "View") === false) return;
     const history = document.getElementById("depositFinancialHistory");
     if (!history || history.dataset.active) return;
     history.dataset.active = "true";
@@ -9,7 +9,8 @@ async function openDepositFinancial(id) {
     const records = document.getElementById("depositFinancialRecords");
     const historyCard = ExternalFinancialHistory;
     const historyUi = new historyCard({ modal: history, list: records });
-    const send = document.getElementById("sendDepositFinancial");
+    let send = ExternalFinancialHistory.setSendPermission(history, false);
+    let capabilities = {};
     const wizard = new ExternalFinancialWizard({ accessEntity: "Accountancy",
         modal: "depositFinancialWizard", container: "depositFinancialBody",
         back: "depositFinancialBack", confirm: "depositFinancialConfirm"
@@ -44,7 +45,8 @@ async function openDepositFinancial(id) {
     };
     const label = type => type === 4 ? "اعلامیه بدهکار/بستانکار" : "رسید دریافت";
     async function refresh() {
-        send.disabled = true;
+        send = ExternalFinancialHistory.setSendPermission(history, false);
+        capabilities = {};
         const result = await api("History", { id }, "GET");
         if (signal.aborted) return;
         records.replaceChildren();
@@ -53,8 +55,10 @@ async function openDepositFinancial(id) {
             return;
         }
         historyTitle.textContent = result.serialNum ? titleText + " شماره " + result.serialNum : titleText;
+        capabilities = result.capabilities || {};
+        send = ExternalFinancialHistory.setSendPermission(history, capabilities.canExport === true);
         const cheque = result.payType === 2;
-        send.querySelector("[data-financial-history-send-label]").textContent =
+        if (send) send.querySelector("[data-financial-history-send-label]").textContent =
             cheque ? "ارسال رسید دریافت به نرم‌افزار مالی" : "ارسال به نرم‌افزار مالی";
         const rows = result.entries.filter(row => row.document || row.missing || row.pending);
         historyUi.render(rows, {
@@ -70,7 +74,7 @@ async function openDepositFinancial(id) {
                     operations: row.document && row.mappingId && !row.pending
                         ? maintenanceActions(row, 0, label(result.payType)) : [],
                 };
-                if (row.missing || row.pending) {
+                if (row.pending ? capabilities.canExport === true : row.missing && capabilities.canDelete === true) {
                     const button = historyCard.action(row.pending ? "ادامه ثبت" : "حذف سابقه", { danger: !row.pending });
                     button.onclick = async () => {
                         if (busy || choosing || isModalOpen(wizard.modal)) return;
@@ -104,8 +108,7 @@ async function openDepositFinancial(id) {
                 return card;
             },
         });
-        send.disabled = !result.entries.length;
-        send.onclick = () => choose(result.entries);
+        if (send) { send.disabled = !result.entries.length; send.onclick = () => choose(result.entries); }
     }
 
     function chequeHistory(row) {
@@ -113,7 +116,7 @@ async function openDepositFinancial(id) {
         let nextAction;
         const actionId = row.cheque.nextAction;
         const sync = row.synchronization;
-        if (actionId && !row.pending && !sync?.changes.length && !sync?.assignmentRestriction &&
+        if (capabilities.canExport === true && actionId && !row.pending && !sync?.changes.length && !sync?.assignmentRestriction &&
             !(actionId === chequeAction.collect && sync?.receiptRestriction)) {
             const button = historyCard.action("ثبت " + chequeActionTitle[actionId]);
             button.onclick = async () => {
@@ -158,7 +161,7 @@ async function openDepositFinancial(id) {
         if (!restriction && !changed && (operation || !row.cheque?.message)) return null;
         return {
             message: restriction || (changed ? title + " با ERP مغایرت دارد." : row.cheque.message),
-            onSynchronize: changed && !restriction ? event => openSynchronization(row, operation, title, event.currentTarget) : null,
+            onSynchronize: capabilities.canSynchronize === true && changed && !restriction ? event => openSynchronization(row, operation, title, event.currentTarget) : null,
         };
     }
 
@@ -204,9 +207,9 @@ async function openDepositFinancial(id) {
             icon, danger: !edit,
             onClick: () => openMaintenance(row, operation, title, edit),
         }));
-        if (operation === 0 || operation === chequeAction.spend)
+        if (capabilities.canEdit === true && (operation === 0 || operation === chequeAction.spend))
             add(true, "ویرایش انتقال", "fa-pencil-alt");
-        add(false, "حذف از مقصد", "fa-trash-alt");
+        if (capabilities.canDelete === true) add(false, "حذف از مقصد", "fa-trash-alt");
         return actions;
     }
 
@@ -398,7 +401,7 @@ async function openDepositFinancial(id) {
                 destinations = selected.map(softwareId => entries.find(item => item.id === softwareId)).filter(Boolean);
                 index = 0;
                 if (destinations.length) await prepare(true);
-                else send.focus();
+                else send?.focus();
             } finally { choosing = false; }
         }, { once: true, signal: chooserSignal });
         const result = await showExternalSoftwareModal(id, {
@@ -971,12 +974,12 @@ async function openDepositFinancial(id) {
         cleanup();
         wizard.container.replaceChildren();
         await refresh();
-        if (!signal.aborted) (send.disabled ? history.querySelector(".btn-close") : send)?.focus();
+        if (!signal.aborted) (!send || send.disabled ? history.querySelector(".btn-close") : send)?.focus();
     }, { signal });
     history.addEventListener("hidden.bs.modal", () => {
         lifetime.abort();
         cleanup();
-        send.onclick = null;
+        if (send) send.onclick = null;
         delete history.dataset.active;
     }, { once: true });
     enableMomentumScrollScope(wizard.modal, { signal });

@@ -25,20 +25,7 @@
                 <div class="invoice-list-table" id="PayContentId"></div>
                 <div class="invoice-list-summary" id="PayContentSumId"></div>
 
-                @{
-                    var canSendAll = await DocumentAccess.HasAnyAsync("Accountancy", "ChangeStatus", Context.RequestAborted);
-                    var canApproveFinancial = await DocumentAccess.HasAnyAsync("PreFactor", "ApproveFinancial", Context.RequestAborted);
-                }
-                @if (canSendAll || canApproveFinancial) {
-                    <div class="invoice-list-footer gap-2">
-                        @if (canSendAll) {
-                            <button id="changeStatusAllAccBtn" class="buttonGreen3 d-none" onclick="changeStatusAllAcc()">ارسال همه به مالی</button>
-                        }
-                        @if (canApproveFinancial) {
-                            <button id="acceptFinancialBtn" class="buttonGreen3 d-none" onclick="acceptFinancialFromModal()">تایید پیش‌فاکتور</button>
-                        }
-                    </div>
-                }
+
             </div>
         </div>
     </div>

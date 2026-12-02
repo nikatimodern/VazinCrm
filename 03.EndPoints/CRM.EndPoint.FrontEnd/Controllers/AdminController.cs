@@ -25,7 +25,7 @@ using CRM.Core.ApplicationServices.Administration.Commands.UpdateAdminUserRoles;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
 [Authorize]
-[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
+[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ViewUsers")]
 public class AdminController(ICqrsDispatcher dispatcher) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -46,7 +46,8 @@ public class AdminController(ICqrsDispatcher dispatcher) : Controller
         return PartialView("_UserCardsPartial", result.Users);
     }
 
-    [HttpPost]
+    [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "CreateUser")]
     public async Task<string> CreateOrUpUserSportMan(AppUser model, CancellationToken ct)
     {
         ViewBag.Head = "Users";
@@ -54,6 +55,7 @@ public class AdminController(ICqrsDispatcher dispatcher) : Controller
     }
 
     [HttpGet]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "CreateUser")]
     public async Task<IActionResult> Create(CancellationToken ct)
     {
         ViewBag.Head = "CreateUser";
@@ -62,6 +64,7 @@ public class AdminController(ICqrsDispatcher dispatcher) : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "CreateUser")]
     public async Task<IActionResult> Create(CreateModel model, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -74,14 +77,17 @@ public class AdminController(ICqrsDispatcher dispatcher) : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "DeleteUser")]
     public async Task<IActionResult> Delete(string id, CancellationToken ct) => Map(await dispatcher.CommandAsync(new DeleteAdminUserCommand(id), ct));
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "EditUser")]
     public async Task<IActionResult> Edit(string id, CancellationToken ct)
     {
         var user = await dispatcher.QueryAsync(new GetAdminUserQuery(id), ct);
         return user == null ? RedirectToAction("Index") : View(user);
     }
 
-    [HttpPost]
+    [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "EditUser")]
     public async Task<IActionResult> Edit(AppUser model, List<string> InternalTelsArray, CancellationToken ct)
     {
         var result = await dispatcher.CommandAsync(new UpdateAdminUserCommand(model.Id, model.Email, model.UserName, model.FirstName, model.LastName, model.PhoneNumber, model.PasswordHash, InternalTelsArray), ct);
@@ -94,9 +100,11 @@ public class AdminController(ICqrsDispatcher dispatcher) : Controller
         return View(result.User);
     }
 
-    [HttpPost]
+    [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> DelUserRol(string id, string role, CancellationToken ct) => Map(await dispatcher.CommandAsync(new RemoveAdminUserRoleCommand(id, role), ct));
     [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> UpdateUserRoles(string userName, List<string> roleNames, CancellationToken ct)
     {
         var result = await dispatcher.CommandAsync(new UpdateAdminUserRolesCommand(userName, roleNames), ct);
@@ -108,6 +116,11 @@ public class AdminController(ICqrsDispatcher dispatcher) : Controller
         var roles = await dispatcher.QueryAsync(new GetAdminUserRolesQuery(userName), ct);
         return roles == null ? NotFound() : Json(roles);
     }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ResetUserPassword")]
+    public async Task<IActionResult> ResetUserPassword(string userId, string password, CancellationToken ct) =>
+        Map(await dispatcher.CommandAsync(new CRM.Core.ApplicationServices.Administration.Commands.ResetAdminUserPassword.ResetAdminUserPasswordCommand(userId, password), ct));
 
     private IActionResult Map(AdminMutationResult result) => result.Status == 200 ? Json(new { success = true }) : StatusCode(result.Status, new { success = false, message = result.Message });
 }

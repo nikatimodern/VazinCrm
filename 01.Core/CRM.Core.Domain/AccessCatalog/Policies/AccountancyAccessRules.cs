@@ -11,6 +11,11 @@ namespace CRM.Core.Domain.AccessCatalog.Policies;
 
 public static class AccountancyAccessRules
 {
+    public static System.Collections.Generic.IReadOnlyList<string> DestinationActions { get; } =
+        System.Array.AsReadOnly(new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" });
+
+    public static string DestinationMaintenanceAction(bool edit) => edit ? "EditExternal" : "DeleteExternal";
+
     public static Expression<Func<Accountancy, bool>> For(DealOwnerAccess owners, string action)
     {
         if (action != "Edit") return DocumentOwnerAccessRules.For<Accountancy>(owners);

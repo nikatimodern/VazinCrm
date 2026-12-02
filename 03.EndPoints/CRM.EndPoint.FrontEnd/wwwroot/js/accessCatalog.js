@@ -5,6 +5,9 @@
     if (!root || root.dataset.initialized === "1") return;
     root.dataset.initialized = "1";
 
+    const canManage = window.AccessLive?.can("ASetting", "ManageAccess") === true;
+    const canRoles = window.AccessLive?.can("ASetting", "ManageRoles") === true;
+    let profileRoleIds = [];
     const page = typeof PageRuntime !== "undefined" ? PageRuntime.current : null;
     const lifetime = new AbortController();
     const signal = lifetime.signal;
@@ -78,17 +81,17 @@
         if (typeof cleanupUsersScroll === "function") cleanupUsersScroll();
         if (typeof cleanupUserPermissionsScroll === "function") cleanupUserPermissionsScroll();
         if (userSearchTimer !== null) clearTimeout(userSearchTimer);
-        bootstrap.Modal.getInstance(entityModal)?.dispose();
-        bootstrap.Modal.getInstance(permissionModal)?.dispose();
+        if (entityModal) bootstrap.Modal.getInstance(entityModal)?.dispose();
+        if (permissionModal) bootstrap.Modal.getInstance(permissionModal)?.dispose();
         disposeUserPermissionPopovers();
-        bootstrap.Modal.getInstance(roleModal)?.dispose();
-        bootstrap.Modal.getInstance(roleDeleteModal)?.dispose();
-        bootstrap.Modal.getInstance(userProfileModal)?.dispose();
+        if (roleModal) bootstrap.Modal.getInstance(roleModal)?.dispose();
+        if (roleDeleteModal) bootstrap.Modal.getInstance(roleDeleteModal)?.dispose();
+        if (userProfileModal) bootstrap.Modal.getInstance(userProfileModal)?.dispose();
     };
     if (page) page.cleanups.push(dispose);
     else window.addEventListener("pagehide", dispose, { once: true });
 
-    const field = (form, name) => form.elements.namedItem(name);
+    const field = (form, name) => form?.elements.namedItem(name);
     const text = (tag, value, cls) => {
         const el = document.createElement(tag);
         if (value !== undefined && value !== null) el.textContent = String(value);
@@ -163,7 +166,7 @@
             const badge = text("span", item.isActive ? "فعال" : "غیرفعال", "ac-pill" + (item.isActive ? "" : " is-off"));
             select.append(meta, badge);
             const actions = text("div", null, "ac-entity-actions");
-            actions.append(
+            if (canManage) actions.append(
                 actionButton("ویرایش انتیتی " + item.title, "edit-entity", item.id),
                 actionButton("حذف انتیتی " + item.title, "delete-entity", item.id, true)
             );
@@ -178,7 +181,7 @@
         const hasEntity = !!item;
         root.querySelector("[data-selected-title]").textContent = hasEntity ? "دسترسی‌های " + item.title : "دسترسی‌های انتیتی";
         root.querySelector("[data-selected-key]").textContent = hasEntity ? item.key + " · " + item.modelFullName : "برای شروع یک انتیتی انتخاب کنید.";
-        root.querySelector("[data-action='new-permission']").disabled = !hasEntity || permissionsLoading || permissionsFailed;
+        if (root.querySelector("[data-action='new-permission']")) root.querySelector("[data-action='new-permission']").disabled = !hasEntity || permissionsLoading || permissionsFailed;
         permissionList.setAttribute("aria-busy", String(permissionsLoading));
         if (!hasEntity) { showEmpty(permissionList, "یک انتیتی را از فهرست انتخاب کنید."); return; }
         if (permissionsLoading) { showEmpty(permissionList, "در حال دریافت مجوزها…", "fa-spinner"); return; }
@@ -189,8 +192,8 @@
         if (!permissions.length) {
             showEmpty(permissionList, "هنوز دسترسی تعریف نشده است. می‌توانید یکی از مجوزهای پیشنهادی را انتخاب کنید.", "fa-key");
             const presets = text("div", null, "ac-presets");
-            for (const item of [{ key: "View", title: "مشاهده" }, { key: "Create", title: "ایجاد" },
-                                { key: "Edit", title: "ویرایش" }, { key: "Delete", title: "حذف" }]) {
+            for (const item of (canManage ? [{ key: "View", title: "مشاهده" }, { key: "Create", title: "ایجاد" },
+                                { key: "Edit", title: "ویرایش" }, { key: "Delete", title: "حذف" }] : [])) {
                 const btn = text("button", "+ " + item.title, "ac-btn ac-btn-muted");
                 btn.type = "button";
                 btn.dataset.action = "preset-permission";
@@ -211,10 +214,10 @@
             if (permission.description) info.append(text("p", permission.description, "ac-permission-description"));
             const actions = text("div", null, "ac-permission-actions");
             if (!permission.isActive) actions.append(text("span", "غیرفعال", "ac-pill is-off"));
-            const holders = text("button", "دارندگان و مدیریت", "ac-btn ac-btn-muted");
+            const holders = text("button", canManage ? "دارندگان و مدیریت" : "دارندگان مجوز", "ac-btn ac-btn-muted");
             holders.type = "button"; holders.dataset.action = "permission-assignments"; holders.dataset.id = permission.id;
             actions.append(holders);
-            actions.append(actionButton("ویرایش دسترسی", "edit-permission", permission.id),
+            if (canManage) actions.append(actionButton("ویرایش دسترسی", "edit-permission", permission.id),
                            actionButton("حذف دسترسی", "delete-permission", permission.id, true));
             card.append(info, actions);
             permissionList.append(card);
@@ -444,7 +447,7 @@
             button.append(text("strong", role.name));
             row.append(button);
             const actions = text("div", null, "ac-role-list-actions");
-            actions.append(
+            if (canRoles) actions.append(
                 actionButton("ویرایش نقش " + role.name, "edit-role", role.id),
                 actionButton("حذف نقش " + role.name, "delete-role", role.id, true)
             );
@@ -457,10 +460,10 @@
     function syncRoleState() {
         const total = roleChosen.size;
         root.querySelector("[data-role-selected]").textContent = total + " دسترسی انتخاب شده";
-        root.querySelector("[data-action='save-role']").disabled = !roleReady || roleSaving || roleMutating || !roleDirty();
-        root.querySelector("[data-action='reset-role']").disabled = !roleReady || roleSaving || roleMutating || !roleDirty();
-        root.querySelector("[data-action='new-role']").disabled = roleSaving || roleMutating;
-        root.querySelector("[data-action='reload-roles']").disabled = roleSaving || roleMutating;
+        if (root.querySelector("[data-action='save-role']")) root.querySelector("[data-action='save-role']").disabled = !roleReady || roleSaving || roleMutating || !roleDirty();
+        if (root.querySelector("[data-action='reset-role']")) root.querySelector("[data-action='reset-role']").disabled = !roleReady || roleSaving || roleMutating || !roleDirty();
+        if (root.querySelector("[data-action='new-role']")) root.querySelector("[data-action='new-role']").disabled = roleSaving || roleMutating;
+        if (root.querySelector("[data-action='reload-roles']")) root.querySelector("[data-action='reload-roles']").disabled = roleSaving || roleMutating;
         for (const button of rolesList.querySelectorAll("[data-action='edit-role'], [data-action='delete-role']"))
             button.disabled = roleSaving || roleMutating;
         for (const input of roleGroups.querySelectorAll("[data-role-permission-id], [data-role-entity-toggle]"))
@@ -477,8 +480,8 @@
             if (!entity) continue;
             const count = entity.permissions.filter(p => roleChosen.has(p.id)).length;
             const selectAll = group.querySelector("[data-role-entity-toggle]");
-            selectAll.checked = entity.permissions.length > 0 && count === entity.permissions.length;
-            selectAll.indeterminate = count > 0 && count < entity.permissions.length;
+            if (selectAll) selectAll.checked = entity.permissions.length > 0 && count === entity.permissions.length;
+            if (selectAll) selectAll.indeterminate = count > 0 && count < entity.permissions.length;
             group.querySelector("[data-role-group-count]").textContent = count + " از " + entity.permissions.length;
         }
     }
@@ -520,7 +523,8 @@
             toggle.setAttribute("aria-label", "انتخاب همه مجوزهای " + entity.title);
             const heading = text("span");
             heading.append(text("strong", entity.title), text("small", entity.key));
-            allLabel.append(toggle, heading);
+            if (canManage) allLabel.append(toggle);
+            allLabel.append(heading);
             const groupCount = text("span", null, "ac-role-group-count");
             groupCount.dataset.roleGroupCount = entity.id;
             header.append(allLabel, groupCount);
@@ -533,8 +537,11 @@
                 input.checked = roleChosen.has(permission.id);
                 const description = text("span");
                 description.append(text("strong", permission.title), text("small", permission.key));
-                label.append(input, description);
-                if (permission.supportsScope) {
+                if (canManage) label.append(input);
+                label.append(description);
+                if (!canManage) label.append(text("small", !roleChosen.has(permission.id) ? "بدون دسترسی" :
+                    permission.supportsScope ? (roleScopes.get(permission.id) === 1 ? "فقط اطلاعات خود" : "همه اطلاعات") : "دارای دسترسی"));
+                if (permission.supportsScope && canManage) {
                     const select = document.createElement("select");
                     select.className = "ac-role-scope-select";
                     select.dataset.roleScopeId = permission.id;
@@ -1002,6 +1009,7 @@
 
     function renderUserProfileRoles(selectedIds = []) {
         const target = root.querySelector("[data-user-profile-roles]");
+        if (!target) return;
         target.replaceChildren();
         const chosen = new Set(selectedIds);
         if (!userAvailableRoles.length) {
@@ -1031,10 +1039,17 @@
         userProfileForm.reset();
         showError("user-profile", "");
         root.querySelector("#acUserProfileModalTitle").textContent = userId ? "ویرایش کاربر" : "افزودن کاربر";
+        field(userProfileForm, "password")?.closest("label")?.remove();
+        if (!userId || window.AccessLive?.can("ASetting", "ResetUserPassword")) {
+            const template = root.querySelector("#acProfilePasswordTemplate");
+            if (template) userProfileForm.querySelector(".ac-user-profile-fields").append(template.content.cloneNode(true));
+        }
         const password = field(userProfileForm, "password");
-        password.required = !userId;
-        root.querySelector("[data-user-password-hint]").textContent =
-            userId ? "(در صورت عدم تغییر خالی بماند)" : "(برای حساب جدید الزامی است)";
+        if (password) {
+            password.required = !userId;
+            root.querySelector("[data-user-password-hint]").textContent =
+                userId ? "(در صورت عدم تغییر خالی بماند)" : "(برای حساب جدید الزامی است)";
+        }
         const [positions, profile] = await Promise.all([
             userPositions ?? sendApiRequest({
                 url: "/AccessCatalogAdmin/Positions", showLoading: false
@@ -1062,7 +1077,8 @@
         field(userProfileForm, "isCustomer").checked = profile ? profile.isCustomer : userType === "customer";
         field(userProfileForm, "isSupplier").checked = profile ? profile.isSupplier : userType === "supplier";
         userProfileStamp = profile?.concurrencyStamp || null;
-        renderUserProfileRoles(profile?.roleIds || []);
+        profileRoleIds = profile?.roleIds || [];
+        renderUserProfileRoles(profileRoleIds);
         ModalToggle(userProfileModal, "show");
     }
 
@@ -1080,7 +1096,7 @@
         const firstName = field(userProfileForm, "firstName").value.trim();
         const lastName = field(userProfileForm, "lastName").value.trim();
         const phoneNumber = field(userProfileForm, "phoneNumber").value.trim();
-        const roleIds = [...userProfileForm.querySelectorAll("[data-user-profile-role]:checked")].map(x => x.value);
+        const roleIds = canManage ? [...userProfileForm.querySelectorAll("[data-user-profile-role]:checked")].map(x => x.value) : profileRoleIds;
         userProfileSaving = true;
         const submit = userProfileForm.querySelector("[type='submit']");
         submit.disabled = true;
@@ -1092,7 +1108,7 @@
                 userName, firstName, lastName, phoneNumber,
                 email: field(userProfileForm, "email").value.trim(),
                 internalTels: field(userProfileForm, "internalTels").value.trim(),
-                password: field(userProfileForm, "password").value,
+                password: field(userProfileForm, "password")?.value || "",
                 isEmployee, isCustomer, isSupplier,
                 positionId: field(userProfileForm, "positionId").value || null,
                 roleIds
@@ -1168,8 +1184,8 @@
         list.replaceChildren();
         root.querySelector("[data-users-count]").textContent = String(userCount);
         root.querySelector("[data-users-page]").textContent = "صفحه " + userPage + " از " + userPages;
-        root.querySelector("[data-action='user-prev']").disabled = userLoading || userSaving || userPage <= 1;
-        root.querySelector("[data-action='user-next']").disabled = userLoading || userSaving || userPage >= userPages;
+        if (root.querySelector("[data-action='user-prev']")) root.querySelector("[data-action='user-prev']").disabled = userLoading || userSaving || userPage <= 1;
+        if (root.querySelector("[data-action='user-next']")) root.querySelector("[data-action='user-next']").disabled = userLoading || userSaving || userPage >= userPages;
         if (!userPageItems.length) {
             showEmpty(list, userCount ? "کاربری در این صفحه یافت نشد." : "کاربری مطابق جست‌وجو یافت نشد.", "fa-users");
             return;
@@ -1210,6 +1226,11 @@
             return;
         }
 
+        if (!canManage) {
+            for (const role of userAvailableRoles.filter(role => userRoleIds.has(role.id)))
+                target.append(text("span", role.name, "ac-pill"));
+            return;
+        }
         const select = document.createElement("select");
         select.id = "acUserRoleSelect";
         select.multiple = true;
@@ -1303,12 +1324,12 @@
         const total = userCatalog.reduce((sum, e) =>
             sum + e.permissions.filter(p => effectivePermission(p.id).allowed).length, 0);
         root.querySelector("[data-user-effective-count]").textContent = total + " مجوز مؤثر";
-        root.querySelector("[data-action='save-user']").disabled = !userReady || userSaving || !userDirty();
-        root.querySelector("[data-action='reset-user']").disabled = !userReady || userSaving || !userDirty();
-        root.querySelector("[data-action='user-clear-overrides']").disabled = !userReady || userSaving || !userOverrides.size;
-        root.querySelector("[data-users-search]").disabled = userSaving || userProfileSaving;
-        root.querySelector("[data-action='new-user']").disabled = userSaving || userProfileSaving;
-        root.querySelector("[data-action='edit-user']").disabled = !person || userSaving || userProfileSaving;
+        if (root.querySelector("[data-action='save-user']")) root.querySelector("[data-action='save-user']").disabled = !userReady || userSaving || !userDirty();
+        if (root.querySelector("[data-action='reset-user']")) root.querySelector("[data-action='reset-user']").disabled = !userReady || userSaving || !userDirty();
+        if (root.querySelector("[data-action='user-clear-overrides']")) root.querySelector("[data-action='user-clear-overrides']").disabled = !userReady || userSaving || !userOverrides.size;
+        if (root.querySelector("[data-users-search]")) root.querySelector("[data-users-search]").disabled = userSaving || userProfileSaving;
+        if (root.querySelector("[data-action='new-user']")) root.querySelector("[data-action='new-user']").disabled = userSaving || userProfileSaving;
+        if (root.querySelector("[data-action='edit-user']")) root.querySelector("[data-action='edit-user']").disabled = !person || userSaving || userProfileSaving;
         userTypeSelect.disabled = userSaving || userLoading || userProfileSaving;
         if (userRolePicker) {
             if (!userReady || userSaving) userRolePicker.disable();
@@ -1329,6 +1350,21 @@
     }
 
     function renderUserPermissions() {
+        if (!canManage) {
+            userPermissions.replaceChildren();
+            const term = root.querySelector("[data-user-permission-search]").value.trim().toLocaleLowerCase();
+            for (const entity of userCatalog) {
+                const section = text("section", null, "ac-role-group");
+                section.append(text("strong", entity.title));
+                for (const permission of entity.permissions) {
+                    if (term && !(entity.title + " " + permission.title + " " + permission.key).toLocaleLowerCase().includes(term)) continue;
+                    const effective = effectivePermission(permission.id);
+                    section.append(text("p", permission.title + " — " + effective.state));
+                }
+                userPermissions.append(section);
+            }
+            return;
+        }
         const scrollPosition = userPermissions.scrollTop;
         const navPositions = new Map([...userPermissions.querySelectorAll("[data-user-permission-nav]")]
             .map(nav => [nav.dataset.userPermissionNav, nav.scrollTop]));
@@ -1612,8 +1648,8 @@
         userLoading = true;
         userReady = false;
         userTypeSelect.disabled = true;
-        root.querySelector("[data-action='user-prev']").disabled = true;
-        root.querySelector("[data-action='user-next']").disabled = true;
+        if (root.querySelector("[data-action='user-prev']")) root.querySelector("[data-action='user-prev']").disabled = true;
+        if (root.querySelector("[data-action='user-next']")) root.querySelector("[data-action='user-next']").disabled = true;
         showEmpty(usersList, "در حال دریافت کاربران...", "fa-spinner");
         const data = await sendApiRequest({
             url: "/AccessCatalogAdmin/Users",
@@ -1880,7 +1916,7 @@
         event.preventDefault();
         tabs[nextIndex].click();
     }, { signal });
-    root.querySelector(".ac-main-tabs").addEventListener("keydown", event => {
+    root.querySelector(".ac-main-tabs")?.addEventListener("keydown", event => {
         const tab = event.target.closest("[data-main-tab]");
         if (!tab || !["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
@@ -1893,13 +1929,13 @@
         void switchMainTab(tabs[nextIndex].dataset.mainTab);
     }, { signal });
 
-    root.querySelector("[data-permission-search]").addEventListener("input", renderPermissions, { signal });
-    root.querySelector("[data-entity-search]").addEventListener("input", renderEntities, { signal });
-    root.querySelector("[data-role-search]").addEventListener("input", renderRoles, { signal });
-    root.querySelector("[data-role-permission-search]").addEventListener("input", renderRolePermissions, { signal });
-    root.querySelector("[data-role-delete-search]").addEventListener("input", renderRoleDeleteUsers, { signal });
-    roleDeleteForm.addEventListener("submit", event => { void submitRoleDeletion(event); }, { signal });
-    roleDeleteModal.addEventListener("hidden.bs.modal", () => {
+    root.querySelector("[data-permission-search]")?.addEventListener("input", renderPermissions, { signal });
+    root.querySelector("[data-entity-search]")?.addEventListener("input", renderEntities, { signal });
+    root.querySelector("[data-role-search]")?.addEventListener("input", renderRoles, { signal });
+    root.querySelector("[data-role-permission-search]")?.addEventListener("input", renderRolePermissions, { signal });
+    root.querySelector("[data-role-delete-search]")?.addEventListener("input", renderRoleDeleteUsers, { signal });
+    roleDeleteForm?.addEventListener("submit", event => { void submitRoleDeletion(event); }, { signal });
+    roleDeleteModal?.addEventListener("hidden.bs.modal", () => {
         ++roleDeleteGeneration;
         roleDeletePreview = null;
         roleDeleteChoices = new Map();
@@ -1921,7 +1957,7 @@
             await loadUsersPage(1, null);
         })();
     }, { signal });
-    root.querySelector("[data-users-search]").addEventListener("input", () => {
+    root.querySelector("[data-users-search]")?.addEventListener("input", () => {
         if (userSearchTimer !== null) clearTimeout(userSearchTimer);
         userSearchTimer = setTimeout(() => {
             userSearchTimer = null;
@@ -1935,8 +1971,8 @@
             })();
         }, 260);
     }, { signal });
-    root.querySelector("[data-user-permission-search]").addEventListener("input", renderUserPermissions, { signal });
-    root.querySelector("[data-user-only-overrides]").addEventListener("change", renderUserPermissions, { signal });
+    root.querySelector("[data-user-permission-search]")?.addEventListener("input", renderUserPermissions, { signal });
+    root.querySelector("[data-user-only-overrides]")?.addEventListener("change", renderUserPermissions, { signal });
     root.addEventListener("change", event => {
         if (event.target.matches("[data-role-permission-id], [data-role-entity-toggle]"))
             editRolePermission(event.target);
@@ -1956,21 +1992,21 @@
         if (event.target.matches("[data-user-override-id]"))
             setUserOverride(event.target.dataset.userOverrideId, event.target.value);
     }, { signal });
-    modelInput.addEventListener("change", () => {
+    modelInput?.addEventListener("change", () => {
         if (entityEditId || field(entityForm, "key").value) return;
         const name = modelInput.value.split("|")[1]?.split(".").pop();
         if (name) field(entityForm, "key").value = name;
     }, { signal });
-    field(permissionForm, "key").addEventListener("input", updateKeyPreview, { signal });
-    entityForm.addEventListener("submit", event => { void saveEntity(event); }, { signal });
-    permissionForm.addEventListener("submit", event => { void savePermission(event); }, { signal });
-    roleForm.addEventListener("submit", event => { void saveRole(event); }, { signal });
-    userProfileForm.addEventListener("submit", event => { void saveUserProfile(event); }, { signal });
-    root.querySelector("[data-user-profile-roles]").addEventListener("change", () => {
+    field(permissionForm, "key")?.addEventListener("input", updateKeyPreview, { signal });
+    entityForm?.addEventListener("submit", event => { void saveEntity(event); }, { signal });
+    permissionForm?.addEventListener("submit", event => { void savePermission(event); }, { signal });
+    roleForm?.addEventListener("submit", event => { void saveRole(event); }, { signal });
+    userProfileForm?.addEventListener("submit", event => { void saveUserProfile(event); }, { signal });
+    root.querySelector("[data-user-profile-roles]")?.addEventListener("change", () => {
         root.querySelector("[data-user-profile-role-count]").textContent =
             userProfileForm.querySelectorAll("[data-user-profile-role]:checked").length + " انتخاب";
     }, { signal });
-    userProfileModal.addEventListener("hidden.bs.modal", () => {
+    userProfileModal?.addEventListener("hidden.bs.modal", () => {
         ++userProfileGeneration;
         userProfileForm.reset();
         userProfileId = null;

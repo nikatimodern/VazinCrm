@@ -9,10 +9,11 @@ using CRM.Core.ApplicationServices.Administration.Dtos;
 
 namespace CRM.Core.ApplicationServices.Administration.Commands.DeleteAdminUser;
 public sealed record DeleteAdminUserCommand(string Id) : ICommand<AdminMutationResult>;
-public sealed class DeleteAdminUserCommandHandler(IAdminUserRepository repository) : ICommandHandler<DeleteAdminUserCommand, AdminMutationResult>
+public sealed class DeleteAdminUserCommandHandler(IAdminUserRepository repository, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : ICommandHandler<DeleteAdminUserCommand, AdminMutationResult>
 {
     public async Task<AdminMutationResult> HandleAsync(DeleteAdminUserCommand request, CancellationToken ct)
     {
+        await CRM.Core.ApplicationServices.Security.AdministrationAccess.DemandAsync(access, "DeleteUser", ct);
         var user = await repository.FindByIdAsync(request.Id, true, ct);
         if (user == null)
             return AdminMutationResult.Missing();

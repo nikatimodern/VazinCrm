@@ -17,7 +17,7 @@ namespace CRM.EndPoint.FrontEnd.Services.Accountancies;
 public sealed class AccountancyEffects(Service service, TaskServices tasks, IHubContext<TaskHub> hub, IPushQueue push, IViewRenderService views) : IAccountancyEffects
 {
     public int ParseNumber(string value) => TextService.convertToInt(value ?? "");
-    public Task<string> RenderPaymentsAsync(PaymentPartialData x, CancellationToken ct) => views.RenderToStringAsync("GetAllPaymentPartial", new PaymentPartialVModel { Items = x.Items, UserId = x.UserId, IsCreatorParent = x.IsCreatorParent, IsAdmin = x.IsAdmin, IsSalesAdmin = x.IsSalesAdmin, IsManagingDirector = x.IsManagingDirector, IsTamin = x.IsTamin, IsFinancial = x.IsFinancial, IsCustomer = x.IsCustomer, Type = x.Type, PassType = x.PassType });
+    public Task<string> RenderPaymentsAsync(PaymentPartialData x, CancellationToken ct) => views.RenderToStringAsync("GetAllPaymentPartial", new PaymentPartialVModel { Items = x.Items, UserId = x.UserId, IsCreatorParent = x.IsCreatorParent, IsCustomer = x.IsCustomer, CanApprovePreFactor = x.CanApprovePreFactor, CanSubmitAll = x.CanSubmitAll, Type = x.Type, PassType = x.PassType });
     public async Task RejectNotificationAsync(Accountancy acc, AppUser user, CancellationToken ct)
     {
         var message = $"<p>{acc.AccTypeTxt} شماره {acc.SerialNum} مربوط به پیش‌فاکتور {acc.pfSerialNumber} (مشتری {acc.CustomerName}) با توضیحات زیر نیاز به اصلاح دارد:</p>";

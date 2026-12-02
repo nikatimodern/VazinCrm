@@ -27,8 +27,16 @@
         </thead>
         <tbody>
         @foreach (var item in Model.Items.OrderByDescending(f => f.CreateDate)) {
-            var canTransferDepositFinancial = canAccessDepositFinancial && await DocumentAccess.AllowsRowAsync(item, "ExportExternal", Context.RequestAborted) && item.AccType == AcEnum.واریزی &&
-                                              (item.PayType is PayTypeEnum.نقدی or PayTypeEnum.چکی or PayTypeEnum.تهاتری);
+            var canTransferDepositFinancial = false;
+            if (canAccessDepositFinancial && item.AccType == AcEnum.واریزی &&
+                item.PayType is PayTypeEnum.نقدی or PayTypeEnum.چکی or PayTypeEnum.تهاتری) {
+                foreach (var action in CRM.Core.Domain.AccessCatalog.Policies.AccountancyAccessRules.DestinationActions) {
+                    if (await DocumentAccess.AllowsRowAsync(item, action, Context.RequestAborted)) {
+                        canTransferDepositFinancial = true;
+                        break;
+                    }
+                }
+            }
             var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
             var canOperate = !Model.ReadOnly && !Model.IsCustomer;
             var canDelete = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
@@ -80,12 +88,12 @@
                         } else if (canViewActions) {
                             <span class="inline-flex-center gap-2">
                                 @if (canTransferDepositFinancial && item.Status == AccStatusEnum.تایید_شده) {
-                                    <button type="button" class="inline-flex-center" data-title-right="ارتباط مالی" aria-label="ارتباط مالی" data-document-permission="Accountancy.ExportExternal"
+                                    <button type="button" class="inline-flex-center" data-title-right="ارتباط مالی" aria-label="ارتباط مالی"
                                             onclick="openDepositFinancial('@item.Id')">
                                         <i class="fas fa-link" aria-hidden="true"></i>
                                     </button>
                                 }
-                                
+
                                 @if (canEdit || canDelete) {
                                     if (canDelete) {
                                         <button data-document-permission="Accountancy.Delete" class="inline-flex-center" data-title-right="حذف" style="color:var(--DarkColor)" onclick="delPayment('@item.Id')">
@@ -221,5 +229,12 @@
     <div style="margin:0 auto 16px; width:100%; height:2px; background-color:rgba(0, 0, 0, 0.4);"></div>
     <div style="display:flex;justify-content:center;width:100%;text-align:center;align-items:center">
         <div class="mb-0 py-2" style="font-size:clamp(18px, 2vw, 22px)">هیچ صورت‌حسابی یافت نشد.</div>
+    </div>
+}
+
+@if (!Model.ReadOnly && !Model.IsCustomer && (Model.CanSubmitAll || Model.CanApprovePreFactor)) {
+    <div class="invoice-list-footer gap-2">
+        @if (Model.CanSubmitAll) { <button id="changeStatusAllAccBtn" class="buttonGreen3" onclick="changeStatusAllAcc()">ارسال همه به مالی</button> }
+        @if (Model.CanApprovePreFactor) { <button id="acceptFinancialBtn" class="buttonGreen3" onclick="acceptFinancialFromModal()">تایید پیش‌فاکتور</button> }
     </div>
 }

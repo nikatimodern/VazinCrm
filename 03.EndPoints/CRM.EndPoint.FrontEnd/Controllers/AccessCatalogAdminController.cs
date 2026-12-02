@@ -9,11 +9,8 @@ using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.AccessCatalog.Services;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Security;
-using CRM.EndPoint.FrontEnd.Services.SignalR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
-using Microsoft.Extensions.Logging;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
 
@@ -21,11 +18,11 @@ public sealed record AccessHistoryManualDraft(string? Title);
 public sealed record AccessHistoryRestoreDraft(Guid Id, string? Mode, string? Revision);
 
 [Authorize]
-[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
+[CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ViewAccess")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AccessCatalogAdminController(
     AccessCatalogAdministration administration, IAccessHistoryService history,
-    IHubContext<TaskHub> hub, ILogger<AccessCatalogAdminController> logger, IAccessCatalogRepository audience) : Controller
+    IAccessChangeNotifier notifier, IAccessCatalogRepository audience) : Controller
 {
     [HttpGet]
     public IActionResult Index() => View();
@@ -52,6 +49,7 @@ public sealed class AccessCatalogAdminController(
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> SavePermissionGrant([FromBody] PermissionGrantDraft draft, CancellationToken ct) =>
         await Recorded("SavePermissionGrant", () => administration.SavePermissionGrantAsync(draft, ct), ct,
             targetUserId: draft?.TargetType == "user" ? draft.TargetId : null,
@@ -62,10 +60,12 @@ public sealed class AccessCatalogAdminController(
         Json(await administration.RolesAsync(ct));
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(8192)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageRoles")]
     public async Task<IActionResult> SaveRole([FromBody] AccessRoleDraft draft, CancellationToken ct) =>
         await Recorded("SaveRole", () => administration.SaveRoleAsync(draft, ct), ct, roleId: draft?.RoleId);
 
     [HttpGet]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageRoles")]
     public async Task<IActionResult> RoleRemovalPreview(string roleId, CancellationToken ct)
     {
         var preview = await administration.RoleRemovalPreviewAsync(roleId, ct);
@@ -73,6 +73,7 @@ public sealed class AccessCatalogAdminController(
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(1048576)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageRoles")]
     public async Task<IActionResult> DeleteRole([FromBody] AccessRoleDeleteDraft draft, CancellationToken ct) =>
         await Recorded("DeleteRole", () => administration.DeleteRoleAsync(draft, ct), ct, roleId: draft?.RoleId);
 
@@ -98,6 +99,7 @@ public sealed class AccessCatalogAdminController(
         Json(await administration.PositionsAsync(ct));
 
     [HttpGet]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ViewUsers")]
     public async Task<IActionResult> UserProfile(string userId, CancellationToken ct)
     {
         var profile = await administration.UserProfileAsync(userId, ct);
@@ -126,23 +128,28 @@ public sealed class AccessCatalogAdminController(
              await administration.ScopeUsersAsync(search, ct));
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> SaveUserAccess([FromBody] AccessUserSaveDraft draft, CancellationToken ct) =>
         await Recorded("SaveUserAccess", () => administration.SaveUserAccessAsync(draft, User.FindFirstValue(ClaimTypes.NameIdentifier), ct), ct,
             targetUserId: draft?.UserId);
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> SaveRolePermissions([FromBody] RolePermissionsSaveDraft draft, CancellationToken ct) =>
         await Recorded("SaveRolePermissions", () => administration.SaveRolePermissionsAsync(draft, ct), ct, roleId: draft?.RoleId);
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> SaveEntity(Guid? id, [FromBody] AccessEntityDraft draft, CancellationToken ct) =>
         await Recorded("SaveEntity", () => administration.SaveEntityAsync(id, draft, ct), ct, entityId: id);
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> SavePermission(Guid? id, [FromBody] AccessPermissionDraft draft, CancellationToken ct) =>
         await Recorded("SavePermission", () => administration.SavePermissionAsync(id, draft, ct), ct, entityId: draft?.AccessEntityId, permissionId: id);
 
     [HttpPost, ValidateAntiForgeryToken]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> DeleteEntity(Guid id, CancellationToken ct) =>
         await Recorded("DeleteEntity", () => administration.DeleteEntityAsync(id, ct), ct, entityId: id);
 
@@ -154,6 +161,7 @@ public sealed class AccessCatalogAdminController(
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(8192)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> DeletePermission(Guid id,
         [FromBody] PermissionRemovalDraft? confirmation, CancellationToken ct)
     {
@@ -176,6 +184,7 @@ public sealed class AccessCatalogAdminController(
     }
 
     [HttpGet]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "RestoreAccessHistory")]
     public async Task<IActionResult> HistoryPreview(Guid id, string mode, CancellationToken ct)
     {
         var preview = await history.PreviewAsync(id, mode, ct);
@@ -183,6 +192,7 @@ public sealed class AccessCatalogAdminController(
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(8192)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "RestoreAccessHistory")]
     public async Task<IActionResult> CreateHistoryPoint([FromBody] AccessHistoryManualDraft draft, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(draft?.Title))
@@ -192,6 +202,7 @@ public sealed class AccessCatalogAdminController(
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(8192)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "RestoreAccessHistory")]
     public async Task<IActionResult> RestoreHistory([FromBody] AccessHistoryRestoreDraft draft, CancellationToken ct)
     {
         if (draft is null || draft.Id == Guid.Empty || string.IsNullOrWhiteSpace(draft.Mode) ||
@@ -243,28 +254,8 @@ public sealed class AccessCatalogAdminController(
         }
     }
 
-    private async Task PublishAccessChangeAsync(string? userId, IReadOnlyList<string>? recipients = null)
-    {
-        // A disconnected administration request must not cancel delivery after a successful save.
-        using var delivery = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var ct = delivery.Token;
-        try
-        {
-            // Clients.User targets every active SignalR connection of this
-            // Identity user, including multiple tabs and devices.
-            var target = !string.IsNullOrWhiteSpace(userId) ? hub.Clients.User(userId) :
-                hub.Clients.Users(recipients ?? await audience.GetChangeAudienceAsync(null, null, null, ct));
-            await target.SendCoreAsync("AccessPermissionsChanged",
-                new object[] { new { kind = userId is null ? "catalog" : "user",
-                    revision = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() } }, ct);
-        }
-        catch (Exception ex)
-        {
-            // The database write was successful; an unavailable socket must
-            // never turn it into a misleading failed-save response.
-            logger.LogWarning(ex, "Access change persisted but SignalR delivery failed.");
-        }
-    }
+    private Task PublishAccessChangeAsync(string? userId, IReadOnlyList<string>? recipients = null) =>
+        notifier.PublishAsync(userId, recipients);
 
     private IActionResult Result(AccessCatalogResult result) =>
         StatusCode(result.Status, new { success = result.Status == 200, message = result.Message, id = result.Id, roleId = result.RoleId, userId = result.UserId, revision = result.Revision });

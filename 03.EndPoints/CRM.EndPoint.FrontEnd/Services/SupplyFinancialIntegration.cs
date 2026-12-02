@@ -50,6 +50,7 @@ public sealed partial class SupplyFinancialIntegration(ISupplyFinancialRepositor
 
     public async Task<SupplyResult> GetHistoryAsync(Guid sourceId, CancellationToken ct)
     {
+        if (!await access.CanAsync("SupplyFactor", "View", sourceId, ct)) return SupplyResult.Denied();
         var source = await GetSourceAsync(sourceId, ct);
         var maps = await repository.GetMappingsAsync(sourceId, ct);
         var results = new List<SupplyFinancialDestination>();
@@ -78,7 +79,12 @@ public sealed partial class SupplyFinancialIntegration(ISupplyFinancialRepositor
             results.Add(new SupplyFinancialDestination(software.Id, software.Title,
                 ToHistory(purchase, purchaseMapping, status.PurchaseChanged), receiptHistory));
         }
-        return SupplyResult.Success(new SupplyFinancialHistory(source.SerialNumber, results) { CanDeleteDestination = await access.CanAsync("SupplyFactor", "DeleteExternal", sourceId, ct) });
+        return SupplyResult.Success(new SupplyFinancialHistory(source.SerialNumber, results) {
+            CanDeleteDestination = await access.CanAsync("SupplyFactor", "DeleteExternal", sourceId, ct),
+            CanEditDestination = await access.CanAsync("SupplyFactor", "EditExternal", sourceId, ct),
+            CanSynchronizeDestination = await access.CanAsync("SupplyFactor", "SynchronizeExternal", sourceId, ct),
+            CanExport = await access.CanAsync("SupplyFactor", "ExportExternal", sourceId, ct)
+        });
 
         SupplyFinancialDocumentHistory? ToHistory(SepidarService.PurchaseDocument? document, ExternalMapping? mapping,
             bool requiresSynchronization = false) =>

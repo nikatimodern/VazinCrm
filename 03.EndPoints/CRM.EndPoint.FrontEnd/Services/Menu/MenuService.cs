@@ -53,9 +53,10 @@ public class MenuService(
                 catalogViews[entry.Item2] = allowed && catalogViews.GetValueOrDefault(entry.Item2, true);
             }
             catalogViews["/OverdueDeal/Index"] = await access.HasAnyAsync("Deal", "ViewOverdue", default);
-            var canManage = await access.HasAsync("ASetting", "View", default) && await access.HasAsync("ASetting", "ManageAccess", default);
-            catalogViews["/AccessCatalogAdmin/Index"] = canManage;
-            catalogViews["/Admin/Index"] = canManage;
+            var canSettings = await access.HasAsync("ASetting", "View", default);
+            catalogViews["/AccessCatalogAdmin/Index"] = canSettings && await access.HasAsync("ASetting", "ViewAccess", default);
+            catalogViews["/Admin/Index"] = canSettings && await access.HasAsync("ASetting", "ViewUsers", default);
+            catalogViews["/RoleManager/Index"] = canSettings && await access.HasAsync("ASetting", "ManageRoles", default);
             catalogViews["/Asetting/RecycleBin"] = await access.HasAsync("ASetting", "View", default) && await access.HasAsync("ASetting", "ViewRecycleBin", default);
             catalogViews["/Taxation"] = await access.HasAsync("ASetting", "View", default) && await access.HasAsync("ASetting", "ManageTaxation", default);
             foreach (var entry in new[] { ("ViewProfit", "/Supply/Profit"), ("ViewDemand", "/Supply/Demand") })

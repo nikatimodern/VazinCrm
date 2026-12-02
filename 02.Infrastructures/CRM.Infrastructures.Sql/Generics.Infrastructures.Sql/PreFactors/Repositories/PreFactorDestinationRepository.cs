@@ -184,6 +184,8 @@ public sealed partial class PreFactorDestinationRepository(CRMContextDb crm, Sep
 
     public async Task SaveAsync(PreFactorDestinationEdit edit, int externalUserId, CancellationToken ct)
     {
+        if (!await access.CanAsync("PreFactor", "EditExternal", edit.Key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         await using var mappingTransaction = await crm.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var (destination, _, id, sourceNumber) = await ResolveAsync(edit.Key, ct);
         await using var transaction = await destination.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

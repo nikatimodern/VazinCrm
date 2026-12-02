@@ -16,6 +16,8 @@ public sealed partial class SupplyFinancialIntegration
 {
     public async Task<SupplyResult> GetSyncAsync(SupplyDestinationKey key, bool receiptOnly, CancellationToken ct)
     {
+        if (!await access.CanAsync("SupplyFactor", "SynchronizeExternal", key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         var (service, document) = await ResolveSyncAsync(key, receiptOnly, ct);
         var source = await GetSourceAsync(key.SourceId, ct);
         var preview = await maintenance.GetSyncPreviewAsync(document, source, receiptOnly, ct);
@@ -29,6 +31,8 @@ public sealed partial class SupplyFinancialIntegration
 
     public async Task<SupplyResult> SynchronizeAsync(SupplyDestinationSyncRequest request, CancellationToken ct)
     {
+        if (!await access.CanAsync("SupplyFactor", "SynchronizeExternal", request.Key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         if (request?.Key == null || request.Key.SourceId == Guid.Empty || string.IsNullOrWhiteSpace(request.Token) ||
             request.Items == null || (request.ReceiptOnly && request.Items.Count != 0))
             return SupplyResult.Invalid("اطلاعات همگام‌سازی فاکتور تأمین معتبر نیست.");

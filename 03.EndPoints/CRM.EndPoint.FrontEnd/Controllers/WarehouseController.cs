@@ -51,7 +51,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         return await CanVoucherProducts(voucher.WarehouseId, ids);
     }
 
-    private const string SystemWarehouseMessage = "عملیات دستی انبار اصلی فقط برای مدیر ارشد مجاز است.";
+    private const string SystemWarehouseMessage = "عملیات دستی انبار اصلی نیازمند مجوز مدیریت انبار سیستمی است.";
 
     private async Task<bool> IsManualWriteBlockedAsync(Guid? warehouseId = null, Guid[] productIds = null,
         Guid? voucherId = null, Guid? transactionId = null) =>

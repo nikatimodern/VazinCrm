@@ -5,6 +5,9 @@ namespace CRM.Core.ApplicationServices.Supplies.Dtos;
 public sealed record SupplyFinancialRow(Guid SupplyFactorItemId, int ItemId, string? Description);
 public sealed record SupplyFinancialHistory(string? SerialNumber, IReadOnlyList<SupplyFinancialDestination> Softwares)
 {
+    public bool CanEditDestination { get; init; }
+    public bool CanSynchronizeDestination { get; init; }
+    public bool CanExport { get; init; }
     public bool CanDeleteDestination { get; init; }
 }
 public sealed record SupplyFinancialDestination(Guid Id, string Title,

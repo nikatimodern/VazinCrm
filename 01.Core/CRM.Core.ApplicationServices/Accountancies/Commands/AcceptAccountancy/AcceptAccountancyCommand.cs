@@ -15,7 +15,6 @@ using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
-using CRM.Core.ApplicationServices.Accountancies.Services;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Commands.AcceptAccountancy;
 public sealed record AcceptAccountancyCommand(AccStatusEnum Status, Guid Id, string Description) : ICommand<AccountancyOutcome>;

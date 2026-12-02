@@ -112,8 +112,6 @@ const RefreshDataInvoice = async (id = Invo_id, type = Invo_type) => {
     if (paymentData.data?.customerId) {
         customerId = paymentData.data.customerId;
     }
-    document.getElementById("changeStatusAllAccBtn")?.classList.toggle("d-none", !paymentData.data.showChangeStatusAllBtn);
-    document.getElementById("acceptFinancialBtn")?.classList.toggle("d-none", !paymentData.data.showAcceptPfBtn);
     FLshowLoading(false);
 };
 

@@ -1329,7 +1329,8 @@ let externalSotwarePfId;
     },
 ]);*/
 async function showPreFactorExternalSotwaresModal(id, serialNumber) {
-    if (window.AccessLive && !window.AccessLive.can("PreFactor", "exportExternal")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
+    if (window.AccessLive && !window.AccessLive.can("PreFactor", "view")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
+    ExternalFinancialHistory.setSendPermission("externalSoftwarePreFactorsModal", false);
     externalSotwarePfId = id;
     const history = new ExternalFinancialHistory({
         modal: "externalSoftwarePreFactorsModal", list: "externalSoftwarePreFactors",
@@ -1344,7 +1345,10 @@ async function getPreFactorExternalSotwares(id) {
         params: { preFactorId: id },
         showLoading: false,
         onSuccess: (res) => {
-            if (externalSotwarePfId === id) renderExternalSoftwarePreFactors(res.data, id);
+            if (externalSotwarePfId === id) {
+                ExternalFinancialHistory.setSendPermission("externalSoftwarePreFactorsModal", res.data?.capabilities?.canExport === true);
+                renderExternalSoftwarePreFactors(res.data?.items ?? [], id);
+            }
         },
     });
 }
@@ -1409,13 +1413,13 @@ function renderExternalSoftwarePreFactors(items = [], sourceId = externalSotware
                     })) : null;
                 },
             };
+            if (item.canSynchronizeDestination && item.requiresSynchronization) {
+                card.discrepancy = {
+                    message: "اقلام یا مبالغ پیش‌فاکتور با ERP مغایرت دارد.",
+                    onSynchronize: event => openPreFactorSynchronization(event.currentTarget, key, history.modal),
+                };
+            }
             if (item.canMaintainDestination) {
-                if (item.requiresSynchronization) {
-                    card.discrepancy = {
-                        message: "اقلام یا مبالغ پیش‌فاکتور با ERP مغایرت دارد.",
-                        onSynchronize: event => openPreFactorSynchronization(event.currentTarget, key, history.modal),
-                    };
-                }
                 card.operations = [
                     ui.action("ویرایش انتقال", { icon: "fa-pencil-alt",
                         onClick: event => openPreFactorDestinationEdit(event.currentTarget, key, history.modal) }),

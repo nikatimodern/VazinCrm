@@ -10,10 +10,13 @@ using CRM.Core.ApplicationServices.Administration.Dtos;
 namespace CRM.Core.ApplicationServices.Administration.Commands.UpdateAdminUser;
 public sealed record AdminUserEditResult(bool Saved, AppUser? User, List<string> Errors);
 public sealed record UpdateAdminUserCommand(string Id, string? Email, string? UserName, string? FirstName, string? LastName, string? PhoneNumber, string? Password, List<string>? InternalTels) : ICommand<AdminUserEditResult>;
-public sealed class UpdateAdminUserCommandHandler(IAdminUserRepository repository) : ICommandHandler<UpdateAdminUserCommand, AdminUserEditResult>
+public sealed class UpdateAdminUserCommandHandler(IAdminUserRepository repository, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : ICommandHandler<UpdateAdminUserCommand, AdminUserEditResult>
 {
     public async Task<AdminUserEditResult> HandleAsync(UpdateAdminUserCommand request, CancellationToken ct)
     {
+        await CRM.Core.ApplicationServices.Security.AdministrationAccess.DemandAsync(access, "EditUser", ct);
+        if (!string.IsNullOrWhiteSpace(request.Password))
+            await CRM.Core.ApplicationServices.Security.AdministrationAccess.DemandAsync(access, "ResetUserPassword", ct);
         var user = await repository.FindByIdAsync(request.Id, true, ct);
         if (user == null)
             return new(false, null, ["نام کاربری یافت نشد"]);
@@ -31,7 +34,10 @@ public sealed class UpdateAdminUserCommandHandler(IAdminUserRepository repositor
             var password = await repository.ValidatePasswordAsync(user, request.Password, ct);
             errors.AddRange(password.Errors.Select(e => e.Description));
             if (password.Succeeded && validation.Succeeded)
+            {
                 user.PasswordHash = repository.HashPassword(user, request.Password);
+                user.SecurityStamp = Guid.NewGuid().ToString("N");
+            }
         }
 
         if (errors.Count == 0)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
@@ -147,7 +147,6 @@ namespace CRM.EndPoint.FrontEnd.Services {
             var accPf = await documentAccess.ApplyAsync(db.Accountancies.AsNoTracking().ForPreFactor(), "View", ct);
             var requests = await documentAccess.ApplyAsync(db.RequestAmounts.AsNoTracking(), "View", ct);
             var transfers = await documentAccess.ApplyAsync(db.Transfers.AsNoTracking(), "View", ct);
-            var roles = (await userManager.GetRolesAsync(user)).ToHashSet();
 
             if (permissions.SalesPreFactor)
                 countObj.SalesAdmin = await (await documentAccess.PreFactorsAsync(pf, "ApproveSales", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);

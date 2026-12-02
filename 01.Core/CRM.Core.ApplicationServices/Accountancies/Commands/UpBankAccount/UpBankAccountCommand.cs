@@ -14,7 +14,6 @@ using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
-using CRM.Core.ApplicationServices.Accountancies.Services;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Commands.UpBankAccount;
 public sealed record UpBankAccountCommand(BankAccount Model) : ICommand<AccountancyOutcome>;

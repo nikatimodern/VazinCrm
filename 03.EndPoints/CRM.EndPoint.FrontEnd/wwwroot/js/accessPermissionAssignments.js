@@ -5,12 +5,12 @@ class AccessPermissionAssignments {
         this.modal = root.querySelector("#acPermissionAssignmentsModal");
         this.controls = this.modal.querySelector("[data-assignment-controls]");
         this.editor = this.modal.querySelector("[data-assignment-editor]");
-        this.mode = this.editor.elements.namedItem("mode");
-        this.members = this.editor.elements.namedItem("members");
+        this.mode = this.editor?.elements.namedItem("mode");
+        this.members = this.editor?.elements.namedItem("members");
         this.csrf = csrf;
         this.signal = signal;
         this.onSaved = onSaved;
-        this.accessHandle = window.AccessLive?.registerEditor?.(this.editor, { isDirty: () => this.dirty() });
+        this.accessHandle = this.editor && window.AccessLive?.registerEditor?.(this.editor, { isDirty: () => this.dirty() });
         this.page = 1;
         this.filter = "holders";
         this.search = "";
@@ -40,9 +40,9 @@ class AccessPermissionAssignments {
             const next = event.key === "Home" ? "roles" : event.key === "End" ? "users" : this.tab === "roles" ? "users" : "roles";
             void this.switchTab(next).then(() => this.get(`[data-assignment-tab='${this.tab}']`).focus());
         }, { signal });
-        this.mode.addEventListener("change", () => this.syncMembers(), { signal });
-        this.editor.addEventListener("change", () => this.syncSaveState(), { signal });
-        this.editor.addEventListener("submit", event => { event.preventDefault(); void this.save(); }, { signal });
+        this.mode?.addEventListener("change", () => this.syncMembers(), { signal });
+        this.editor?.addEventListener("change", () => this.syncSaveState(), { signal });
+        this.editor?.addEventListener("submit", event => { event.preventDefault(); void this.save(); }, { signal });
         this.modal.addEventListener("hide.bs.modal", event => {
             if (this.saving) { event.preventDefault(); return; }
             if (!this.allowClose && this.dirty()) {
@@ -147,7 +147,7 @@ class AccessPermissionAssignments {
         const rows = this.data.roles.filter(role => (!only || role.scope > 0) && role.name.toLocaleLowerCase().includes(term));
         for (const role of rows) {
             const row = this.el("tr"), action = this.el("td");
-            action.append(this.editButton("role", role.id, "تغییر دامنه"));
+            if (this.editor) action.append(this.editButton("role", role.id, "تغییر دامنه"));
             const name = this.el("td", role.name), count = this.el("td", role.memberCount.toLocaleString("fa-IR")), scope = this.el("td", this.scopeLabel(role.scope));
             count.dataset.label = "تعداد اعضا"; scope.dataset.label = "دامنهٔ مجوز نقش";
             row.append(name, count, scope, action); body.append(row);
@@ -166,7 +166,7 @@ class AccessPermissionAssignments {
             source.append(this.el("strong", user.isAllowed === null ? "ارث‌بری از نقش‌ها" : user.isAllowed ? "اجازهٔ شخصی؛ جایگزین نقش‌ها" : "منع شخصی؛ مسدودکنندهٔ نقش‌ها"));
             source.append(this.el("small", user.sources.length ? "نقش‌ها: " + user.sources.join("، ") : "هیچ نقشی این مجوز را نمی‌دهد."));
             if (user.isAllowed && user.selectedUsers.length) source.append(this.el("small", "کاربران محدوده: " + user.selectedUsers.map(person => person.name || person.userName).join("، ")));
-            if (user.canManage) action.append(this.editButton("user", user.id, "تنظیم مجوز")); else action.textContent = "حساب محافظت‌شده";
+            if (user.canManage && this.editor) action.append(this.editButton("user", user.id, "تنظیم مجوز")); else action.textContent = "حساب محافظت‌شده";
             row.append(identity, scope, source, action); body.append(row);
         }
         if (!this.data.users.length) this.emptyRow(body, "کاربری در این فیلتر پیدا نشد.");
@@ -193,7 +193,7 @@ class AccessPermissionAssignments {
         if (this.picker && this.members.tomselect === this.picker) this.picker.destroy();
         this.picker = null;
         window.AccessLive?.markSaved(this.editor);
-        this.target = null; this.editor.hidden = true;
+        this.target = null; if (this.editor) this.editor.hidden = true;
     }
     async openEditor(type, id) {
         if (!this.data || this.saving || !await this.discard()) return;

@@ -16,6 +16,17 @@ class ExternalFinancialHistory {
         return node;
     }
 
+    // Called with the source record capability returned by its history endpoint.
+    static setSendPermission(modal, allowed) {
+        if (typeof modal === "string") modal = document.getElementById(modal);
+        if (!modal) return null;
+        modal.querySelector(".external-pf-send")?.remove();
+        const template = modal.querySelector("[data-financial-send-template]");
+        if (!allowed || !template) return null;
+        template.after(template.content.cloneNode(true));
+        return modal.querySelector(".external-pf-send");
+    }
+
     static fields(entries) {
         const info = this.element("div", "external-pf-info");
         for (const [label, rawValue, accent, ltr] of entries) {

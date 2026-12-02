@@ -73,6 +73,6 @@ public sealed partial class DepositFinancialService
         if (request.Action is not (DepositChequeAction.None or DepositChequeAction.Spend))
             throw new SepidarTransferValidationException("برای اصلاح عملیات بانکی چک، ابتدا آن را از سوابق حذف کنید.");
         return ResolveDepositMaintenanceAsync(new(request.Id, request.SoftwareId, request.MappingId,
-            request.Action, true, null, null), ct);
+            request.Action, true, null, null), ct, "SynchronizeExternal");
     }
 }

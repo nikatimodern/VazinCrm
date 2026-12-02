@@ -9,11 +9,8 @@ public class PaymentPartialVModel {
 
     public string UserId { get; set; }
     public bool IsCreatorParent { get; set; }
-    public bool IsAdmin { get; set; }
-    public bool IsSalesAdmin { get; set; }
-    public bool IsManagingDirector { get; set; }
-    public bool IsTamin { get; set; }
-    public bool IsFinancial { get; set; }
+    public bool CanApprovePreFactor { get; set; }
+    public bool CanSubmitAll { get; set; }
     public bool IsCustomer { get; set; }
 
     public int Type { get; set; }

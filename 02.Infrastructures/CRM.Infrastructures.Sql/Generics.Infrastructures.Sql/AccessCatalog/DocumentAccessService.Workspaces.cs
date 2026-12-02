@@ -15,6 +15,13 @@ namespace CRM.Infrastructures.Sql.AccessCatalog;
 
 public sealed partial class DocumentAccessService
 {
+    public async Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct)
+    {
+        var rows = db.Accountancies.AsNoTracking().Where(row => row.pfid == preFactorId);
+        var allowed = await ApplyAsync(rows, "ChangeStatus", ct);
+        return await rows.AnyAsync(ct) && !await rows.AnyAsync(row => !allowed.Any(item => item.Id == row.Id), ct);
+    }
+
     public async Task<bool> CanChatAsync(Guid id, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(UserId) || !await HasAsync("Chat", "View", ct)) return false;
@@ -113,8 +120,13 @@ public sealed partial class DocumentAccessService
         (await HasAnyAsync("PreFactor", "ChangeSalesExpert", ct) || await HasAnyAsync("PreFactor", "ChangeSupplyExpert", ct));
     public async Task<bool> CanReassignPreFactorExpertsAsync(Guid id, CancellationToken ct) =>
         await CanChangePreFactorExpertAsync(id, "ChangeSalesExpert", ct) || await CanChangePreFactorExpertAsync(id, "ChangeSupplyExpert", ct);
-    public async Task<bool> CanOpenDepositFinancialAsync(CancellationToken ct) =>
-        await HasViewAsync("Accountancy", ct) && await HasAnyAsync("Accountancy", "ExportExternal", ct);
+    public async Task<bool> CanOpenDepositFinancialAsync(CancellationToken ct)
+    {
+        if (!await HasViewAsync("Accountancy", ct)) return false;
+        foreach (var action in CRM.Core.Domain.AccessCatalog.Policies.AccountancyAccessRules.DestinationActions)
+            if (await HasAnyAsync("Accountancy", action, ct)) return true;
+        return false;
+    }
     public Task<bool> CanViewExternalInvoicesAsync(CancellationToken ct) => HasAsync("Factor", "ViewExternal", ct);
     public async Task<bool> CanExportDepositAsync(Guid id, CancellationToken ct) =>
         await CanOpenDepositFinancialAsync(ct) && await CanAsync("Accountancy", "ExportExternal", id, ct);

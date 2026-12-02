@@ -17,6 +17,9 @@ namespace CRM.EndPoint.FrontEnd.Security;
 /// <summary>Compatibility adapter for existing Razor and MVC callers. Access rules live in Infrastructure.</summary>
 public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAccess
 {
+    public Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct) =>
+        access.CanSubmitPreFactorAccountanciesAsync(preFactorId, ct);
+
     public Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct) =>
         access.CanTaxationRecordAsync(kind, id, ct);
 

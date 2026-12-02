@@ -15,6 +15,8 @@ public sealed partial class AccessCatalogAdministration
 
     public async Task<AccessCatalogResult> SavePermissionGrantAsync(PermissionGrantDraft? draft, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         if (draft == null || draft.PermissionId == Guid.Empty || draft.TargetType is not ("role" or "user") ||
             string.IsNullOrWhiteSpace(draft.TargetId) || draft.TargetId.Length > 450 ||
             string.IsNullOrWhiteSpace(draft.ExpectedRevision) || draft.ExpectedRevision.Length != 64)

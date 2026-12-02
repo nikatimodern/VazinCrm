@@ -14,16 +14,16 @@ using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
-using CRM.Core.ApplicationServices.Accountancies.Services;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Commands.ChangeStatusAllAcc;
 public sealed record ChangeStatusAllAccCommand(Guid PfId) : ICommand<AccountancyOutcome>;
 public sealed class ChangeStatusAllAccCommandHandler(IAccountancyRepository repository, CurrentActor actor, IApplicationAudit audit,
-    IDepositFinancialRepository financial) : ICommandHandler<ChangeStatusAllAccCommand, AccountancyOutcome>
+    IDepositFinancialRepository financial, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess access) : ICommandHandler<ChangeStatusAllAccCommand, AccountancyOutcome>
 {
     public async Task<AccountancyOutcome> HandleAsync(ChangeStatusAllAccCommand request, CancellationToken ct)
     {
         var pfId = request.PfId;
+        if (!await access.CanSubmitPreFactorAccountanciesAsync(pfId, ct)) return new(403);
         var user = (await actor.GetAsync(ct)).User;
         var candidates = await repository.GetPendingAsync(pfId, ct);
         var locks = new List<IAsyncDisposable>();

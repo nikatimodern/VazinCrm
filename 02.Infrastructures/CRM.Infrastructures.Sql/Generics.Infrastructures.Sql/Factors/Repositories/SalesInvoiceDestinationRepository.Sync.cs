@@ -39,6 +39,8 @@ public sealed partial class SalesInvoiceDestinationRepository
 
     public async Task<SalesInvoiceSyncPreview> GetSyncPreviewAsync(SalesInvoiceDestinationKey key, CancellationToken ct)
     {
+        if (!await access.CanAsync("Factor", "SynchronizeExternal", key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         var (db, mapping, id) = await ResolveAsync(key, ct);
         var snapshot = await GetEditSnapshotAsync(db, id, false, ct);
         var source = await ReadSyncSourceAsync(key.SourceId, ct);
@@ -57,6 +59,8 @@ public sealed partial class SalesInvoiceDestinationRepository
         Func<int, List<SepidarInvoiceExportItemPreview>, decimal, CancellationToken, Task<List<SalesInvoiceItemRecord>>> createRows,
         Func<SalesInvoicePosting, CancellationToken, Task> post, CancellationToken ct)
     {
+        if (!await access.CanAsync("Factor", "SynchronizeExternal", request.Key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         await using var sourceTransaction = await crm.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var (db, _, id) = await ResolveAsync(request.Key, ct);
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

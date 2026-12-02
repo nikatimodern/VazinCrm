@@ -10,6 +10,7 @@ function getFactorFinancialHistory() {
 async function showFactorExternalSoftwaresModal(factorId, serialNumber) {
     if (!factorId) return;
 
+    ExternalFinancialHistory.setSendPermission("externalSoftwareFactorsModal", false);
     externalFactorHistory = { factorId, serialNumber };
     const modal = document.getElementById("externalSoftwareFactorsModal");
     if (!modal) return;
@@ -29,7 +30,8 @@ async function loadFactorExternalSoftwares(factorId) {
         showLoading: false,
         onSuccess: result => {
             if (externalFactorHistory.factorId === factorId) {
-                const items = result.data ?? [];
+                const items = result.data?.items ?? [];
+                ExternalFinancialHistory.setSendPermission("externalSoftwareFactorsModal", result.data?.capabilities?.canExport === true);
                 renderExternalSoftwareFactors(items);
                 updateFactorTransferCount(factorId, items);
             }
@@ -62,7 +64,7 @@ function renderExternalSoftwareFactors(items = []) {
             status: item.isMissing ? "فاکتور در نرم‌افزار مقصد پیدا نشد." : "",
             discrepancy: item.requiresSynchronization ? {
                 message: "اقلام یا مبالغ فاکتور با ERP مغایرت دارد.",
-                onSynchronize: item.canMaintainDestination && item.mappingId ? event => openFactorDestinationSync(
+                onSynchronize: item.canSynchronizeDestination && item.mappingId ? event => openFactorDestinationSync(
                     event.currentTarget, { sourceId, externalSoftwareId: item.externalSoftwareId, mappingId: item.mappingId }, history.modal)
                     : null,
             } : null,

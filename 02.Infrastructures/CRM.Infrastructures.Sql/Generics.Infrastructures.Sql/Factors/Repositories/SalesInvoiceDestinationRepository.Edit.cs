@@ -18,6 +18,8 @@ public sealed partial class SalesInvoiceDestinationRepository
 {
     public async Task<SalesInvoiceEditState> GetEditAsync(SalesInvoiceDestinationKey key, CancellationToken ct)
     {
+        if (!await access.CanAsync("Factor", "EditExternal", key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         var (db, mapping, id) = await ResolveAsync(key, ct);
         var snapshot = await GetEditSnapshotAsync(db, id, false, ct);
         var invoice = snapshot.Invoice;
@@ -44,6 +46,8 @@ public sealed partial class SalesInvoiceDestinationRepository
     public async Task EditAsync(SalesInvoiceDestinationKey key, string token, int modifier, SalesInvoiceEdit edit,
         Func<CancellationToken, Task> lockPosting, Func<SalesInvoicePosting, CancellationToken, Task> post, CancellationToken ct)
     {
+        if (!await access.CanAsync("Factor", "EditExternal", key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         await using var mappingTransaction = await crm.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var (db, _, id) = await ResolveAsync(key, ct);
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

@@ -11,7 +11,10 @@
         var canEdit = await DocumentAccess.AllowsRowAsync(supplyFactor, "Edit", Context.RequestAborted);
         var canDelete = await DocumentAccess.AllowsRowAsync(supplyFactor, "Delete", Context.RequestAborted);
         var canAllocate = await DocumentAccess.AllowsRowAsync(supplyFactor, "ManageAllocations", Context.RequestAborted);
-        var canExport = await DocumentAccess.AllowsRowAsync(supplyFactor, "ExportExternal", Context.RequestAborted);
+        var canExport = (await DocumentAccess.AllowsRowAsync(supplyFactor, "ExportExternal", Context.RequestAborted) ||
+        await DocumentAccess.AllowsRowAsync(supplyFactor, "EditExternal", Context.RequestAborted) ||
+        await DocumentAccess.AllowsRowAsync(supplyFactor, "SynchronizeExternal", Context.RequestAborted) ||
+        await DocumentAccess.AllowsRowAsync(supplyFactor, "DeleteExternal", Context.RequestAborted));
         var orderSerials = item.OrderSerials;
         <div class="layered-card sf-supply-card @(item.IsAllocationComplete ? "sf-supply-card-complete" : "")" data-supply-factor-id="@supplyFactor.Id" style=" border-radius: 8px; overflow: hidden; transition: border-color 0.2s; padding: 0;">
             <div class="layered-card__layer col-12 col-lg-4 col-xl-3 d-flex">

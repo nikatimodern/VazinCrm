@@ -1,3 +1,5 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
+@{ var canManage = await Access.HasAsync("ASetting", "ManageAccess", Context.RequestAborted); }
 <div class="modal fade" id="acPermissionAssignmentsModal" tabindex="-1" aria-labelledby="acAssignmentsTitle">
     <div class="modal-dialog modal-dialog-centered ac-assignment-dialog modal-dialog-scrollable">
         <div class="modal-content ac-modal">
@@ -31,13 +33,15 @@
                         <div class="ac-assignment-pagination"><span data-assignment-page-label></span><div><button type="button" class="ac-btn" data-assignment-prev>قبلی</button><button type="button" class="ac-btn" data-assignment-next>بعدی</button></div></div>
 
                     </section>
-                    <form class="ac-assignment-editor ac-fields" data-assignment-editor data-access-editor hidden>
+                    @if (canManage) {
+<form class="ac-assignment-editor ac-fields" data-assignment-editor data-access-editor hidden>
                         <h3 data-assignment-editor-title></h3>
                         <label><span data-assignment-mode-label>تنظیم شخصی همین مجوز</span><select name="mode" required></select></label>
                         <label data-assignment-members-label hidden>کاربران محدوده<select name="members" multiple aria-label="کاربران محدوده"></select><small>خود کاربر قابل انتخاب نیست؛ حداقل دو حرف از نام کاربر موردنظر را جست‌وجو کنید.</small></label>
                         <p class="ac-assignment-note" data-assignment-editor-note>«منع شخصی» مجوز نقش‌ها را هم مسدود می‌کند. برای محدود کردن دامنهٔ نقش، یک دامنهٔ شخصی انتخاب کنید.</p>
                         <div class="ac-toolbar-actions"><button class="ac-btn ac-btn-primary" type="submit">ذخیرهٔ مجوز</button><button class="ac-btn" type="button" data-assignment-cancel-editor data-access-cancel>انصراف</button></div>
                     </form>
+}
                 </fieldset>
             </div>
             <div class="modal-footer"><button type="button" class="ac-btn" data-assignment-reload>تازه‌سازی دارندگان</button><button type="button" class="ac-btn" data-bs-dismiss="modal">بستن</button></div>

@@ -44,6 +44,7 @@ public interface IAdminUserRepository
     Task<AppUser?> FindByNameAsync(string name, CancellationToken ct);
     Task<IList<string>> GetUserRolesAsync(AppUser user, CancellationToken ct);
     Task<bool> RoleExistsAsync(string role, CancellationToken ct);
+    Task<AccountIdentityResult> ResetPasswordAsync(string userId, string password, CancellationToken ct);
     Task<AccountIdentityResult> CreateAsync(AppUser user, string password, CancellationToken ct);
     Task<AccountIdentityResult> UpdateAsync(AppUser user, CancellationToken ct);
     Task<AccountIdentityResult> DeleteAsync(AppUser user, CancellationToken ct);

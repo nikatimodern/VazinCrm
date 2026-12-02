@@ -14,7 +14,6 @@ using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
-using CRM.Core.ApplicationServices.Accountancies.Services;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Queries.GetAccountancyCartable;
 public sealed record GetAccountancyCartableQuery(string? Search, CartableEnum Cartable, int Type, PayTypeEnum? PayType) : IQuery<object>;
@@ -28,9 +27,9 @@ public sealed class GetAccountancyCartableQueryHandler(IAccountancyRepository re
         {
             Items = data.Items,
             PassType = request.Cartable == CartableEnum.کارشناس_تامین ? 56 : 55,
+            IsCustomer = !current.User.IsEmployee && current.User.IsCustomer,
             UserId = current.User.Id
         };
-        PaymentPermissions.Apply(model, current.Roles, current.User);
         return new
         {
             html = await effects.RenderPaymentsAsync(model, ct),

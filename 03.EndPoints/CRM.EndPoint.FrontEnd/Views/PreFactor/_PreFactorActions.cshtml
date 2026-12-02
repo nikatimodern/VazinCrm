@@ -12,7 +12,10 @@
     var canEdit = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "Edit", ct);
     var canDelete = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "Delete", ct);
     var canChangeStatus = !closed && await DocumentAccess.AllowsPreFactorAsync(Model, "ChangeStatus", ct);
-    var canExport = await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", ct);
+    var canExport = (await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", ct) ||
+        await DocumentAccess.AllowsPreFactorAsync(Model, "EditExternal", ct) ||
+        await DocumentAccess.AllowsPreFactorAsync(Model, "SynchronizeExternal", ct) ||
+        await DocumentAccess.AllowsPreFactorAsync(Model, "DeleteExternal", ct));
     var canAssign = !closed && await DocumentAccess.CanReassignPreFactorExpertsAsync(Model.Id, ct);
     var canViewCustomer = Model.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(Model.CustomerId.Value, "View", ct);
     var canViewOrders = await DocumentAccess.HasViewAsync("OrderHead", ct);
@@ -56,7 +59,7 @@
     }
 
     @if (acceptedCard && canExport) {
-        <button type="button" class="flex-center" aria-label="ارتباط مالی" data-title-right="ارتباط مالی" data-document-permission="PreFactor.ExportExternal" onclick="showPreFactorExternalSotwaresModal('@Model.Id', '@Model.SerialNumber')">
+        <button type="button" class="flex-center" aria-label="ارتباط مالی" data-title-right="ارتباط مالی"  onclick="showPreFactorExternalSotwaresModal('@Model.Id', '@Model.SerialNumber')">
             <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                 <i class="fa fa-link" aria-hidden="true"></i>
             </span>

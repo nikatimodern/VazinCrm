@@ -16,6 +16,7 @@ namespace CRM.Core.Domain.AccessCatalog.Repositories;
 /// <summary>Shared document capabilities used by endpoints, application services and rendering.</summary>
 public interface IDocumentAccess : IDocumentReadAccess
 {
+    Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct);
     Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct);
     Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct);
     Task<IQueryable<Customer>> CustomersAsync(IQueryable<Customer> query, string action, CancellationToken ct);

@@ -37,7 +37,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
     public Task<IActionResult> Details([FromQuery] PreFactorDestinationKey key, bool editing, CancellationToken ct) =>
         RespondAsync(async () =>
         {
-            if (key == null || !await access.CanAsync("PreFactor", editing ? "ExportExternal" : "View", key.SourceId, ct)) return Forbid();
+            if (key == null || !await access.CanAsync("PreFactor", editing ? "EditExternal" : "View", key.SourceId, ct)) return Forbid();
             var document = await repository.GetAsync(key, ct);
             if (document == null)
                 return NotFound("پیش‌فاکتور در نرم‌افزار مقصد پیدا نشد.");
@@ -63,7 +63,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (key == null || !ModelState.IsValid)
                 return BadRequest("سابقه همگام‌سازی معتبر نیست.");
-            if (!await access.CanAsync("PreFactor", "ExportExternal", key.SourceId, ct)) return Forbid();
+            if (!await access.CanAsync("PreFactor", "SynchronizeExternal", key.SourceId, ct)) return Forbid();
             var preview = await repository.GetSyncPreviewAsync(key, ct);
             var items = preview.Blockers.Count == 0 ? await Resolve(key.ExternalSoftwareId).GetSepidarItemsAsync(ct) : [];
             return Ok(new { preview, items });
@@ -76,7 +76,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (request?.Key == null || string.IsNullOrWhiteSpace(request.Token) || !ModelState.IsValid)
                 return BadRequest("اطلاعات همگام‌سازی معتبر نیست.");
-            if (!await access.CanAsync("PreFactor", "ExportExternal", request.Key.SourceId, ct)) return Forbid();
+            if (!await access.CanAsync("PreFactor", "SynchronizeExternal", request.Key.SourceId, ct)) return Forbid();
             var user = await users.GetCurrentExternalUserIdAsync(request.Key.ExternalSoftwareId,
                 Resolve(request.Key.ExternalSoftwareId), ct);
             return Ok(new { changed = await repository.SynchronizeAsync(request, user, ct) });
@@ -89,7 +89,7 @@ public sealed class PreFactorDestinationController(IPreFactorDestinationReposito
         {
             if (request?.Key == null || !ModelState.IsValid)
                 return BadRequest("اطلاعات ویرایش پیش‌فاکتور معتبر نیست.");
-            if (!await access.CanAsync("PreFactor", "ExportExternal", request.Key.SourceId, ct)) return Forbid();
+            if (!await access.CanAsync("PreFactor", "EditExternal", request.Key.SourceId, ct)) return Forbid();
             var user = await users.GetCurrentExternalUserIdAsync(request.Key.ExternalSoftwareId,
                 Resolve(request.Key.ExternalSoftwareId), ct);
             await repository.SaveAsync(request, user, ct);

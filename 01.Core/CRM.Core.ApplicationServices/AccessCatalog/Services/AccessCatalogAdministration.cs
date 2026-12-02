@@ -30,7 +30,7 @@ public sealed record AccessUserListItem(string Id, string Name, string UserName,
 public sealed record AccessUsersPage(int Total, int Page, int TotalPages, IReadOnlyList<AccessUserListItem> Items);
 public sealed record AccessUserSaveDraft(string UserId, string[]? RoleIds, AccessUserOverride[]? Overrides, int? ScopeEditorVersion = null, string? ExpectedRevision = null);
 
-public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository repository, IAccessModelCatalog models, IAdminUserRepository adminUsers)
+public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository repository, IAccessModelCatalog models, IAdminUserRepository adminUsers, IDocumentReadAccess access)
 {
     private static readonly Regex KeyPattern = new("^[A-Za-z][A-Za-z0-9]{0,63}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static bool ValidRoleName(string? name) =>
@@ -51,6 +51,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
 
     public async Task<AccessCatalogResult> SaveRoleAsync(AccessRoleDraft? draft, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageRoles", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         if (draft is null || !ValidRoleName(draft.Name))
             return new(400, "نام نقش معتبر نیست؛ حداکثر ۱۰۰ کاراکتر و بدون ویرگول باشد.");
         var name = draft.Name!.Trim();
@@ -75,6 +77,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
 
     public async Task<AccessCatalogResult> DeleteRoleAsync(AccessRoleDeleteDraft? draft, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageRoles", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         if (draft is null || string.IsNullOrWhiteSpace(draft.RoleId) || draft.RoleId.Length > 450 ||
             string.IsNullOrWhiteSpace(draft.ExpectedName) || string.IsNullOrWhiteSpace(draft.Revision) ||
             draft.Decisions is null || draft.Decisions.Length > 20000 ||
@@ -128,17 +132,17 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
         if (roleIds.Any(id => available.All(r => r.Id != id)))
             return new(400, "یک یا چند نقش انتخاب‌شده وجود ندارد.");
 
-        // Match the existing self-lockout safeguard used when assigning permissions.
-        if (string.Equals(draft.UserId, actorId, StringComparison.Ordinal))
-        {
-            var adminRoleId = available.FirstOrDefault(r => r.Name == AppRoles.Admin)?.Id;
-            if (adminRoleId is not null && !roleIds.Contains(adminRoleId))
-            {
-                var previous = await adminUsers.GetUserProfileAsync(draft.UserId!, ct);
-                if (previous?.RoleIds.Contains(adminRoleId) == true)
-                    return new(409, "امکان حذف نقش مدیر ارشد از حساب خودتان وجود ندارد.");
-            }
-        }
+        var existing = string.IsNullOrWhiteSpace(draft.UserId) ? null : await adminUsers.GetUserProfileAsync(draft.UserId!, ct);
+        var creating = string.IsNullOrWhiteSpace(draft.UserId);
+        if (!await AdministrationAccess.HasAsync(access, "ViewUsers", ct) ||
+            !await AdministrationAccess.HasAsync(access, creating ? "CreateUser" : "EditUser", ct))
+            return new(403, "مجوز مدیریت این کاربر را ندارید.");
+        if (!creating && !string.IsNullOrWhiteSpace(draft.Password) &&
+            !await AdministrationAccess.HasAsync(access, "ResetUserPassword", ct))
+            return new(403, "مجوز تغییر رمز کاربران را ندارید.");
+        if (!(existing?.RoleIds ?? []).ToHashSet(StringComparer.Ordinal).SetEquals(draft.RoleIds) &&
+            !await AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز تغییر نقش‌های کاربر را ندارید.");
 
         var input = new AdminUserProfileInput(
             draft.UserId, draft.UserName!.Trim(), draft.FirstName!.Trim(), draft.LastName!.Trim(),
@@ -175,6 +179,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
 
     public async Task<AccessCatalogResult> SaveUserAccessAsync(AccessUserSaveDraft? draft, string? actorId, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         if (draft is null || string.IsNullOrWhiteSpace(draft.UserId) || draft.UserId.Length > 450 ||
             draft.RoleIds is null || draft.RoleIds.Length > 100 || draft.Overrides is null ||
             draft.Overrides.Length > 5000 || draft.ScopeEditorVersion != 3 || draft.ExpectedRevision?.Length != 64)
@@ -209,15 +215,18 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
             if (!await repository.ValidateScopeUsersAsync(draft.UserId, choice.SelectedUserIds ?? [], ct))
                 return new(400, "حداقل یک کاربر معتبر و متفاوت از کاربر فعلی انتخاب کنید.");
 
-        // An administrator must not accidentally remove their own Admin role.
         if (string.Equals(draft.UserId, actorId, StringComparison.Ordinal))
         {
-            var adminId = allRoles.FirstOrDefault(r => r.Name == AppRoles.Admin)?.Id;
-            if (adminId is not null && !roleIds.Contains(adminId))
+            var grants = await repository.RoleGrantsAsync(ct);
+            foreach (var key in new[] { "View", "ViewAccess", "ManageAccess" })
             {
-                var current = await repository.UserAccessAsync(draft.UserId, ct);
-                if (current is not null && current.RoleIds.Contains(adminId))
-                    return new(409, "امکان حذف نقش مدیر ارشد از حساب کاربری خودتان وجود ندارد.");
+                var permission = catalog.Where(e => e.IsActive && e.Key == "ASetting")
+                    .SelectMany(e => e.Permissions).FirstOrDefault(p => p.IsActive && p.Key == key);
+                var personal = draft.Overrides.FirstOrDefault(x => x.AccessPermissionId == permission?.Id);
+                var allowed = permission is not null && (personal is not null
+                    ? personal.IsAllowed && personal.Scope == AccessScopes.All
+                    : grants.Any(g => g.AccessPermissionId == permission.Id && roleIds.Contains(g.RoleId) && g.Scope == AccessScopes.All));
+                if (!allowed) return new(409, "امکان قطع دسترسی مدیریت حساب فعلی وجود ندارد.");
             }
         }
 
@@ -252,6 +261,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
 
     public async Task<AccessCatalogResult> SaveRolePermissionsAsync(RolePermissionsSaveDraft? draft, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         if (draft is null || string.IsNullOrWhiteSpace(draft.RoleId) || draft.RoleId.Length > 450 ||
             draft.PermissionIds is null || draft.PermissionIds.Length > 5000 || draft.Scopes is null || draft.ExpectedRevision?.Length != 64)
             return new(400, "اطلاعات نقش یا مجوزها معتبر نیست.");
@@ -300,6 +311,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
 
     public async Task<AccessCatalogResult> SaveEntityAsync(Guid? id, AccessEntityDraft? draft, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         if (draft is null || !Valid(draft.Key, draft.Title, draft.Description) ||
             string.IsNullOrWhiteSpace(draft.DbContextName) || string.IsNullOrWhiteSpace(draft.ModelFullName))
             return new(400, "مشخصات انتیتی معتبر نیست.");
@@ -352,6 +365,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
 
     public async Task<AccessCatalogResult> SavePermissionAsync(Guid? id, AccessPermissionDraft? draft, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         if (draft is null || !Valid(draft.Key, draft.Title, draft.Description) || draft.SupportsScope is null)
             return new(400, "مشخصات دسترسی معتبر نیست؛ صفحه را به‌روزرسانی کنید.");
 
@@ -395,6 +410,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
 
     public async Task<AccessCatalogResult> DeleteEntityAsync(Guid id, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         var entity = await repository.FindEntityAsync(id, ct);
         if (entity is null) return new(404, "انتیتی پیدا نشد.");
         var all = await repository.ListAsync(ct);
@@ -420,6 +437,8 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
     public async Task<AccessCatalogResult> DeletePermissionAsync(
         Guid id, PermissionRemovalDraft? confirmation, CancellationToken ct)
     {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         // The server requires explicit consent to remove grants, even if a
         // client bypasses the browser's confirmation dialog.
         if (confirmation is null || !confirmation.ConfirmRemoval ||

@@ -30,7 +30,7 @@ public partial class SupplyController
     [HttpGet, Authorize]
     public async Task<IActionResult> FinancialHistory(Guid sourceId, CancellationToken ct)
     {
-        if (!await documentAccess.CanAsync("SupplyFactor", "ExportExternal", sourceId, ct)) return Forbid();
+        if (!await documentAccess.CanAsync("SupplyFactor", "View", sourceId, ct)) return Forbid();
         return await FinancialResponseAsync(() => requests.QueryAsync(new GetSupplyFinancialHistoryQuery(sourceId), ct));
     }
 
@@ -75,11 +75,11 @@ public partial class SupplyController
 
     [HttpGet, Authorize]
     public Task<IActionResult> GetFinancialSynchronization([FromQuery] SupplyDestinationKey key, bool receiptOnly, CancellationToken ct) =>
-        FinancialDestinationAsync(key, () => requests.QueryAsync(new GetSupplyDestinationSyncQuery(key, receiptOnly), ct));
+        FinancialDestinationAsync(key, () => requests.QueryAsync(new GetSupplyDestinationSyncQuery(key, receiptOnly), ct), "SynchronizeExternal");
 
     [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> SynchronizeFinancialDocument([FromBody] SupplyDestinationSyncRequest input, CancellationToken ct) =>
-        FinancialDestinationAsync(input?.Key, () => requests.CommandAsync(new SynchronizeSupplyDestinationCommand(input), ct));
+        FinancialDestinationAsync(input?.Key, () => requests.CommandAsync(new SynchronizeSupplyDestinationCommand(input), ct), "SynchronizeExternal");
 
     [HttpPost, ValidateAntiForgeryToken, Authorize]
     public Task<IActionResult> EditFinancialReceipt([FromBody] SupplyReceiptEditRequest input, CancellationToken ct) =>
@@ -98,7 +98,7 @@ public partial class SupplyController
         input == null ? Task.FromResult<IActionResult>(BadRequest("سابقه ارسال معتبر نیست."))
             : FinancialDestinationAsync(input.Key, () => requests.CommandAsync(input, ct), "DeleteExternal");
 
-    private async Task<IActionResult> FinancialDestinationAsync(SupplyDestinationKey key, Func<Task<SupplyResult>> run, string action = "ExportExternal")
+    private async Task<IActionResult> FinancialDestinationAsync(SupplyDestinationKey key, Func<Task<SupplyResult>> run, string action = "EditExternal")
     {
         if (key == null || !await documentAccess.CanAsync("SupplyFactor", action, key.SourceId, HttpContext.RequestAborted)) return Forbid();
         return await FinancialResponseAsync(run);

@@ -1,3 +1,10 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy Access
+@{
+    var ct = Context.RequestAborted;
+    var canCreate = await Access.HasAsync("ASetting", "CreateUser", ct);
+    var canRoles = await Access.HasAsync("ASetting", "ManageRoles", ct);
+    var canAssign = await Access.HasAsync("ASetting", "ManageAccess", ct);
+}
 @section Styles {
 
     <link rel="stylesheet" href="~/css/operationsTheme.css?release=7.5.6" asp-append-version="true" />
@@ -6,19 +13,24 @@
 
 @model CRM.EndPoint.FrontEnd.Models.Admin.AdminViewModel
 
-<div data-access-primary="ASetting" data-access-entities="ASetting" id="settingsUsersWorkspace" class="crm-settings-theme crm-operations-theme user-management-page" dir="rtl">
+@Html.AntiForgeryToken()
+<div data-access-primary="ASetting.ViewUsers" data-access-entities="ASetting" id="settingsUsersWorkspace" class="crm-settings-theme crm-operations-theme user-management-page" dir="rtl">
     <div class="user-page-header">
         <div>
             <h2>مدیریت کاربران</h2>
             <p>جستجو، مشاهده و مدیریت کاربران سیستم</p>
         </div>
         <div class="user-page-actions">
-            <button class="buttonGreen0 d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#createUserModal">
+            @if (canCreate) {
+<button class="buttonGreen0 d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#createUserModal">
                 <i class="fa fa-plus"></i> کاربر جدید
             </button>
-            <button class="buttonGray2 d-flex align-items-center gap-2" onclick="goTo('/RoleManager/index')">
+}
+            @if (canRoles) {
+<button class="buttonGray2 d-flex align-items-center gap-2" onclick="goTo('/RoleManager/index')">
                 <i class="fa fa-user"></i> نقش جدید
             </button>
+}
         </div>
     </div>
 
@@ -127,8 +139,20 @@
     </div>
 </div>
 
-<partial name="Modals/_RolesModal" model="Model" />
-<partial name="Modals/_CreateUserModal" model="new CRM.EndPoint.FrontEnd.Models.Login.CreateModel()" />
+@if (canAssign) { <partial name="Modals/_RolesModal" model="Model" /> }
+@if (canCreate) { <partial name="Modals/_CreateUserModal" model="new CRM.EndPoint.FrontEnd.Models.Login.CreateModel()" /> }
+
+@if (await Access.HasAsync("ASetting", "ResetUserPassword", ct)) {
+    <div class="modal fade" id="adminPasswordModal" tabindex="-1" aria-labelledby="adminPasswordTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="adminPasswordForm" autocomplete="off">
+                <div class="modal-header"><h5 class="modal-title" id="adminPasswordTitle">تغییر رمز کاربر</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button></div>
+                <div class="modal-body"><input type="hidden" name="userId" /><label class="d-flex flex-column gap-1">رمز جدید<input class="form-control" type="password" name="password" maxlength="128" required autocomplete="new-password" dir="ltr" /></label></div>
+                <div class="modal-footer"><button type="submit" class="buttonGreen3">ثبت رمز</button><button type="button" class="buttonCancel-white" data-bs-dismiss="modal">انصراف</button></div>
+            </form>
+        </div>
+    </div>
+}
 
 <style>
     .user-skeleton { padding:15px; border:1px solid #e5edf1; border-radius:14px; background:#f7fafc; overflow:hidden; }
@@ -299,7 +323,36 @@
 </style>
 
 @section Scripts {
-    <script>document.addEventListener("DOMContentLoaded", () => enableMomentumScrollScope(document.getElementById("settingsUsersWorkspace")));</script>
+    <script>
+    (() => {
+        const form = document.getElementById("adminPasswordForm");
+        if (!form) return;
+        const modal = document.getElementById("adminPasswordModal");
+        const lifetime = new AbortController();
+        const page = typeof PageRuntime !== "undefined" ? PageRuntime.current : null;
+        document.getElementById("settingsUsersWorkspace").addEventListener("click", event => {
+            const button = event.target.closest("[data-reset-user-password]");
+            if (!button) return;
+            form.reset(); form.elements.userId.value = button.dataset.resetUserPassword;
+            document.getElementById("adminPasswordTitle").textContent = "تغییر رمز «" + button.dataset.userLabel + "»";
+            ModalToggle(modal, "show");
+        }, { signal: lifetime.signal });
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (!form.reportValidity() || form.dataset.saving === "true") return;
+            form.dataset.saving = "true";
+            const submit = form.querySelector("[type=submit]"); submit.disabled = true;
+            try {
+                const data = new FormData(form);
+                data.append("__RequestVerificationToken", document.querySelector("input[name=__RequestVerificationToken]").value);
+                const result = await sendApiRequest({ url: "/Admin/ResetUserPassword", method: "POST", data, signal: lifetime.signal });
+                if (result?.success) { form.reset(); ModalToggle(modal, "hide"); toastifySuccess("رمز کاربر تغییر کرد."); }
+            } finally { form.dataset.saving = "false"; submit.disabled = false; }
+        }, { signal: lifetime.signal });
+        const dispose = () => { lifetime.abort(); bootstrap.Modal.getInstance(modal)?.dispose(); };
+        if (page) page.cleanups.push(dispose); else window.addEventListener("pagehide", dispose, { once: true });
+    })();
+document.addEventListener("DOMContentLoaded", () => enableMomentumScrollScope(document.getElementById("settingsUsersWorkspace")));</script>
 <script data-page-bindings="currentUserPage,userPageSize,userSearchTerm,userTotalCount,userTotalPages,userSearchDebounce,userLoadController,selectedUserRoles,syncUserRoleModal,renderSelectedUserRoleChips,loadUsers,normalizeUserSearch,getAllUserCards,renderUserCards,renderUserPagination,createRoleChip,appendCreatedUserToTable,DelUserRole,deleteUser">
     let currentUserPage = 1;
     let userPageSize = 5;
@@ -545,9 +598,9 @@
             </div>
             <div class="user-card-roles"><span class="user-section-label">نقش‌ها</span><div class="user-roles-cell"><span class="user-no-roles">بدون نقش</span></div></div>
             <div class="user-card-actions">
-                <a class="user-action user-action-edit"><i class="fa fa-pencil"></i> ویرایش</a>
-                <button type="button" class="user-action user-action-roles"><i class="fa fa-shield"></i> مدیریت نقش‌ها</button>
-                <button type="button" class="user-action user-action-delete"><i class="fa fa-trash"></i> حذف</button>
+                @if (await Access.HasAsync("ASetting", "EditUser", ct)) { <a class="user-action user-action-edit"><i class="fa fa-pencil"></i> ویرایش</a> }
+                @if (canAssign) { <button type="button" class="user-action user-action-roles"><i class="fa fa-shield"></i> مدیریت نقش‌ها</button> }
+                @if (await Access.HasAsync("ASetting", "DeleteUser", ct)) { <button type="button" class="user-action user-action-delete"><i class="fa fa-trash"></i> حذف</button> }
             </div>`;
         card.querySelector("h3").textContent = fullName || user.userName || "کاربر جدید";
         card.querySelector(".user-card-username").textContent = String.fromCharCode(64) + (user.userName || "");
@@ -555,9 +608,9 @@
         card.querySelector('[data-field="email"]').textContent = user.email || "-";
         card.querySelector('[data-field="internal"]').textContent = user.internalTels || "-";
         const edit = card.querySelector(".user-action-edit");
-        edit.href = "/Admin/Edit?id=" + encodeURIComponent(user.id);
-        card.querySelector(".user-action-roles").addEventListener("click", () => openUserRolesModal(user.userName));
-        card.querySelector(".user-action-delete").addEventListener("click", event => deleteUser(event.currentTarget, user.id));
+        if (edit) edit.href = "/Admin/Edit?id=" + encodeURIComponent(user.id);
+        card.querySelector(".user-action-roles")?.addEventListener("click", () => openUserRolesModal(user.userName));
+        card.querySelector(".user-action-delete")?.addEventListener("click", event => deleteUser(event.currentTarget, user.id));
         document.getElementById("usersCardList").appendChild(card);
 
         document.getElementById("userSearchInput").value = "";
@@ -583,7 +636,7 @@
         chip.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-label="در حال حذف"></span>';
         try {
             const payload = new URLSearchParams({ id, role });
-            const token = document.querySelector('#userRolesForm input[name="__RequestVerificationToken"]');
+            const token = document.querySelector('input[name="__RequestVerificationToken"]');
             if (token) payload.append("__RequestVerificationToken", token.value);
             await axios.post("/Admin/DelUserRol", payload, {
                 headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
@@ -621,7 +674,7 @@
         buttonElement.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-label="در حال حذف"></span>';
         try {
             const payload = new URLSearchParams({ id });
-            const token = document.querySelector('#userRolesForm input[name="__RequestVerificationToken"]');
+            const token = document.querySelector('input[name="__RequestVerificationToken"]');
             if (token) payload.append("__RequestVerificationToken", token.value);
             const response = await axios.post("/Admin/Delete", payload, {
                 headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" }, timeout: 15000

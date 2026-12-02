@@ -287,7 +287,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
     [HttpGet]
     public async Task<IActionResult> ChangeStatusAllAcc(Guid pfId, CancellationToken ct)
     {
-        if (!await CanAllRows(db.Accountancies.Where(x => x.pfid == pfId), "ChangeStatus", ct)) return Forbid();
+        if (!await access.CanSubmitPreFactorAccountanciesAsync(pfId, ct)) return Forbid();
         return Map(await dispatcher.CommandAsync(new ChangeStatusAllAccCommand(pfId), ct));
     }
     [HttpGet]

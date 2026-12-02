@@ -9,10 +9,11 @@ using CRM.Core.ApplicationServices.Administration.Dtos;
 
 namespace CRM.Core.ApplicationServices.Administration.Commands.CreateAdminUser;
 public sealed record CreateAdminUserCommand(string UserName, string PhoneNumber, string FirstName, string LastName, string Email, string Password) : ICommand<AdminMutationResult>;
-public sealed class CreateAdminUserCommandHandler(IAdminUserRepository repository) : ICommandHandler<CreateAdminUserCommand, AdminMutationResult>
+public sealed class CreateAdminUserCommandHandler(IAdminUserRepository repository, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : ICommandHandler<CreateAdminUserCommand, AdminMutationResult>
 {
     public async Task<AdminMutationResult> HandleAsync(CreateAdminUserCommand request, CancellationToken ct)
     {
+        await CRM.Core.ApplicationServices.Security.AdministrationAccess.DemandAsync(access, "CreateUser", ct);
         var user = new AppUser
         {
             UserName = request.UserName,

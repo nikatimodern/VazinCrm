@@ -132,8 +132,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             return user?.IsEmployee == true;
         }
 
-        private async Task<bool> CanExportAnyDocumentAsync() =>
-            await HasDocument("PreFactor", "ExportExternal") || await HasDocument("Factor", "ExportExternal");
+        private async Task<bool> CanExportAnyDocumentAsync()
+        {
+            foreach (var entity in new[] { "PreFactor", "Factor" })
+                foreach (var action in new[] { "ExportExternal", "EditExternal", "SynchronizeExternal" })
+                    if (await documentAccess.HasCapabilityAsync(entity, action, AccessCt)) return true;
+            return false;
+        }
 
         private async Task<bool> CanWriteAccountancyAsync(Accountancy row)
         {
@@ -226,27 +231,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetFactorCount(Guid pfid, string desc)
         {
             if (!await CanPf("View", pfid)) return Forbid();
-            var user = userManager.GetUserAsync(HttpContext.User).Result;
-            List<Guid> pf = null;
-
-
-            if (userManager.IsInRoleAsync(user, "کارشناس مالی").Result
-                || userManager.IsInRoleAsync(user, "مدیر مالی").Result
-                || userManager.IsInRoleAsync(user, "مدیر ارشد").Result
-                || userManager.IsInRoleAsync(user, "مدیر فروش").Result
-               )
-            {
-                pf = await (from items in db.PreFactors
-                    where (items.Pftype == (int)PreFactorEnum.در_انتظار_تولید || items.Pftype == (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد)
-                    select items.Id).ToListAsync();
-            } else
-            {
-                pf = await (from items in db.PreFactors
-                    where (items.Pftype == (int)PreFactorEnum.در_انتظار_تولید || items.Pftype == (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) &&
-                          items.UserCreatorID == user.Id
-                    select items.Id).ToListAsync();
-            }
-
             return Ok(10);
         }
 
@@ -2122,14 +2106,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             try
             {
                 var setting = await db.ASettings.AsNoTracking().FirstOrDefaultAsync();
-                var roles = await userManager.GetRolesAsync(user);
                 // ================= UPDATE =================
                 if (model.Id != Guid.Empty)
                 {
                     var oldAcc = await db.Accountancies.AsNoTracking().FirstOrDefaultAsync(f => f.Id == model.Id);
                     var acc = await db.Accountancies.FirstOrDefaultAsync(f => f.Id == model.Id);
 
-                    acc = InitBaseFields(acc);
+                    acc = await InitBaseFieldsAsync(acc);
 
                     acc.ModifyDate = DateTime.Now;
                     acc.ModifyDateTxt = dtService.GetDateTimePersian();
@@ -2148,7 +2131,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 // ================= CREATE =================
 
-                model = InitBaseFields(model);
+                model.UserCreatorID = user.Id;
+                model = await InitBaseFieldsAsync(model);
 
                 model.UserCreator = user.FullName;
                 model.UserCreatorID = user.Id;
@@ -2177,7 +2161,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 return model.Id;
 
-                Accountancy InitBaseFields(Accountancy ac)
+                async Task<Accountancy> InitBaseFieldsAsync(Accountancy ac)
                 {
                     ac.AccType = model.AccType;
                     ac.AccTypeTxt = Enum.GetName(model.AccType);
@@ -2213,7 +2197,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     ac.Beneficiary = model.Beneficiary;
                     ac.ToName = model.ToName;
 
-                    ac.Status = roles.Contains("کارشناس مالی") || model.AccType == AcEnum.برگشتی
+                    ac.Status = await documentAccess.AllowsRowAsync(ac, "Approve", AccessCt) || model.AccType == AcEnum.برگشتی
                         ? AccStatusEnum.در_دست_تایید
                         : AccStatusEnum.ثبت_اولیه;
 
@@ -4848,7 +4832,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetExternalSoftwareFactors(Guid factorId,
             [FromServices] ISalesInvoiceDestinationRepository destinationRepository, CancellationToken ct)
         {
-            if (!await CanF("ExportExternal", factorId)) return Forbid();
+            if (!await CanF("View", factorId)) return Forbid();
             if (factorId == Guid.Empty)
                 return BadRequest("شناسه فاکتور معتبر نیست.");
 
@@ -4875,6 +4859,10 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 })
                 .ToListAsync(ct);
 
+            var canEditDestination = await CanF("EditExternal", factorId);
+            var canSynchronizeDestination = await CanF("SynchronizeExternal", factorId);
+            var canDeleteDestination = await CanF("DeleteExternal", factorId);
+            var canDeleteMissing = await HasDocument("ExternalMapping", "View") && await HasDocument("ExternalMapping", "Delete");
             var result = new List<object>();
             foreach (var mapping in mappings)
             {
@@ -4903,9 +4891,10 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     mapping.ExternalSoftwareId,
                     mapping.MappingId,
                     IsMissing = invoice == null,
-                    CanDeleteMissing = await HasDocument("ExternalMapping", "View") && await HasDocument("ExternalMapping", "Delete"),
-                    CanMaintainDestination = invoice != null,
-                    CanDeleteDestination = invoice != null && await CanF("DeleteExternal", factorId),
+                    CanDeleteMissing = canDeleteMissing,
+                    CanMaintainDestination = invoice != null && canEditDestination,
+                    CanSynchronizeDestination = invoice != null && canSynchronizeDestination,
+                    CanDeleteDestination = invoice != null && canDeleteDestination,
                     RequiresSynchronization = requiresSynchronization,
                     ExternalSoftwareTitle = mapping.SoftwareTitle,
                     ExternalFactorNumber = invoice?.Number.ToString() ?? "—",
@@ -4921,7 +4910,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 });
             }
 
-            return Ok(result);
+            return Ok(new { items = result, capabilities = new { canExport = await CanF("ExportExternal", factorId) } });
         }
 
         [Authorize]
@@ -5035,7 +5024,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetExternalSoftwarePreFactors(Guid preFactorId,
             [FromServices] IPreFactorDestinationRepository destinationRepository, CancellationToken ct)
         {
-            if (!await CanPf("ExportExternal", preFactorId)) return Forbid();
+            if (!await CanPf("View", preFactorId)) return Forbid();
             try
             {
                 if (preFactorId == Guid.Empty)
@@ -5064,7 +5053,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     .ToListAsync(ct);
 
                 var result = new List<ExternalSoftwarePreFactorDto>();
-                var canMaintain = await CanPf("ExportExternal", preFactorId);
+                var canMaintain = await CanPf("EditExternal", preFactorId);
+                var canSynchronize = await CanPf("SynchronizeExternal", preFactorId);
                 var canDeleteDestination = await CanPf("DeleteExternal", preFactorId);
 
                 foreach (var mapping in mappings)
@@ -5077,7 +5067,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     var externalPreFactor = validId ? await service.GetQuotationAsync(externalId, ct) : null;
                     var canMaintainDestination = canMaintain && mapping.ExEntityName == nameof(Quotation);
                     var requiresSynchronization = false;
-                    if (externalPreFactor != null && canMaintainDestination)
+                    if (externalPreFactor != null)
                     {
                         try
                         {
@@ -5096,6 +5086,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         CanDeleteMissing = await HasDocument("ExternalMapping", "View") && await HasDocument("ExternalMapping", "Delete"),
                         CanDeleteDestination = canDeleteDestination && mapping.ExEntityName == nameof(Quotation) && externalPreFactor != null,
                         CanMaintainDestination = canMaintainDestination && externalPreFactor != null,
+                        CanSynchronizeDestination = canSynchronize && mapping.ExEntityName == nameof(Quotation) && externalPreFactor != null,
                         RequiresSynchronization = requiresSynchronization,
                         ExternalSoftwareId = mapping.ExternalSoftwareId,
                         ExternalSoftwareTitle = mapping.SoftwareTitle,
@@ -5112,7 +5103,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     });
                 }
 
-                return Ok(result);
+                return Ok(new { items = result, capabilities = new { canExport = await CanPf("ExportExternal", preFactorId) } });
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

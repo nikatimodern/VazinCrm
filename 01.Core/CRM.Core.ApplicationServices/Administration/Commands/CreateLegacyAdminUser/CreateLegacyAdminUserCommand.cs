@@ -9,10 +9,11 @@ using CRM.Core.ApplicationServices.Administration.Dtos;
 
 namespace CRM.Core.ApplicationServices.Administration.Commands.CreateLegacyAdminUser;
 public sealed record CreateLegacyAdminUserCommand(AppUser User) : ICommand<List<AccountIdentityError>>;
-public sealed class CreateLegacyAdminUserCommandHandler(IAdminUserRepository repository) : ICommandHandler<CreateLegacyAdminUserCommand, List<AccountIdentityError>>
+public sealed class CreateLegacyAdminUserCommandHandler(IAdminUserRepository repository, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : ICommandHandler<CreateLegacyAdminUserCommand, List<AccountIdentityError>>
 {
     public async Task<List<AccountIdentityError>> HandleAsync(CreateLegacyAdminUserCommand request, CancellationToken ct)
     {
+        await CRM.Core.ApplicationServices.Security.AdministrationAccess.DemandAsync(access, "CreateUser", ct);
         var errors = new List<AccountIdentityError>();
         if (request.User.UserName == null)
             errors.Add(new("501", "نام کاربری اجباریست"));
@@ -21,11 +22,15 @@ public sealed class CreateLegacyAdminUserCommandHandler(IAdminUserRepository rep
         if (errors.Count > 0)
             return errors;
         var password = request.User.PasswordHash!;
-        request.User.PasswordHash = null;
-        var result = await repository.CreateAsync(request.User, password, ct);
+        var user = new AppUser {
+            UserName = request.User.UserName, FirstName = request.User.FirstName,
+            LastName = request.User.LastName, PhoneNumber = request.User.PhoneNumber,
+            Email = request.User.Email, IsEmployee = true
+        };
+        var result = await repository.CreateAsync(user, password, ct);
         if (!result.Succeeded)
             return result.Errors;
-        var role = await repository.AddRolesAsync(request.User, ["User"], ct);
+        var role = await repository.AddRolesAsync(user, ["User"], ct);
         return role.Succeeded ? [new("200", "حسابت کاربری با موفقیت ساخته شد")] : role.Errors;
     }
 }

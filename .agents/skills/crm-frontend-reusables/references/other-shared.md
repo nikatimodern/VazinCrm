@@ -73,3 +73,5 @@ For sales quotation and invoice history, missing target documents are returned a
 ## `TaskSignalR.js`
 
 The shared TaskHub connection retries failed initial starts and final disconnects every five seconds, in addition to SignalR automatic reconnect. Only one explicit start or retry timer is active. Intentional role-group reconnects use the same starter and do not schedule a parallel connection. Successful recovery dispatches `erp:access-reconnected`, allowing `accessLive.js` to fetch current server permissions and refresh authorized markup or lock an unsaved editor. Never use socket payloads as authorization grants.
+
+`ExternalFinancialHistory.setSendPermission(modal, allowed)` creates the send action from the authorized Razor template only when the history response grants `canExport` for the current source record. Returns the button or `null`; callers must handle an absent send action.

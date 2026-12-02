@@ -9,10 +9,11 @@ using CRM.Core.ApplicationServices.Administration.Dtos;
 
 namespace CRM.Core.ApplicationServices.Administration.Commands.UpdateAdminUserRoles;
 public sealed record UpdateAdminUserRolesCommand(string UserName, List<string>? RoleNames) : ICommand<AdminMutationResult>;
-public sealed class UpdateAdminUserRolesCommandHandler(IAdminUserRepository repository) : ICommandHandler<UpdateAdminUserRolesCommand, AdminMutationResult>
+public sealed class UpdateAdminUserRolesCommandHandler(IAdminUserRepository repository, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access, CRM.Core.ApplicationServices.AccessCatalog.Services.IAccessChangeNotifier notifier) : ICommandHandler<UpdateAdminUserRolesCommand, AdminMutationResult>
 {
     public async Task<AdminMutationResult> HandleAsync(UpdateAdminUserRolesCommand request, CancellationToken ct)
     {
+        await CRM.Core.ApplicationServices.Security.AdministrationAccess.DemandAsync(access, "ManageAccess", ct);
         var selected = request.RoleNames?.Distinct().ToList() ?? [];
         foreach (var role in selected)
             if (!await repository.RoleExistsAsync(role, ct))
@@ -20,6 +21,10 @@ public sealed class UpdateAdminUserRolesCommandHandler(IAdminUserRepository repo
         var result = await repository.ReplaceRolesAsync(request.UserName, selected, ct);
         if (!result.UserFound)
             return AdminMutationResult.Missing();
+        if (result.Error == null) {
+            var user = await repository.FindByNameAsync(request.UserName, ct);
+            if (user != null) await notifier.PublishAsync(user.Id);
+        }
         return result.Error == null ? new(200, Roles: result.Roles) : AdminMutationResult.Failure(result.Error);
     }
 }

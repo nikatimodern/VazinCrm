@@ -80,11 +80,37 @@ public sealed partial class AccessHistoryService
     {
         var roles = target.Where(x => x.Kind == "role")
             .Select(x => Parse<RoleState>(x.Data)).ToArray();
-        var admins = roles.Where(x => x.Name == "مدیر ارشد").Select(x => x.Id).ToHashSet();
         var memberships = target.Where(x => x.Kind == "membership")
             .Select(x => Parse<UserRoleState>(x.Data)).ToArray();
-        if (admins.Count == 0 || !memberships.Any(x => x.UserId == actorId && admins.Contains(x.RoleId)))
-            return "بازگردانی نباید نقش مدیر ارشد را از حساب فعلی حذف کند.";
+        var managementEntity = target.Where(x => x.Kind == "entity").Select(x => Parse<EntityState>(x.Data))
+            .FirstOrDefault(x => x.Key == "ASetting" && x.IsActive);
+        var actorRoles = memberships.Where(x => x.UserId == actorId).Select(x => x.RoleId).ToHashSet();
+        var grants = target.Where(x => x.Kind == "rolegrant").Select(x => Parse<RolePermissionState>(x.Data)).ToArray();
+        var overrides = target.Where(x => x.Kind == "override").Select(x => Parse<UserOverrideState>(x.Data)).ToArray();
+        var previousEntity = current.Where(x => x.Kind == "entity").Select(x => Parse<EntityState>(x.Data))
+            .FirstOrDefault(x => x.Key == "ASetting" && x.IsActive);
+        var previousManage = current.Where(x => x.Kind == "permission").Select(x => Parse<PermissionState>(x.Data))
+            .FirstOrDefault(x => x.AccessEntityId == previousEntity?.Id && x.Key == "ManageAccess" && x.IsActive);
+        var previousOverride = current.Where(x => x.Kind == "override").Select(x => Parse<UserOverrideState>(x.Data))
+            .FirstOrDefault(x => x.UserId == actorId && x.PermissionId == previousManage?.Id);
+        var previousRoles = current.Where(x => x.Kind == "membership").Select(x => Parse<UserRoleState>(x.Data))
+            .Where(x => x.UserId == actorId).Select(x => x.RoleId).ToHashSet();
+        var hadManagement = previousManage is not null && (previousOverride is not null
+            ? previousOverride.IsAllowed && previousOverride.Scope == AccessScopes.All
+            : current.Where(x => x.Kind == "rolegrant").Select(x => Parse<RolePermissionState>(x.Data))
+                .Any(x => x.PermissionId == previousManage.Id && previousRoles.Contains(x.RoleId) && x.Scope == AccessScopes.All));
+        var requiredKeys = hadManagement ? new[] { "View", "ViewAccess", "ManageAccess", "RestoreAccessHistory" }
+            : new[] { "View", "ViewAccess", "RestoreAccessHistory" };
+        foreach (var key in requiredKeys)
+        {
+            var permission = target.Where(x => x.Kind == "permission").Select(x => Parse<PermissionState>(x.Data))
+                .FirstOrDefault(x => x.AccessEntityId == managementEntity?.Id && x.Key == key && x.IsActive);
+            if (permission is null) return "بازگردانی نباید مجوز مدیریت و بازگردانی دسترسی حساب فعلی را حذف کند.";
+            var personal = overrides.FirstOrDefault(x => x.UserId == actorId && x.PermissionId == permission.Id);
+            var allowed = personal is not null ? personal.IsAllowed && personal.Scope == AccessScopes.All :
+                grants.Any(x => x.PermissionId == permission.Id && actorRoles.Contains(x.RoleId) && x.Scope == AccessScopes.All);
+            if (!allowed) return "بازگردانی نباید مجوز مدیریت و بازگردانی دسترسی حساب فعلی را حذف کند.";
+        }
 
         var permissions = target.Where(x => x.Kind == "permission")
             .Select(x => Parse<PermissionState>(x.Data)).ToArray();

@@ -1,4 +1,5 @@
 using System;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AppUsers.Entities;
@@ -18,7 +19,7 @@ public sealed class DepositFinancialController(DepositFinancialService service, 
 {
     [HttpGet]
     public Task<IActionResult> History(Guid id, CancellationToken ct) =>
-        RespondAsync(id, ct, () => service.HistoryAsync(id, ct));
+        RespondAsync(id, ct, () => service.HistoryAsync(id, ct), "View");
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Prepare([FromBody] DepositTransferRequest request, CancellationToken ct) =>
@@ -60,26 +61,26 @@ public sealed class DepositFinancialController(DepositFinancialService service, 
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> PreviewMaintenance([FromBody] DepositMaintenanceRequest request, CancellationToken ct) =>
-        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.PreviewMaintenanceAsync(request, ct));
+        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.PreviewMaintenanceAsync(request, ct), AccountancyAccessRules.DestinationMaintenanceAction(request.Edit));
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> SubmitMaintenance([FromBody] DepositMaintenanceRequest request, CancellationToken ct) =>
-        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.SubmitMaintenanceAsync(request, ct));
+        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.SubmitMaintenanceAsync(request, ct), AccountancyAccessRules.DestinationMaintenanceAction(request.Edit));
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> PreviewSynchronization([FromBody] DepositSynchronizationRequest request, CancellationToken ct) =>
-        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.PreviewSynchronizationAsync(request, ct));
+        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.PreviewSynchronizationAsync(request, ct), "SynchronizeExternal");
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> SubmitSynchronization([FromBody] DepositSynchronizationRequest request, CancellationToken ct) =>
-        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.SubmitSynchronizationAsync(request, ct));
+        request == null ? InvalidRequest() : RespondAsync(request.Id, ct, () => service.SubmitSynchronizationAsync(request, ct), "SynchronizeExternal");
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> DeleteMissing([FromBody] DepositTransferRequest request, CancellationToken ct) =>
         request == null ? InvalidRequest() : RespondAsync(request.Id, ct, async () => {
             await service.DeleteMissingAsync(request.Id, request.SoftwareId, ct);
             return new { Deleted = true };
-        });
+        }, "DeleteExternal");
 
     private async Task<AppUser> GetActorAsync() =>
         await users.GetUserAsync(User)
@@ -88,11 +89,12 @@ public sealed class DepositFinancialController(DepositFinancialService service, 
     private Task<IActionResult> InvalidRequest() =>
         Task.FromResult<IActionResult>(BadRequest("اطلاعات ارسال واریزی معتبر نیست."));
 
-    private async Task<IActionResult> RespondAsync(Guid id, CancellationToken ct, Func<Task<object>> action)
+    private async Task<IActionResult> RespondAsync(Guid id, CancellationToken ct, Func<Task<object>> action, string permission = "ExportExternal")
     {
         if (!ModelState.IsValid) return BadRequest("اطلاعات ارسال واریزی معتبر نیست.");
-        if (!await access.CanExportDepositAsync(id, ct)) return Forbid();
+        if (!await access.CanAsync("Accountancy", permission, id, ct)) return Forbid();
         try { return Ok(await action()); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
         catch (SepidarTransferValidationException exception) { return BadRequest(exception.Message); }
         catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested) { throw; }
         catch (Exception exception)

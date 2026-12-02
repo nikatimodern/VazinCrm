@@ -17,6 +17,8 @@ public sealed partial class SupplyFinancialIntegration
 {
     public async Task<SupplyResult> GetReceiptEditAsync(SupplyDestinationKey key, CancellationToken ct)
     {
+        if (!await access.CanAsync("SupplyFactor", "EditExternal", key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         var (service, document, _) = await ResolveMaintenanceAsync(key, true, ct);
         await EnsureDestinationSyncedAsync(document, key.SourceId, ct);
         var state = await maintenance.GetReceiptEditAsync(document, ct);
@@ -36,6 +38,8 @@ public sealed partial class SupplyFinancialIntegration
 
     public async Task<SupplyResult> EditReceiptAsync(SupplyReceiptEditRequest request, CancellationToken ct)
     {
+        if (!await access.CanAsync("SupplyFactor", "EditExternal", request.Key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         if (request?.Key == null || request.Key.SourceId == Guid.Empty || request.Key.ReceiptId is not > 0 ||
             request.StockId <= 0 || string.IsNullOrWhiteSpace(request.Token) || request.RowDescriptions == null)
             return SupplyResult.Invalid("اطلاعات ویرایش رسید انبار معتبر نیست.");
@@ -53,6 +57,8 @@ public sealed partial class SupplyFinancialIntegration
 
     public async Task<SupplyResult> GetPurchaseEditAsync(SupplyDestinationKey key, CancellationToken ct)
     {
+        if (!await access.CanAsync("SupplyFactor", "EditExternal", key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         var (service, document, _) = await ResolveMaintenanceAsync(key, false, ct);
         await EnsureDestinationSyncedAsync(document, key.SourceId, ct);
         var state = await maintenance.GetPurchaseAsync(document, ct);
@@ -73,6 +79,8 @@ public sealed partial class SupplyFinancialIntegration
 
     public async Task<SupplyResult> EditPurchaseAsync(SupplyDestinationEditRequest request, CancellationToken ct)
     {
+        if (!await access.CanAsync("SupplyFactor", "EditExternal", request.Key.SourceId, ct))
+            throw new UnauthorizedAccessException();
         if (request?.Key == null || request.Key.SourceId == Guid.Empty || request.Items == null || request.VendorId is <= 0 ||
             request.Description?.Length > 400 || request.Items.Any(x => x == null || x.ItemId is <= 0 || x.Description?.Length > 500) ||
             request.Items.Select(x => x.RowNumber).Distinct().Count() != request.Items.Count)
