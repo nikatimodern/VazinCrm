@@ -1,7 +1,8 @@
 using System;
-using CRM.Core.Domain.AccessCatalog.Entities;
+using System.Linq;
+using CRM.Core.Domain.AppUsers.Entities;
+using Microsoft.AspNetCore.Identity;
 using CRM.Core.Domain.AccessCatalog.Repositories;
-using Microsoft.Extensions.Configuration;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.EndPoint.FrontEnd.IServices.PushNotification;
@@ -12,7 +13,6 @@ namespace CRM.EndPoint.FrontEnd.Services.PushNotification;
 
 public class PushBackgroundService : BackgroundService {
     private readonly IPushQueue _queue;
-    private readonly IPushService _pushService;
     private readonly IServiceScopeFactory scopeFactory;
 
     public PushBackgroundService(IPushQueue queue, IServiceScopeFactory scopeFactory)
@@ -39,24 +39,26 @@ public class PushBackgroundService : BackgroundService {
                 if (entity != null)
                 {
                     if (item.SendToAll || !string.IsNullOrEmpty(item.RoleName) || string.IsNullOrEmpty(item.UserId)) continue;
-                    var access = scope.ServiceProvider.GetRequiredService<IAccessScopeService>();
-                    var grant = await access.GetEffectiveScopeAsync(item.UserId, entity + ".View", cts.Token);
-                    if (grant == AccessScopes.None) continue;
                     // Generic notice only; record-specific information is fetched through authorized endpoints.
                     item.Title = entity == "Chat" ? "پیام‌رسان" : "کاریز";
                     item.Body = entity == "Chat" ? "پیام جدیدی دارید." : "فعالیت شما تغییر کرد.";
                     item.Tag = entity;
+                    item.Sources = [..item.Sources, new(entity)];
                 }
-                if (item.SendToAll)
+                if (item.Sources.Length > 0)
                 {
-                    await pushService.SendToAllAsync(item.Title, item.Body, item.Url, item.Tag, cts.Token);
-                } else if (!string.IsNullOrEmpty(item.RoleName))
-                {
-                    await pushService.SendToRoleAsync(item.RoleName, item.Title, item.Body, item.Url, item.Tag, cts.Token);
-                } else if (!string.IsNullOrEmpty(item.UserId))
-                {
-                    await pushService.SendToUserAsync(item.UserId, item.Title, item.Body, item.Url, item.Tag, cts.Token);
+                    if (item.SendToAll) continue;
+                    var candidates = !string.IsNullOrEmpty(item.RoleName)
+                        ? (await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().GetUsersInRoleAsync(item.RoleName)).Select(user => user.Id)
+                        : new[] { item.UserId };
+                    var access = scope.ServiceProvider.GetRequiredService<IDocumentAccess>();
+                    var recipients = await access.AllowedRecipientsAsync(candidates, item.Sources, cts.Token);
+                    foreach (var id in recipients)
+                        await pushService.SendToUserAsync(id, item.Title, item.Body, item.Url, item.Tag, cts.Token);
+                    continue;
                 }
+
+                // Every current producer carries a catalog source or a generic workspace notice.
             }
             catch (Exception ex)
             {

@@ -3,36 +3,20 @@
 @model IList<CRM.Core.Domain.Customers.Entities.Customer>
 @{
     Layout = null;
-    bool canManage = ViewBag.CanViewOwners == true;
-    bool canApproveAny = ViewBag.AccessAccepte == true;
-    byte approveScope = ViewBag.ApproveScope is byte a ? a : (byte)0;
-    var approveOwnerIds = (ViewBag.ApproveOwnerIds as Guid[] ?? Array.Empty<Guid>()).ToHashSet();
-    var approveExcludedIds = (ViewBag.ApproveExcludedOwnerIds as Guid[] ?? Array.Empty<Guid>()).ToHashSet();
-    bool isEnforced = ViewBag.ScopeEnforced == true;
-    byte editScope = ViewBag.EditScope is byte e ? e : (byte)0;
-    byte deleteScope = ViewBag.DeleteScope is byte d ? d : (byte)0;
-    var editOwnerIds = (ViewBag.EditOwnerIds as Guid[] ?? Array.Empty<Guid>()).ToHashSet();
-    var deleteOwnerIds = (ViewBag.DeleteOwnerIds as Guid[] ?? Array.Empty<Guid>()).ToHashSet();
-    var editExcludedIds = (ViewBag.EditExcludedOwnerIds as Guid[] ?? Array.Empty<Guid>()).ToHashSet();
-    var deleteExcludedIds = (ViewBag.DeleteExcludedOwnerIds as Guid[] ?? Array.Empty<Guid>()).ToHashSet();
+    var manageable = ViewBag.ManageableCustomers as IReadOnlySet<Guid>;
+    var editable = ViewBag.EditableCustomers as IReadOnlySet<Guid>;
+    var deletable = ViewBag.DeletableCustomers as IReadOnlySet<Guid>;
+    var approvable = ViewBag.ApprovableCustomers as IReadOnlySet<Guid>;
+    bool canCreateReport = ViewBag.CanCreateReport == true;
 }
 
 @if (Model.Any()) {
     foreach (var item in Model) {
         var displayName = item.Sex == 1 ? $"آقای {item.AgentName}" : item.Sex == 0 ? $"خانم {item.AgentName}" : item.AgentName;
-        bool allowEdit = !isEnforced || editScope == 2 ||
-            (editScope is 1 or 3 && item.UserCustomers?.Any(x => editOwnerIds.Contains(x.UserId)) == true) ||
-            (editScope == 4 && ViewBag.EditOwnerIds == null &&
-                editExcludedIds.Count > 0 && item.UserCustomers?.Any(x => editExcludedIds.Contains(x.UserId)) != true);
-        bool allowApprove = !isEnforced ? canApproveAny :
-            approveScope == 2 ||
-            (approveScope is 1 or 3 && item.UserCustomers?.Any(x => approveOwnerIds.Contains(x.UserId)) == true) ||
-            (approveScope == 4 && ViewBag.ApproveOwnerIds == null && approveExcludedIds.Count > 0 &&
-                item.UserCustomers?.Any(x => approveExcludedIds.Contains(x.UserId)) != true);
-        bool allowDelete = !isEnforced || deleteScope == 2 ||
-            (deleteScope is 1 or 3 && item.UserCustomers?.Any(x => deleteOwnerIds.Contains(x.UserId)) == true) ||
-            (deleteScope == 4 && ViewBag.DeleteOwnerIds == null &&
-                deleteExcludedIds.Count > 0 && item.UserCustomers?.Any(x => deleteExcludedIds.Contains(x.UserId)) != true);
+        bool canManage = manageable?.Contains(item.Id) == true;
+        bool allowEdit = editable?.Contains(item.Id) == true;
+        bool allowApprove = approvable?.Contains(item.Id) == true;
+        bool allowDelete = deletable?.Contains(item.Id) == true;
         <article class="customer-person-card @(item.Juridical == 1 ? "customer-person-card--legal" : "")">
             <header class="customer-person-card__header">
                 <span class="customer-person-card__avatar" aria-hidden="true"><i class="fa fa-user"></i></span>
@@ -65,10 +49,10 @@
                             @if (allowEdit) {
                                 <button type="button" aria-label="ویرایش" title="ویرایش" onclick="ShowModalUpCustomer('@item.Id')"><i class="fa fa-pencil" aria-hidden="true"></i></button>
                             }
-                            <button type="button" aria-label="ثبت گزارش" title="ثبت گزارش" onclick="ShowModalReport(@item.ToCamelJson())"><i class="fa fa-text" aria-hidden="true"></i></button>
-                            @if (canManage || isEnforced) {
-                                <a href="/Customer/CustomerDetail?id=@item.Id" target="_blank" rel="noopener" aria-label="مشاهده جزئیات" title="مشاهده جزئیات"><i class="fa fa-search" aria-hidden="true"></i></a>
+                            @if (canCreateReport) {
+                                <button type="button" aria-label="ثبت گزارش" title="ثبت گزارش" onclick="ShowModalReport(@item.ToCamelJson())"><i class="fa fa-text" aria-hidden="true"></i></button>
                             }
+                            <a href="/Customer/CustomerDetail?id=@item.Id" target="_blank" rel="noopener" aria-label="مشاهده جزئیات" title="مشاهده جزئیات"><i class="fa fa-search" aria-hidden="true"></i></a>
                         </div>
                     } else {
                         @if (allowEdit) {
@@ -85,9 +69,7 @@
                             @if (allowDelete) {
                                 <button type="button" class="customer-person-card__reject" aria-label="عدم تأیید" title="عدم تأیید" onclick="abortCustomer('@item.Id')"><i class="fa fa-times" aria-hidden="true"></i></button>
                             }
-                            @if (canManage || isEnforced) {
-                                <a href="/Customer/CustomerDetail?id=@item.Id" target="_blank" rel="noopener" aria-label="مشاهده جزئیات" title="مشاهده جزئیات"><i class="fa fa-search" aria-hidden="true"></i></a>
-                            }
+                            <a href="/Customer/CustomerDetail?id=@item.Id" target="_blank" rel="noopener" aria-label="مشاهده جزئیات" title="مشاهده جزئیات"><i class="fa fa-search" aria-hidden="true"></i></a>
                         </div>
                     }
                 }

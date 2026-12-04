@@ -92,8 +92,8 @@ public sealed class TransferController(ICqrsDispatcher requests, DocumentAccessP
                 model.CreateDateTxt = old.CreateDateTxt;
                 model.IsDeleted = old.IsDeleted;
             }
-            foreach (var attachment in model.Attachments ?? [])
-                if (attachment.Id != Guid.Empty && !await db.Attachments.AsNoTracking().AnyAsync(x => x.Id == attachment.Id && x.EntityId == model.Id && x._AttachType == CRM.Core.Domain.Attachments.Enum._AttachType.transfer, ct)) return Forbid();
+            if (!await access.OwnsAttachmentsAsync(model.Id, model.Attachments?.Select(file => file.Id) ?? [],
+                ct, CRM.Core.Domain.Attachments.Enum._AttachType.transfer)) return Forbid();
         }
         if (!await CanUseAccounts(model, ct) || (model.Id != Guid.Empty && !await CanUseExistingAccounts(model.Id, ct))) return Forbid();
         try

@@ -56,6 +56,7 @@ public sealed partial class TaxationSqlTests
         await using var app = await TaxationHttpTestHost.StartAsync(options, keyRing, mock, Ct, audit);
         using var browser = TaxationHttpTestHost.Connect(app);
         using var unauthorized = TaxationHttpTestHost.Connect(app, "sales");
+        using var restricted = TaxationHttpTestHost.Connect(app, "restricted");
         using var forbidden = await unauthorized.GetAsync("/Taxation", Ct);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         using var missingToken = await browser.PostAsJsonAsync("/api/taxation/invoices/batch/queue", new[] { factor }, Ct);
@@ -72,6 +73,8 @@ public sealed partial class TaxationSqlTests
         Assert.NotEqual(Guid.Empty, snapshot);
         using var forbiddenSnapshot = await unauthorized.GetAsync($"/api/taxation/snapshots/{snapshot:D}", Ct);
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenSnapshot.StatusCode);
+        using var outOfScope = await restricted.GetAsync($"/api/taxation/snapshots/{snapshot:D}", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, outOfScope.StatusCode);
         var queued = await PostAsync<Guid>(browser, $"/api/taxation/invoices/{factor:D}/queue", body);
         var batch = await PostAsync<TaxInvoiceBatchResult[]>(browser, "/api/taxation/invoices/batch/queue", new[] { factor, second });
         Assert.Equal(queued, batch[0].DispatchId);

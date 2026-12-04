@@ -1,0 +1,152 @@
+# AccLevel continuation checkpoint
+
+Status as of 2026-12-04 (Tehran). Phase-two assignment configuration and runtime evaluation are implemented on `AccLevel`. Branch changes remain in the working tree. Apply the User database migration in the intended environment before using the updated application. Merge to `main` only with the user's explicit instruction.
+
+## What is already in place
+
+- The existing catalog remains the source of effective grants, individual overrides and denials, and record Scope. The Domain owns contracts and rule definitions. SQL Infrastructure composes the queries. MVC and CQRS callers use the existing access service. A role can group grants or nominate candidates for a workflow. It never substitutes for an effective permission.
+- `AllowedIdsAsync` and `AllowsEveryAsync` reuse the record policy for batch checks. SQL-backed permission checks were moved out of loops in report, sales, warehouse, audit, and other affected flows. Effective grants and derived rules stay within one request or short background operation. Record results are local to the evaluation.
+- The prior report fixture with 50 synthetic audio reports measured 150 SQL authorization commands before batching and 3 afterwards. Median Razor render time with full access went from roughly 284 ms to 12 ms. These are isolated rendering results. The total HTTP timing difference between dashboard and report actions is still unmeasured.
+- The hardening work added fresh actor authorization inside the grant write transaction. Voucher approval, delivery, edit, and deletion use the same transaction-owned lock per voucher. Sepidar deposit submission and link deletion recheck access after taking the lock and near the side effect. Pending mappings retain their reserved ID for recovery when the external outcome is unknown.
+- Report and cash-group writes use the reusable freshness check near the write boundary. Protected notifications check effective permission and Scope for each source record. The affected automatic financial tasks and stored notifications check source access when read as well. CQRS entry revalidation is still in place.
+- The public Release Notes contract was intentionally preserved. Authenticated readers are filtered by the configured audience. `ReleaseNote.View` is used on the administration path. A separate public read permission was proposed and requires a product decision before changing visibility.
+
+## Conditions and Dependencies, phase one
+
+The user approved a code-defined pilot with a path to database configuration later. No migration, settings UI, new permission keys, or change to public presentation was introduced for this phase.
+
+- Data-only definitions describe the exact permission key, dependencies, condition target, input kind, values, and operators. The catalog binds these definitions to registered subject evaluators and typed SQL expressions and record links. Future UI can use condition descriptors to choose controls. Future storage should persist identifiers, operators, values, and links through the same evaluator.
+- Dependency kinds include any effective Scope, full Scope, and a record dependency. Record dependencies can follow typed links across entities and multiple levels. The source still requires its own effective grant. Invalid keys, values, links, or cycles deny access.
+- The shared registry applies rule definitions to capability checks and to single-record, batch, and SQL filtering paths. A capability check can indicate that eligible records may exist. Record conditions are evaluated on records and do not become proof of record access in a general capability result.
+- The pilot uses `PreFactor.View` as a same-record prerequisite for changing the sales or supply expert. It also excludes records whose related deal is financially approved. `Dashboard.ViewReports` requires `Dashboard.View` and effective `Report.View`.
+- External customer relationships constrain an existing `Customer.View`, `PreFactor.View`, or `Factor.View` grant to linked records. A relationship alone does not grant access. An explicit denial wins. Existing selected/excluded Scope constraints are retained.
+
+Start with these files when resuming:
+
+- [Domain rule definitions](../../01.Core/CRM.Core.Domain/AccessCatalog/Policies/PermissionRuleDefinition.cs)
+- [Condition and dependency bindings](../../02.Infrastructures/CRM.Infrastructures.Sql/Generics.Infrastructures.Sql/AccessCatalog/Policies/PermissionRuleCatalog.cs)
+- [Shared evaluator and record-query policy](../../02.Infrastructures/CRM.Infrastructures.Sql/Generics.Infrastructures.Sql/AccessCatalog/Policies/EntityPolicyRegistry.cs)
+- [Focused SQL acceptance test](../../tests/CRM.Taxation.Tests/PermissionRulesSqlTests.cs)
+- [Access-control skill](../../.agents/skills/crm-access-control/SKILL.md) and [repository instructions](../../AGENTS.md)
+
+## Verification already completed
+
+- The final phase-one solution build with Razor compilation passed with 0 errors and 190 warnings. The focused LocalDB acceptance test `PermissionRulesShareSqlScopeAndDenyInvalidDefinitions` passed. It covers the pilot, scope agreement across access paths, a cross-entity dependency chain, invalid definitions, and allowed, denied, and ungranted external-customer cases.
+- The preceding hardening session passed its four targeted tests, including all three previously failing taxation HTTP tests. The HTTP fixture used real catalog services and isolated data, including a denied user with the legacy admin role. The fourth test covered a revoked grant administrator, recipient permission, and contention on the voucher transaction lock. Earlier taxation SQL coverage had 23 passing cases. The three HTTP failures from that run were addressed by the later targeted run.
+- The Onion project-reference check, coding-standards structural check, skill validation, and `git diff --check` passed in the last implementation session. These checks do not substitute for end-to-end authorization acceptance.
+
+## Phase two implementation checkpoint
+
+The approved phase-two design preserves each assignment as a pair of Scope and conditions. An explicit personal grant replaces role grants and an explicit deny wins. Role grants are unioned only after each grant's own Scope and conditions are evaluated together. Conditions can inherit defaults, use a custom nonempty set, or omit optional conditions. Mandatory rules and general dependencies remain independent gates.
+
+Migration `20261204000100_AddAssignmentConditions` adds nullable `ConditionSettings` to the existing User database role and personal grant tables. Null preserves existing InheritDefault behavior. Custom and None use bounded JSON containing only registered metadata values. The down migration refuses to discard stored settings. The existing permission inspector edits these settings on the exact assignment and renders input controls from Metadata. The built-in catalog exposes a shared account-type condition and the registered PreFactor record field. New field bindings must use typed expressions.
+
+The registry evaluates eligible subject conditions on an immutable request snapshot, then unions Scope and record conditions together per assignment in SQL. View and mandatory dependencies are applied independently and are enforced in the exact-record, batch and list paths. Explicit personal denies/replacements keep precedence. Account-type conditions also apply to scope-only callers because the snapshot can evaluate them without a record. When a record condition is required, raw owner callers only see fully evaluable branches. A full-Scope operation cannot claim an unrestricted grant from a record-conditioned branch. An invalid configured comparison denies the affected branch. The PreFactor expert-reassignment business constraint remains mandatory, with its existing rule for documents without a linked deal.
+
+The serializable single-grant and bulk-write transactions include fresh actor authority, revision checks, grant writes, selected owners and history. Snapshot and administration revisions include conditional grant state. History restore validates registered condition identifiers and restores condition state atomically. Access-change notifications are sent after commit.
+
+Deal-related creation controls now use authorized server capabilities for the exact parent and linked customer. Menu and Cartable presence use central capability checks. The review classified the original 50 role candidates as catalog membership/administration, workflow assignment, audience selection, identity refresh, or inactive code. The extended JavaScript search found and removed live role-based conditions in Deal document actions and the order customer picker. Release Note audience and role-based candidate nomination remain unchanged. The audit is an inventory rather than an application-wide security proof.
+
+### Verification of the earlier evaluator increment
+
+- The full test project passed 165 tests with both LocalDB fixtures enabled, including the taxation HTTP cases. This run preceded the final role-scope resolver and grant-refresh cleanup. The final solution build with Razor compilation passed, followed by 6 focused authorization tests on its binaries.
+- The focused tests cover mixed roles and personal precedence in the Domain, SQL agreement between single, batch, materialized and list decisions, mandatory and default group evaluation, invalid conditions or dependencies, external customer constraints, snapshot revocation, stale grant revisions, and rollback of a grant when history cannot be completed. None exercise stored `Custom` or `None` assignments.
+- `git diff --check` and the direct Onion project-reference check passed. The role audit found 50 candidate lines. Treat the candidate list as review input for project-wide verification.
+
+### Verification of persisted assignments
+
+- The six focused access tests passed on LocalDB. They cover upgrading existing grant rows, saving conditions on both assignment kinds, condition metadata, subject and record checks, missing record values, explicit denial, personal replacement, multi-role Scope/condition pairing, View dependencies, snapshot invalidation, and rollback when grant history cannot be completed.
+- The final build with Razor compilation passed with 0 errors and 293 warnings. The final focused LocalDB acceptance test passed with the migration downgrade guard, stored selected-owner exclusions, and authorization of Deal document actions.
+- The final solution test run passed all 165 tests with both LocalDB fixtures enabled, including the taxation HTTP cases. No tests were skipped.
+- The updated role audit lists 48 candidates after the removed legacy UI role readers and broader JavaScript pattern. The role-selected Release Note audience and role nominations for workflow and notifications use the existing product behavior. Review context when a later change adds a candidate.
+- JavaScript syntax, coding-standards structure, direct Onion project references, and whitespace checks passed.
+- A Chromium fixture passed Metadata editor value round-tripping, None serialization, and omission of denied Deal document controls. This fixture uses test responses and does not sign in to a deployed application.
+
+## Resume priorities
+
+1. **Before rollout, verify existing external customer grants in the intended environment using a read-only inventory.** Production grants were not verified. The consolidated script does not show customer-role `PreFactor.View` or `Factor.View` grants. Identify legitimate customers previously relying on the relationship-only path and plan the narrowest approved grants. Preserve explicit denials and exclusions. Do not restore an implicit relationship grant or a role gate.
+2. Move remaining applicable mandatory rules and dependencies into shared definitions. Keep distinct prerequisites for general capability and exact record Scope. Use the catalog matrix below to trace and verify each remaining handler after migrating its rules.
+3. Before adding record condition bindings to more modules, review warehouse scope helpers, background readers and other remaining owner-only paths. These paths can enforce subject conditions through the snapshot and fail closed for record-conditioned branches. Where a record binding supports the operation, move the caller to the exact record evaluator so eligible records are available. Deployment of the migration to the application's database and authenticated browser verification are separate acceptance steps.
+4. Remaining runtime acceptance includes authenticated dashboard/report HTTP timing, the full warehouse stock movement flow, and real Sepidar validation in an authorized environment. The current voucher test proves lock serialization. Further revocation after the last check remains possible across databases. Do not claim atomicity across User, CRM, and Sepidar databases.
+
+## Project-wide completion increment
+
+- Deal overdue list, aggregate count, details, and follow-up use the registered record policy. The follow-up permission depends on ViewOverdue for the same record; status changes keep the ordinary Deal.View prerequisite. Related pre-factor, factor, report and deposit aggregates use their own record policies. Deal board permissions and suspended reassignment check exact records. Suspended reassignment is a POST and requires antiforgery. Follow-up submission also requires antiforgery and status options are created after the row authorization result.
+- Customer reads, pagination, duplicate search, phonebook and linked lookups use the registered Customer policy directly. The card actions use batched record permissions. Cascade deletion checks Customer.Delete and the applicable pre-factor and invoice permissions inside the CQRS transaction. The mobile lookup returns only an authorized match.
+- Quality control intersects the existing QC restriction with the registered Customer, Deal and Factor record policies. Carizo card capabilities and participant disclosure use the record evaluator. A group status change now requires exact permissions on every affected task rather than extending an Own grant to the group.
+- [Catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md) covers the 48 entities and 285 keys declared by registration, bootstrap prerequisites, and supplementary split scripts. Literal references help prioritize scenario review; they do not establish deployment, behavior or acceptance.
+- Release Note SelectedRoles is an actual publication visibility restriction. Administration already uses catalog grants. The approved publication audience contract was preserved pending a separate transition for existing notes.
+
+### Migration rehearsal
+
+- Review and verify the preceding UserConnection migrations through `20261125000400_RegisterRemainingAccessCatalog` on a restored test database.
+- Review the supplemental permission registration and split previews against the restored database. Apply any approved legacy grant copies before the assignment-condition schema. Historical copy scripts stop after that schema is installed because they only copy Scope.
+- Review [AccLevel_AssignmentConditions.sql](../../03.EndPoints/CRM.EndPoint.FrontEnd/Deployment/AccLevel_AssignmentConditions.sql). The default mode checks the schema and prints pending or installed status. The EF migration and the SQL script are alternative ways to apply the same schema change. Use only one. The script records the EF migration and rejects a partial schema or inconsistent history.
+- The deployment script passed preview, application, repeat application, and legacy-grant preservation on an isolated LocalDB database. The test did not use an operational database. Before release, rehearse rollback without configured conditions and confirm the application and schema are deployed in a compatible order.
+- All five historical grant-copy scripts passed the preview and refusal checks after the assignment-condition schema was present.
+- Run the role, personal override, explicit denial, record-scope and condition scenarios through direct endpoints and an authenticated browser for each target environment. Capture whole-request timings and SQL command counts for dashboard reports and large tables. Verify the branch's Warehouse and Sepidar acceptance checks independently.
+
+On a restored test User database, run the script's preview and verify its target database and pending version. Rehearse the approved migration against that copy, then use preview again to verify the installed version.
+
+```powershell
+sqlcmd -S '<TEST_SQL_SERVER>' -d '<RESTORED_USER_DATABASE>' -E -b -i '03.EndPoints/CRM.EndPoint.FrontEnd/Deployment/AccLevel_AssignmentConditions.sql'
+$env:VAZIN_TAX_LOCALDB_TESTS = '1'
+$env:VAZIN_ACCESS_LOCALDB_TESTS = '1'
+dotnet build VazinProject.sln --no-restore -p:MvcRazorCompileOnBuild=true
+dotnet test VazinProject.sln --no-build
+```
+
+Use the restored data and separate authenticated test users for rollout acceptance:
+
+1. Seed records inside and outside each assignment's Scope, with passing and failing condition values. Include a user with two intersecting role assignments, a personal replacement, an explicit deny, an ungranted user, and an external customer with linked and unlinked records.
+2. Verify list rows and counts, pagination, direct record and attachment requests, AJAX, exports, and bulk actions against the same expected record IDs. Inspect initial and dynamic HTML for denied actions. Include allowed operations for a user with different role membership and denied operations for a user retaining a legacy privileged role.
+3. Keep the affected user's session open while changing and restoring a grant. Inspect history and refresh behavior, retry a stale admin edit, and verify direct and batch writes respect the current grant and record state.
+4. Record authenticated dashboard and large-list request times and SQL command counts on the restored dataset. Exercise warehouse movements and authorized Sepidar flows against disposable integration data. Attach this evidence to the entity inventory before release.
+
+### Verification in this increment
+
+- The first increment's four LocalDB tests passed, including conditional overdue reads, counts, follow-up, and hidden related totals.
+- Both final targeted LocalDB tests passed for conditional Customer pagination and cascade deletion, and for exact Carizo group status and card capabilities.
+- The final solution build with Razor compilation passed with 0 errors and 293 warnings. The Chromium fixture verified that overdue status choices are absent when the record permission is denied and removed when switching records. The browser test uses a fixture rather than an authenticated deployment.
+- The final solution test run with both LocalDB fixtures enabled passed 168 tests, with 0 failures and 0 skips. The test runner reported 8 minutes and 27 seconds. Runtime scenarios outside the test suite remain open.
+- Coding-standards structure, direct Onion project references, JavaScript syntax for the changed Deal script, and whitespace checks passed. The role audit still reports 48 candidates for semantic review.
+
+## Stored permission defaults and dependency management
+
+- The existing permission inspector can edit optional defaults and dependencies. Default groups can inherit the built-in defaults, replace them with a nonempty configured set, or explicitly clear them. Typed condition and relationship choices come from the shared registry. Built-in mandatory conditions and dependencies remain in effect.
+- `AccessPermissions.RuleSettings` is a bounded nullable document on the owning permission. The same request snapshot now carries persisted definitions through capability, exact record, batch and SQL checks. A configured dependency with malformed data, an unknown endpoint, an unregistered link, or a cycle denies. The administration write validates the graph, including implicit View and registered related-record inputs, under a serializable User transaction.
+- Rule writes compare a catalog revision, preserve assignments, capture before/after history in the same transaction, and recheck administration authority before commit. The editor shows potentially affected grant holders and dependent permissions. After commit the existing notifier targets the affected user set. The shared rule revision invalidates stale in-flight authority even when raw Scope is unchanged. History restore validates the target graph and checks post-restore administration authority before committing.
+- The Warehouse destination check evaluates exact Warehouse View and compatible action branches for the proposed destination. Persisted WarehouseProduct, WarehouseVoucher and WarehouseTransaction checks use exact parent, product and voucher policies. A destination by itself cannot satisfy an operation's condition on a child record that does not exist yet. Dashboard owner-filtered widgets use eligible branches and check general dependencies. The Sepidar mapping workspace uses the central full-View checks.
+- The overdue-deal page decides whether to render the creator filter through an authorized SQL EXISTS query. It shares the overdue base predicate with list and detail queries. No frontend or service caller directly reads effective raw Scope. Internal owner/scope projections still need the exact evaluator wherever a persisted record is available.
+- The shared pre-factor cards prepare View and operation decisions by batch. The registry uses its existing materialized fast path when trusted loaded rows need no SQL-backed rule, and queries record-conditioned decisions in bounded batches. The card actions and factor count partials consume the same authorized results for Cartable, Deal and Customer presentation.
+- Customer approval pushes carry an exact Customer record source. The push worker authorizes every current producer through catalog sources or a generic workspace capability. Chat and Carizo recipient checks and the Chat SMS reminder use the shared evaluator. The unread Email count uses the current authenticated subject and the central Email.View permission before source-record filtering. Carizo's separate `TaskChanged` SignalR broadcast still carries a record ID and requires a follow-up that preserves card refresh when access was removed.
+- The Release Notes administrator omits the draft editor when both Create and Edit are denied. Publish, archive and delete use their existing independent catalog capabilities. Public publication and SelectedRoles behavior remain unchanged.
+- Apply the assignment-condition migration first, then `20261204000200_AddPermissionRules`. Use the EF migration or the corresponding [preview-first deployment script](../../03.EndPoints/CRM.EndPoint.FrontEnd/Deployment/AccLevel_PermissionRules.sql), once per target. The down migration refuses to discard configured rules. No operational database change was made.
+
+The focused LocalDB runs passed stored graph authorization, stale revisions, history restore, grant preservation, and Warehouse parent conditions. The final solution build with Razor compilation passed with zero errors. The full compilation of the changed FrontEnd and dependencies reported 293 warnings with none in the changed rule, warehouse, notification or card files reviewed above. The final solution run with both LocalDB fixtures enabled passed 170 tests, with 0 failures and 0 skips. The xUnit runner recorded 9 minutes and 30 seconds. The isolated deployment script passed preview, application, repeat application and grant preservation. The Metadata editor round-trip passed in Chrome using fixture responses.
+
+A separate Chrome fixture signed into a loopback Kestrel host using disposable accounts. It exercised the real AccessCatalogAdmin MVC endpoints, antiforgery, serializable repository, Razor partial and LocalDB. It verified a roleless granted manager, an explicitly denied legacy-role user, the anonymous challenge, missing-token rejection, successful save, stale-revision conflict, targeted refresh recipients, and revocation without closing the browser session. The management editor was absent in actual rendered HTML for both explicit denial and live revocation. The fixture authenticates via its own cookie entry point and does not stand up production login or SignalR delivery.
+
+The AccessCatalog console suite passed 63 checks. The Release Notes console suite passed 38 checks and its browser suite passed 16 checks, including read-only administration, popup lifecycle, and presentation regressions. The final reference and coding-standards checks passed. The broadened role scanner reports 58 candidates, including the original 48 plus three role-claim reads and seven SignalR audience sites.
+
+An isolated LocalDB notification fixture passed five checks on the latest service binaries. It verified a queued reminder only for the recipient with the transitive Chat grant, unchanged reminder state for the denied recipient, a correct unread Email count under configured dependencies, denial for a mismatched user ID, and denial when a transitive prerequisite is missing. The capture queue sent no SMS or push messages.
+
+### LocalDB performance measurement
+
+Each sample used a new request-scoped authorization service and a warm model/database connection pool. Three timed repeats followed one discarded warm-up per condition and size. An EF command interceptor counted Identity and CRM SELECTs. The timing includes repository reads and the batched Edit/Delete queries, and excludes HTTP, Razor rendering, browser work and external systems. The fixture used 600 synthetic records and compared no configured dependency with an AnyScope prerequisite on Customer.View.
+
+| Read path | Rows returned | Identity + CRM SELECTs in each sample | Elapsed range across both configurations |
+| --- | ---: | ---: | ---: |
+| Dashboard reports | 25 | 7 + 3 | 24–33 ms |
+| Dashboard reports | 150 | 7 + 3 | 43–51 ms |
+| Dashboard reports | 500 | 7 + 3 | 95–122 ms |
+| Cartable pre-factors | 50 | 6 + 3 | 31–40 ms |
+| Cartable pre-factors | 600 | 6 + 3 | 166–231 ms |
+
+The authenticated loopback fixture also exercised the real `Dashboard/GetDashboardReports` MVC route, CQRS dispatcher, Report repository, Razor render, and JSON response. A user with the legacy role and no effective widget grant received 403. With a configured subject rule, the route used 11 SELECTs per request at every size. End-to-end samples measured 73–92 ms for 25 rows, 99–161 ms for 150 rows, and 289–301 ms for 500 rows.
+
+The real `Cartable/PreFactorAcceptedPartial` endpoint was measured before and after the shared card batching. The fixture used a stored record condition on PreFactor.View, including the actual Razor cards, all usual local pre-factor detail enrichment, and browser JSON reads. Sepidar was disabled in the disposable database. For 50 cards the count fell from 667 to 28 SELECTs and elapsed time from 1,305–1,324 ms to 206–211 ms. For 600 cards the count fell from 7,817 to 28 SELECTs and elapsed time from 17.76–22.70 s to 2.20–2.44 s. Two timed repeats followed one discarded warm-up. Row counts matched and the denied user's direct request returned 403 in both versions. Target-environment timings and Sepidar-dependent flows remain open.
+
+A separate mixed-record Cartable browser fixture confirmed that a condition-denied pre-factor was missing from both the count and server-rendered HTML, and that only the workflow-eligible visible row contained its Edit action.
+
+Catalog-wide endpoint and UI acceptance, remaining owner-only paths, system actors, and operational environment verification are still open. Keep the branch out of main until these gates are accepted.

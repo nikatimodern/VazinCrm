@@ -34,6 +34,8 @@
 } else if (passType == 0 || passType == 1 || passType == 8) {
     <partial name="~/Views/Factor/_FactorCards.cshtml" model="Model" />
 } else {
+    var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
+        Model.Factors.Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
 <div class="d-flex flex-column w-100" style="gap: 5px">
     @foreach (var item in Model.Factors.OrderByDescending(f => f.ModifyDate)) {
         if (!await DocumentAccess.AllowsFactorAsync(item, "View", Context.RequestAborted)) { continue; }
@@ -43,7 +45,7 @@
         var canDelete = !isReadOnly && await DocumentAccess.AllowsFactorAsync(item, "Delete", Context.RequestAborted);
         var canExport = !isReadOnly && await DocumentAccess.AllowsFactorAsync(item, "ExportExternal", Context.RequestAborted);
         var canReturn = canEdit && await DocumentAccess.HasAsync("Factor", "Create", Context.RequestAborted);
-        var canViewCustomer = item.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(item.CustomerId.Value, "View", Context.RequestAborted);
+        var canViewCustomer = item.CustomerId.HasValue && visibleCustomerIds.Contains(item.CustomerId.Value);
         var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", Context.RequestAborted);
         var isReturnFactor = item.ParentReturnedId != null;
 

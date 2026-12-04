@@ -6,7 +6,13 @@
 -- Run this AFTER the historical registration/complete-setup scripts.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-DECLARE @Apply bit = 1; -- Set to 0 for preview only.
+DECLARE @Apply bit = 0;
+-- These bootstrap copies predate assignment conditions. Use the current grant
+-- editor for new grants after the conditions schema is installed.
+IF @Apply = 1 AND (COL_LENGTH(N'dbo.AccessRolePermissions', N'ConditionSettings') IS NOT NULL
+                OR COL_LENGTH(N'dbo.AccessUserPermissions', N'ConditionSettings') IS NOT NULL)
+    THROW 51000, 'This bootstrap script must run before the assignment conditions migration.', 1;
+
 
 IF OBJECT_ID(N'dbo.AccessEntities', N'U') IS NULL
    OR OBJECT_ID(N'dbo.AccessPermissions', N'U') IS NULL

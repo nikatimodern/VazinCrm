@@ -94,7 +94,7 @@ This change does not yet convert every other legacy write route to CSRF-protecte
    combination must be denied; Own must never return other persons' prefactors.
 10. Old mutation GET calls must be rejected; updated POST calls with valid
     anti-forgery token should work.
-11. Disable the flag and verify immediate legacy fallback without database changes.
+11. Exercise the same endpoints with an old role and no effective grant. Verify a denial even if the historical rollout setting is disabled or absent.
 12. Verify the scope history/restore tests from the previous stage still pass.
 
 ### Important rollout boundaries

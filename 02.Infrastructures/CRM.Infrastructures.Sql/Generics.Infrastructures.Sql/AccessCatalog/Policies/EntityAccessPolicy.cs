@@ -23,6 +23,14 @@ internal interface IEntityAccessPolicy
     Task<bool> HasCapabilityAsync(string action, CancellationToken ct);
     Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct);
     Task<bool> CanAsync(string action, Guid id, CancellationToken ct);
+    Task<IReadOnlySet<Guid>> AllowedIdsAsync(string action, IEnumerable<Guid> ids, CancellationToken ct);
+}
+
+internal interface IRecordPermissionPolicy
+{
+    Type RecordType { get; }
+    IReadOnlyList<PermissionKey> RelatedViews { get; }
+    Task<IQueryable<Guid?>> VisibleIdsAsync(string action, CancellationToken ct);
 }
 
 internal abstract class CatalogEntityPolicy(AccessPolicyContext context, string entity) : IEntityAccessPolicy
@@ -44,6 +52,8 @@ internal abstract class CatalogEntityPolicy(AccessPolicyContext context, string 
         await Context.Scopes.GetEffectiveScopeAsync(Context.UserId, Key("View"), ct) != AccessScopes.None;
     public virtual Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct) =>
         Context.OwnersAsync(Key(action), () => Context.Scopes.GetDocumentOwnerAccessAsync(Context.UserId, Key(action), ct));
+    public virtual Task<IReadOnlySet<Guid>> AllowedIdsAsync(string action, IEnumerable<Guid> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
     public virtual Task<bool> CanAsync(string action, Guid id, CancellationToken ct) => Task.FromResult(false);
 }
 
@@ -60,22 +70,50 @@ internal sealed class CatalogOnlyPolicy(AccessPolicyContext context, string enti
 }
 
 /// <summary>Shared orchestration. Entity rules supply predicates or relational filters.</summary>
-internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntityPolicy(context, typeof(T).Name)
+internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntityPolicy(context, typeof(T).Name), IRecordPermissionPolicy
     where T : BaseEntity
 {
     private readonly Dictionary<string, Task<RecordAccessRule<T>>> rules = new(StringComparer.Ordinal);
     protected virtual IQueryable<T> Records => Context.Database.Set<T>().AsNoTracking();
     protected virtual bool QueryMaterializedRows => false;
 
-    public virtual async Task<IQueryable<T>> ApplyAsync(IQueryable<T> query, string action, CancellationToken ct)
+    internal EntityPolicyRegistry Registry { private get; set; } = null!;
+    public Type RecordType => typeof(T);
+    public virtual IReadOnlyList<PermissionKey> RelatedViews => [];
+
+    public async Task<IQueryable<Guid?>> VisibleIdsAsync(string action, CancellationToken ct) =>
+        (await ApplyAsync(Records, action, ct)).Select(row => (Guid?)row.Id);
+
+    public async Task<IQueryable<T>> ApplyAsync(IQueryable<T> query, string action, CancellationToken ct)
+    {
+        var key = new PermissionKey(Entity, action);
+        if (!Registry.EnterRecordQuery(key)) return query.Where(row => false);
+        try
+        {
+            if (!await Registry.PrerequisitesAsync(Entity, action, ct)) return query.Where(row => false);
+            var granted = await Registry.ApplyAssignmentsAsync(this, query, action, ct);
+            var restricted = await Registry.ApplyRecordRulesAsync(granted, Entity, action, ct);
+            return Registry.RecordQueryHasCycle ? query.Where(row => false) : restricted;
+        }
+        finally { Registry.LeaveRecordQuery(key); }
+    }
+
+    protected virtual async Task<IQueryable<T>> ApplyGrantAsync(IQueryable<T> query, string action, CancellationToken ct)
     {
         if (RequiresView(action)) query = await ApplyActionAsync(query, "View", ct);
         return await ApplyActionAsync(query, action, ct);
     }
+
+    internal Task<IQueryable<T>> ScopeQueryAsync(IQueryable<T> query, string action, CancellationToken ct, bool includeView = true) =>
+        includeView ? ApplyGrantAsync(query, action, ct) : ApplyActionAsync(query, action, ct);
+
+    internal IQueryable<T> ScopeRecords => Records;
+    internal virtual bool RequiresRecordView(string action) => RequiresView(action);
     protected virtual async Task<IQueryable<T>> ApplyActionAsync(IQueryable<T> query, string action, CancellationToken ct) =>
         query.Where((await RuleAsync(action, ct)).Filter);
     protected Task<RecordAccessRule<T>> RuleAsync(string action, CancellationToken ct)
     {
+        _ = Context.UserId;
         if (!rules.TryGetValue(action, out var rule)) rules[action] = rule = BuildRuleAsync(action, ct);
         return rule;
     }
@@ -85,9 +123,45 @@ internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntit
         DocumentOwnerAccessRules.For<T>(await OwnersAsync(action, ct));
     public override async Task<bool> CanAsync(string action, Guid id, CancellationToken ct) =>
         id != Guid.Empty && await (await ApplyAsync(Records.Where(row => row.Id == id), action, ct)).AnyAsync(ct);
-    public virtual async Task<bool> AllowsAsync(T row, string action, CancellationToken ct)
+    public override async Task<IReadOnlySet<Guid>> AllowedIdsAsync(string action, IEnumerable<Guid> ids, CancellationToken ct)
     {
-        if (QueryMaterializedRows) return await CanAsync(action, row.Id, ct);
+        ct.ThrowIfCancellationRequested();
+        var allowed = new HashSet<Guid>();
+        // Bound SQL parameter counts even for large selections. Never retain record decisions in the policy.
+        foreach (var page in ids.Where(id => id != Guid.Empty).Distinct().Chunk(1000))
+        {
+            var query = await ApplyAsync(Records.Where(row => page.Contains(row.Id)), action, ct);
+            allowed.UnionWith(await query.Select(row => row.Id).ToListAsync(ct));
+        }
+        return allowed;
+    }
+
+    public async Task<bool> AllowsAsync(T row, string action, CancellationToken ct)
+    {
+        if (await NeedsRecordQueryAsync(action, ct))
+            return await CanAsync(action, row.Id, ct);
+        return await Registry.PrerequisitesAsync(Entity, action, ct) && await AllowsGrantAsync(row, action, ct);
+    }
+
+    internal async Task<IReadOnlySet<Guid>> AllowedMaterializedIdsAsync(IReadOnlyList<T> rows, string action, CancellationToken ct)
+    {
+        var allowed = new HashSet<Guid>();
+        if (rows.Count == 0) return allowed;
+        if (await NeedsRecordQueryAsync(action, ct)) return await AllowedIdsAsync(action, rows.Select(row => row.Id), ct);
+        if (!await Registry.PrerequisitesAsync(Entity, action, ct)) return allowed;
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (row.Id != Guid.Empty && await AllowsGrantAsync(row, action, ct)) allowed.Add(row.Id);
+        }
+        return allowed;
+    }
+
+    private async Task<bool> NeedsRecordQueryAsync(string action, CancellationToken ct) => QueryMaterializedRows ||
+        await Registry.HasRecordRulesAsync(Entity, action, ct) || await Registry.HasAssignmentsAsync(Entity, action, ct);
+
+    protected virtual async Task<bool> AllowsGrantAsync(T row, string action, CancellationToken ct)
+    {
         if (RequiresView(action) && !(await RuleAsync("View", ct)).Allows(row)) return false;
         return (await RuleAsync(action, ct)).Allows(row);
     }

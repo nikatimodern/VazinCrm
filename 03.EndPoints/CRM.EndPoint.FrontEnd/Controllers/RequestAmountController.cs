@@ -1,4 +1,5 @@
 using System;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,18 +36,29 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessPolicy access, CRMContextDb db) : Controller
 {
     private Task<bool> Can(string key, Guid id, CancellationToken ct) => access.CanAsync("RequestAmount", key, id, ct);
-    private async Task<bool> CanReadLinks(Guid id, CancellationToken ct)
+    private Task<bool> CanReadLinks(Guid id, CancellationToken ct) => CanReadLinks([id], ct);
+
+    private async Task<bool> CanPayRequests(System.Collections.Generic.IEnumerable<Guid> requestIds, CancellationToken ct)
     {
-        if (access.IsEnforced("Cashier"))
-        {
-            var row = await db.RequestAmounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (row == null || !await CanReadCashierTarget(row, ct)) return false;
-        }
-        var orders = await db.RequestAmountOrderHeads.AsNoTracking().Where(x => x.RequestAmountId == id).Select(x => x.OrderHeadId).ToListAsync(ct);
-        foreach (var order in orders) if (!await access.CanAsync("OrderHead", "View", order, ct)) return false;
-        var invoices = await db.RequestAmountSupplyFactors.AsNoTracking().Where(x => x.RequestAmountId == id).Select(x => x.SupplyFactorId).ToListAsync(ct);
-        foreach (var invoice in invoices) if (!await access.CanAsync("SupplyFactor", "View", invoice, ct)) return false;
-        return true;
+        var ids = requestIds.Distinct().ToArray();
+        return await access.AllowsEveryAsync("RequestAmount", "Pay", ids, ct) && await CanReadLinks(ids, ct);
+    }
+
+    private async Task<bool> CanReadLinks(Guid[] ids, CancellationToken ct)
+    {
+        if (ids.Length == 0) return true;
+        var targets = await db.RequestAmounts.AsNoTracking().Where(row => ids.Contains(row.Id))
+            .Select(row => new { row.RequestAmountType, row.TargetPersonId }).ToListAsync(ct);
+        if (targets.Count != ids.Length) return false;
+        var cashiers = targets.Where(row => row.RequestAmountType == RequestAmountTypeEnum.تنخواه)
+            .Select(row => row.TargetPersonId.GetValueOrDefault());
+        if (!await access.AllowsEveryAsync("Cashier", "View", cashiers, ct)) return false;
+        var orders = await db.RequestAmountOrderHeads.AsNoTracking().Where(row => ids.Contains(row.RequestAmountId))
+            .Select(row => row.OrderHeadId).Distinct().ToListAsync(ct);
+        if (!await access.AllowsEveryAsync("OrderHead", "View", orders, ct)) return false;
+        var invoices = await db.RequestAmountSupplyFactors.AsNoTracking().Where(row => ids.Contains(row.RequestAmountId))
+            .Select(row => row.SupplyFactorId).Distinct().ToListAsync(ct);
+        return await access.AllowsEveryAsync("SupplyFactor", "View", invoices, ct);
     }
 
     private async Task<bool> CanReadCashierTarget(RequestAmount row, CancellationToken ct)
@@ -90,16 +102,16 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
                 model.RequestAmountPayments = null;
             }
         }
+        if (!await access.AllowsEveryAsync("OrderHead", "View", (model.RequestAmountOrderHeads ?? []).Select(link => link.OrderHeadId), ct) ||
+            !await access.AllowsEveryAsync("SupplyFactor", "View", (model.RequestAmountSupplyFactor ?? []).Select(link => link.SupplyFactorId), ct)) return false;
         foreach (var link in model.RequestAmountOrderHeads ?? [])
         {
-            if (!await access.CanAsync("OrderHead", "View", link.OrderHeadId, ct)) return false;
             link.OrderHead = null;
             link.RequestAmount = null;
             link.RequestAmountId = model.Id;
         }
         foreach (var link in model.RequestAmountSupplyFactor ?? [])
         {
-            if (!await access.CanAsync("SupplyFactor", "View", link.SupplyFactorId, ct)) return false;
             link.SupplyFactor = null;
             link.RequestAmount = null;
             link.RequestAmountId = model.Id;
@@ -117,9 +129,9 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
         else if (!await access.CanAsync("Payment", "Edit", model.Id, ct)) return false;
         if (!await access.CanAsync("BankAccount", "View", model.FromAccountId, ct) ||
             !await access.CanAsync("BankAccount", "View", model.ToAccountId, ct)) return false;
+        var requestIds = (model.RequestAmountPayments ?? []).Select(link => link.RequestAmountId).ToHashSet();
         foreach (var link in model.RequestAmountPayments ?? [])
         {
-            if (!await Can("Pay", link.RequestAmountId, ct) || !await CanReadLinks(link.RequestAmountId, ct)) return false;
             link.RequestAmount = null;
             link.Payment = null;
             link.PaymentId = model.Id;
@@ -134,8 +146,9 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
                     !await access.CanAsync("BankAccount", "View", previous.ToAccountId, ct)) return false;
             }
             var oldIds = await db.RequestAmountPayments.Where(x => x.PaymentId == model.Id).Select(x => x.RequestAmountId).ToListAsync(ct);
-            foreach (var id in oldIds) if (!await Can("Pay", id, ct) || !await CanReadLinks(id, ct)) return false;
+            requestIds.UnionWith(oldIds);
         }
+        if (!await CanPayRequests(requestIds, ct)) return false;
         if (access.IsEnforced("Payment"))
         {
             // Do not allow the request-payment workflow to take over a legacy supply payment.
@@ -151,8 +164,7 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
             }
             else model.IsDeleted = false;
             model.PaymentSupplyFactors = null;
-            foreach (var attachment in model.Attachments ?? [])
-                if (attachment.Id != Guid.Empty && !await db.Attachments.AsNoTracking().AnyAsync(x => x.Id == attachment.Id && x.EntityId == model.Id, ct)) return false;
+            if (!await access.OwnsAttachmentsAsync(model.Id, model.Attachments?.Select(file => file.Id) ?? [], ct)) return false;
         }
         return true;
     }
@@ -228,8 +240,8 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
         if (!await access.CanAsync("Payment", "Delete", id, ct)) return Forbid();
         if (access.IsEnforced("Payment") && (!await db.RequestAmountPayments.AnyAsync(x => x.PaymentId == id, ct) ||
             await db.PaymentSupplyFactors.AnyAsync(x => x.PaymentId == id, ct))) return Forbid();
-        foreach (var requestId in await db.RequestAmountPayments.Where(x => x.PaymentId == id).Select(x => x.RequestAmountId).ToListAsync(ct))
-            if (!await Can("Pay", requestId, ct) || !await CanReadLinks(requestId, ct)) return Forbid();
+        var requestIds = await db.RequestAmountPayments.Where(x => x.PaymentId == id).Select(x => x.RequestAmountId).ToListAsync(ct);
+        if (requestIds.Count == 0 || !await CanPayRequests(requestIds, ct)) return Forbid();
         return Map(await dispatcher.CommandAsync(new DeletePaymentCommand(id), ct));
     }
     public async Task<IActionResult> DeleteRequestAmount(Guid id, CancellationToken ct)
@@ -263,8 +275,7 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
     {
         if (model == null) return BadRequest();
         if (!await access.HasViewAsync("RequestAmount", ct) || !await access.HasAsync("Payment", "Create", ct)) return Forbid();
-        foreach (var id in model.FilterIds ?? [])
-            if (!await Can("Pay", id, ct) || !await CanReadLinks(id, ct)) return Forbid();
+        if (!await CanPayRequests(model.FilterIds ?? [], ct)) return Forbid();
         var data = await dispatcher.QueryAsync(new GetSelectedRequestsQuery(model.FilterIds ?? []), ct);
         return data.Error == null ? Ok(data.Data) : BadRequest(data.Error);
     }

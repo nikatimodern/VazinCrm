@@ -1,5 +1,6 @@
 using CRM.EndPoint.FrontEnd.Models.Access;
 using System;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -95,8 +96,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
                     !await access.CanAsync("BaseCenterCash", "View", old.CostCenterId, ct) ||
                     (old.CashierId.HasValue && !await access.CanAsync("Cashier", "View", old.CashierId.Value, ct))) return Forbid();
                 var oldOrders = await db.CashOrderHeads.AsNoTracking().Where(x => x.CashId == model.Id).Select(x => x.OrderHeadId).ToListAsync(ct);
-                foreach (var orderId in oldOrders)
-                    if (!await access.CanAsync("OrderHead", "View", orderId, ct)) return Forbid();
+                if (!await access.AllowsEveryAsync("OrderHead", "View", oldOrders, ct)) return Forbid();
                 model.Status = old.Status;
                 model.CashGroupId = old.CashGroupId;
                 model.PaymentVoucherNumber = old.PaymentVoucherNumber;
@@ -107,15 +107,14 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
             model.CostCenter = null;
             model.CostTitle = null;
             model.BankAccount = null;
+            if (!await access.AllowsEveryAsync("OrderHead", "View", (model.CashOrderHeads ?? []).Select(link => link.OrderHeadId), ct)) return Forbid();
             foreach (var link in model.CashOrderHeads ?? [])
             {
-                if (!await access.CanAsync("OrderHead", "View", link.OrderHeadId, ct)) return Forbid();
                 link.OrderHead = null;
                 link.Cash = null;
                 link.CashId = model.Id;
             }
-            foreach (var attachment in model.Attachments ?? [])
-                if (attachment.Id != Guid.Empty && !await db.Attachments.AsNoTracking().AnyAsync(x => x.Id == attachment.Id && x.EntityId == model.Id && x._AttachType == CRM.Core.Domain.Attachments.Enum._AttachType.Cash, ct)) return Forbid();
+            if (!await access.OwnsAttachmentsAsync(model.Id, model.Attachments?.Select(file => file.Id) ?? [], ct, CRM.Core.Domain.Attachments.Enum._AttachType.Cash)) return Forbid();
         }
         if (!await CanUseBankAccount(model.BankAccountId, ct)) return Forbid();
         if (access.IsEnforced("BankAccount"))
@@ -178,7 +177,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
             if (await rows.AnyAsync(c => c.BankAccountId.HasValue && !banks.Any(b => b.Id == c.BankAccountId.Value), ct)) return false;
         }
         if (!await access.HasAnyAsync("Cash", action, ct)) return false;
-        var permitted = await access.ApplyAsync(await access.ApplyAsync(rows, "View", ct), action, ct);
+        var permitted = await access.ApplyAsync(rows, action, ct);
         return !await rows.AnyAsync(x => !permitted.Any(p => p.Id == x.Id), ct);
     }
 
@@ -214,8 +213,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
     public async Task<IActionResult> ChangeStatusGroupCashToPending([FromBody] List<Guid> listIds, CancellationToken ct) {
         if (listIds == null || listIds.Count == 0) return BadRequest();
         if (!await access.HasAsync("CashGroup", "Create", ct)) return Forbid();
-        foreach (var id in listIds.Distinct())
-            if (!await access.CanAsync("Cash", "ChangeStatus", id, ct)) return Forbid();
+        if (!await access.AllowsEveryAsync("Cash", "ChangeStatus", listIds, ct)) return Forbid();
         if (!await CanCashRows(db.Cashes.Where(x => listIds.Contains(x.Id)), "ChangeStatus", ct)) return Forbid();
         if (access.IsEnforced("Cash") && await db.Cashes.AnyAsync(x => listIds.Contains(x.Id) && x.Status != CashStatusEnum.ثبت_موقت, ct)) return Conflict();
         return Map(await dispatcher.CommandAsync(new ChangeStatusGroupCashToPendingCommand(listIds), ct));
@@ -378,8 +376,10 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
     {
         if (model == null)
             return BadRequest();
-        foreach (var id in model.Ids ?? [])
-            if (!await access.CanAsync("Cash", "ExportExternal", id, ct) || !await CanCashRows(db.Cashes.Where(x => x.Id == id), "ExportExternal", ct)) return Forbid();
+        var ids = (model.Ids ?? []).Distinct().ToArray();
+        if (ids.Length == 0) return BadRequest();
+        if (!await access.AllowsEveryAsync("Cash", "ExportExternal", ids, ct) ||
+            !await CanCashRows(db.Cashes.Where(x => ids.Contains(x.Id)), "ExportExternal", ct)) return Forbid();
         return Map(await dispatcher.CommandAsync(new SendCashesToSoftwareCommand(model.Ids ?? [], model.ExternalSoftwareIds ?? []), ct));
     }
 

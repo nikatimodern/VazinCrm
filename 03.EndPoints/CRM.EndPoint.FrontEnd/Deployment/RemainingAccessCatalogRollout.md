@@ -1,5 +1,10 @@
 # Access catalog rollout: entities 24–47
 
+This is the historical entity rollout record. Use the current
+[AccLevel checkpoint](../../../docs/coding-standards/ACCLEVEL-CHECKPOINT.md)
+for executable policies, migration order, and acceptance evidence. The flag-based
+role fallbacks described in the historical entries are retired on AccLevel.
+
 ## Status
 
 The registration SQL and migration cover the 24 remaining entity definitions and 89 permission keys. The 347 role assignments are proposed initial grants, not a verified copy of effective production permissions. Existing grants are preserved. Review the SQL preview before applying.

@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using CRM.Core.Domain.Attachments.Enum;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,11 +21,14 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<bool> CanReadDescriptionDefaultsAsync(string entity, Guid? documentId, CancellationToken ct);
     Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct);
     Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct);
+    Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null);
     Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct);
     Task<IQueryable<Customer>> CustomersAsync(IQueryable<Customer> query, string action, CancellationToken ct);
     Task<IQueryable<Deal>> DealsAsync(IQueryable<Deal> query, string action, CancellationToken ct);
     Task<bool> CanCustomerAsync(Guid id, string action, CancellationToken ct);
     Task<bool> CanDealAsync(Guid id, string action, CancellationToken ct);
+    Task<DealDocumentCreationAccess?> GetRelatedDocumentCreationAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult<DealDocumentCreationAccess?>(null);
     Task<bool> CanChatAsync(Guid id, CancellationToken ct);
     Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct);
     // Presentation readiness only; mutations still require record authorization.
@@ -36,6 +41,10 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<bool> AllowsFactorAsync(Factor row, string action, CancellationToken ct);
     Task<bool> CanWarehouseScopeAsync(string entity, string action, Guid warehouseId, CancellationToken ct);
     Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity;
+    Task<IReadOnlySet<Guid>> AllowedIdsAsync(string entity, string action, IEnumerable<Guid> ids, CancellationToken ct);
+    Task<IReadOnlySet<Guid>> AllowedMaterializedIdsAsync<T>(IReadOnlyList<T> rows, string action, CancellationToken ct) where T : BaseEntity;
+    Task<IReadOnlySet<string>> AllowedRecipientsAsync(IEnumerable<string> candidates, IReadOnlyList<RecordAccessTarget> sources, CancellationToken ct);
+    Task<bool> IsWriteAuthorityCurrentAsync(CancellationToken ct);
     Task<bool> CanAsync(string entity, string action, Guid id, CancellationToken ct);
     Task<bool> CanOpenPreFactorExpertEditorAsync(CancellationToken ct);
     Task<bool> CanReassignPreFactorExpertsAsync(Guid id, CancellationToken ct);
@@ -46,3 +55,4 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct);
     Task<bool> HasViewAsync(string entity, CancellationToken ct);
 }
+public sealed record DealDocumentCreationAccess(bool CanCreatePreFactor, bool CanCreateReport);

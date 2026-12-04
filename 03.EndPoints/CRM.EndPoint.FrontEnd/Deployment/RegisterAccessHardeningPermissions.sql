@@ -1,4 +1,4 @@
-﻿-- Access hardening handoff. Run only against SimuUserDb (UserContextDb/UserConnection).
+-- Access hardening handoff. Run only against SimuUserDb (UserContextDb/UserConnection).
 -- 1. Execute unchanged (@Apply=0) and review the proposed additions/copies.
 -- 2. Set @Apply=1 and execute this entire file. Re-execution does not overwrite grants or overrides.
 -- No Taxation module or Customer.RebuildDerivedData permission is registered.
@@ -8,7 +8,13 @@
 -- CashGroup.Delete starts with Approve grants only where no explicit target grant/override exists.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-DECLARE @Apply bit=0;
+DECLARE @Apply bit = 0;
+-- These bootstrap copies predate assignment conditions. Use the current grant
+-- editor for new grants after the conditions schema is installed.
+IF @Apply = 1 AND (COL_LENGTH(N'dbo.AccessRolePermissions', N'ConditionSettings') IS NOT NULL
+                OR COL_LENGTH(N'dbo.AccessUserPermissions', N'ConditionSettings') IS NOT NULL)
+    THROW 51000, 'This bootstrap script must run before the assignment conditions migration.', 1;
+
 IF DB_NAME()<>N'SimuUserDb' THROW 51260,'Select SimuUserDb before running this script.',1;
 IF OBJECT_ID(N'dbo.AccessUserScopeMembers',N'U') IS NULL THROW 51261,'Access catalog schema is incomplete.',1;
 DECLARE @Permissions TABLE(EntityKey nvarchar(128),PermissionKey nvarchar(128),Title nvarchar(256),SupportsScope bit,PRIMARY KEY(EntityKey,PermissionKey));

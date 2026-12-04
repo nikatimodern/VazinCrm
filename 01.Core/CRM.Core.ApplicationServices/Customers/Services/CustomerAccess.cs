@@ -1,6 +1,5 @@
 using CRM.Core.ApplicationServices.Accounts.Abstractions;
 using CRM.Core.Domain.AppUsers.Entities;
-using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.AppUsers.Repositories;
 using CRM.Core.Domain.Customers.Entities;
@@ -13,21 +12,17 @@ public sealed record CustomerIdentity(AppUser User, bool CanManage, bool CanRead
 }
 public sealed class CustomerAccess(
     IAccountUserRepository users, IAccountRequestContext context,
-    IAccessScopeService scopeService, IDocumentAccess documents)
+    IDocumentAccess documents)
 {
     public bool ScopeEnforced => true;
 
-    public Task<byte> GetScopeAsync(CustomerIdentity identity, string permission, CancellationToken ct) =>
-        scopeService.GetEffectiveScopeAsync(identity.User.Id, "Customer." + permission, ct);
-
-    public Task<CustomerOwnerAccess> GetOwnerFilterAsync(CustomerIdentity identity, string permission, CancellationToken ct) =>
-        scopeService.GetCustomerOwnerAccessAsync(identity.User.Id, "Customer." + permission, ct);
+    public Task<bool> HasAsync(string permission, CancellationToken ct) => documents.HasAsync("Customer", permission, ct);
 
     public Task<bool> CanAccessAsync(CustomerIdentity identity, string permission, Guid customerId, CancellationToken ct) =>
         documents.CanCustomerAsync(customerId, permission, ct);
 
-    public async Task<bool> CanAccessAllAsync(CustomerIdentity identity, string permission, CancellationToken ct) =>
-        await GetScopeAsync(identity, permission, ct) == AccessScopes.All;
+    public Task<bool> CanAccessAllAsync(CustomerIdentity identity, string permission, CancellationToken ct) =>
+        HasAsync(permission, ct);
 
     public async Task<CustomerIdentity> GetAsync(CancellationToken ct)
     {

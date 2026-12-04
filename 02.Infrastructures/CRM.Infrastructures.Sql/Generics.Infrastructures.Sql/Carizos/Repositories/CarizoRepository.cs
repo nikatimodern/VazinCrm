@@ -7,62 +7,51 @@ using System.Threading.Tasks;
 using CRM.Core.Domain.Carizos.Entities;
 using CRM.Core.Domain.Carizos.Repositories;
 using CRM.Core.Domain.AccessCatalog.Repositories;
-using CRM.Core.Domain.AccessCatalog.Policies;
-using CRM.Core.Domain.AccessCatalog.Entities;
 using Generics.Infrastructures.Sql;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.Carizos.Repositories;
-public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access, IAccessScopeService scopes, UserContextDb users) : ICarizoRepository
+public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access, UserContextDb users) : ICarizoRepository
 {
     public async Task<Dictionary<Guid, CarizoCapabilities>> GetCapabilitiesAsync(IReadOnlyCollection<Carizo> visibleTasks, string userId, CancellationToken ct)
     {
         if (visibleTasks.Count == 0) return [];
-        // Callers supply rows already filtered by View and linked-document access.
-        // Only action ownership varies; do not requery the same links for every action/card.
-        var assignments = await scopes.GetDocumentOwnerAccessAsync(userId, "Carizo.Assign", ct);
-        async Task<RecordAccessRule<Carizo>> Rule(string action) => new(CarizoAccessRules.For(action,
-            await scopes.GetDocumentOwnerAccessAsync(userId, "Carizo." + action, ct), assignments));
-        var editable = await Rule("Edit");
-        var deletable = await Rule("Delete");
-        var changeable = await Rule("ChangeStatus");
-        var assignable = await Rule("Assign");
-        return visibleTasks.ToDictionary(row => row.Id, row => new CarizoCapabilities(
-            editable.Allows(row), deletable.Allows(row), changeable.Allows(row),
-            row.UserCreatorID == userId && !row.Systematic && assignable.Allows(row)));
+        var records = db.Carizos.AsNoTracking().Where(row => !row.IsDeleted);
+        var editable = await access.ApplyAsync(records, "Edit", ct);
+        var deletable = await access.ApplyAsync(records, "Delete", ct);
+        var changeable = await access.ApplyAsync(records, "ChangeStatus", ct);
+        var assignable = await access.ApplyAsync(records, "Assign", ct);
+        var result = new Dictionary<Guid, CarizoCapabilities>(visibleTasks.Count);
+        foreach (var ids in visibleTasks.Select(row => row.Id).Distinct().Chunk(1000))
+        {
+            var capabilities = await records.Where(row => ids.Contains(row.Id))
+                .Select(row => new
+                {
+                    row.Id,
+                    CanEdit = editable.Any(item => item.Id == row.Id),
+                    CanDelete = deletable.Any(item => item.Id == row.Id),
+                    CanChangeStatus = changeable.Any(item => item.Id == row.Id),
+                    CanAssign = row.UserCreatorID == userId && !row.Systematic && assignable.Any(item => item.Id == row.Id)
+                }).ToListAsync(ct);
+            foreach (var row in capabilities)
+                result[row.Id] = new(row.CanEdit, row.CanDelete, row.CanChangeStatus, row.CanAssign);
+        }
+        return result;
     }
 
     public async Task<bool> CanAccessAsync(Guid id, string action, CancellationToken ct)
     {
-        var query = await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && t.Id == id), "View", ct);
-        if (action != "View") query = await access.ApplyAsync(query, action, ct);
+        var query = await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && t.Id == id), action, ct);
         return await query.AnyAsync(ct);
     }
 
     public async Task<bool> CanMutateSharedAsync(Guid? shareId, string action, CancellationToken ct)
     {
-        if (!access.IsEnforced("Carizo")) return true;
         if (!shareId.HasValue || shareId.Value == Guid.Empty) return false;
         var all = db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && (t.ShareTaskId == shareId || t.Id == shareId));
-        var visible = await access.ApplyAsync(all, "View", ct);
-        visible = await access.ApplyAsync(visible, action, ct);
-        return !await all.AnyAsync(t => !visible.Any(v => v.Id == t.Id), ct);
-    }
-
-    public async Task<bool> CanPropagateStatusAsync(Guid shareId, string actorId, CancellationToken ct)
-    {
-        if (!access.IsEnforced("Carizo")) return true;
-        if (shareId == Guid.Empty) return false;
-        var scope = await scopes.GetEffectiveScopeAsync(actorId, "Carizo.ChangeStatus", ct);
-        if (scope != AccessScopes.Own)
-            return await CanMutateSharedAsync(shareId, "ChangeStatus", ct);
-        // A participant completing their own assigned task can trigger the legacy
-        // coordinated group status transition, not arbitrary child edits or deletion.
-        var root = await db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && t.Id == shareId && t.ShareTaskId == shareId)
-            .Select(t => new { t.UserCreatorID, t.AssignUserId }).FirstOrDefaultAsync(ct);
-        if (root == null) return false;
-        var group = db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && (t.Id == shareId || t.ShareTaskId == shareId));
-        return !await group.AnyAsync(t => t.UserCreatorID != root.UserCreatorID, ct);
+        var authorized = await access.ApplyAsync(all, action, ct);
+        return await all.AnyAsync(t => t.Id == shareId, ct) &&
+            !await all.AnyAsync(t => !authorized.Any(item => item.Id == t.Id), ct);
     }
 
     public async Task<Dictionary<Guid, string>> ResolveParticipantsAsync(Guid[] userIds, CancellationToken ct)
@@ -78,9 +67,7 @@ public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access
     private async Task<IQueryable<Carizo>> WithVisibleParticipantsAsync(IQueryable<Carizo> query, string userId, CancellationToken ct)
     {
         var ownId = Guid.TryParse(userId, out var parsed) ? parsed : Guid.Empty;
-        var assignments = await scopes.GetDocumentOwnerAccessAsync(userId, "Carizo.Assign", ct);
-        // The parent query already enforces View/link visibility for this same task.
-        var assignable = db.Carizos.AsNoTracking().Where(CarizoAccessRules.For("Assign", assignments, assignments));
+        var assignable = await access.ApplyAsync(db.Carizos.AsNoTracking().Where(task => !task.IsDeleted), "Assign", ct);
         return query.Include(task => task.TaskUsers.Where(member => !member.IsDeleted &&
             (member.UserId == ownId || assignable.Any(row => row.Id == member.TaskId))));
     }

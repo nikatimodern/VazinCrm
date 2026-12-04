@@ -35,12 +35,11 @@ public sealed class RejectCashGroupCommandHandler(ICashRepository repository, Cu
             var cashes = await repository.GetGroupItemsAsync(groupId, false, ct);
             if (cashes.Count == 0 && group == null)
                 return new(404, "گروه مورد نظر یافت نشد.");
-            foreach (var cash in cashes)
-                if (!await access.CanAsync("Cash", "Approve", cash.Id, ct))
-                {
-                    await repository.RollbackAsync(ct);
-                    return new(403);
-                }
+            if (!await access.AllowsEveryAsync("Cash", "Approve", cashes.Select(row => row.Id), ct))
+            {
+                await repository.RollbackAsync(ct);
+                return new(403);
+            }
             foreach (var cash in cashes)
             {
                 await workflow.ChangeCashStatus(CashStatusEnum.ثبت_موقت, cash, user, ct);
@@ -52,6 +51,11 @@ public sealed class RejectCashGroupCommandHandler(ICashRepository repository, Cu
                 repository.RemoveGroup(group);
             }
 
+            if (!await access.IsWriteAuthorityCurrentAsync(ct))
+            {
+                await repository.RollbackAsync(ct);
+                return new(403);
+            }
             await repository.SaveAsync(ct);
             await repository.CommitAsync(ct);
             return new(200);

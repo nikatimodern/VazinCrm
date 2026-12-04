@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using CRM.Core.Domain.Attachments.Enum;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +27,9 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
 
     public Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct) =>
         access.CanTaxationRecordAsync(kind, id, ct);
+
+    public Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null) =>
+        access.OwnsAttachmentsAsync(parentId, attachmentIds, ct, type);
 
     public Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct) =>
         access.CanReadAttachmentPathAsync(path, ct);
@@ -91,6 +96,15 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
 
     public Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity =>
         access.AllowsRowAsync<T>(row, action, ct);
+
+    public Task<IReadOnlySet<Guid>> AllowedIdsAsync(string entity, string action, IEnumerable<Guid> ids, CancellationToken ct) =>
+        access.AllowedIdsAsync(entity, action, ids, ct);
+    public Task<IReadOnlySet<Guid>> AllowedMaterializedIdsAsync<T>(IReadOnlyList<T> rows, string action, CancellationToken ct) where T : BaseEntity =>
+        access.AllowedMaterializedIdsAsync(rows, action, ct);
+    public Task<IReadOnlySet<string>> AllowedRecipientsAsync(IEnumerable<string> candidates, IReadOnlyList<RecordAccessTarget> sources, CancellationToken ct) =>
+        access.AllowedRecipientsAsync(candidates, sources, ct);
+
+    public Task<bool> IsWriteAuthorityCurrentAsync(CancellationToken ct) => access.IsWriteAuthorityCurrentAsync(ct);
 
     public Task<bool> CanAsync(string entity, string action, Guid id, CancellationToken ct) =>
         access.CanAsync(entity, action, id, ct);

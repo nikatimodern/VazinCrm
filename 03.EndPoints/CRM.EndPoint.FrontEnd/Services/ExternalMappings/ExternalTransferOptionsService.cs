@@ -1,4 +1,5 @@
 using System;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
@@ -80,9 +81,8 @@ public sealed class ExternalTransferOptionsService(
         if (ids.Length == 0 || ids.Any(id => id == Guid.Empty))
             throw new ArgumentException("Source IDs must be nonempty.", nameof(sourceIds));
 
-        foreach (var id in ids)
-            if (!await access.CanAsync(rule.SourceEntity, "ExportExternal", id, ct))
-                throw new UnauthorizedAccessException();
+        if (!await access.AllowsEveryAsync(rule.SourceEntity, "ExportExternal", ids, ct))
+            throw new UnauthorizedAccessException();
         var mappings = await LoadMappingsAsync(ids, mapType, rule, ct);
         var existence = await CheckExternalRecordsAsync(mappings, ct);
         await CleanupMissingCashDocumentsAsync(mappings, existence, rule, ct);
@@ -161,9 +161,8 @@ public sealed class ExternalTransferOptionsService(
             (m.ExEntityName == nameof(PaymentHeader) || m.ExEntityName == nameof(Voucher)) &&
             existence.GetValueOrDefault(m.Id) == false).ToArray();
         if (missingCash.Length == 0) return;
-        foreach (var mapping in missingCash)
-            if (!await access.CanAsync("Cash", "Edit", mapping.EntityId, ct))
-                return;
+        if (!await access.AllowsEveryAsync("Cash", "Edit", missingCash.Select(row => row.EntityId), ct))
+            return;
 
         db.ExternalMappings.RemoveRange(missingCash);
         await db.SaveChangesAsync(ct);

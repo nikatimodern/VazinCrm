@@ -5,7 +5,6 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using CRM.Core.Domain;
 using CRM.Core.Domain.AccessCatalog.Repositories;
-using CRM.Core.Domain.AccessCatalog.Entities;
 using Microsoft.Extensions.Configuration;
 using System.Threading;
 using CRM.Core.Domain.Accountancies.Enum;
@@ -37,19 +36,19 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.EndPoint.FrontEnd.Services {
     public class Service : Controller {
         private readonly CRMContextDb db;
-        private readonly IAccessScopeService accessScopes;
+        private readonly IAccessSubject accessSubject;
         private readonly UserManager<AppUser> userManager;
         private readonly TimedHostedService hostService;
         private readonly DateTimeServices dtService;
         private readonly DocumentAccessPolicy documentAccess;
 
-        public Service(CRMContextDb db, UserManager<AppUser> userManager, TimedHostedService hostService, DateTimeServices dtService, IAccessScopeService accessScopes, DocumentAccessPolicy documentAccess)
+        public Service(CRMContextDb db, UserManager<AppUser> userManager, TimedHostedService hostService, DateTimeServices dtService, IAccessSubject accessSubject, DocumentAccessPolicy documentAccess)
         {
             this.db = db;
             this.userManager = userManager;
             this.hostService = hostService;
             this.dtService = dtService;
-            this.accessScopes = accessScopes;
+            this.accessSubject = accessSubject;
             this.documentAccess = documentAccess;
         }
 
@@ -74,10 +73,28 @@ namespace CRM.EndPoint.FrontEnd.Services {
         }
 
 
+        public async Task<IQueryable<Email>> VisibleNotificationEmailsAsync(IQueryable<Email> emails, CancellationToken ct)
+        {
+            var customers = await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct);
+            var preFactors = (await documentAccess.ApplyAsync(db.PreFactors.AsNoTracking(), "View", ct))
+                .Where(row => !row.CustomerId.HasValue || customers.Any(customer => customer.Id == row.CustomerId.Value));
+            var factors = (await documentAccess.ApplyAsync(db.Factors.AsNoTracking(), "View", ct))
+                .Where(row => (!row.CustomerId.HasValue || customers.Any(customer => customer.Id == row.CustomerId.Value)) &&
+                    (row.PfactorID == Guid.Empty || preFactors.Any(parent => parent.Id == row.PfactorID)));
+            var accountancies = (await documentAccess.ApplyAsync(db.Accountancies.AsNoTracking(), "View", ct))
+                .Where(row => (!row.CustomerId.HasValue || customers.Any(customer => customer.Id == row.CustomerId.Value)) &&
+                    (!row.pfid.HasValue || preFactors.Any(parent => parent.Id == row.pfid.Value)));
+            return emails.Where(email => (email.EntityName != "Factor" || factors.Any(row => row.Id == email.EntityId)) &&
+                (email.EntityName != "Accountancy" || accountancies.Any(row => row.Id == email.EntityId)));
+        }
+
+        [NonAction]
         public async Task<int> GetEmailsNotSeenCount(Guid userId)
         {
-            if (await accessScopes.GetEffectiveScopeAsync(userId.ToString(), "Email.View", CancellationToken.None) != AccessScopes.All) return 0;
-            var emailsCount = await db.Emails.AsNoTracking().Where(e => !e.IsDeleted && e.ToId == userId && !e.Seen).CountAsync();
+            if (!accessSubject.IsAuthenticated || !Guid.TryParse(accessSubject.UserId, out var currentUserId) || currentUserId != userId ||
+                !await documentAccess.HasAsync("Email", "View", CancellationToken.None)) return 0;
+            var emails = await VisibleNotificationEmailsAsync(db.Emails.AsNoTracking(), CancellationToken.None);
+            var emailsCount = await emails.CountAsync(e => !e.IsDeleted && e.ToId == userId && !e.Seen);
             return emailsCount;
         }
 

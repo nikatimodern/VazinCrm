@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +26,7 @@ internal abstract class RelatedEntityPolicy<T>(AccessPolicyContext context) : En
 
 internal sealed class AgentEntityPolicy(AccessPolicyContext context, EntityPolicyRegistry policies) : RelatedEntityPolicy<Agent>(context)
 {
+    public override IReadOnlyList<PermissionKey> RelatedViews { get; } = [new("Customer", "View")];
     protected override async Task<IQueryable<Agent>> ApplyActionAsync(IQueryable<Agent> query, string action, CancellationToken ct)
     {
         var customers = await policies.ApplyAsync(Context.Database.Customers.AsNoTracking().Where(row => !row.IsDeleted), "View", ct);
@@ -35,6 +37,7 @@ internal sealed class AgentEntityPolicy(AccessPolicyContext context, EntityPolic
 
 internal sealed class ContactEntityPolicy(AccessPolicyContext context, EntityPolicyRegistry policies) : RelatedEntityPolicy<Contact>(context)
 {
+    public override IReadOnlyList<PermissionKey> RelatedViews { get; } = [new("Customer", "View"), new("Agent", "View")];
     protected override async Task<IQueryable<Contact>> ApplyActionAsync(IQueryable<Contact> query, string action, CancellationToken ct)
     {
         var customers = await policies.ApplyAsync(Context.Database.Customers.AsNoTracking().Where(row => !row.IsDeleted), "View", ct);
@@ -49,6 +52,7 @@ internal sealed class ContactEntityPolicy(AccessPolicyContext context, EntityPol
 
 internal sealed class ReportEntityPolicy(AccessPolicyContext context, EntityPolicyRegistry policies) : RelatedEntityPolicy<Report>(context)
 {
+    public override IReadOnlyList<PermissionKey> RelatedViews { get; } = [new("Customer", "View"), new("Deal", "View"), new("CallRecording", "View")];
     protected override async Task<IQueryable<Report>> ApplyActionAsync(IQueryable<Report> query, string action, CancellationToken ct)
     {
         var customers = await policies.ApplyAsync(Context.Database.Customers.AsNoTracking(), "View", ct);
@@ -63,6 +67,8 @@ internal sealed class ReportEntityPolicy(AccessPolicyContext context, EntityPoli
 
 internal sealed class CarizoEntityPolicy(AccessPolicyContext context, EntityPolicyRegistry policies) : RelatedEntityPolicy<Carizo>(context)
 {
+    public override IReadOnlyList<PermissionKey> RelatedViews { get; } =
+        [new("Deal", "View"), new("Report", "View"), new("Accountancy", "View"), new("Customer", "View"), new("PreFactor", "View")];
     protected override async Task<IQueryable<Carizo>> ApplyActionAsync(IQueryable<Carizo> query, string action, CancellationToken ct)
     {
         var owners = await OwnersAsync(action, ct);
@@ -70,10 +76,14 @@ internal sealed class CarizoEntityPolicy(AccessPolicyContext context, EntityPoli
         var deals = await policies.ApplyAsync(Context.Database.Deals.AsNoTracking(), "View", ct);
         var reports = await policies.ApplyAsync(Context.Database.Reports.AsNoTracking(), "View", ct);
         var deposits = await policies.ApplyAsync(Context.Database.Accountancies.AsNoTracking(), "View", ct);
+        var customers = await policies.ApplyAsync(Context.Database.Customers.AsNoTracking(), "View", ct);
+        var preFactors = await policies.ApplyAsync(Context.Database.PreFactors.AsNoTracking(), "View", ct);
+        var visiblePreFactors = preFactors.Where(pf => !pf.CustomerId.HasValue || customers.Any(customer => customer.Id == pf.CustomerId.Value));
         query = query.Where(row => !row.EntityId.HasValue ||
             (row.EntityType == "Deal" && deals.Any(parent => parent.Id == row.EntityId.Value)) ||
             (row.EntityType == "Report" && reports.Any(parent => parent.Id == row.EntityId.Value)) ||
-            (row.EntityType == "Acc" && deposits.Any(parent => parent.Id == row.EntityId.Value)));
+            (row.EntityType == "Acc" && deposits.Any(parent => parent.Id == row.EntityId.Value &&
+                (!row.Systematic || !parent.pfid.HasValue || visiblePreFactors.Any(pf => pf.Id == parent.pfid.Value)))));
         return query.Where(CarizoAccessRules.For(action, owners, await OwnersAsync("Assign", ct)));
     }
 }

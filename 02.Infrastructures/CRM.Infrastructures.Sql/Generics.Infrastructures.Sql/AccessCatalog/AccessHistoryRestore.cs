@@ -6,7 +6,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Infrastructures.Sql.AccessCatalog.Policies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +17,11 @@ namespace CRM.Infrastructures.Sql.AccessCatalog;
 
 public sealed partial class AccessHistoryService
 {
+    private sealed record RestoreSubject(string UserId) : IAccessSubject
+    {
+        public bool IsAuthenticated => true;
+    }
+
     public async Task<AccessHistoryResult> RestoreAsync(
         Guid id, string mode, string revision, string? actorId, CancellationToken ct)
     {
@@ -28,6 +35,10 @@ public sealed partial class AccessHistoryService
             {
                 db.ChangeTracker.Clear();
                 await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                var previousAuthority = RestoreAccess(actorId);
+                if (!await CanRestoreAsync(previousAuthority, ct))
+                    return new AccessHistoryResult(403, "مجوز بازگردانی دسترسی را ندارید.");
+                var wasManager = await previousAuthority.HasAsync("ASetting", "ManageAccess", ct);
                 var entry = await db.AccessHistoryEntries.AsNoTracking()
                     .FirstOrDefaultAsync(x => x.Id == id && x.AfterJson != null, ct);
                 if (entry is null) return new AccessHistoryResult(404, "نقطه بازگردانی پیدا نشد.");
@@ -44,6 +55,9 @@ public sealed partial class AccessHistoryService
                 var checkedState = await ValidateTargetAsync(current, plan.Target, actorId, ct);
                 if (checkedState is not null) return new AccessHistoryResult(409, checkedState);
                 await ApplyStateAsync(plan.Target, ct);
+                var authority = RestoreAccess(actorId);
+                if (!await CanRestoreAsync(authority, ct) || wasManager && !await authority.HasAsync("ASetting", "ManageAccess", ct))
+                    return new AccessHistoryResult(409, "بازگردانی نباید مجوز مدیریت و بازگردانی دسترسی حساب فعلی را حذف کند.");
                 var actual = await CaptureAsync(ct);
                 if (Delta(plan.Target, actual).Count != 0)
                     throw new InvalidOperationException("نتیجه بازگردانی با نسخه موردنظر مطابقت ندارد.");
@@ -75,6 +89,16 @@ public sealed partial class AccessHistoryService
         }
     }
 
+    private DocumentAccessService RestoreAccess(string actorId)
+    {
+        var scopes = new AccessScopeService(db);
+        return new(new RestoreSubject(actorId), scopes, crm, new SalesDocumentAccess(scopes));
+    }
+
+    private static async Task<bool> CanRestoreAsync(DocumentAccessService access, CancellationToken ct) =>
+        await access.HasAsync("ASetting", "View", ct) && await access.HasAsync("ASetting", "ViewAccess", ct) &&
+        await access.HasAsync("ASetting", "RestoreAccessHistory", ct);
+
     private async Task<string?> ValidateTargetAsync(
         List<StateItem> current, List<StateItem> target, string actorId, CancellationToken ct)
     {
@@ -82,35 +106,7 @@ public sealed partial class AccessHistoryService
             .Select(x => Parse<RoleState>(x.Data)).ToArray();
         var memberships = target.Where(x => x.Kind == "membership")
             .Select(x => Parse<UserRoleState>(x.Data)).ToArray();
-        var managementEntity = target.Where(x => x.Kind == "entity").Select(x => Parse<EntityState>(x.Data))
-            .FirstOrDefault(x => x.Key == "ASetting" && x.IsActive);
-        var actorRoles = memberships.Where(x => x.UserId == actorId).Select(x => x.RoleId).ToHashSet();
         var grants = target.Where(x => x.Kind == "rolegrant").Select(x => Parse<RolePermissionState>(x.Data)).ToArray();
-        var overrides = target.Where(x => x.Kind == "override").Select(x => Parse<UserOverrideState>(x.Data)).ToArray();
-        var previousEntity = current.Where(x => x.Kind == "entity").Select(x => Parse<EntityState>(x.Data))
-            .FirstOrDefault(x => x.Key == "ASetting" && x.IsActive);
-        var previousManage = current.Where(x => x.Kind == "permission").Select(x => Parse<PermissionState>(x.Data))
-            .FirstOrDefault(x => x.AccessEntityId == previousEntity?.Id && x.Key == "ManageAccess" && x.IsActive);
-        var previousOverride = current.Where(x => x.Kind == "override").Select(x => Parse<UserOverrideState>(x.Data))
-            .FirstOrDefault(x => x.UserId == actorId && x.PermissionId == previousManage?.Id);
-        var previousRoles = current.Where(x => x.Kind == "membership").Select(x => Parse<UserRoleState>(x.Data))
-            .Where(x => x.UserId == actorId).Select(x => x.RoleId).ToHashSet();
-        var hadManagement = previousManage is not null && (previousOverride is not null
-            ? previousOverride.IsAllowed && previousOverride.Scope == AccessScopes.All
-            : current.Where(x => x.Kind == "rolegrant").Select(x => Parse<RolePermissionState>(x.Data))
-                .Any(x => x.PermissionId == previousManage.Id && previousRoles.Contains(x.RoleId) && x.Scope == AccessScopes.All));
-        var requiredKeys = hadManagement ? new[] { "View", "ViewAccess", "ManageAccess", "RestoreAccessHistory" }
-            : new[] { "View", "ViewAccess", "RestoreAccessHistory" };
-        foreach (var key in requiredKeys)
-        {
-            var permission = target.Where(x => x.Kind == "permission").Select(x => Parse<PermissionState>(x.Data))
-                .FirstOrDefault(x => x.AccessEntityId == managementEntity?.Id && x.Key == key && x.IsActive);
-            if (permission is null) return "بازگردانی نباید مجوز مدیریت و بازگردانی دسترسی حساب فعلی را حذف کند.";
-            var personal = overrides.FirstOrDefault(x => x.UserId == actorId && x.PermissionId == permission.Id);
-            var allowed = personal is not null ? personal.IsAllowed && personal.Scope == AccessScopes.All :
-                grants.Any(x => x.PermissionId == permission.Id && actorRoles.Contains(x.RoleId) && x.Scope == AccessScopes.All);
-            if (!allowed) return "بازگردانی نباید مجوز مدیریت و بازگردانی دسترسی حساب فعلی را حذف کند.";
-        }
 
         var permissions = target.Where(x => x.Kind == "permission")
             .Select(x => Parse<PermissionState>(x.Data)).ToArray();
@@ -144,6 +140,28 @@ public sealed partial class AccessHistoryService
             p.SupportsScope && scopedEntityIds.Contains(p.AccessEntityId)).Select(p => p.Id).ToHashSet();
         var targetOverrides = target.Where(x => x.Kind == "override")
             .Select(x => Parse<UserOverrideState>(x.Data)).ToArray();
+        var entityKeys = target.Where(x => x.Kind == "entity").Select(x => Parse<EntityState>(x.Data))
+            .ToDictionary(entity => entity.Id, entity => entity.Key);
+        var permissionKeys = permissions.ToDictionary(p => p.Id, p => new PermissionKey(entityKeys[p.AccessEntityId], p.Key));
+        var activeEntityIds = target.Where(item => item.Kind == "entity").Select(item => Parse<EntityState>(item.Data))
+            .Where(item => item.IsActive).Select(item => item.Id).ToHashSet();
+        var activePermissions = permissions.Where(item => item.IsActive && activeEntityIds.Contains(item.AccessEntityId)).ToArray();
+        var ruleSettings = activePermissions.Where(item => item.RuleSettings != null)
+            .ToDictionary(item => permissionKeys[item.Id], item => item.RuleSettings!);
+        var catalog = PermissionRuleCatalog.BuiltIn;
+        var scopes = new AccessScopeService(db);
+        var registry = new EntityPolicyRegistry(new(new RestoreSubject(actorId), scopes, crm), new SalesDocumentAccess(scopes),
+            catalog.WithSettings(ruleSettings));
+        if (ruleSettings.Any(pair => PermissionRuleStorage.Read(pair.Value) is not { } settings ||
+                !catalog.ValidDefaults(pair.Key, settings.DefaultGroups)) ||
+            !registry.ValidatesRuleGraph(activePermissions.Select(item => permissionKeys[item.Id]).ToHashSet(), ruleSettings.Keys))
+            return "نسخه انتخاب‌شده شامل قواعد پیش‌فرض یا وابستگی نامعتبر است.";
+        bool ValidConditions(Guid id, byte scope, string? stored) => stored == null ||
+            PermissionRuleCatalog.BuiltIn.IsValidConfiguration(permissionKeys[id], PermissionAssignmentStorage.Read(scope, stored));
+        if (grants.Any(x => !ValidConditions(x.PermissionId, x.Scope, x.ConditionSettings)) ||
+            targetOverrides.Any(x => x.ConditionSettings != null &&
+                (!x.IsAllowed || !ValidConditions(x.PermissionId, x.Scope, x.ConditionSettings))))
+            return "نسخه انتخاب‌شده شامل شرایط مجوز نامعتبر است.";
         if (target.Where(x => x.Kind == "rolegrant").Select(x => Parse<RolePermissionState>(x.Data))
             .Any(x => !AccessScopes.IsGrant(x.Scope) ||
                       (x.Scope == AccessScopes.Own && !canScope.Contains(x.PermissionId))) ||
@@ -260,6 +278,7 @@ public sealed partial class AccessHistoryService
             p.Description = item.Description;
             p.IsActive = item.IsActive;
             p.SupportsScope = item.SupportsScope;
+            p.RuleSettings = item.RuleSettings;
         }
         await db.SaveChangesAsync(ct);
 
@@ -269,11 +288,14 @@ public sealed partial class AccessHistoryService
         foreach (var item in grants)
         {
             if (currentGrantMap.TryGetValue((item.RoleId, item.PermissionId), out var existing))
+            {
                 existing.Scope = item.Scope;
+                existing.ConditionSettings = item.ConditionSettings;
+            }
             else
                 db.AccessRolePermissions.Add(new AccessRolePermission
                 {
-                    RoleId = item.RoleId, AccessPermissionId = item.PermissionId, Scope = item.Scope
+                    RoleId = item.RoleId, AccessPermissionId = item.PermissionId, Scope = item.Scope, ConditionSettings = item.ConditionSettings
                 });
         }
 
@@ -290,12 +312,13 @@ public sealed partial class AccessHistoryService
             {
                 existing.IsAllowed = item.IsAllowed;
                 existing.Scope = item.Scope;
+                existing.ConditionSettings = item.ConditionSettings;
             }
             else
                 db.AccessUserPermissions.Add(new AccessUserPermission
                 {
                     UserId = item.UserId, AccessPermissionId = item.PermissionId, IsAllowed = item.IsAllowed,
-                    Scope = item.Scope
+                    Scope = item.Scope, ConditionSettings = item.ConditionSettings
                 });
         }
         await db.SaveChangesAsync(ct);

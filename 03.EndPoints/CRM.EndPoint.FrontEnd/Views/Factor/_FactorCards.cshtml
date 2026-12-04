@@ -12,6 +12,12 @@
     var passType = ViewBag.PassType; // 0: PreFactor/Factor, 1: CustomerProfile, 4: Deal, 5: Supply, 6: Email, 7: Customer approved factors (read-only).
 }
 <div class="pf-accepted-list factor-card-list">
+@{
+    var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
+        Model.Factors.Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
+    var visiblePreFactorIds = await DocumentAccess.AllowedIdsAsync("PreFactor", "View",
+        Model.Factors.Select(row => row.PfactorID), Context.RequestAborted);
+}
 @foreach (var item in Model.Factors.OrderByDescending(f => f.ModifyDate)) {
     if (!await DocumentAccess.AllowsFactorAsync(item, "View", Context.RequestAborted)) { continue; }
     var canApprove = !isReadOnly && await DocumentAccess.AllowsFactorAsync(item, "Approve", Context.RequestAborted);
@@ -23,9 +29,9 @@
         await DocumentAccess.AllowsFactorAsync(item, "SynchronizeExternal", Context.RequestAborted) ||
         await DocumentAccess.AllowsFactorAsync(item, "DeleteExternal", Context.RequestAborted));
     var canReturn = !isReadOnly && (canEdit && await DocumentAccess.HasAsync("Factor", "Create", Context.RequestAborted));
-    var canViewCustomer = item.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(item.CustomerId.Value, "View", Context.RequestAborted);
+    var canViewCustomer = item.CustomerId.HasValue && visibleCustomerIds.Contains(item.CustomerId.Value);
     var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", Context.RequestAborted);
-    var canViewPreFactor = await DocumentAccess.CanAsync("PreFactor", "View", item.PfactorID, Context.RequestAborted);
+    var canViewPreFactor = visiblePreFactorIds.Contains(item.PfactorID);
     var isReturnFactor = item.ParentReturnedId != null;
     <article class="pf-accepted-card @(isReturnFactor || item.Returned ? "factor-card--returned" : "")">
         <div class="@(item.OfficialType == 1 ? "InfoDataHead_PrefactorRasmi" : "InfoDataHead_PrefactorNonRasmi")"><label style="writing-mode:vertical-lr">@(item.OfficialType == 1 ? "رسمی" : "غیررسمی")</label></div>

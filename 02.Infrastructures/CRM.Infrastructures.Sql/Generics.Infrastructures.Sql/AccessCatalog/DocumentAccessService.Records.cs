@@ -1,6 +1,9 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Infrastructures.Sql.AccessCatalog.Policies;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.Accountancies.Entities;
@@ -18,6 +21,45 @@ public sealed partial class DocumentAccessService
         policies.ApplyAsync(query, action, ct);
     public Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity =>
         policies.AllowsAsync(row, action, ct);
+    public Task<IReadOnlySet<Guid>> AllowedIdsAsync(string entity, string action, IEnumerable<Guid> ids, CancellationToken ct) =>
+        policies.AllowedIdsAsync(entity, action, ids, ct);
+    public Task<IReadOnlySet<Guid>> AllowedMaterializedIdsAsync<T>(IReadOnlyList<T> rows, string action, CancellationToken ct) where T : BaseEntity =>
+        policies.AllowedMaterializedIdsAsync(rows, action, ct);
+    public async Task<IReadOnlySet<string>> AllowedRecipientsAsync(IEnumerable<string> candidates, IReadOnlyList<RecordAccessTarget> sources, CancellationToken ct)
+    {
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        if (sources.Count == 0) return allowed;
+        var ids = candidates.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
+        // Reuse the per-operation grant loader. Each registry resolves record rules for exactly one recipient.
+        await scopes.PreloadAsync(ids, ct);
+        foreach (var id in ids)
+        {
+            var recipient = new EntityPolicyRegistry(new AccessPolicyContext(new Recipient(id), scopes, db), salesDocuments);
+            var canRead = true;
+            foreach (var source in sources)
+            {
+                canRead = source.RecordId is Guid recordId
+                    ? await recipient.CanAsync(source.Entity, "View", recordId, ct)
+                    : await recipient.HasViewAsync(source.Entity, ct);
+                if (!canRead) break;
+            }
+            if (canRead) allowed.Add(id);
+        }
+        return allowed;
+    }
+    private sealed record Recipient(string UserId) : IAccessSubject
+    {
+        public bool IsAuthenticated => true;
+    }
+
+    public async Task<bool> IsWriteAuthorityCurrentAsync(CancellationToken ct)
+    {
+        if (!subject.IsAuthenticated || string.IsNullOrWhiteSpace(UserId)) return false;
+        // Establish a baseline for callers that did not need a catalog lookup earlier.
+        await scopes.GetSnapshotAsync(UserId, ct);
+        return await scopes.IsSnapshotCurrentAsync(UserId, ct);
+    }
+
     public Task<bool> CanAsync(string entity, string action, Guid id, CancellationToken ct) =>
         policies.CanAsync(entity, action, id, ct);
     public Task<IQueryable<Customer>> CustomersAsync(IQueryable<Customer> query, string action, CancellationToken ct) => ApplyAsync(query, action, ct);

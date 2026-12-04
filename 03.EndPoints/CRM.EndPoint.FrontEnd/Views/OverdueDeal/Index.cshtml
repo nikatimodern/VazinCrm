@@ -1195,19 +1195,12 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
                 </div>
                 <div class="modal-body">
+                    @Html.AntiForgeryToken()
                     <div class="form-label fw-bold">وضعیت سفارش</div>
                     <div class="overdue-follow-up-options">
                         <label class="overdue-follow-up-option">
                             <input type="radio" name="overdueFollowUpStatus" value="1" checked />
                             <span><strong>باز</strong><small>پیگیری سفارش ادامه دارد.</small></span>
-                        </label>
-                        <label class="overdue-follow-up-option">
-                            <input type="radio" name="overdueFollowUpStatus" value="3" />
-                            <span><strong>موفق</strong><small>سفارش با نتیجه موفق بسته می‌شود.</small></span>
-                        </label>
-                        <label class="overdue-follow-up-option">
-                            <input type="radio" name="overdueFollowUpStatus" value="2" />
-                            <span><strong>ناموفق</strong><small id="overdueFailedStatusHint">سفارش با نتیجه ناموفق بسته می‌شود.</small></span>
                         </label>
                     </div>
                     <div class="mt-3" id="overdueFollowUpDateSection">
@@ -1351,14 +1344,37 @@
             };
             dealDetailsModalElement.addEventListener("hidden.bs.modal", () => { detailsRequestId++; });
 
-            followUpModalElement?.querySelectorAll('input[name="overdueFollowUpStatus"]').forEach(input => {
-                input.addEventListener("change", () => {
-                    const isOpen = input.value === "1";
-                    followUpDate.disabled = !isOpen;
-                    document.getElementById("overdueFollowUpDateSection").classList.toggle("d-none", !isOpen);
-                    document.getElementById("overdueFollowUpDateClear").disabled = followUpDate.disabled;
-                    followUpError.classList.add("d-none");
-                });
+            const followUpStatuses = followUpModalElement?.querySelector(".overdue-follow-up-options");
+            function renderClosingOptions(deal) {
+                followUpStatuses?.querySelectorAll("[data-closing-option]").forEach(option => option.remove());
+                if (!followUpStatuses || deal?.canChangeStatus !== true) return;
+                const hasFactors = deal.factorCount > 0;
+                for (const [value, title, detail, disabled] of [
+                    ["3", "موفق", "سفارش با نتیجه موفق بسته می‌شود.", false],
+                    ["2", "ناموفق", hasFactors ? "این سفارش فاکتور دارد و نمی‌تواند ناموفق شود." : "سفارش با نتیجه ناموفق بسته می‌شود.", hasFactors]
+                ]) {
+                    const option = document.createElement("label");
+                    option.className = "overdue-follow-up-option";
+                    option.setAttribute("data-closing-option", "");
+                    const input = document.createElement("input");
+                    Object.assign(input, { type: "radio", name: "overdueFollowUpStatus", value, disabled });
+                    const copy = document.createElement("span");
+                    const heading = document.createElement("strong");
+                    heading.textContent = title;
+                    const hint = document.createElement("small");
+                    hint.textContent = detail;
+                    copy.append(heading, hint);
+                    option.append(input, copy);
+                    followUpStatuses.append(option);
+                }
+            }
+            followUpStatuses?.addEventListener("change", event => {
+                if (event.target.name !== "overdueFollowUpStatus") return;
+                const isOpen = event.target.value === "1";
+                followUpDate.disabled = !isOpen;
+                document.getElementById("overdueFollowUpDateSection").classList.toggle("d-none", !isOpen);
+                document.getElementById("overdueFollowUpDateClear").disabled = followUpDate.disabled;
+                followUpError.classList.add("d-none");
             });
             document.getElementById("overdueFollowUpDateClear")?.addEventListener("click", () => {
                 followUpDate.value = "";
@@ -1372,6 +1388,7 @@
             followUpModalElement?.addEventListener("hidden.bs.modal", () => {
                 followUpRequestId++;
                 followUpDeal = null;
+                renderClosingOptions(null);
             });
 
             document.getElementById("overdueFollowUpContinue")?.addEventListener("click", async event => {
@@ -1386,11 +1403,13 @@
                 }
                 followUpError.classList.add("d-none");
                 const submitButton = event.currentTarget;
+                const antiforgery = document.querySelector('#overdueFollowUpModal input[name="__RequestVerificationToken"]')?.value;
+                if (!antiforgery) return;
                 submitButton.disabled = true;
                 try {
                     await axios.post("/OverdueDeal/UpdateFollowUp", {
                         id: followUpDeal.id, status, followUpDate: followUpDateValue, note,
-                    });
+                    }, { headers: { RequestVerificationToken: antiforgery } });
                     followUpModal?.hide();
                     await loadOverdueDeals();
                     toastifySuccess("پیگیری سفارش ثبت شد.");
@@ -1524,9 +1543,7 @@
                         followUpError.classList.add("d-none");
                         document.getElementById("overdueFollowUpModalLabel").textContent = "در حال دریافت سفارش...";
                         followUpModalElement.querySelector('input[name="overdueFollowUpStatus"][value="1"]').checked = true;
-                        const failedStatusRadio = followUpModalElement.querySelector('input[name="overdueFollowUpStatus"][value="2"]');
-                        failedStatusRadio.disabled = false;
-                        document.getElementById("overdueFailedStatusHint").textContent = "سفارش با نتیجه ناموفق بسته می‌شود.";
+                        renderClosingOptions(null);
                         followUpDate.value = "";
                         followUpDate.disabled = true;
                         document.getElementById("overdueFollowUpDateSection").classList.remove("d-none");
@@ -1542,6 +1559,7 @@
                             });
                             if (requestId !== followUpRequestId) return;
                             followUpDeal = dealResponse.data;
+                            renderClosingOptions(followUpDeal);
                             document.getElementById("overdueFollowUpModalLabel").textContent =
                                 `سفارش ${followUpDeal.serialNumber} · ${followUpDeal.title || followUpDeal.customerName || ""}`;
                             const currentStatus = String(followUpDeal.status);
@@ -1550,11 +1568,6 @@
                             followUpDate.disabled = currentStatus !== "1";
                             document.getElementById("overdueFollowUpDateSection").classList.toggle("d-none", currentStatus !== "1");
                             document.getElementById("overdueFollowUpDateClear").disabled = followUpDate.disabled;
-                            failedStatusRadio.disabled = followUpDeal.factorCount > 0 ||
-                                !followUpDeal.canChangeStatus;
-                            document.getElementById("overdueFailedStatusHint").textContent = failedStatusRadio.disabled
-                                ? "این سفارش فاکتور دارد و نمی‌تواند ناموفق شود."
-                                : "سفارش با نتیجه ناموفق بسته می‌شود.";
                             if (followUpDeal.overdueFollowUpAt) {
                                 const previousDate = new Date(followUpDeal.overdueFollowUpAt);
                                 followUpDate.value = new Intl.DateTimeFormat("fa-IR-u-nu-latn", {

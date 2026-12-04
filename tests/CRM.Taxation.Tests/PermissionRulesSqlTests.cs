@@ -1,0 +1,581 @@
+#nullable enable
+using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.AccessCatalog.Policies;
+using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.EndPoint.FrontEnd.Controllers;
+using CRM.Core.Domain.AppUsers.Entities;
+using CRM.Core.Domain.Deals.Entities;
+using CRM.Core.Domain.Deals.Repositories;
+using CRM.Core.Domain.Querying;
+using CRM.Core.Domain.Customers.Entities;
+using CRM.Core.Domain.Customers.Enum;
+using CRM.Core.Domain.Customers.Repositories;
+using CRM.Core.Domain.Carizos.Entities;
+using CRM.Infrastructures.Sql.Carizos.Repositories;
+using CRM.Infrastructures.Sql.Deals.Repositories;
+using CRM.Infrastructures.Sql.Customers.Repositories;
+using CRM.Core.Domain.Deals.Enums;
+using CRM.Core.Domain.Factors.Entities;
+using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.Warehouses.Entities;
+using CRM.Infrastructures.Sql.AccessCatalog;
+using CRM.Infrastructures.Sql.AccessCatalog.Policies;
+using CRM.Infrastructures.Sql.Migrations.UserContextDbMigrations;
+using Generics.Infrastructures.Sql;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Xunit;
+
+namespace CRM.Taxation.Tests;
+
+public sealed partial class TaxationSqlTests
+{
+    [TaxationSqlFact]
+    public async Task WarehouseParentConditionsFilterDestinationsProductsAndMovements()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Add(actor);
+        var warehouse = new AccessEntity { Key = "Warehouse", DbContextName = "Fixture", ModelFullName = nameof(Warehouse) };
+        var product = new AccessEntity { Key = "WarehouseProduct", DbContextName = "Fixture", ModelFullName = nameof(WarehouseProduct) };
+        var voucher = new AccessEntity { Key = "WarehouseVoucher", DbContextName = "Fixture", ModelFullName = nameof(WarehouseVoucher) };
+        var transaction = new AccessEntity { Key = "WarehouseTransaction", DbContextName = "Fixture", ModelFullName = nameof(WarehouseTransaction) };
+        var validType = new PermissionCondition("warehouse-type", nameof(WarehouseType.انبار_گردشی), PermissionConditionOperator.Equal);
+        var warehouseRule = PermissionRuleStorage.Write(new([new(PermissionConditionTarget.Record, [validType])], []));
+        var transactionRule = PermissionRuleStorage.Write(new(null, [new(new("WarehouseProduct", "View"), PermissionDependencyKind.AnyScope)]));
+        foreach (var group in new[] { warehouse, product, voucher, transaction })
+            users.AccessUserPermissions.Add(new() { UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.All,
+                AccessPermission = new() { AccessEntity = group, Key = "View", RuleSettings = group == warehouse ? warehouseRule : group == transaction ? transactionRule : null } });
+        await users.SaveChangesAsync(Ct);
+        var available = new Warehouse { Title = "Available", WarehouseType = WarehouseType.انبار_گردشی };
+        var restricted = new Warehouse { Title = "Restricted", WarehouseType = WarehouseType.انبار_ضایعات };
+        var visibleProduct = new WarehouseProduct { Warehouse = available };
+        var hiddenProduct = new WarehouseProduct { Warehouse = restricted };
+        var visibleMovement = new WarehouseTransaction { WarehouseProduct = visibleProduct, Weight = 1 };
+        var hiddenMovement = new WarehouseTransaction { WarehouseProduct = hiddenProduct, Weight = 1 };
+        db.AddRange(visibleMovement, hiddenMovement);
+        await db.SaveChangesAsync(Ct);
+
+        var scopes = new AccessScopeService(users);
+        var access = new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
+        Assert.True(await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", available.Id, Ct));
+        Assert.False(await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", restricted.Id, Ct));
+        Assert.Equal(visibleProduct.Id, Assert.Single(await access.AllowedIdsAsync("WarehouseProduct", "View", [visibleProduct.Id, hiddenProduct.Id], Ct)));
+        Assert.Equal(visibleMovement.Id, Assert.Single(await access.AllowedIdsAsync("WarehouseTransaction", "View", [visibleMovement.Id, hiddenMovement.Id], Ct)));
+    }
+
+    [TaxationSqlFact]
+    public async Task StoredPermissionGraphControlsSqlAndRestoresWithoutDiscardingGrants()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>()
+            .UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var denied = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.AddRange(actor, denied);
+
+        AccessPermission[] Register(string entity, params string[] actions)
+        {
+            var group = new AccessEntity { Key = entity, DbContextName = "Fixture", ModelFullName = entity };
+            return actions.Select(action =>
+            {
+                var permission = new AccessPermission { AccessEntity = group, Key = action };
+                users.AccessUserPermissions.Add(new() { UserId = actor.Id, AccessPermission = permission, IsAllowed = true, Scope = AccessScopes.All });
+                return permission;
+            }).ToArray();
+        }
+
+        Register("ASetting", "View", "ViewAccess", "ManageAccess", "RestoreAccessHistory");
+        var deal = Register("Deal", "View", "Edit");
+        var customer = Register("Customer", "View").Single();
+        await users.SaveChangesAsync(Ct);
+        var schema = new AddPermissionRules();
+        var generator = users.GetService<IMigrationsSqlGenerator>();
+        foreach (var command in generator.Generate(schema.DownOperations).Concat(generator.Generate(schema.UpOperations)))
+            await users.Database.ExecuteSqlRawAsync(command.CommandText, Ct);
+        Assert.Equal(7, await users.AccessUserPermissions.CountAsync(Ct));
+
+        var visibleCustomer = new Customer { CompanyName = "Eligible", RoleType = RoleTypeEnum.مشتری };
+        var hiddenCustomer = new Customer { CompanyName = "Supplier", RoleType = RoleTypeEnum.تامین_کننده };
+        var allowed = new Deal { Customer = visibleCustomer, FinancialStatus = DealFinancialStausEnum.تایید_نشده };
+        var excludedByDefault = new Deal { Customer = visibleCustomer, FinancialStatus = DealFinancialStausEnum.تایید_شده };
+        var excludedByLink = new Deal { Customer = hiddenCustomer, FinancialStatus = DealFinancialStausEnum.تایید_نشده };
+        db.AddRange(allowed, excludedByDefault, excludedByLink);
+        await db.SaveChangesAsync(Ct);
+
+        var actorSubject = new RuleSubject(actor.Id);
+        var scopes = new AccessScopeService(users);
+        var history = new AccessHistoryService(users, new UpperInvariantLookupNormalizer(), db);
+        var writer = new AccessCatalogRepository(users, null!, scopes, actorSubject, history, db);
+        var access = new DocumentAccessService(actorSubject, scopes, db, new SalesDocumentAccess(scopes));
+        Assert.True(await access.CanAsync("Deal", "View", excludedByDefault.Id, Ct));
+        var dealEditor = (await writer.PermissionRulesAsync(deal[0].Id, Ct))!;
+        var link = new PermissionDependency(new("Customer", "View"), PermissionDependencyKind.Record, "customer");
+        Assert.Contains(link, dealEditor.DependencyChoices);
+        var customerCondition = new PermissionCondition("customer-category", nameof(RoleTypeEnum.مشتری), PermissionConditionOperator.Equal);
+        Assert.True((await writer.SavePermissionRulesAsync(new(customer.Id, dealEditor.Revision,
+            new([new(PermissionConditionTarget.Record, [customerCondition])], [])), Ct)).Result.Success);
+        var dealCondition = new PermissionCondition("deal-financial-status", nameof(DealFinancialStausEnum.تایید_نشده), PermissionConditionOperator.Equal);
+        var settings = new PermissionRuleSettings([new(PermissionConditionTarget.Record, [dealCondition])], [link]);
+        Assert.True((await writer.SavePermissionRulesAsync(new(deal[0].Id, dealEditor.Revision, settings), Ct)).Result.Conflict);
+        var updatedEditor = (await writer.PermissionRulesAsync(deal[0].Id, Ct))!;
+        Assert.Contains("Deal.Edit", updatedEditor.Impact.Permissions);
+        var forbiddenScopes = new AccessScopeService(users);
+        var forbidden = new AccessCatalogRepository(users, null!, forbiddenScopes, new RuleSubject(denied.Id), history, db);
+        Assert.True((await forbidden.SavePermissionRulesAsync(new(deal[0].Id, updatedEditor.Revision, settings), Ct)).Result.Forbidden);
+        var saved = await writer.SavePermissionRulesAsync(new(deal[0].Id, updatedEditor.Revision, settings), Ct);
+        Assert.True(saved.Result.Success, saved.Result.Error);
+        Assert.Equal(actor.Id, Assert.Single(saved.AffectedUsers!));
+        Assert.False(await access.IsWriteAuthorityCurrentAsync(Ct));
+
+        DocumentAccessService Fresh()
+        {
+            var current = new AccessScopeService(users);
+            return new(actorSubject, current, db, new SalesDocumentAccess(current));
+        }
+
+        var filtered = Fresh();
+        Assert.True(await filtered.CanAsync("Deal", "Edit", allowed.Id, Ct));
+        Assert.False(await filtered.CanAsync("Deal", "View", excludedByLink.Id, Ct));
+        Assert.False(await filtered.AllowsRowAsync(excludedByDefault, "View", Ct));
+        var ids = new[] { allowed.Id, excludedByDefault.Id, excludedByLink.Id };
+        Assert.Equal(allowed.Id, Assert.Single(await filtered.AllowedIdsAsync("Deal", "View", ids, Ct)));
+        Assert.Equal(allowed.Id, Assert.Single(await (await filtered.ApplyAsync(db.Deals.AsNoTracking().Where(row => ids.Contains(row.Id)), "View", Ct))
+            .Select(row => row.Id).ToArrayAsync(Ct)));
+        var customerEditor = (await writer.PermissionRulesAsync(customer.Id, Ct))!;
+        var cyclic = await writer.SavePermissionRulesAsync(new(customer.Id, customerEditor.Revision,
+            new(null, [new(new("Deal", "View"), PermissionDependencyKind.AnyScope)])), Ct);
+        Assert.False(cyclic.Result.Success);
+        await Assert.ThrowsAsync<SqlException>(() => users.Database.ExecuteSqlRawAsync(generator.Generate(schema.DownOperations).First().CommandText, Ct));
+        var lastEdit = await users.AccessHistoryEntries.Where(row => row.Action == "SavePermissionRules" && row.AfterJson != null)
+            .OrderByDescending(row => row.CreatedAtUtc).FirstAsync(Ct);
+        var preview = await history.PreviewAsync(lastEdit.Id, "single", Ct);
+        var restored = await history.RestoreAsync(lastEdit.Id, "single", preview!.Revision, actor.Id, Ct);
+        Assert.Equal(200, restored.Status);
+        Assert.True(await Fresh().CanAsync("Deal", "View", excludedByDefault.Id, Ct));
+        Assert.Equal(7, await users.AccessUserPermissions.CountAsync(Ct));
+    }
+
+    [TaxationSqlFact]
+    public async Task CustomerDirectoryFiltersBeforePaginationAndProtectsCascadeDeletion()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>()
+            .UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+
+        var employee = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var entity = new AccessEntity { Key = "Customer", DbContextName = "Fixture", ModelFullName = nameof(Customer) };
+        var condition = new PermissionCondition("customer-category", nameof(RoleTypeEnum.مشتری), PermissionConditionOperator.Equal);
+        var settings = PermissionAssignmentStorage.Write(new(PermissionConditionMode.Custom,
+            [new(PermissionConditionTarget.Record, [condition])]));
+        users.Add(employee);
+        users.AccessUserPermissions.AddRange(
+            new() { UserId = employee.Id, IsAllowed = true, Scope = AccessScopes.All, ConditionSettings = settings,
+                AccessPermission = new() { AccessEntity = entity, Key = "View", SupportsScope = true } },
+            new() { UserId = employee.Id, IsAllowed = true, Scope = AccessScopes.All,
+                AccessPermission = new() { AccessEntity = entity, Key = "Delete", SupportsScope = true } });
+        await users.SaveChangesAsync(Ct);
+
+        var allowed = new Customer { Id = Guid.NewGuid(), CompanyName = "Allowed", Mobile = "09000000010", RoleType = RoleTypeEnum.مشتری };
+        var withDocument = new Customer { Id = Guid.NewGuid(), CompanyName = "Linked", RoleType = RoleTypeEnum.مشتری };
+        var supplier = new Customer { Id = Guid.NewGuid(), CompanyName = "Denied", Mobile = "09000000011", RoleType = RoleTypeEnum.تامین_کننده };
+        db.AddRange(allowed, supplier, withDocument, new PreFactor { Id = Guid.NewGuid(), CustomerId = withDocument.Id });
+        await db.SaveChangesAsync(Ct);
+
+        var scopes = new AccessScopeService(users);
+        var documents = new DocumentAccessService(new RuleSubject(employee.Id), scopes, db, new SalesDocumentAccess(scopes));
+        var repository = new CustomerRepository(db, users, documents);
+        Assert.True(await documents.HasViewAsync("Customer", Ct));
+        Assert.Null(await repository.GetByMobileAsync(supplier.Mobile, Ct));
+        Assert.Equal(allowed.Id, (await repository.GetByMobileAsync(allowed.Mobile, Ct))!.Id);
+        Assert.DoesNotContain(await repository.GetListAsync(new(0, 10, -1, -1), Ct), row => row.Id == supplier.Id);
+        var table = await repository.GetTableAsync(new(null, 0, 1, null, true, null, allowed.Juridical), Ct);
+        Assert.Equal(2, table.RecordsFiltered);
+        Assert.Equal(allowed.Id, Assert.Single(await repository.GetDeletableIdsAsync([allowed.Id, withDocument.Id, supplier.Id], Ct)));
+    }
+
+    [TaxationSqlFact]
+    public async Task OverdueDealsUseRecordRulesForListCountDetailsAndFollowUp()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>()
+            .UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+
+        var employee = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var entity = new AccessEntity { Key = "Deal", DbContextName = "Fixture", ModelFullName = nameof(Deal) };
+        AccessUserPermission Grant(string action, string? conditions = null) => new()
+        {
+            UserId = employee.Id, IsAllowed = true, Scope = AccessScopes.All, ConditionSettings = conditions,
+            AccessPermission = new() { AccessEntity = entity, Key = action, SupportsScope = true }
+        };
+        var condition = new PermissionCondition("deal-financial-status", nameof(DealFinancialStausEnum.تایید_نشده),
+            PermissionConditionOperator.Equal);
+        var settings = PermissionAssignmentStorage.Write(new(PermissionConditionMode.Custom,
+            [new(PermissionConditionTarget.Record, [condition])]));
+        users.Add(employee);
+        users.AddRange(Grant("ViewOverdue", settings), Grant("ManageFollowUp"), Grant("ChangeStatus"));
+        await users.SaveChangesAsync(Ct);
+
+        var now = DateTime.Now;
+        var allowed = new Deal
+        {
+            Id = Guid.NewGuid(), CreateDate = now.AddDays(-40), Status = DealStatusEnum.باز,
+            UserCreatorID = employee.Id, FinancialStatus = DealFinancialStausEnum.تایید_نشده
+        };
+        var denied = new Deal
+        {
+            Id = Guid.NewGuid(), CreateDate = now.AddDays(-40), Status = DealStatusEnum.باز,
+            UserCreatorID = Guid.NewGuid().ToString(), FinancialStatus = DealFinancialStausEnum.تایید_شده
+        };
+        db.AddRange(allowed, denied, new PreFactor { Id = Guid.NewGuid(), Deal = allowed, UserCreatorID = employee.Id });
+        await db.SaveChangesAsync(Ct);
+
+        var scopes = new AccessScopeService(users);
+        var documentAccess = new DocumentAccessService(new RuleSubject(employee.Id), scopes, db, new SalesDocumentAccess(scopes));
+        var repository = new OverdueDealRepository(db, documentAccess);
+        var cutoff = now.AddDays(-14);
+        var filter = new QueryFilter(null, 0, 50, null, false, false, null, false, null, null, false, null);
+        var list = await repository.GetListAsync(filter, new(now, cutoff, null, null, null, null, false), Ct);
+        var row = Assert.Single(list.Data);
+        Assert.Equal(1, list.OverdueCount);
+        Assert.Equal(allowed.Id, row.Id);
+        Assert.True(row.CanManageFollowUp);
+        Assert.False(row.CanChangeStatus);
+        Assert.True(await documentAccess.CanCommitAsync("Deal", "ManageFollowUp", allowed.Id, Ct));
+        Assert.False(await documentAccess.CanDealAsync(denied.Id, "ManageFollowUp", Ct));
+        Assert.Null(await repository.GetDetailsAsync(denied.Id, cutoff, Ct));
+        var details = Assert.IsType<OverdueDealDetails>(await repository.GetDetailsAsync(allowed.Id, cutoff, Ct));
+        Assert.Equal(0, details.PreFactorCount);
+        Assert.Equal(0m, details.PreFactorTotalAmount);
+        Assert.False(await repository.HasOtherCreatorsAsync(employee.Id, cutoff, Ct));
+        denied.FinancialStatus = DealFinancialStausEnum.تایید_نشده;
+        await db.SaveChangesAsync(Ct);
+        Assert.True(await repository.HasOtherCreatorsAsync(employee.Id, cutoff, Ct));
+    }
+
+    [TaxationSqlFact]
+    public async Task SharedTaskStatusRequiresPermissionForEachAffectedTask()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>()
+            .UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var employee = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var entity = new AccessEntity { Key = "Carizo", DbContextName = "Fixture", ModelFullName = nameof(Carizo) };
+        var view = new AccessPermission { AccessEntity = entity, Key = "View", SupportsScope = true };
+        var status = new AccessPermission { AccessEntity = entity, Key = "ChangeStatus", SupportsScope = true };
+        users.Add(employee);
+        var change = new AccessUserPermission { UserId = employee.Id, AccessPermission = status, IsAllowed = true, Scope = AccessScopes.Own };
+        users.AccessUserPermissions.AddRange(change,
+            new() { UserId = employee.Id, AccessPermission = view, IsAllowed = true, Scope = AccessScopes.All });
+        await users.SaveChangesAsync(Ct);
+
+        var rootId = Guid.NewGuid();
+        var own = new Carizo { Id = rootId, ShareTaskId = rootId, UserCreatorID = employee.Id, AssignUserId = employee.Id };
+        var sibling = new Carizo { Id = Guid.NewGuid(), ShareTaskId = rootId, UserCreatorID = employee.Id, AssignUserId = Guid.NewGuid().ToString() };
+        db.AddRange(own, sibling);
+        await db.SaveChangesAsync(Ct);
+
+        CarizoRepository Repository()
+        {
+            var scopes = new AccessScopeService(users);
+            return new(db, new DocumentAccessService(new RuleSubject(employee.Id), scopes, db, new SalesDocumentAccess(scopes)), users);
+        }
+
+        var repository = Repository();
+        var controls = await repository.GetCapabilitiesAsync([own, sibling], employee.Id, Ct);
+        Assert.True(controls[own.Id].CanChangeStatus);
+        Assert.False(controls[sibling.Id].CanChangeStatus);
+        Assert.False(await repository.CanMutateSharedAsync(rootId, "ChangeStatus", Ct));
+        change.Scope = AccessScopes.All;
+        await users.SaveChangesAsync(Ct);
+        Assert.True(await Repository().CanMutateSharedAsync(rootId, "ChangeStatus", Ct));
+        Assert.False(await Repository().CanMutateSharedAsync(Guid.NewGuid(), "ChangeStatus", Ct));
+    }
+
+    [TaxationSqlFact]
+    public async Task PermissionRulesShareSqlScopeAndDenyInvalidDefinitions()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity"; // Removed with the isolated taxation fixture.
+        var userOptions = new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options;
+        await using var users = new UserContextDb(userOptions);
+        await users.Database.EnsureCreatedAsync(Ct);
+
+        var person = Guid.NewGuid();
+        var employee = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var external = new AppUser { Id = Guid.NewGuid().ToString(), IsCustomer = true, PersonId = person };
+        var denied = new AppUser { Id = Guid.NewGuid().ToString(), IsCustomer = true, PersonId = person };
+        var ungranted = new AppUser { Id = Guid.NewGuid().ToString(), IsCustomer = true, PersonId = person };
+        users.Users.AddRange(employee, external, denied, ungranted);
+
+        void Register(string entityKey, params string[] actions)
+        {
+            var entity = new AccessEntity { Key = entityKey, DbContextName = "Fixture", ModelFullName = entityKey };
+            foreach (var action in actions)
+            {
+                var permission = new AccessPermission { AccessEntity = entity, Key = action, SupportsScope = entityKey is "PreFactor" or "Factor" or "Customer" };
+                users.AccessUserPermissions.Add(new() { UserId = employee.Id, AccessPermission = permission, IsAllowed = true, Scope = AccessScopes.All });
+                if (action == "View" && entityKey is ("PreFactor" or "Factor" or "Customer"))
+                {
+                    users.AccessUserPermissions.Add(new() { UserId = external.Id, AccessPermission = permission, IsAllowed = true, Scope = AccessScopes.Own });
+                    users.AccessUserPermissions.Add(new() { UserId = denied.Id, AccessPermission = permission, IsAllowed = false, Scope = AccessScopes.All });
+                }
+            }
+        }
+
+        Register("PreFactor", "View", "Create", "ChangeSalesExpert");
+        Register("Factor", "View");
+        Register("Deal", "View");
+        Register("Customer", "View");
+        Register("Dashboard", "View", "ViewReports");
+        Register("Report", "View", "Create");
+        Register("ASetting", "View", "ViewAccess", "ManageAccess");
+        await users.SaveChangesAsync(Ct);
+
+        // Simulate an existing Identity database for this migration in the isolated fixture.
+        var migration = new AddAssignmentConditions();
+        var generator = users.GetService<IMigrationsSqlGenerator>();
+        foreach (var command in generator.Generate(migration.DownOperations).Concat(generator.Generate(migration.UpOperations)))
+            await users.Database.ExecuteSqlRawAsync(command.CommandText, Ct);
+        Assert.False(await users.AccessUserPermissions.AnyAsync(grant => grant.ConditionSettings != null, Ct));
+
+        var closedDeal = new Deal { Id = Guid.NewGuid(), FinancialStatus = DealFinancialStausEnum.تایید_شده };
+        var openRelatedDeal = new Deal { Id = Guid.NewGuid(), FinancialStatus = DealFinancialStausEnum.تایید_نشده };
+        var own = new PreFactor { Id = Guid.NewGuid(), CustomerId = person, UserCreatorID = employee.Id, Deal = openRelatedDeal };
+        var other = new PreFactor { Id = Guid.NewGuid(), CustomerId = Guid.NewGuid(), Deal = closedDeal, UserCreatorID = employee.Id };
+        var invoice = new Factor { Id = Guid.NewGuid(), PfactorID = own.Id, CustomerId = person };
+        var unrelatedInvoice = new Factor { Id = Guid.NewGuid(), PfactorID = other.Id, CustomerId = person };
+        db.AddRange(own, other, invoice, unrelatedInvoice,
+            new Customer { Id = person, CompanyName = "Linked customer" },
+            new Customer { Id = other.CustomerId!.Value, CompanyName = "Other customer" });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        EntityPolicyRegistry Policy(AppUser user, PermissionRuleCatalog? catalog = null)
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new AccessPolicyContext(new RuleSubject(user.Id), scopes, db), new SalesDocumentAccess(scopes), catalog);
+        }
+
+        var policies = Policy(employee);
+        Assert.True(await policies.HasCapabilityAsync("Dashboard", "ViewReports", Ct));
+        Assert.True(await policies.HasCapabilityAsync("PreFactor", "ChangeSalesExpert", Ct));
+        Assert.True(await policies.CanAsync("PreFactor", "ChangeSalesExpert", own.Id, Ct));
+        Assert.False(await policies.CanAsync("PreFactor", "ChangeSalesExpert", other.Id, Ct));
+        Assert.False(await policies.AllowsAsync(other, "ChangeSalesExpert", Ct));
+        Assert.Equal(own.Id, Assert.Single(await policies.AllowedIdsAsync("PreFactor", "ChangeSalesExpert", [own.Id, other.Id], Ct)));
+        Assert.Equal(own.Id, Assert.Single(await (await policies.ApplyAsync(db.PreFactors.AsNoTracking(), "ChangeSalesExpert", Ct)).Select(row => row.Id).ToArrayAsync(Ct)));
+
+        var portal = Policy(external);
+        Assert.True(await portal.HasViewAsync("PreFactor", Ct));
+        var externalScopes = new AccessScopeService(users);
+        var externalDocuments = new DocumentAccessService(new RuleSubject(external.Id), externalScopes, db, new SalesDocumentAccess(externalScopes));
+        var directory = new CustomerRepository(db, users, externalDocuments);
+        Assert.Equal(person, Assert.Single(await directory.SearchOptionsAsync("customer", null, Ct)).Id);
+        Assert.False(await externalDocuments.CanCustomerAsync(other.CustomerId!.Value, "View", Ct));
+        Assert.Equal(own.Id, Assert.Single(await portal.AllowedIdsAsync("PreFactor", "View", [own.Id, other.Id], Ct)));
+        Assert.Equal(own.Id, Assert.Single(await externalDocuments.AllowedMaterializedIdsAsync(new[] { own, other }, "View", Ct)));
+        foreach (var user in new[] { denied, ungranted })
+        {
+            var noGrant = Policy(user);
+            Assert.False(await noGrant.HasViewAsync("PreFactor", Ct));
+            Assert.False(await noGrant.CanAsync("PreFactor", "View", own.Id, Ct));
+            Assert.Empty(await noGrant.AllowedIdsAsync("Factor", "View", [invoice.Id], Ct));
+        }
+
+        var graph = PermissionRuleCatalog.Create();
+        graph.RegisterRecordLink<Factor, PreFactor>("parent", row => row.PfactorID);
+        graph.RegisterSubjectCondition(new("employee-required", PermissionConditionTarget.Subject, PermissionConditionInput.Boolean,
+            [new("true", "Employee required")], [PermissionConditionOperator.Equal]), (snapshot, _) => snapshot.IsEmployee);
+        graph.Add(new(new("Factor", "View"), [new(new("PreFactor", "ChangeSalesExpert"), PermissionDependencyKind.Record, "parent")],
+            [new("employee-required", "true", PermissionConditionOperator.Equal)]));
+        var chained = Policy(employee, graph);
+        Assert.Equal(invoice.Id, Assert.Single(await chained.AllowedIdsAsync("Factor", "View", [invoice.Id, unrelatedInvoice.Id], Ct)));
+
+        foreach (var dependency in new[]
+        {
+            new PermissionDependency(new("Factor", "View"), PermissionDependencyKind.Record),
+            new PermissionDependency(new("PreFactor", "Unknown"), PermissionDependencyKind.AnyScope),
+            new PermissionDependency(new("PreFactor", "View"), PermissionDependencyKind.Record, "unregistered-link")
+        })
+        {
+            var invalid = PermissionRuleCatalog.Create();
+            invalid.Add(new(new("Factor", "View"), [dependency], []));
+            var invalidPolicy = Policy(employee, invalid);
+            Assert.False(await invalidPolicy.HasViewAsync("Factor", Ct));
+            Assert.False(await invalidPolicy.CanAsync("Factor", "View", invoice.Id, Ct));
+        }
+
+        var badValue = PermissionRuleCatalog.Create();
+        badValue.Add(new(new("PreFactor", "View"), [], [new("related-deal-financial-status", "bad-value", PermissionConditionOperator.NotEqual)]));
+        Assert.Empty(await Policy(employee, badValue).AllowedIdsAsync("PreFactor", "View", [own.Id], Ct));
+
+        var defaults = PermissionRuleCatalog.Create();
+        const string dealStatus = "related-deal-financial-status";
+        const string approved = nameof(DealFinancialStausEnum.تایید_شده);
+        var openOnly = new PermissionCondition(dealStatus, approved, PermissionConditionOperator.NotEqual);
+        var closedOnly = openOnly with { Operator = PermissionConditionOperator.Equal };
+        defaults.RegisterSubjectCondition(new("employee-required", PermissionConditionTarget.Subject, PermissionConditionInput.Boolean,
+            [new("true", "Employee required")], [PermissionConditionOperator.Equal]), (snapshot, _) => snapshot.IsEmployee);
+        var employeeRequired = new PermissionCondition("employee-required", "true", PermissionConditionOperator.Equal);
+        defaults.Add(new(new("PreFactor", "View"), [], [employeeRequired],
+            [new(PermissionConditionTarget.Record, [openOnly, closedOnly]), new(PermissionConditionTarget.Record, [openOnly])]));
+        var defaultPolicy = Policy(employee, defaults);
+        Assert.True(await defaultPolicy.HasViewAsync("PreFactor", Ct));
+        Assert.True(await defaultPolicy.CanAsync("PreFactor", "View", own.Id, Ct));
+        Assert.False(await defaultPolicy.AllowsAsync(other, "View", Ct));
+        Assert.Equal(own.Id, Assert.Single(await defaultPolicy.AllowedIdsAsync("PreFactor", "View", [own.Id, other.Id], Ct)));
+        Assert.Equal(own.Id, Assert.Single(await (await defaultPolicy.ApplyAsync(db.PreFactors.AsNoTracking(), "View", Ct))
+            .Select(row => row.Id).ToArrayAsync(Ct)));
+        Assert.False(await Policy(external, defaults).HasViewAsync("PreFactor", Ct));
+
+        var invalidTarget = PermissionRuleCatalog.Create();
+        invalidTarget.Add(new(new("PreFactor", "View"), [], [], [new(PermissionConditionTarget.Subject, [openOnly])]));
+        Assert.False(await Policy(employee, invalidTarget).HasViewAsync("PreFactor", Ct));
+        Assert.Empty(await Policy(employee, invalidTarget).AllowedIdsAsync("PreFactor", "View", [own.Id], Ct));
+
+        await users.AccessUserPermissions.Where(g => g.UserId == employee.Id && g.AccessPermission.AccessEntity.Key == "Report")
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.IsAllowed, false), Ct);
+        Assert.False(await Policy(employee).HasCapabilityAsync("Dashboard", "ViewReports", Ct));
+
+        var conditionedUser = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var wide = new IdentityRole("Fixture wide") { Id = Guid.NewGuid().ToString() };
+        var ownRole = new IdentityRole("Fixture own") { Id = Guid.NewGuid().ToString() };
+        users.AddRange(conditionedUser, wide, ownRole);
+        users.UserRoles.AddRange(new IdentityUserRole<string> { UserId = conditionedUser.Id, RoleId = wide.Id },
+            new IdentityUserRole<string> { UserId = conditionedUser.Id, RoleId = ownRole.Id });
+        await users.SaveChangesAsync(Ct);
+        var mine = new PreFactor { Id = Guid.NewGuid(), CustomerId = person, DealId = closedDeal.Id, UserCreatorID = conditionedUser.Id };
+        var noRelatedDeal = new PreFactor { Id = Guid.NewGuid(), CustomerId = person, UserCreatorID = employee.Id };
+        db.PreFactors.AddRange(mine, noRelatedDeal);
+        await db.SaveChangesAsync(Ct);
+        var view = await users.AccessPermissions.SingleAsync(p => p.AccessEntity.Key == "PreFactor" && p.Key == "View", Ct);
+        var writer = new AccessCatalogRepository(users, null!, new AccessScopeService(users), new RuleSubject(employee.Id),
+            new AccessHistoryService(users, new UpperInvariantLookupNormalizer(), db), db);
+
+        async Task<PermissionGrantWriteResult> Save(string kind, string target, byte scope, bool? allowed,
+            PermissionAssignmentConditions? config, string[]? selected = null)
+        {
+            var listing = (await writer.PermissionAssignmentsAsync(view.Id, null, "all", 1, Ct))!;
+            var revision = kind == "role" ? listing.Roles.Single(row => row.Id == target).Revision :
+                listing.Users.Single(row => row.Id == target).Revision;
+            return await writer.SavePermissionGrantAsync(new(view.Id, kind, target, revision, allowed, scope, selected ?? [], config), Ct);
+        }
+
+        var empty = await Save("role", wide.Id, AccessScopes.All, null, new(PermissionConditionMode.Custom));
+        Assert.False(empty.Success);
+        Assert.False((await Save("role", wide.Id, AccessScopes.All, null,
+            new(PermissionConditionMode.Custom, [new(PermissionConditionTarget.Record,
+                [new("expert-reassignment-open", "true", PermissionConditionOperator.Equal)])]))).Success);
+        Assert.True((await Save("role", wide.Id, AccessScopes.All, null,
+            new(PermissionConditionMode.Custom, [new(PermissionConditionTarget.Record, [openOnly])]))).Success);
+        Assert.True((await Save("role", ownRole.Id, AccessScopes.Own, null, new(PermissionConditionMode.None))).Success);
+        Assert.True(await users.AccessHistoryEntries.AnyAsync(entry => entry.Action == "SavePermissionGrant" &&
+            entry.AfterJson != null && entry.AfterJson.Contains("ConditionSettings"), Ct));
+        var downgradeGuard = generator.Generate(migration.DownOperations).First();
+        await Assert.ThrowsAsync<SqlException>(() => users.Database.ExecuteSqlRawAsync(downgradeGuard.CommandText, Ct));
+        var mixed = Policy(conditionedUser);
+        Assert.True(await mixed.HasViewAsync("PreFactor", Ct));
+        Assert.False(await mixed.HasAsync("PreFactor", "View", Ct));
+        Assert.True(await mixed.CanAsync("PreFactor", "View", mine.Id, Ct));
+        Assert.False(await mixed.CanAsync("PreFactor", "View", other.Id, Ct));
+        Assert.False(await mixed.CanAsync("PreFactor", "View", noRelatedDeal.Id, Ct));
+        Assert.False(await mixed.AllowsAsync(other, "View", Ct));
+        var visible = await mixed.AllowedIdsAsync("PreFactor", "View", [own.Id, other.Id, mine.Id], Ct);
+        Assert.True(visible.SetEquals(await mixed.AllowedMaterializedIdsAsync(new[] { own, other, mine }, "View", Ct)));
+        Assert.True(visible.SetEquals([mine.Id, own.Id]));
+        var sqlIds = await (await mixed.ApplyAsync(db.PreFactors.AsNoTracking(), "View", Ct)).Select(row => row.Id).ToArrayAsync(Ct);
+        Assert.True(visible.SetEquals(sqlIds));
+        Assert.True(await Policy(conditionedUser, defaults).CanAsync("PreFactor", "View", mine.Id, Ct));
+
+        var reassignment = await users.AccessPermissions.SingleAsync(p => p.AccessEntity.Key == "PreFactor" && p.Key == "ChangeSalesExpert", Ct);
+        users.AccessRolePermissions.Add(new() { RoleId = wide.Id, Scope = AccessScopes.All, AccessPermissionId = reassignment.Id });
+        await users.SaveChangesAsync(Ct);
+        var withDependency = Policy(conditionedUser);
+        Assert.True(await withDependency.CanAsync("PreFactor", "ChangeSalesExpert", own.Id, Ct));
+        Assert.False(await withDependency.CanAsync("PreFactor", "ChangeSalesExpert", mine.Id, Ct));
+        Assert.False(await withDependency.CanAsync("PreFactor", "ChangeSalesExpert", other.Id, Ct));
+
+        var before = new AccessScopeService(users);
+        await before.GetSnapshotAsync(conditionedUser.Id, Ct);
+        Assert.True((await Save("user", conditionedUser.Id, AccessScopes.Own, true,
+            new(PermissionConditionMode.Custom, [new(PermissionConditionTarget.Record, [openOnly])]))).Success);
+        Assert.False(await before.IsSnapshotCurrentAsync(conditionedUser.Id, Ct));
+        Assert.Empty(await Policy(conditionedUser).AllowedIdsAsync("PreFactor", "View", [own.Id, mine.Id], Ct));
+        var personalOpen = new PreFactor { Id = Guid.NewGuid(), CustomerId = person, DealId = openRelatedDeal.Id,
+            UserCreatorID = conditionedUser.Id };
+        db.PreFactors.Add(personalOpen);
+        await db.SaveChangesAsync(Ct);
+        Assert.True((await Save("user", conditionedUser.Id, AccessScopes.AllExceptSelectedUsers, true,
+            new(PermissionConditionMode.Custom, [new(PermissionConditionTarget.Record, [openOnly])]), [employee.Id])).Success);
+        Assert.Equal(personalOpen.Id, Assert.Single(await Policy(conditionedUser)
+            .AllowedIdsAsync("PreFactor", "View", [own.Id, mine.Id, personalOpen.Id], Ct)));
+        Assert.True((await Save("user", conditionedUser.Id, AccessScopes.None, false, null)).Success);
+        Assert.False(await Policy(conditionedUser).HasViewAsync("PreFactor", Ct));
+
+        var managementView = await users.AccessPermissions.SingleAsync(p => p.AccessEntity.Key == "ASetting" && p.Key == "View", Ct);
+        async Task<PermissionGrantWriteResult> SaveSubject(string type)
+        {
+            var listing = (await writer.PermissionAssignmentsAsync(managementView.Id, null, "all", 1, Ct))!;
+            var metadata = Assert.Single(listing.ConditionTypes!, descriptor => descriptor.Key == "account-type");
+            Assert.Equal(PermissionConditionTarget.Subject, metadata.Target);
+            return await writer.SavePermissionGrantAsync(new(managementView.Id, "user", conditionedUser.Id,
+                listing.Users.Single(row => row.Id == conditionedUser.Id).Revision, true, AccessScopes.All, [],
+                new(PermissionConditionMode.Custom, [new(PermissionConditionTarget.Subject,
+                    [new(metadata.Key, type, PermissionConditionOperator.Equal)])])), Ct);
+        }
+
+        Assert.True((await SaveSubject("external-customer")).Success);
+        Assert.False(await Policy(conditionedUser).HasAsync("ASetting", "View", Ct));
+        Assert.Equal(AccessScopes.None, await new AccessScopeService(users)
+            .GetEffectiveScopeAsync(conditionedUser.Id, "ASetting.View", Ct));
+        Assert.True((await SaveSubject("employee")).Success);
+        Assert.True(await Policy(conditionedUser).HasAsync("ASetting", "View", Ct));
+        Assert.Equal(AccessScopes.All, await new AccessScopeService(users)
+            .GetEffectiveScopeAsync(conditionedUser.Id, "ASetting.View", Ct));
+
+        DealController DealPage(AppUser actor)
+        {
+            var scopes = new AccessScopeService(users);
+            return new DealController(db, null!, null!, null!, null!, users, null!,
+                new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes)));
+        }
+
+        var openDeal = new Deal { Id = Guid.NewGuid(), CustomerId = person, UserCreatorID = employee.Id };
+        db.Deals.Add(openDeal);
+        await db.SaveChangesAsync(Ct);
+        var openResult = Assert.IsType<OkObjectResult>(await DealPage(employee).GetRelatedDocumentCapabilities(openDeal.Id, Ct));
+        var creation = Assert.IsType<DealDocumentCreationAccess>(openResult.Value);
+        Assert.True(creation.CanCreatePreFactor);
+        Assert.False(creation.CanCreateReport);
+        var closedResult = Assert.IsType<OkObjectResult>(await DealPage(employee).GetRelatedDocumentCapabilities(closedDeal.Id, Ct));
+        Assert.False(Assert.IsType<DealDocumentCreationAccess>(closedResult.Value).CanCreatePreFactor);
+        Assert.IsType<ForbidResult>(await DealPage(conditionedUser).GetRelatedDocumentCapabilities(openDeal.Id, Ct));
+    }
+
+    private sealed record RuleSubject(string UserId) : IAccessSubject
+    {
+        public bool IsAuthenticated => true;
+    }
+}

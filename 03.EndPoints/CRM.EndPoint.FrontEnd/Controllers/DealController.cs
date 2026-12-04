@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Security.Claims;
 using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Accountancies.Enum;
@@ -38,29 +37,19 @@ public class DealController : Controller {
     private readonly Service genService;
     private readonly LogSystemService _logSystemService;
     private readonly UserContextDb udb;
-    private readonly IAccessScopeService accessScopes;
     private readonly IConfiguration configuration;
     private readonly IDocumentAccess documentAccess;
     private bool Enforce => true; // Catalog is authoritative; no legacy authorization.
     private bool CustomerEnforce => true;
-    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-
-    private Task<byte> ScopeAsync(string key, CancellationToken ct) =>
-        Enforce ? accessScopes.GetEffectiveScopeAsync(CurrentUserId, "Deal." + key, ct)
-                : Task.FromResult(AccessScopes.All);
 
     private async Task<bool> HasPermissionAsync(string key, CancellationToken ct) =>
         await documentAccess.HasAsync("Deal", key, ct);
-
-    private Task<DealOwnerAccess> OwnerAccessAsync(string key, CancellationToken ct) =>
-        Enforce ? accessScopes.GetDealOwnerAccessAsync(CurrentUserId, "Deal." + key, ct)
-                : Task.FromResult(new DealOwnerAccess(null, []));
 
     private async Task<bool> CanAccessAsync(string key, Deal deal, CancellationToken ct) =>
         await documentAccess.CanDealAsync(deal.Id, key, ct);
 
     public DealController(CRMContextDb db, UserManager<AppUser> userManager, DateTimeServices dtService, Service genService,
-        LogSystemService logSystemService, UserContextDb udb, IAccessScopeService accessScopes,
+        LogSystemService logSystemService, UserContextDb udb,
         IConfiguration configuration, IDocumentAccess documentAccess)
     {
         this.db = db;
@@ -69,7 +58,6 @@ public class DealController : Controller {
         this.genService = genService;
         _logSystemService = logSystemService;
         this.udb = udb;
-        this.accessScopes = accessScopes;
         this.configuration = configuration;
         this.documentAccess = documentAccess;
     }
@@ -91,7 +79,7 @@ public class DealController : Controller {
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        if (await ScopeAsync("View", ct) == AccessScopes.None) return Forbid();
+        if (!await documentAccess.HasViewAsync("Deal", ct)) return Forbid();
 
         ViewBag.CanCreateDeal = await HasPermissionAsync("Create", ct);
         ViewBag.DealPermissionsEnforced = Enforce;
@@ -125,7 +113,7 @@ public class DealController : Controller {
     [HttpPost]
     public async Task<IActionResult> GetAllDealsDt(CancellationToken ct)
     {
-        if (Enforce && await ScopeAsync("View", ct) == AccessScopes.None) return Forbid();
+        if (!await documentAccess.HasViewAsync("Deal", ct)) return Forbid();
         var draw = Request.Form["draw"].FirstOrDefault();
         var start = Convert.ToInt32(Request.Form["start"].FirstOrDefault() ?? "0");
         var length = Convert.ToInt32(Request.Form["length"].FirstOrDefault() ?? "10");
@@ -200,8 +188,8 @@ public class DealController : Controller {
         var data = await query.ToListAsync();
 
         await SetDealCountsAsync(data);
-        var approveAccess = await OwnerAccessAsync("ApproveFinancial", ct);
-        var permissionsByDeal = data.ToDictionary(d => d.Id, d => new { canApproveFinancial = approveAccess.Allows(d.UserCreatorID) });
+        var approvable = await documentAccess.AllowedIdsAsync("Deal", "ApproveFinancial", data.Select(deal => deal.Id), ct);
+        var permissionsByDeal = data.ToDictionary(d => d.Id, d => new { canApproveFinancial = approvable.Contains(d.Id) });
 
         return Json(new {
             draw,
@@ -218,12 +206,12 @@ public class DealController : Controller {
     {
         try
         {
-            if (Enforce && await ScopeAsync("View", HttpContext.RequestAborted) == AccessScopes.None)
+            var ct = HttpContext.RequestAborted;
+            if (!await documentAccess.HasViewAsync("Deal", ct))
                 return Forbid();
             var user = await userManager.GetUserAsync(HttpContext.User);
             if (user is null) return Unauthorized();
             var query = db.Deals.Include(f => f.Customer).AsNoTracking().AsQueryable();
-            var isAdmin = await HasPermissionAsync("Assign", HttpContext.RequestAborted);
             query = await documentAccess.DealsAsync(query, "View", HttpContext.RequestAborted);
 
             if (!string.IsNullOrWhiteSpace(model?.EntityId))
@@ -273,19 +261,23 @@ public class DealController : Controller {
             await SetDealCountsAsync(deals);
 
 
-            var users = await udb.Users.Where(f => f.IsEmployee).Select(f => new { f.Id, f.FirstName, f.LastName })
-                .ToDictionaryAsync(x => Guid.Parse(x.Id), x => x.FirstName + " " + x.LastName);
+            var ids = deals.Select(deal => deal.Id).ToArray();
+            var assignable = await documentAccess.AllowedIdsAsync("Deal", "Assign", ids, ct);
+            var suspended = deals.Where(item => item.Suspend && assignable.Contains(item.Id)).ToArray();
+            var customerIds = suspended.Select(deal => deal.CustomerId).OfType<Guid>().Distinct().ToArray();
+            var assignments = await db.UserCustomers.AsNoTracking().Where(link => customerIds.Contains(link.CustomerId))
+                .Select(link => new { link.CustomerId, link.UserId }).ToArrayAsync(ct);
+            var ownership = assignments.ToLookup(link => link.CustomerId, link => link.UserId.ToString());
+            var employeeIds = assignments.Select(link => link.UserId.ToString()).Distinct().ToArray();
+            var users = await udb.Users.AsNoTracking().Where(user => user.IsEmployee && employeeIds.Contains(user.Id))
+                .Select(user => new { user.Id, user.FirstName, user.LastName })
+                .ToDictionaryAsync(user => user.Id, user => user.FirstName + " " + user.LastName, ct);
 
-            foreach (var item in deals.Where(item => item.Suspend && isAdmin))
+            foreach (var item in suspended)
             {
-                var userList = await db.UserCustomers
-                    .Where(f => f.CustomerId == item.CustomerId)
-                    .Select(f => new AppUser {
-                        Id = f.UserId.ToString(),
-                        FirstName = users.GetValueOrDefault(f.UserId)
-                    })
-                    .AsNoTracking()
-                    .ToListAsync();
+                var userList = item.CustomerId is Guid customerId
+                    ? ownership[customerId].Select(userId => new AppUser { Id = userId, FirstName = users.GetValueOrDefault(userId) }).ToList()
+                    : new List<AppUser>();
 
                 userList.Add(new AppUser {
                     Id = item.UserCreatorID,
@@ -295,15 +287,14 @@ public class DealController : Controller {
                 item.UserIdsForSuspend = userList.DistinctBy(u => Guid.Parse(u.Id)).Reverse().ToList();
             }
 
-            var editAccess = await OwnerAccessAsync("Edit", HttpContext.RequestAborted);
-            var deleteAccess = await OwnerAccessAsync("Delete", HttpContext.RequestAborted);
-            var statusAccess = await OwnerAccessAsync("ChangeStatus", HttpContext.RequestAborted);
+            var editable = await documentAccess.AllowedIdsAsync("Deal", "Edit", ids, ct);
+            var deletable = await documentAccess.AllowedIdsAsync("Deal", "Delete", ids, ct);
+            var statusChangeable = await documentAccess.AllowedIdsAsync("Deal", "ChangeStatus", ids, ct);
             var permissionMap = deals.ToDictionary(d => d.Id.ToString(), d => new {
-                canEdit = editAccess.Allows(d.UserCreatorID) && d.FinancialStatus != DealFinancialStausEnum.تایید_شده,
-                canDelete = (Enforce ? deleteAccess.Allows(d.UserCreatorID) : isAdmin) &&
-                            d.FinancialStatus != DealFinancialStausEnum.تایید_شده,
-                canChangeStatus = statusAccess.Allows(d.UserCreatorID),
-                canAssign = isAdmin
+                canEdit = editable.Contains(d.Id) && d.FinancialStatus != DealFinancialStausEnum.تایید_شده,
+                canDelete = deletable.Contains(d.Id) && d.FinancialStatus != DealFinancialStausEnum.تایید_شده,
+                canChangeStatus = statusChangeable.Contains(d.Id),
+                canAssign = assignable.Contains(d.Id)
             });
 
             return Ok(new {
@@ -312,7 +303,7 @@ public class DealController : Controller {
                     success = CapabilityRows.Attach(success, row => permissionMap.GetValueOrDefault(row.Id.ToString())),
                     failed = CapabilityRows.Attach(failed, row => permissionMap.GetValueOrDefault(row.Id.ToString()))
                 },
-                isAdmin,
+                isAdmin = assignable.Count != 0,
                 capabilities = new { canCreate = await HasPermissionAsync("Create", HttpContext.RequestAborted) }
             });
         }
@@ -396,6 +387,15 @@ public class DealController : Controller {
         }
     }
 
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetRelatedDocumentCapabilities(Guid id, CancellationToken ct)
+    {
+        if (id == Guid.Empty) return BadRequest();
+        var grants = await documentAccess.GetRelatedDocumentCreationAsync(id, ct);
+        return grants == null ? Forbid() : Ok(grants);
+    }
+
     [HttpPost]
     public async Task<IActionResult> AddDeal([FromBody] Deal model)
     {
@@ -423,8 +423,7 @@ public class DealController : Controller {
                 }
             }
             if ((Enforce || CustomerEnforce) && model.CustomerId.HasValue &&
-                !await accessScopes.CanAccessCustomerAsync(CurrentUserId, "Customer.View",
-                    model.CustomerId.Value, ct)) return Forbid();
+                !await documentAccess.CanCustomerAsync(model.CustomerId.Value, "View", ct)) return Forbid();
             if (model.CustomerId == null && db.Customers.Any(f => f.Mobile == model.MobileNumber))
             {
                 return Conflict("مشتری با این شماره موبایل قبلا در سیستم ثبت شده است!");
@@ -452,8 +451,7 @@ public class DealController : Controller {
             // Deal.Create/Edit does not implicitly grant Customer.Edit.
             // Keep the linked person's fields unchanged when that grant is absent.
             var canEditCustomer = customer != null &&
-                (!(Enforce || CustomerEnforce) || await accessScopes.CanAccessCustomerAsync(
-                    CurrentUserId, "Customer.Edit", customer.Id, ct));
+                (!(Enforce || CustomerEnforce) || await documentAccess.CanCustomerAsync(customer.Id, "Edit", ct));
             if (canEditCustomer)
             {
                 customer.NumberRegister = model.CusNumberRegister;
@@ -634,6 +632,7 @@ public class DealController : Controller {
         }
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AssignUserSuspendDeal(Guid dealId, Guid userId, string userFullName)
     {
         try
@@ -642,24 +641,21 @@ public class DealController : Controller {
 
             var deal = await db.Deals.FirstOrDefaultAsync(f => f.Id == dealId);
             if (deal == null) return NotFound("رکوردی یافت نشد!");
-            if (deal.CustomerId == null) return BadRequest();
-            if (!await HasPermissionAsync("Assign", HttpContext.RequestAborted) ||
-                !await CanAccessAsync("View", deal, HttpContext.RequestAborted)) return Forbid();
+            if (!deal.Suspend || deal.CustomerId == null) return BadRequest();
+            if (!await CanAccessAsync("Assign", deal, HttpContext.RequestAborted)) return Forbid();
             var recipient = await udb.Users.AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == userId.ToString(), HttpContext.RequestAborted);
             if (Enforce && (recipient is null || !recipient.IsEmployee || recipient.OrganAdmin))
                 return BadRequest("کارشناس انتخاب‌شده معتبر نیست.");
             if (Enforce && CustomerEnforce &&
-                !await accessScopes.CanAccessCustomerAsync(CurrentUserId, "Customer.View",
-                    deal.CustomerId.Value, HttpContext.RequestAborted)) return Forbid();
+                !await documentAccess.CanCustomerAsync(deal.CustomerId.Value, "View", HttpContext.RequestAborted)) return Forbid();
 
             var oldDealForLog = (Deal)db.Entry(deal).OriginalValues.ToObject();
             if (string.Equals(deal.UserCreatorID, userId.ToString(), StringComparison.OrdinalIgnoreCase))
             {
                 // Assigning a customer-owner relation is a Customer.ManageExperts
                 // operation as well as Deal.Assign; never smuggle it through Deal.
-                if (Enforce && await accessScopes.GetEffectiveScopeAsync(CurrentUserId,
-                        "Customer.ManageExperts", HttpContext.RequestAborted) != AccessScopes.All)
+                if (!await documentAccess.CanCustomerAsync(deal.CustomerId.Value, "ManageExperts", HttpContext.RequestAborted))
                     return Forbid();
                 var customerId = (Guid)deal.CustomerId;
                 var exists = await db.UserCustomers
@@ -681,6 +677,7 @@ public class DealController : Controller {
 
             deal.Suspend = false;
 
+            if (!await documentAccess.CanCommitAsync("Deal", "Assign", deal.Id, HttpContext.RequestAborted)) return Forbid();
             await _logSystemService.LogChange(oldDealForLog, deal, LogActionEnum.تغییر_وضعیت, user);
 
             await db.SaveChangesAsync();

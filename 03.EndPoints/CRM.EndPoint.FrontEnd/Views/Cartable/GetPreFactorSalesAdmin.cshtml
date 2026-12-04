@@ -1,13 +1,17 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @using CRM.Core.Domain.PreFactors.Enum
 @model List<CRM.EndPoint.FrontEnd.Models.PreFactors.PreFactorSalesAdminViewModel>
-@{ Layout = null; }
+@{
+    Layout = null;
+    var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
+        Model.Select(vm => vm.PreFactor).Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
+}
 <div class="pf-accepted-list">
 @foreach (var item in Model) {
     var pf = item.PreFactor;
     var canApprove = await DocumentAccess.AllowsPreFactorAsync(pf, "ApproveSales", Context.RequestAborted);
     var canChange = await DocumentAccess.AllowsPreFactorAsync(pf, "ChangeStatus", Context.RequestAborted);
-    var canViewCustomer = pf.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(pf.CustomerId.Value, "View", Context.RequestAborted);
+    var canViewCustomer = pf.CustomerId.HasValue && visibleCustomerIds.Contains(pf.CustomerId.Value);
     <article class="pf-accepted-card @(pf.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
         <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="pf" />
         <div class="InfoDataItem_Prefactor pf-accepted-card__content pf-finance-card">

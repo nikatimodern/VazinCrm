@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Infrastructures.Sql.AccessCatalog.Policies;
-using Generics.Infrastructures.Sql;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog;
 
@@ -16,17 +15,19 @@ public sealed partial class DocumentAccessService : IDocumentAccess
     private readonly CRMContextDb db;
     private readonly AccessPolicyContext context;
     private readonly EntityPolicyRegistry policies;
+    private readonly ISalesDocumentAccess salesDocuments;
 
     public DocumentAccessService(IAccessSubject subject, IAccessScopeService scopes, CRMContextDb db,
-        UserContextDb users, ISalesDocumentAccess salesDocuments)
+        ISalesDocumentAccess salesDocuments)
     {
         this.subject = subject;
         this.scopes = scopes;
         this.db = db;
-        context = new AccessPolicyContext(subject, scopes, db, users);
+        this.salesDocuments = salesDocuments;
+        context = new AccessPolicyContext(subject, scopes, db);
         policies = new EntityPolicyRegistry(context, salesDocuments);
     }
-    private string UserId => subject.UserId;
+    private string UserId => context.UserId;
     // Compatibility only: no rollout flag can restore role authority.
     public bool IsEnforced(string entity) => true;
     public Task<bool> HasAsync(string entity, string action, CancellationToken ct) => policies.HasAsync(entity, action, ct);

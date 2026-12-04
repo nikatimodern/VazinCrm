@@ -1,16 +1,46 @@
 let currentDealDocumentData = {};
 
+const renderDealDocumentAction = async (deal, id, entity, capability, labelled, onClick) => {
+    const slot = document.getElementById(id + "Slot");
+    slot?.replaceChildren();
+    if (!slot || window.AccessLive?.can(entity, "Create") === false) return;
+    const grants = await sendApiRequest({ url: "/Deal/GetRelatedDocumentCapabilities", params: { id: deal.id },
+        showLoading: false, showError: false });
+    if (currentDealDocumentData !== deal || grants?.[capability] !== true || window.AccessLive?.can(entity, "Create") === false) return;
+    const action = document.createElement("button");
+    action.id = id;
+    action.type = "button";
+    action.dataset.documentPermission = entity + ".Create";
+    action.setAttribute("aria-label", labelled ? "ثبت گزارش جدید" : "ثبت پیش‌فاکتور جدید");
+    action.className = labelled ? "buttonGreen0 d-flex align-items-center gap-1 flex-shrink-0" : "bg-transparent border-0 p-0";
+    if (labelled) action.style.padding = "4px 10px";
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "2");
+    icon.setAttribute("aria-hidden", "true");
+    icon.style.width = labelled ? "18px" : "20px";
+    const path = document.createElementNS(icon.namespaceURI, "path");
+    path.setAttribute("d", "M12 4.5v15m7.5-7.5h-15");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    icon.append(path);
+    if (labelled) action.append("ثبت جدید");
+    action.append(icon);
+    action.addEventListener("click", onClick);
+    slot.replaceChildren(action);
+};
+
 //Show modals
 const showModalDealPreFactors = async (deal) => {
     currentDealDocumentData = deal;
-    const canAdd =
-        (deal.userCreatorID === window.userContext.id || window.userContext.roles.some(i => ["Admin", "SalseAdmin"].includes(i)))
-        && deal.financialStatus !== 1;
-    
-    document.getElementById("dealPreFactorsAdd").classList.toggle("d-none", !canAdd);
     document.getElementById("dealPreFactorsTitle").textContent = `پیش‌فاکتورهای سفارش ${deal.serialNumber}`;
-    
-    await getPreFactorFromDeal(deal.id);
+    await Promise.all([
+        getPreFactorFromDeal(deal.id),
+        renderDealDocumentAction(deal, "dealPreFactorsAdd", "PreFactor", "canCreatePreFactor", false,
+            () => showModalAddPfactor(4, deal.customerId, deal))
+    ]);
     ModalToggle("dealPreFactorsModal");
 };
 
@@ -28,12 +58,14 @@ const showModalDealFactors = async (deal, sNumber) => {
 
 const showModalDealReports = async (deal) => {
     currentDealDocumentData = deal;
-    const canAdd = deal.userCreatorID === window.userContext.id || window.userContext.roles.some(i => ["Admin", "SalseAdmin"].includes(i));
-    
-    document.getElementById("dealReportsAdd").classList.toggle("d-none", !canAdd);
     document.getElementById("dealReportsTitle").textContent = `${deal.customerName}${deal.customerCode ? ` (کد مشتری: ${deal.customerCode})` : ""}`;
-    
-    await getReportFromDeal(deal.id);
+    await Promise.all([
+        getReportFromDeal(deal.id),
+        renderDealDocumentAction(deal, "dealReportsAdd", "Report", "canCreateReport", true, async () => {
+            const model = deal.customer ?? { agentName: deal.customerName, mobile: deal.mobileNumber };
+            await ShowModalReport(model, 4, deal.id, deal.serialNumber);
+        })
+    ]);
     ModalToggle("dealReportsModal");
 };
 
@@ -160,16 +192,6 @@ const refreshDealSupplyFactors = async () => await getSupplyFactorsFromDeal(curr
 
 
 document.getElementById("dealPreFactorsRefresh")?.addEventListener("click", () => getPreFactorFromDeal(currentDealDocumentData.id, true));
-document.getElementById("dealPreFactorsAdd")?.addEventListener("click", () =>
-    showModalAddPfactor(4, currentDealDocumentData.customerId, currentDealDocumentData));
-document.getElementById("dealReportsAdd")?.addEventListener("click", async () => {
-    const model = currentDealDocumentData.customer ?? {
-        agentName: currentDealDocumentData.customerName,
-        mobile: currentDealDocumentData.mobileNumber,
-    };
-    await ShowModalReport(model, 4, currentDealDocumentData.id, currentDealDocumentData.serialNumber);
-});
-
 document.getElementById("dealSupplyFactorsAdd")?.addEventListener("click", async () => await showSupplyFactorModal(currentDealDocumentData.id));
 
 const deletedPrefactorToggle = initEyeToggle({

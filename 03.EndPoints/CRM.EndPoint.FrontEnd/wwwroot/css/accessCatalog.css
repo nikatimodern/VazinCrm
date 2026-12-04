@@ -1381,6 +1381,9 @@
 #accessCatalog .ac-assignment-editor h3 { font-size: 13px; margin: 0; }
 #accessCatalog .ac-assignment-editor label { max-width: 540px; }
 #accessCatalog .ac-assignment-editor small { font-size: 11px; font-weight: normal; color: var(--ac-muted); }
+#accessCatalog [data-condition-group] { min-inline-size: 0; border: 1px solid var(--ac-border); border-radius: 7px; padding: 8px; margin-block: 6px; }
+#accessCatalog [data-condition-row] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end; }
+#accessCatalog [data-condition-row] > button { justify-self: start; }
 #accessCatalog #acPermissionAssignmentsModal .ts-dropdown { z-index: 1080; }
 #accessCatalog .ac-assignment-table .ac-pill { display: inline-block; white-space: normal; }
 @media (max-width: 767px) {

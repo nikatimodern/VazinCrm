@@ -5,7 +5,13 @@
 -- Review all proposed grants before changing @Apply to 1. No production write is implied.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-DECLARE @Apply bit=0;
+DECLARE @Apply bit = 0;
+-- These bootstrap copies predate assignment conditions. Use the current grant
+-- editor for new grants after the conditions schema is installed.
+IF @Apply = 1 AND (COL_LENGTH(N'dbo.AccessRolePermissions', N'ConditionSettings') IS NOT NULL
+                OR COL_LENGTH(N'dbo.AccessUserPermissions', N'ConditionSettings') IS NOT NULL)
+    THROW 51000, 'This bootstrap script must run before the assignment conditions migration.', 1;
+
 IF OBJECT_ID(N'dbo.AccessEntities',N'U') IS NULL OR OBJECT_ID(N'dbo.AccessPermissions',N'U') IS NULL
  OR OBJECT_ID(N'dbo.AccessRolePermissions',N'U') IS NULL OR COL_LENGTH(N'dbo.AccessRolePermissions',N'Scope') IS NULL
  THROW 51100,'Run AccessCatalog schema migrations in UserConnection first.',1;

@@ -5,6 +5,7 @@ using CRM.Core.ApplicationServices.ReleaseNotes.Commands.AcknowledgeReleaseNotes
 using CRM.Core.ApplicationServices.ReleaseNotes.Dtos;
 using CRM.Core.ApplicationServices.ReleaseNotes.Services;
 using CRM.Core.ApplicationServices.Security;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.AppUsers.Repositories;
 using CRM.Core.Domain.ReleaseNotes.Entities;
@@ -16,23 +17,35 @@ using Microsoft.EntityFrameworkCore;
 var checks = 0;
 void Check(bool condition, string name) { if (!condition) throw new Exception(name); checks++; Console.WriteLine("PASS " + name); }
 var now = DateTime.UtcNow;
-var user = new AppUser { Id = "real-user" };
+var user = new AppUser { Id = "real-user", IsCustomer = true };
 IList<string> roles = new List<string> { AppRoles.Customer };
 var users = Stub<IAccountUserRepository>.Create((method,args) => method switch {
     "FindByIdAsync" => Task.FromResult<AppUser?>(user), "GetRolesAsync" => Task.FromResult(roles), _ => throw new NotSupportedException(method) });
 var context = Stub<IAccountRequestContext>.Create((method,args) => method == "get_UserId" ? user.Id : throw new NotSupportedException(method));
-var access = new ReleaseNoteAccess(new CurrentActor(users,context));
+var allowedActions = new HashSet<string>();
+var permissions = Stub<IDocumentReadAccess>.Create((method, args) => method == "HasAsync" && args?[0] is "ReleaseNote" && args[1] is string action
+    ? Task.FromResult(allowedActions.Contains(action)) : throw new NotSupportedException(method));
+var access = new ReleaseNoteAccess(new CurrentActor(users,context), permissions);
 var reader = await access.ReaderAsync(default);
 Check(reader.IsCustomer && !reader.IsInternal, "Customer-only audience");
 roles = new List<string> { AppRoles.Customer, AppRoles.SalesExpert };
 reader = await access.ReaderAsync(default);
-Check(reader.IsCustomer && reader.IsInternal, "Mixed-role audience");
-roles = new List<string>(); reader = await access.ReaderAsync(default);
+Check(reader.IsCustomer && !reader.IsInternal, "Role membership does not determine the account type");
+user.IsEmployee = true;
+reader = await access.ReaderAsync(default);
+Check(reader.IsCustomer && reader.IsInternal, "Mixed account types participate in both audiences");
+roles = new List<string>(); user.IsCustomer = user.IsEmployee = false; reader = await access.ReaderAsync(default);
 Check(!reader.IsCustomer && !reader.IsInternal, "Roleless authenticated audience");
 var denied = false;
 try { await access.DemandAdminAsync(default); } catch (UnauthorizedAccessException) { denied = true; }
 Check(denied,"Administration denies non-admin");
-roles = new List<string> { AppRoles.Admin }; await access.DemandAdminAsync(default);
+roles = new List<string> { AppRoles.Admin };
+denied = false;
+try { await access.DemandAdminAsync(default); } catch (UnauthorizedAccessException) { denied = true; }
+Check(denied, "Legacy admin role does not grant catalog access");
+roles = new List<string> { AppRoles.SalesExpert };
+allowedActions.UnionWith(["View", "Create", "Edit"]);
+await access.DemandAdminAsync(default);
 var adminUsers = Stub<IAdminUserRepository>.Create((method,args) => method == "GetRolesAsync" ? Task.FromResult(new List<AdminRole> { new("1",AppRoles.Admin) }) : throw new NotSupportedException(method));
 ReleaseNote? saved = null; Guid[]? acknowledged = null;
 var repository = Stub<IReleaseNoteRepository>.Create((method,args) => method switch {

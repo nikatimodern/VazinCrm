@@ -59,6 +59,13 @@ public sealed class OrderRepository(CRMContextDb db, CRM.Core.Domain.AccessCatal
         return await query.Include(h => h.Deal).ToListAsync(ct);
     }
 
+    public async Task<Dictionary<Guid, OrderHead>> GetEditableHeadsAsync(Guid[] ids, CancellationToken ct)
+    {
+        if (ids.Length == 0) return [];
+        var query = await access.ApplyAsync(db.OrderHeads.AsNoTracking().Where(row => !row.IsDeleted && ids.Contains(row.Id)), "Edit", ct);
+        return await query.Include(row => row.Orders).ToDictionaryAsync(row => row.Id, ct);
+    }
+
     public Task<OrderHead?> GetHeadAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.OrderHeads : db.OrderHeads.AsNoTracking()).Include(h => h.Orders).FirstOrDefaultAsync(h => h.Id == id, ct);
     public Task<Order?> GetItemAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.Orders : db.Orders.AsNoTracking()).FirstOrDefaultAsync(o => o.Id == id, ct);
     public Task<List<PreFactorItem>> GetMissingItemsAsync(Guid pfId, CancellationToken ct) => db.PreFactorItems.AsNoTracking().Where(i => i.PrefactorId == pfId && i.IsInProduction && !db.OrderHeads.Where(h => h.Prefactor == pfId).SelectMany(h => h.Orders).Any(o => o.PreFactorItemId == i.Id)).ToListAsync(ct);

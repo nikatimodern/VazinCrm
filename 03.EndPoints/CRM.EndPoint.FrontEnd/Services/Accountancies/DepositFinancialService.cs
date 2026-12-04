@@ -129,6 +129,7 @@ public sealed partial class DepositFinancialService(IDepositFinancialRepository 
     public async Task<SepidarService.DepositDocument> SubmitAsync(DepositTransferRequest request, AppUser actor, CancellationToken ct)
     {
         await using var guard = await repository.LockAsync(request.Id, ct);
+        await DemandWriteAuthorityAsync(request.Id, "ExportExternal", ct);
         var source = await SourceAsync(request.Id, ct);
         var service = Destination(request.SoftwareId);
         var maps = (await repository.GetMappingsAsync(source.Id, source.CustomerId, source.BankAccountId, ct))
@@ -140,6 +141,7 @@ public sealed partial class DepositFinancialService(IDepositFinancialRepository 
             var existing = await FindAsync(service, mapping, ct);
             if (existing != null)
             {
+                await DemandWriteAuthorityAsync(request.Id, "ExportExternal", ct);
                 if (mapping.HasPendingExternalId()) await CompleteAsync(mapping, ct);
                 return existing;
             }
@@ -157,11 +159,14 @@ public sealed partial class DepositFinancialService(IDepositFinancialRepository 
         var creator = await users.GetCurrentExternalUserIdAsync(request.SoftwareId, service, ct);
         if (mapping == null)
         {
+            await DemandWriteAuthorityAsync(request.Id, "ExportExternal", ct);
             var reserved = await service.ReserveDepositIdAsync(note, ct);
             mapping = NewMapping(source.Id, DepositType, nameof(Accountancy), note ? "DebitCreditNote" : "ReceiptHeader",
                 ExternalMapping.PendingIdPrefix + reserved.ToString(CultureInfo.InvariantCulture));
             await repository.SaveMappingAsync(mapping, ct);
         }
+        await DemandWriteAuthorityAsync(request.Id, "ExportExternal", ct);
+        // After the external write, finalizing the pending mapping is reconciliation of an existing document.
         var result = await service.AddDepositAsync(ReadId(mapping), creator, draft, ct);
         await CompleteAsync(mapping, ct);
         return result;
@@ -174,14 +179,22 @@ public sealed partial class DepositFinancialService(IDepositFinancialRepository 
 
     public async Task DeleteMissingAsync(Guid id, Guid softwareId, CancellationToken ct)
     {
-        if (!await access.CanAsync("Accountancy", "DeleteExternal", id, ct)) throw new UnauthorizedAccessException();
         await using var guard = await repository.LockAsync(id, ct);
+        await DemandWriteAuthorityAsync(id, "DeleteExternal", ct);
         var mapping = (await repository.GetMappingsAsync(id, null, null, ct))
             .SingleOrDefault(x => x.ExternalSoftwareId == softwareId)
             ?? throw new SepidarTransferValidationException("سابقه واریزی پیدا نشد.");
+        if (mapping.HasPendingExternalId())
+            throw new SepidarTransferValidationException("نتیجه ارسال هنوز قطعی نیست. ارسال را با همان سابقه ادامه دهید.");
         if (await FindAsync(Destination(softwareId), mapping, ct) != null)
             throw new SepidarTransferValidationException("سند در سپیدار وجود دارد و سابقه قابل حذف نیست.");
+        await DemandWriteAuthorityAsync(id, "DeleteExternal", ct);
         await repository.DeleteMappingAsync(mapping, ct);
+    }
+
+    private async Task DemandWriteAuthorityAsync(Guid id, string action, CancellationToken ct)
+    {
+        if (!await access.CanCommitAsync("Accountancy", action, id, ct)) throw new UnauthorizedAccessException();
     }
 
     private async Task CompleteAsync(ExternalMapping mapping, CancellationToken ct)

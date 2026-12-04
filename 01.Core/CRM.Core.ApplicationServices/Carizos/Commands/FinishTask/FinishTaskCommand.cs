@@ -25,7 +25,7 @@ public sealed class FinishTaskCommandHandler(ICarizoRepository repository, Curre
         {
             var parent = await repository.GetAsync(Ta.ShareTaskId, false, ct);
             if (parent == null || parent.ShareTaskId != parent.Id ||
-                !await repository.CanPropagateStatusAsync(parent.Id, user.Id, ct) ||
+                (Ta.TaskType == TaskTypeEnum.اشتراکی && !await repository.CanMutateSharedAsync(parent.Id, "ChangeStatus", ct)) ||
                 (parent.UserCreatorID != user.Id && (parent.TaskUsers == null ||
                  !parent.TaskUsers.Any(member => !member.IsDeleted && member.UserId.ToString() == user.Id))))
                 return 403;

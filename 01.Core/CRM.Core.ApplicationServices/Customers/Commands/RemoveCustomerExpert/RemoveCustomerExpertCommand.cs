@@ -19,8 +19,7 @@ public sealed class RemoveCustomerExpertCommandHandler(ICustomerRepository repos
         if (access.ScopeEnforced)
         {
             var identity = await access.GetAsync(ct);
-            if (!await access.CanAccessAllAsync(identity, "ManageExperts", ct) ||
-                !await access.CanAccessAsync(identity, "View", request.CustomerId, ct))
+            if (!await access.CanAccessAsync(identity, "ManageExperts", request.CustomerId, ct))
                 return new(403);
         }
         await repository.RemoveAssignmentAsync(request.CustomerId, request.UserId, ct);

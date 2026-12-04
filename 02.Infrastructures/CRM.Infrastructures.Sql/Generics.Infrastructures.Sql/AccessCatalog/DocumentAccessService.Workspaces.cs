@@ -9,12 +9,26 @@ using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.Accountancies.Entities;
+using CRM.Core.Domain.Deals.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog;
 
 public sealed partial class DocumentAccessService
 {
+    public async Task<DealDocumentCreationAccess?> GetRelatedDocumentCreationAsync(Guid id, CancellationToken ct)
+    {
+        var deals = await DealsAsync(db.Deals.AsNoTracking().Where(deal => deal.Id == id), "View", ct);
+        var parent = await deals.Select(deal => new { deal.CustomerId, deal.FinancialStatus }).SingleOrDefaultAsync(ct);
+        if (parent == null) return null;
+        if (parent.CustomerId is Guid customerId && !await CanCustomerAsync(customerId, "View", ct))
+            return new(false, false);
+        return new(
+            parent.FinancialStatus != DealFinancialStausEnum.تایید_شده &&
+                await HasViewAsync("PreFactor", ct) && await HasAsync("PreFactor", "Create", ct),
+            await HasViewAsync("Report", ct) && await HasAsync("Report", "Create", ct));
+    }
+
     // Reading defaults for a document form does not grant access to template administration.
     public async Task<bool> CanReadDescriptionDefaultsAsync(string entity, Guid? documentId, CancellationToken ct)
     {
@@ -47,7 +61,7 @@ public sealed partial class DocumentAccessService
         foreach (var entity in new[] { "Customer", "PreFactor", "Factor", "SupplyFactor",
                      "Cash", "BaseCenterCash", "Accountancy", "BankAccount" })
         {
-            if (await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.All)
+            if (!await HasAsync(entity, "View", ct))
                 return false;
         }
         return true;
@@ -58,16 +72,22 @@ public sealed partial class DocumentAccessService
     {
 
         if (!CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope(action)) return query.Where(x => false);
-        var owners = await OwnersAsync("Dashboard." + action, ct);
-        if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
-        if (owners.AllowedOwnerIds is { } allowed)
-            query = query.Where(x => allowed.Contains(EF.Property<string>(x, ownerProperty)));
-        if (owners.ExcludedOwnerIds.Length > 0)
+        IQueryable<T>? result = null;
+        foreach (var owners in await policies.DestinationOwnersAsync("Dashboard", action, ct))
         {
-            var excluded = owners.ExcludedOwnerIds;
-            query = query.Where(x => !excluded.Contains(EF.Property<string>(x, ownerProperty)));
+            if (owners.AllowedOwnerIds is { Length: 0 }) continue;
+            if (owners.AllowedOwnerIds == null && owners.ExcludedOwnerIds.Length == 0) return query;
+            var branch = query;
+            if (owners.AllowedOwnerIds is { } allowed)
+                branch = branch.Where(x => allowed.Contains(EF.Property<string>(x, ownerProperty)));
+            if (owners.ExcludedOwnerIds.Length > 0)
+            {
+                var excluded = owners.ExcludedOwnerIds;
+                branch = branch.Where(x => !excluded.Contains(EF.Property<string>(x, ownerProperty)));
+            }
+            result = result == null ? branch : result.Union(branch);
         }
-        return query;
+        return result ?? query.Where(row => false);
     }
 
     public async Task<IQueryable<Accountancy>> ReceivedChecksAsync(IQueryable<Accountancy> query, CancellationToken ct)
@@ -85,7 +105,9 @@ public sealed partial class DocumentAccessService
     }
 
     public Task<bool> CanChangePreFactorExpertAsync(Guid id, string action, CancellationToken ct) =>
-        policies.PreFactors.CanChangeExpertAsync(id, action, ct);
+        action is "ChangeSalesExpert" or "ChangeSupplyExpert"
+            ? CanAsync("PreFactor", action, id, ct)
+            : Task.FromResult(false);
 
     public async Task<bool> CanExportExcelAsync(string entity, CancellationToken ct)
     {
@@ -98,17 +120,13 @@ public sealed partial class DocumentAccessService
         if (!subject.IsAuthenticated)
             return new CartableAccessState();
 
-        async Task<bool> Work(string entity, string action)
-        {
-            return await scopes.GetEffectiveScopeAsync(UserId, entity + ".View", ct) != AccessScopes.None &&
-                   await scopes.GetEffectiveScopeAsync(UserId, entity + "." + action, ct) != AccessScopes.None;
-        }
+        Task<bool> Work(string entity, string action) => HasCapabilityAsync(entity, action, ct);
         var canViewAccountancy = await HasViewAsync("Accountancy", ct);
         return new CartableAccessState
         {
             CatalogEnforced = true,
-            PreFactor = await scopes.GetEffectiveScopeAsync(UserId, "PreFactor.View", ct) != AccessScopes.None,
-            Factor = await scopes.GetEffectiveScopeAsync(UserId, "Factor.View", ct) != AccessScopes.None,
+            PreFactor = await HasViewAsync("PreFactor", ct),
+            Factor = await HasViewAsync("Factor", ct),
             FinancialPreFactor = await Work("PreFactor", "ApproveFinancial"),
             SupplyPreFactor = await Work("PreFactor", "ApproveTamin"),
             SalesPreFactor = await Work("PreFactor", "ApproveSales"),

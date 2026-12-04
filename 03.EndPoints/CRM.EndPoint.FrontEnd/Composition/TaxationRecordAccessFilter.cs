@@ -29,14 +29,12 @@ internal sealed class TaxationRecordAccessFilter(IDocumentAccess access) : IAsyn
             context.Result = new ForbidResult();
             return;
         }
-        if (action == "EnqueueBatch" && context.ActionArguments.TryGetValue("factorIds", out var rawIds) &&
-            rawIds is IReadOnlyList<Guid> ids)
-            foreach (var factorId in ids)
-                if (!await access.CanTaxationRecordAsync("Factor", factorId, ct))
-                {
-                    context.Result = new ForbidResult();
-                    return;
-                }
+        if (action == "EnqueueBatch" && (!context.ActionArguments.TryGetValue("factorIds", out var rawIds) ||
+            rawIds is not IReadOnlyList<Guid> ids || ids.Count == 0 || !await access.AllowsEveryAsync("Factor", "View", ids, ct)))
+        {
+            context.Result = new ForbidResult();
+            return;
+        }
         if (context.ActionArguments.TryGetValue("body", out var body) && body is TaxReferenceRequest reference &&
             reference.FactorId.HasValue && !await access.CanTaxationRecordAsync("Factor", reference.FactorId.Value, ct))
         {

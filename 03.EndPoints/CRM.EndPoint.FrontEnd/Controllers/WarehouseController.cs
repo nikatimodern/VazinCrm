@@ -1052,14 +1052,14 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
     public async Task<IActionResult> EditWarehouseVoucher([FromBody] WarehouseVoucher model)
     {
         if (model == null) return BadRequest();
+        if (model.Id == Guid.Empty) return BadRequest();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
+        if (!await SqlTransactionLock.TryAcquireAsync(db, $"WarehouseVoucher:{model.Id:D}", Ct))
+            return Conflict("عملیات دیگری روی این حواله در حال انجام است.");
         if (!await CanVoucherAction(model.Id, "Edit")) return Forbid();
-        if (model == null) return BadRequest();
         if (await IsManualWriteBlockedAsync(model.WarehouseId,
                 model.WarehouseProductVouchers?.Select(p => p.WarehouseProductId).Distinct().ToArray() ?? [], model.Id))
             return BadRequest(SystemWarehouseMessage);
-
-        if (model == null || model.Id == Guid.Empty)
-            return BadRequest();
 
         if (model.WarehouseProductVouchers == null || model.WarehouseProductVouchers.Count == 0)
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
@@ -1092,7 +1092,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             }).ToList();
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
         try
         {
             foreach (var item in model.WarehouseProductVouchers)
@@ -1147,6 +1147,10 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
     [HttpPost]
     public async Task<IActionResult> ConfirmWarehouseVoucher(Guid id)
     {
+        if (id == Guid.Empty) return BadRequest();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
+        if (!await SqlTransactionLock.TryAcquireAsync(db, $"WarehouseVoucher:{id:D}", Ct))
+            return Conflict("عملیات دیگری روی این حواله در حال انجام است.");
         if (!await CanVoucherAction(id, "Approve")) return Forbid();
         if (await IsManualWriteBlockedAsync(voucherId: id))
             return BadRequest(SystemWarehouseMessage);
@@ -1161,6 +1165,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             return BadRequest("این حواله در وضعیت قابل تایید قرار ندارد.");
         }
 
+        if (!await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
         voucher.Status = WarehouseVoucherStatusEnum.در_انتظار_تحویل;
 
         voucher.UserModify = user.FullName;
@@ -1170,19 +1175,23 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
 
         var oldVoucher = (WarehouseVoucher)db.Entry(voucher).OriginalValues.ToObject();
         await logSystemService.LogChange(oldVoucher, voucher, LogActionEnum.تایید_و_تغییر_وضعیت, user);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(Ct);
+        await transaction.CommitAsync(Ct);
         return Ok();
     }
 
     [HttpPost]
     public async Task<IActionResult> DeliverWarehouseVoucher(Guid id)
     {
+        if (id == Guid.Empty) return BadRequest();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
+        if (!await SqlTransactionLock.TryAcquireAsync(db, $"WarehouseVoucher:{id:D}", Ct))
+            return Conflict("عملیات دیگری روی این حواله در حال انجام است.");
         if (!await CanVoucherAction(id, "Deliver")) return Forbid();
         if (!await Has("WarehouseTransaction", "Create")) return Forbid();
         if (await IsManualWriteBlockedAsync(voucherId: id))
             return BadRequest(SystemWarehouseMessage);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
         var voucher = await db.WarehouseVouchers
             .Include(x => x.WarehouseProductVouchers)
             .ThenInclude(x => x.WarehouseProduct)
@@ -1203,6 +1212,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             if (access.IsEnforced("WarehouseVoucher"))
                 foreach (var item in voucher.WarehouseProductVouchers)
                     await ValidateStock(item.WarehouseProduct, item.Weight, voucher.Id);
+            if (!await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
             voucher.Status = WarehouseVoucherStatusEnum.تحویل_شده;
 
             voucher.UserModify = user.FullName;
@@ -1254,13 +1264,14 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
     [HttpDelete]
     public async Task<IActionResult> DeleteWarehouseVoucher(Guid id)
     {
+        if (id == Guid.Empty) return BadRequest();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
+        if (!await SqlTransactionLock.TryAcquireAsync(db, $"WarehouseVoucher:{id:D}", Ct))
+            return Conflict("عملیات دیگری روی این حواله در حال انجام است.");
         if (!await CanVoucherAction(id, "Delete")) return Forbid();
         if (await IsManualWriteBlockedAsync(voucherId: id))
             return BadRequest(SystemWarehouseMessage);
 
-        if (id == Guid.Empty) return BadRequest();
-
-        await using var transaction = await db.Database.BeginTransactionAsync();
         try
         {
             var warehouseVoucher = await db.WarehouseVouchers.Include(f => f.Transactions).FirstOrDefaultAsync(x => x.Id == id);
@@ -1273,6 +1284,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
 
             var user = await userManager.GetUserAsync(HttpContext.User);
 
+            if (!await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
             warehouseVoucher.IsDeleted = true;
 
             warehouseVoucher.UserModifyID = user.Id;

@@ -8,13 +8,13 @@
     const editor = root.querySelector("[data-editor]"), editorModal = root.querySelector("#releaseNoteEditor"), items = root.querySelector("[data-items]");
     const list = root.querySelector("[data-list]"), status = root.querySelector("[data-list-status]"), formError = root.querySelector("[data-form-error]");
     let current = null, saving = false, debounce, listRequest = null, listGeneration = 0;
-    const roleSelect = new TomSelect(editor.elements.roles, { plugins:["remove_button"], maxItems:null, create:false });
+    const roleSelect = editor && new TomSelect(editor.elements.roles, { plugins:["remove_button"], maxItems:null, create:false });
     const cleanup = typeof enableMomentumScrollScope === "function" ? enableMomentumScrollScope(root) : null;
-    const dispose = () => { lifetime.abort(); listRequest?.abort(); clearTimeout(debounce); roleSelect.destroy(); if (typeof cleanup === "function") cleanup(); bootstrap.Modal.getInstance(editorModal)?.dispose(); };
+    const dispose = () => { lifetime.abort(); listRequest?.abort(); clearTimeout(debounce); roleSelect?.destroy(); if (typeof cleanup === "function") cleanup(); if (editorModal) bootstrap.Modal.getInstance(editorModal)?.dispose(); };
     if (page) page.cleanups.push(dispose); else window.addEventListener("pagehide", dispose, { once:true });
     const request = (action, data, id) => sendApiRequest({ url:"/ReleaseNotesAdmin/" + action, method:"POST", params:id ? { id } : null, data,
-        headers:{ RequestVerificationToken:editor.querySelector("[name='__RequestVerificationToken']").value }, showLoading:false, successMsg:null,
-        onError:err => { const message = err.response?.data?.message || "عملیات انجام نشد؛ دوباره تلاش کنید."; formError.textContent = message; formError.hidden = false; toastifyError(message); } });
+        headers:{ RequestVerificationToken:root.querySelector("[name='__RequestVerificationToken']").value }, showLoading:false, successMsg:null,
+        onError:err => { const message = err.response?.data?.message || "عملیات انجام نشد؛ دوباره تلاش کنید."; if (formError) { formError.textContent = message; formError.hidden = false; } toastifyError(message); } });
     function node(tag, text, cls) { const el = document.createElement(tag); if (text != null) el.textContent = text; if (cls) el.className = cls; return el; }
     function button(text, action, id, danger = false) { const b = node("button", text, "rn-button" + (danger ? " rn-danger" : "")); b.type = "button"; b.dataset.action = action; if (id) b.dataset.id = id; return b; }
     function field(label, name, value, kind = "input", max = 200) {
@@ -46,6 +46,7 @@
                 type:Number(item.querySelector("[name=itemType]").value), sortOrder:index, imageUrl:item.querySelector("[name=imageUrl]").value.trim(), learnMoreUrl:item.querySelector("[name=learnMoreUrl]").value.trim() })) };
     }
     function showEditor(note = null) {
+        if (!editor || !can(note ? "Edit" : "Create")) return;
         current = note; editor.reset(); items.replaceChildren(); formError.hidden = true;
         roleSelect.clear(); const f = editor.elements;
         if (note) {
@@ -81,7 +82,7 @@
         }
         list.replaceChildren(fragment);
     }
-    editor.addEventListener("submit", async event => {
+    editor?.addEventListener("submit", async event => {
         event.preventDefault(); if (saving || !can(current ? "Edit" : "Create") || !editor.reportValidity()) return;
         saving = true; const submit = editor.querySelector("[type=submit]"); submit.disabled = true; formError.hidden = true;
         try {
@@ -89,7 +90,7 @@
             if (result) { saving = false; ModalToggle(editorModal,"hide"); toastifySuccess("پیش‌نویس ذخیره شد."); await load(); }
         } finally { saving = false; submit.disabled = false; }
     },{ signal });
-    editorModal.addEventListener("hide.bs.modal", event => { if (saving) event.preventDefault(); },{ signal });
+    editorModal?.addEventListener("hide.bs.modal", event => { if (saving) event.preventDefault(); },{ signal });
     root.addEventListener("click", async event => {
         const target = event.target.closest("button"); if (!target || saving) return;
         if (target.matches("[data-new]")) { if (can("Create")) showEditor(); return; }
@@ -130,7 +131,7 @@
         } finally { if (target.isConnected) target.disabled = false; }
     },{ signal });
     root.querySelector("[data-status]").addEventListener("change", load,{signal});
-    editor.elements.audience.addEventListener("change", () => { root.querySelector("[data-roles-wrap]").hidden = editor.elements.audience.value !== "3"; },{signal});
+    editor?.elements.audience.addEventListener("change", () => { root.querySelector("[data-roles-wrap]").hidden = editor.elements.audience.value !== "3"; },{signal});
     root.querySelector("[data-search]").addEventListener("input", () => { clearTimeout(debounce); debounce = setTimeout(load,300); },{signal});
     load();
 })();

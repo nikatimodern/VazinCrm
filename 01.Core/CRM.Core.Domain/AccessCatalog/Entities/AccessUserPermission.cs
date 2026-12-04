@@ -11,5 +11,6 @@ public sealed class AccessUserPermission
     public bool IsAllowed { get; set; }
     // Only meaningful for explicit allow; deny always wins.
     public byte Scope { get; set; } = AccessScopes.All;
+    public string? ConditionSettings { get; set; }
     public AccessPermission AccessPermission { get; set; } = null!;
 }

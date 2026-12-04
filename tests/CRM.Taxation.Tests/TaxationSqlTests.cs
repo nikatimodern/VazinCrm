@@ -77,6 +77,7 @@ public sealed partial class TaxationSqlTests : IAsyncLifetime
     {
         if (Environment.GetEnvironmentVariable("VAZIN_TAX_LOCALDB_TESTS") != "1") return;
         await using var db = Open();
+        await TaxationHttpTestHost.DeleteUsersAsync(options);
         await db.Database.EnsureDeletedAsync();
     }
 

@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Claims;
-using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.EndPoint.FrontEnd.Security;
-using Microsoft.Extensions.Configuration;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
@@ -52,50 +49,22 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 
 [Authorize]
 public sealed class CustomerController(
-    ICqrsDispatcher requests, IAccessScopeService accessScopes, ICustomerRepository customers,
-    IConfiguration configuration, DocumentAccessPolicy documentAccess, CRMContextDb db) : Controller
+    ICqrsDispatcher requests, ICustomerRepository customers, DocumentAccessPolicy documentAccess, CRMContextDb db) : Controller
 {
-    // Opt-in while the remaining ERP controllers are migrated from legacy roles.
-    private bool Enforce => true;
-    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-
-    private Task<byte> ScopeAsync(string permission, CancellationToken ct) =>
-        Enforce ? accessScopes.GetEffectiveScopeAsync(UserId, "Customer." + permission, ct)
-                : Task.FromResult(AccessScopes.All);
+    private const bool Enforce = true;
 
     private Task<bool> CanAccessAsync(string permission, Guid personId, CancellationToken ct) =>
         documentAccess.CanCustomerAsync(personId, permission, ct);
 
-    // Exclusions always take priority over included assignments. Do not treat
-    // the AllExcept scope as an unrestricted All when building list queries.
-    private Task<CustomerOwnerAccess> OwnerFilterAsync(byte scope, CancellationToken ct,
-        string permission = "View") => !Enforce || scope == AccessScopes.All
-        ? Task.FromResult(new CustomerOwnerAccess(null, []))
-        : accessScopes.GetCustomerOwnerAccessAsync(UserId, "Customer." + permission, ct);
-
-    private bool? DirectoryReadAll(byte scope) => Enforce
-        ? scope is AccessScopes.All or AccessScopes.AllExceptSelectedUsers : null;
-
-    private async Task<bool> HasPermissionAsync(string key, CancellationToken ct) =>
-        await documentAccess.HasAsync("Customer", key, ct);
-
-    private async Task<bool> CanEditAllAsync(CancellationToken ct) =>
-        !Enforce || await ScopeAsync("Edit", ct) == AccessScopes.All;
-
-    private async Task<bool> CanViewPreFactorAsync(Guid pfId, CancellationToken ct)
-    {
-        if (!Enforce) return true;
-        var pf = await customers.GetPreFactorAsync(pfId, ct);
-        return pf?.CustomerId.HasValue == true && await CanAccessAsync("View", pf.CustomerId.Value, ct);
-    }
+    private Task<bool> HasPermissionAsync(string key, CancellationToken ct) =>
+        documentAccess.HasAsync("Customer", key, ct);
 
     [Authorize]
     public async Task<IActionResult> Index(int roleType = -1, CancellationToken cancellationToken = default)
     {
-        var viewScope = await ScopeAsync("View", cancellationToken);
-        if (viewScope == AccessScopes.None) return Forbid();
-        ViewBag.AllowCreate = !Enforce || await ScopeAsync("Create", cancellationToken) != AccessScopes.None;
-        ViewBag.AllowEdit = !Enforce || await ScopeAsync("Edit", cancellationToken) != AccessScopes.None;
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        ViewBag.AllowCreate = !Enforce || await HasPermissionAsync("Create", cancellationToken);
+        ViewBag.AllowEdit = !Enforce || await documentAccess.HasCapabilityAsync("Customer", "Edit", cancellationToken);
         ViewBag.ScopeEnforced = Enforce;
         var user = await requests.QueryAsync(new GetCustomersPageQuery(), cancellationToken);
         ViewBag.SubTitle = " فرم ثبت شخص"; ViewBag.Head = "Customer";
@@ -107,44 +76,33 @@ public sealed class CustomerController(
     public async Task<IActionResult> RemoveUserCustomer([FromBody] UserCustomer model, CancellationToken cancellationToken)
     {
         if (model is null || model.CustomerId == Guid.Empty) return BadRequest();
-        if (!await HasPermissionAsync("ManageExperts", cancellationToken) ||
-            !await CanAccessAsync("View", model.CustomerId, cancellationToken)) return Forbid();
+        if (!await CanAccessAsync("ManageExperts", model.CustomerId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new RemoveCustomerExpertCommand(model.CustomerId, model.UserId), cancellationToken), cancellationToken);
     }
     [Authorize, HttpPost]
     public async Task<IActionResult> AddSelsToCustomers([FromBody] SelsCustomerVModel model, CancellationToken cancellationToken)
     {
         if (model is null || model.customerId == Guid.Empty) return BadRequest();
-        if (!await HasPermissionAsync("ManageExperts", cancellationToken) ||
-            !await CanAccessAsync("View", model.customerId, cancellationToken)) return Forbid();
+        if (!await CanAccessAsync("ManageExperts", model.customerId, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new AssignCustomerExpertsCommand(model.customerId, model.selExperts), cancellationToken), cancellationToken);
     }
     [Authorize, HttpGet]
     public async Task<IActionResult> GetCustomerOp(string search, int? roleType, CancellationToken cancellationToken)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        return Ok(await requests.QueryAsync(new SearchCustomerOptionsQuery(search, roleType,
-            filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken));
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        return Ok(await requests.QueryAsync(new SearchCustomerOptionsQuery(search, roleType), cancellationToken));
     }
     [Authorize, HttpGet]
     public async Task<IActionResult> GetSuppliers(CancellationToken cancellationToken)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        return Ok(await requests.QueryAsync(new GetCustomerSuppliersQuery(
-            filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken));
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        return Ok(await requests.QueryAsync(new GetCustomerSuppliersQuery(), cancellationToken));
     }
     [Authorize, HttpGet]
     public async Task<IActionResult> GetCustomerRel(Guid Id, CancellationToken cancellationToken)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None || !await CanAccessAsync("View", Id, cancellationToken)) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        var data = await requests.QueryAsync(new GetRelatedCustomersQuery(Id,
-            filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken);
+        if (!await CanAccessAsync("View", Id, cancellationToken)) return Forbid();
+        var data = await requests.QueryAsync(new GetRelatedCustomersQuery(Id), cancellationToken);
         return data.Count == 0 ? Ok(null) : PartialView("DuplicatePartialDetail", data);
     }
     [HttpGet]
@@ -167,26 +125,13 @@ public sealed class CustomerController(
         var data = await requests.QueryAsync(new GetCustomerDetailQuery(id), cancellationToken);
         if (id == Guid.Empty) return BadRequest();
         ViewBag.CustomerId = id;
-        ViewBag.CanManageExperts = await HasPermissionAsync("ManageExperts", cancellationToken);
+        ViewBag.CanManageExperts = await CanAccessAsync("ManageExperts", id, cancellationToken);
         return View(data);
     }
     [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AbortCustomer(Guid id, CancellationToken cancellationToken)
     {
         if (!await CanAccessAsync("Delete", id, cancellationToken)) return Forbid();
-        // Deleting a person also soft-deletes its pre-factors and their invoices.
-        // Require access to every affected document, not merely to the person.
-        if (documentAccess.IsEnforced("PreFactor") || documentAccess.IsEnforced("Factor"))
-        {
-            var pfs = db.PreFactors.AsNoTracking().Where(p => p.CustomerId == id);
-            var visiblePfs = await documentAccess.PreFactorsAsync(pfs, "View", cancellationToken);
-            var deletablePfs = await documentAccess.PreFactorsAsync(visiblePfs, "Delete", cancellationToken);
-            if (await pfs.AnyAsync(p => !deletablePfs.Any(d => d.Id == p.Id), cancellationToken)) return Forbid();
-            var factors = db.Factors.AsNoTracking().Where(f => pfs.Any(p => p.Id == f.PfactorID));
-            var visibleFactors = await documentAccess.FactorsAsync(factors, "View", cancellationToken);
-            var deletableFactors = await documentAccess.FactorsAsync(visibleFactors, "Delete", cancellationToken);
-            if (await factors.AnyAsync(f => !deletableFactors.Any(d => d.Id == f.Id), cancellationToken)) return Forbid();
-        }
         return await Mutation(requests.CommandAsync(new DeleteCustomerCommand(id), cancellationToken), cancellationToken);
     }
     [Authorize, HttpPost, ValidateAntiForgeryToken]
@@ -201,7 +146,7 @@ public sealed class CustomerController(
         // Self-assignment is a separate privileged operation; without unrestricted
         // View it would become a route around Own/SelectedUsers ownership.
         if (!await HasPermissionAsync("AssignSelf", cancellationToken) ||
-            (Enforce && await ScopeAsync("View", cancellationToken) != AccessScopes.All) ||
+            (Enforce && !await HasPermissionAsync("View", cancellationToken)) ||
             !await CanAccessAsync("View", id, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new AddCustomerToCurrentUserCommand(id), cancellationToken), cancellationToken);
     }
@@ -209,9 +154,9 @@ public sealed class CustomerController(
     public async Task<IActionResult> CheckCus(Customer model, CancellationToken cancellationToken)
     {
         if (model is null) return BadRequest();
-        if (await ScopeAsync("View", cancellationToken) == AccessScopes.None ||
-            (Enforce && await ScopeAsync("Create", cancellationToken) == AccessScopes.None &&
-                        await ScopeAsync("Edit", cancellationToken) == AccessScopes.None))
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken) ||
+            (Enforce && !await HasPermissionAsync("Create", cancellationToken) &&
+                        !await documentAccess.HasCapabilityAsync("Customer", "Edit", cancellationToken)))
             return Forbid();
         var exists = await requests.QueryAsync(new CheckCustomerRegistrationQuery(model), cancellationToken);
         return exists.HasValue ? Ok(new { Status = exists.Value ? 500 : 200, error = exists.Value ? "مشتری قبلا در سیستم ثبت شده است" : "" }) : Ok();
@@ -220,13 +165,10 @@ public sealed class CustomerController(
     public async Task<IActionResult> CheckDuplicate([FromBody] Customer model, CancellationToken cancellationToken)
     {
         if (model == null) return BadRequest();
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None ||
-            (Enforce && await ScopeAsync("Create", cancellationToken) == AccessScopes.None &&
-                        await ScopeAsync("Edit", cancellationToken) == AccessScopes.None)) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        var data = await requests.QueryAsync(new FindDuplicateCustomersQuery(model,
-            filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken);
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken) ||
+            (Enforce && !await HasPermissionAsync("Create", cancellationToken) &&
+                        !await documentAccess.HasCapabilityAsync("Customer", "Edit", cancellationToken))) return Forbid();
+        var data = await requests.QueryAsync(new FindDuplicateCustomersQuery(model), cancellationToken);
         return data.Count == 0 ? Ok(null) : PartialView("DuplicatePartial", data);
     }
     [Authorize, HttpPost]
@@ -240,49 +182,29 @@ public sealed class CustomerController(
     public async Task<IActionResult> AddCustomer([FromBody] Customer model, CancellationToken cancellationToken)
     {
         if (model is null) return BadRequest();
-        if (await ScopeAsync("Create", cancellationToken) == AccessScopes.None) return Forbid();
+        if (!await HasPermissionAsync("Create", cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new CreateCustomerCommand(model), cancellationToken), cancellationToken);
     }
     [Authorize, HttpPost]
     public async Task<IActionResult> GetAllCustomerJuridical(CancellationToken cancellationToken)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        var request = (await ReadTableAsync(cancellationToken)) with {
-            AllowedOwnerIds = filter.AllowedOwnerIds, ExcludedOwnerIds = filter.ExcludedOwnerIds };
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        var request = await ReadTableAsync(cancellationToken);
         return Ok(await requests.QueryAsync(new GetJuridicalCustomerTableQuery(request), cancellationToken));
     }
     [Authorize, HttpPost]
     public async Task<IActionResult> GetAllCustomerNonJuridical(CancellationToken cancellationToken)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        var request = (await ReadTableAsync(cancellationToken)) with {
-            AllowedOwnerIds = filter.AllowedOwnerIds, ExcludedOwnerIds = filter.ExcludedOwnerIds };
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        var request = await ReadTableAsync(cancellationToken);
         return Ok(await requests.QueryAsync(new GetIndividualCustomerTableQuery(request), cancellationToken));
     }
     [Authorize]
     public async Task<IActionResult> GetAllCustomerPartial(int skip = 0, int take = 10, int roleType = -1, int juridical = -1, CancellationToken cancellationToken = default)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        var result = await requests.QueryAsync(new GetCustomerCardsQuery(skip, take, roleType, juridical,
-            DirectoryReadAll(scope), filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken);
-        await PrepareCustomerCardPermissionsAsync(result.CanAccept, cancellationToken);
-        var editScope = await ScopeAsync("Edit", cancellationToken);
-        var deleteScope = await ScopeAsync("Delete", cancellationToken);
-        ViewBag.EditScope = editScope;
-        ViewBag.DeleteScope = deleteScope;
-        var editOwners = await OwnerFilterAsync(editScope, cancellationToken, "Edit");
-        var deleteOwners = await OwnerFilterAsync(deleteScope, cancellationToken, "Delete");
-        ViewBag.EditOwnerIds = editOwners.AllowedOwnerIds;
-        ViewBag.EditExcludedOwnerIds = editOwners.ExcludedOwnerIds;
-        ViewBag.DeleteOwnerIds = deleteOwners.AllowedOwnerIds;
-        ViewBag.DeleteExcludedOwnerIds = deleteOwners.ExcludedOwnerIds;
-        ViewBag.ScopeEnforced = Enforce;
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        var result = await requests.QueryAsync(new GetCustomerCardsQuery(skip, take, roleType, juridical), cancellationToken);
+        await PrepareCustomerCardPermissionsAsync(result.Customers, cancellationToken);
         return PartialView("GetAllCustomerPartial", result.Customers);
     }
     [NonAction]
@@ -297,33 +219,16 @@ public sealed class CustomerController(
     [Authorize]
     public async Task<IActionResult> SearchAllCustomerPartial(string val, int roleType = -1, int juridical = -1, CancellationToken cancellationToken = default)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        var result = await requests.QueryAsync(new SearchCustomerCardsQuery(val, roleType, juridical,
-            DirectoryReadAll(scope), filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken);
-        await PrepareCustomerCardPermissionsAsync(result.CanAccept, cancellationToken);
-        var editScope = await ScopeAsync("Edit", cancellationToken);
-        var deleteScope = await ScopeAsync("Delete", cancellationToken);
-        ViewBag.EditScope = editScope;
-        ViewBag.DeleteScope = deleteScope;
-        var editOwners = await OwnerFilterAsync(editScope, cancellationToken, "Edit");
-        var deleteOwners = await OwnerFilterAsync(deleteScope, cancellationToken, "Delete");
-        ViewBag.EditOwnerIds = editOwners.AllowedOwnerIds;
-        ViewBag.EditExcludedOwnerIds = editOwners.ExcludedOwnerIds;
-        ViewBag.DeleteOwnerIds = deleteOwners.AllowedOwnerIds;
-        ViewBag.DeleteExcludedOwnerIds = deleteOwners.ExcludedOwnerIds;
-        ViewBag.ScopeEnforced = Enforce;
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        var result = await requests.QueryAsync(new SearchCustomerCardsQuery(val, roleType, juridical), cancellationToken);
+        await PrepareCustomerCardPermissionsAsync(result.Customers, cancellationToken);
         return PartialView("GetAllCustomerPartial", result.Customers);
     }
     [Authorize]
     public async Task<IActionResult> GetCustomersList(CancellationToken cancellationToken)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        return Ok(await requests.QueryAsync(new GetCustomerSummariesQuery(
-            filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken));
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        return Ok(await requests.QueryAsync(new GetCustomerSummariesQuery(), cancellationToken));
     }
     [Authorize]
     public async Task<IActionResult> GetCustomer(Guid id, CancellationToken cancellationToken)
@@ -334,7 +239,7 @@ public sealed class CustomerController(
     [Authorize]
     public async Task<IActionResult> GetCustomerByMobile(string mobile, CancellationToken cancellationToken)
     {
-        if (await ScopeAsync("View", cancellationToken) == AccessScopes.None) return Forbid();
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
         var person = await requests.QueryAsync(new GetCustomerByMobileQuery(mobile), cancellationToken);
         if (person is null) return Enforce ? NotFound() : Ok(null);
         return await CanAccessAsync("View", person.Id, cancellationToken) ? Ok(person) : Forbid();
@@ -389,22 +294,19 @@ public sealed class CustomerController(
     [Authorize, HttpGet]
     public async Task<IActionResult> GetPhonebook(string search = "", CancellationToken cancellationToken = default)
     {
-        var scope = await ScopeAsync("View", cancellationToken);
-        if (scope == AccessScopes.None) return Forbid();
-        var filter = await OwnerFilterAsync(scope, cancellationToken);
-        return Ok(await requests.QueryAsync(new GetCustomerPhonebookQuery(search,
-            filter.AllowedOwnerIds, filter.ExcludedOwnerIds), cancellationToken));
+        if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
+        return Ok(await requests.QueryAsync(new GetCustomerPhonebookQuery(search), cancellationToken));
     }
 
-    private async Task PrepareCustomerCardPermissionsAsync(bool legacyCanAccept, CancellationToken ct)
+    private async Task PrepareCustomerCardPermissionsAsync(IEnumerable<Customer> people, CancellationToken ct)
     {
-        ViewBag.AccessAccepte = await ScopeAsync("Approve", ct) != AccessScopes.None;
-        ViewBag.CanViewOwners = await HasPermissionAsync("ManageExperts", ct);
-        var approveScope = await ScopeAsync("Approve", ct);
-        var owners = await OwnerFilterAsync(approveScope, ct, "Approve");
-        ViewBag.ApproveScope = approveScope;
-        ViewBag.ApproveOwnerIds = owners.AllowedOwnerIds;
-        ViewBag.ApproveExcludedOwnerIds = owners.ExcludedOwnerIds;
+        var ids = people.Select(customer => customer.Id).ToArray();
+        ViewBag.EditableCustomers = await documentAccess.AllowedIdsAsync("Customer", "Edit", ids, ct);
+        ViewBag.DeletableCustomers = await customers.GetDeletableIdsAsync(ids, ct);
+        ViewBag.ApprovableCustomers = await documentAccess.AllowedIdsAsync("Customer", "Approve", ids, ct);
+        ViewBag.ManageableCustomers = await documentAccess.AllowedIdsAsync("Customer", "ManageExperts", ids, ct);
+        ViewBag.CanCreateReport = await documentAccess.HasViewAsync("Report", ct) &&
+            await documentAccess.HasAsync("Report", "Create", ct);
     }
 
     private async Task<IActionResult> Mutation(Task<CustomerMutationResult> operation, CancellationToken cancellationToken)

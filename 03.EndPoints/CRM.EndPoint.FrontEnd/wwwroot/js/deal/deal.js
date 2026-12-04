@@ -405,9 +405,13 @@ const createDomAllDeals = (items, containersId, isAdmin) => {
 };
 
 const assignUserSuspendDeal = async (dealId, userId, userFullName) => {
+    const antiforgery = document.querySelector('#dealAssignmentAntiforgery input[name="__RequestVerificationToken"]')?.value;
+    if (!antiforgery) return;
     await sendApiRequest({
         url: "/Deal/AssignUserSuspendDeal",
+        method: "POST",
         params: { dealId, userId, userFullName },
+        headers: { RequestVerificationToken: antiforgery },
         successMsg: "با موفقیت ثبت شد.",
         onSuccess: getAllDeals,
     });

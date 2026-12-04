@@ -1,4 +1,6 @@
 ﻿using System;
+using CRM.Core.Domain.AccessCatalog.Repositories;
+using System.Threading;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,16 +21,18 @@ namespace CRM.EndPoint.FrontEnd.Services.Carizo {
         private readonly DateTimeServices dts;
         private readonly CRMContextDb db;
         private readonly UserContextDb udb;
+        private readonly IDocumentAccess access;
 
-        public TaskServices(UserManager<AppUser> userManager, DateTimeServices dts, CRMContextDb db, UserContextDb udb)
+        public TaskServices(UserManager<AppUser> userManager, DateTimeServices dts, CRMContextDb db, UserContextDb udb, IDocumentAccess access)
         {
             this.userManager = userManager;
             this.dts = dts;
             this.db = db;
             this.udb = udb;
+            this.access = access;
         }
 
-        public async Task CreatePreFactorAccountancyTasks(Accountancy acc)
+        public async Task CreatePreFactorAccountancyTasks(Accountancy acc, CancellationToken ct)
         {
             if (acc.InvoiceType != InvoiceTypeEnum.پیش_فاکتور) return;
 
@@ -37,21 +41,34 @@ namespace CRM.EndPoint.FrontEnd.Services.Carizo {
             var financialExperts = await userManager.GetUsersInRoleAsync("کارشناس مالی");
             var taskCreator = await GetTaskCreator();
 
-            var pf = await db.PreFactors.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == acc.pfid);
+            var pf = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(x => x.Id == acc.pfid, ct);
             if (pf == null) return;
 
+            var recipients = financialExperts.Select(user => user.Id).Append(pf.UserCreatorID).Append(taskCreator?.Id);
+            var sources = new List<RecordAccessTarget> { new("Carizo"), new("Accountancy", acc.Id), new("PreFactor", pf.Id) };
+            if (pf.CustomerId is Guid customerId) sources.Add(new("Customer", customerId));
+            var allowed = await access.AllowedRecipientsAsync(recipients, sources, ct);
+            if (allowed.Count == 0) return;
+            financialExperts = financialExperts.Where(user => allowed.Contains(user.Id)).ToList();
+
             var task = CreateTask(acc, taskCreator, pf, isUpdatedAcc);
+            if (taskCreator == null || !allowed.Contains(taskCreator.Id))
+            {
+                task.AssignUser = null;
+                task.AssignUserId = null;
+            }
 
             var carizos = new List<Core.Domain.Carizos.Entities.Carizo>();
             var taskUsers = new List<TaskUser>();
 
             AddFinancialUsers(task, financialExperts, carizos, taskUsers);
-            AddPrefactorCreator(task, acc, pf, financialExperts, carizos, taskUsers);
+            if (Guid.TryParse(pf.UserCreatorID, out _) && allowed.Contains(pf.UserCreatorID))
+                AddPrefactorCreator(task, acc, pf, financialExperts, carizos, taskUsers);
 
             task.TaskUsers = taskUsers;
             carizos.Add(task);
 
-            await db.Carizos.AddRangeAsync(carizos);
+            await db.Carizos.AddRangeAsync(carizos, ct);
         }
 
         private async Task<AppUser> GetTaskCreator()

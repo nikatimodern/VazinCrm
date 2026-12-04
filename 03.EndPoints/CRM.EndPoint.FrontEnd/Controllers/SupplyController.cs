@@ -1,5 +1,6 @@
 using CRM.Core.ApplicationServices.Workspaces.Queries.GetWorkspacePage;
 using System;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -62,9 +63,10 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
         else if (!await documentAccess.CanAsync("Payment", "Edit", model.Id, ct)) return false;
         if (!await documentAccess.CanAsync("BankAccount", "View", model.FromAccountId, ct) ||
             !await documentAccess.CanAsync("BankAccount", "View", model.ToAccountId, ct)) return false;
+        if (!await documentAccess.AllowsEveryAsync("SupplyFactor", "View",
+            (model.PaymentSupplyFactors ?? []).Select(link => link.SupplyFactorId), ct)) return false;
         foreach (var link in model.PaymentSupplyFactors ?? [])
         {
-            if (!await documentAccess.CanAsync("SupplyFactor", "View", link.SupplyFactorId, ct)) return false;
             link.PaymentId = model.Id;
         }
         if (!create)
@@ -84,8 +86,7 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
                 }
             }
             var previousIds = await db.PaymentSupplyFactors.AsNoTracking().Where(x => x.PaymentId == model.Id).Select(x => x.SupplyFactorId).ToListAsync(ct);
-            foreach (var id in previousIds)
-                if (!await documentAccess.CanAsync("SupplyFactor", "View", id, ct)) return false;
+            if (!await documentAccess.AllowsEveryAsync("SupplyFactor", "View", previousIds, ct)) return false;
         }
         if (documentAccess.IsEnforced("Payment"))
         {
@@ -94,8 +95,7 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
                 await db.RequestAmountPayments.AnyAsync(x => x.PaymentId == model.Id, ct)) return false;
             model.RequestAmountPayments = null;
             model.IsDeleted = false;
-            foreach (var att in model.Attachments ?? [])
-                if (att.Id != Guid.Empty && !await db.Attachments.AsNoTracking().AnyAsync(x => x.Id == att.Id && x.EntityId == model.Id, ct)) return false;
+            if (!await documentAccess.OwnsAttachmentsAsync(model.Id, model.Attachments?.Select(file => file.Id) ?? [], ct)) return false;
         }
         return true;
     }
@@ -161,10 +161,9 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
         model.Deal = null;
         model.RequestAmountSupplyFactor = null;
         model.PaymentSupplyFactors = null;
-        foreach (var link in model.SupplyFactorOrderHeads ?? new List<SupplyFactorOrderHead>())
-            if (!await documentAccess.CanAsync("OrderHead", "View", link.OrderHeadId, ct)) return false;
-        foreach (var attachment in model.Attachments ?? new List<Attachment>())
-            if (attachment.Id != Guid.Empty && !await db.Attachments.AsNoTracking().AnyAsync(x => x.Id == attachment.Id && x.EntityId == model.Id, ct)) return false;
+        if (!await documentAccess.AllowsEveryAsync("OrderHead", "View",
+            (model.SupplyFactorOrderHeads ?? []).Select(link => link.OrderHeadId), ct)) return false;
+        if (!await documentAccess.OwnsAttachmentsAsync(model.Id, model.Attachments?.Select(file => file.Id) ?? [], ct)) return false;
         return true;
     }
 
@@ -445,41 +444,36 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
     [HttpPost]
     public async Task<IActionResult> AddSupply([FromBody] List<Supply> model, CancellationToken cancellationToken = default)
     {
-        if (documentAccess.IsEnforced("Supply"))
+        if (model == null || model.Count == 0 || !ModelState.IsValid) return BadRequest();
+        var ct = cancellationToken;
+        if (model.Any(row => row.Id == Guid.Empty && row.IsDeleted) ||
+            model.Any(row => row.Id == Guid.Empty) && !await documentAccess.HasAsync("Supply", "Create", ct)) return Forbid();
+
+        var existing = model.Where(row => row.Id != Guid.Empty).ToArray();
+        if (!await documentAccess.AllowsEveryAsync("PreFactor", "EditSupply", model.Select(row => row.PfId), ct) ||
+            !await documentAccess.AllowsEveryAsync("Supply", "Edit", existing.Where(row => !row.IsDeleted).Select(row => row.Id), ct) ||
+            !await documentAccess.AllowsEveryAsync("Supply", "Delete", existing.Where(row => row.IsDeleted).Select(row => row.Id), ct))
+            return Forbid();
+
+        var ids = existing.Select(row => row.Id).Distinct().ToArray();
+        if (ids.Length > 0)
         {
-            if (model == null || model.Count == 0) return BadRequest();
-            foreach (var item in model)
+            var originals = await db.Supplies.AsNoTracking().Where(row => ids.Contains(row.Id))
+                .Select(row => new { row.Id, row.PfId, row.UserCreator, row.UserCreatorID }).ToDictionaryAsync(row => row.Id, ct);
+            foreach (var row in existing)
             {
-                if (item.Id == Guid.Empty)
-                {
-                    if (!await documentAccess.HasAsync("Supply", "Create", cancellationToken) || item.IsDeleted) return Forbid();
-                }
-                else
-                {
-                    if (!await documentAccess.CanAsync("Supply", item.IsDeleted ? "Delete" : "Edit", item.Id, cancellationToken)) return Forbid();
-                    var old = await db.Supplies.AsNoTracking().SingleOrDefaultAsync(x => x.Id == item.Id, cancellationToken);
-                    if (old == null || old.PfId != item.PfId) return Forbid();
-                    item.UserCreator = old.UserCreator;
-                    item.UserCreatorID = old.UserCreatorID;
-                }
-                if (!await documentAccess.CanAsync("PreFactor", "EditSupply", item.PfId, cancellationToken)) return Forbid();
-                if (item.PfItemId.HasValue && !await db.PreFactorItems.AsNoTracking().AnyAsync(x => x.Id == item.PfItemId && x.PrefactorId == item.PfId, cancellationToken)) return Forbid();
+                if (!originals.TryGetValue(row.Id, out var old) || old.PfId != row.PfId) return Forbid();
+                row.UserCreator = old.UserCreator;
+                row.UserCreatorID = old.UserCreatorID;
             }
         }
-        if (!ModelState.IsValid)
-            return BadRequest();
-        if (documentAccess.IsEnforced("PreFactor"))
+        var itemIds = model.Where(row => row.PfItemId.HasValue).Select(row => row.PfItemId.Value).Distinct().ToArray();
+        if (itemIds.Length > 0)
         {
-            if (model == null || model.Count == 0) return BadRequest();
-            foreach (var pfId in model.Select(x => x.PfId).Distinct())
-                if (!await documentAccess.CanAsync("PreFactor", "EditSupply", pfId, cancellationToken)) return Forbid();
-            foreach (var item in model.Where(x => x.Id != Guid.Empty))
-            {
-                var old = await db.Supplies.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.Id == item.Id, cancellationToken);
-                if (old == null || old.PfId != item.PfId) return Forbid();
-            }
-            foreach (var item in model.Where(x => x.PfItemId.HasValue))
-                if (!await db.PreFactorItems.AsNoTracking().AnyAsync(x => x.Id == item.PfItemId && x.PrefactorId == item.PfId, cancellationToken)) return Forbid();
+            var parents = await db.PreFactorItems.AsNoTracking().Where(row => itemIds.Contains(row.Id))
+                .ToDictionaryAsync(row => row.Id, row => row.PrefactorId, ct);
+            if (model.Any(row => row.PfItemId.HasValue &&
+                (!parents.TryGetValue(row.PfItemId.Value, out var parent) || parent != row.PfId))) return Forbid();
         }
         return Map(await requests.CommandAsync(new AddSupplyCommand(model), cancellationToken));
     }

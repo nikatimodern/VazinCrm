@@ -96,6 +96,18 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
         private readonly SepidarUserResolver sepidarUsers;
         private readonly DocumentAccessPolicy documentAccess;
+
+        private static RecordAccessTarget[] PreFactorNotificationSources(PreFactor pf) =>
+            pf.CustomerId is Guid customerId ? [new("PreFactor", pf.Id), new("Customer", customerId)] : [new("PreFactor", pf.Id)];
+
+        private async Task NotifyPreFactorAsync(PreFactor pf, string userId, string audience, string eventName, string message, string url)
+        {
+            var candidates = audience == null ? new[] { userId } :
+                (await userManager.GetUsersInRoleAsync(audience)).Select(user => user.Id);
+            var recipients = await documentAccess.AllowedRecipientsAsync(candidates, PreFactorNotificationSources(pf), AccessCt);
+            if (recipients.Count != 0) await hub.Clients.Users(recipients.ToArray()).SendAsync(eventName, message, url, AccessCt);
+        }
+
         private CancellationToken AccessCt => HttpContext.RequestAborted;
 
         private Task<bool> CanPf(string action, Guid id) => documentAccess.CanAsync("PreFactor", action, id, AccessCt);
@@ -411,11 +423,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 SerialNumber = pf.SerialNumber.ToString(),
             });
 
-            await hub.Clients.User(pf.UserCreatorID).SendAsync("notifInfo",
+            await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo",
                 $"پیش‌فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b> تایید شد و در انتظار تایید مالی قرار گرفت",
                 $"/Customer/CustomerProfile?Id={pf.CustomerId}");
 
             pushQueue.Enqueue(new PushQueueItem {
+
+                Sources = PreFactorNotificationSources(pf),
                 UserId = pf.UserCreatorID,
                 Title = "تایید پیش‌فاکتور",
                 Body = $"پیش‌فاکتور {pf.SerialNumber} توسط {user.FullName} تایید شد.",
@@ -423,10 +437,11 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 Tag = "pf" + pf.SerialNumber
             });
 
-            await hub.Clients.Group("کارشناس مالی").SendAsync("notifActionRequired",
+            await NotifyPreFactorAsync(pf, null, "کارشناس مالی", "notifActionRequired",
                 $"پیش‌فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b> تایید شد و در کارتابل شما قرار گرفت.",
                 "/Cartable/Index?tab=TFinancialExpertId");
             pushQueue.Enqueue(new PushQueueItem {
+                Sources = PreFactorNotificationSources(pf),
                 RoleName = "کارشناس مالی",
                 Title = "تایید پیش‌فاکتور",
                 Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
@@ -483,11 +498,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var cusText = string.IsNullOrWhiteSpace(pf.Customer)
                     ? $"{pf.CustomerCode} ({pf.AgentName})"
                     : $"{pf.CustomerCode} {pf.Customer} ({pf.AgentName})";
-                await hub.Clients.User(pf.UserCreatorID).SendAsync("notifInfo",
+                await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo",
                     $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b>، <b style='font-size: 15px; color:darkred'>عدم تایید</b> خورد!",
                     $"/Customer/CustomerProfile?Id={pf.CustomerId}"
                 );
                 pushQueue.Enqueue(new PushQueueItem {
+                    Sources = PreFactorNotificationSources(pf),
                     UserId = pf.UserCreatorID,
                     Title = "عدم تایید پیش‌فاکتور",
                     Body = $"پیش فاکتور {pf.SerialNumber} توسط {user.FullName}، عدم تایید خورد!",
@@ -730,12 +746,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 ? $"{pf.CustomerEntity.CustomerCode} {pf.CustomerEntity.CompanyName} ({pf.CustomerEntity.AgentName})"
                 : pf.AgentName;
 
-            await hub.Clients.User(pf.UserCreatorID).SendAsync("notifInfo",
+            await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo",
                 $"پیش‌فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusTxt} توسط <b>{user.FullName}</b> تایید شد",
                 pf.CustomerId != null ? $"/Customer/CustomerProfile?Id={pf.CustomerId}" : ""
             );
 
             pushQueue.Enqueue(new PushQueueItem {
+
+                Sources = PreFactorNotificationSources(pf),
                 UserId = pf.UserCreatorID,
                 Title = "تایید پیش‌فاکتور",
                 Body = $"پیش‌فاکتور {pf.SerialNumber} توسط {user.FullName} تایید شد",
@@ -804,12 +822,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var cusTxt = pf.CustomerEntity != null
                     ? $"{pf.CustomerEntity.CustomerCode} {pf.CustomerEntity.CompanyName} ({pf.CustomerEntity.AgentName})"
                     : pf.AgentName;
-                await hub.Clients.User(pf.UserCreatorID).SendAsync("notifInfo",
+                await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo",
                     $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusTxt} توسط <b>{user.FullName}</b>، <b style='font-size: 15px; color:darkred'>عدم تایید</b> خورد!",
                     pf.CustomerId != null ? $"/Customer/CustomerProfile?Id={pf.CustomerId}" : ""
                 );
 
                 pushQueue.Enqueue(new PushQueueItem {
+
+                    Sources = PreFactorNotificationSources(pf),
                     UserId = pf.UserCreatorID,
                     Title = "عدم تایید پیش‌فاکتور",
                     Body = $"پیش فاکتور {pf.SerialNumber} توسط {user.FullName}، عدم تایید خورد!",
@@ -892,11 +912,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 ? $"{pf.CustomerCode} ({pf.AgentName})"
                 : $"{pf.CustomerCode} {pf.Customer} ({pf.AgentName})";
 
-            await hub.Clients.User(pf.UserCreatorID).SendAsync("notifInfo",
+            await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo",
                 $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b> تایید شد.",
                 $"/Customer/CustomerProfile?Id={pf.CustomerId}");
 
             pushQueue.Enqueue(new PushQueueItem {
+
+                Sources = PreFactorNotificationSources(pf),
                 UserId = pf.UserCreatorID,
                 Title = "تایید مالی پیش‌فاکتور",
                 Body = $"پیش‌فاکتور {pf.SerialNumber} توسط {user.FullName} تایید شد.",
@@ -940,10 +962,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var msg =
                     $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b>، <b style='font-size: 15px; color:darkred'>عدم تایید</b> خورد!";
 
-                await hub.Clients.User(pf.UserCreatorID).SendAsync("notifInfo", msg, "/Cartable/Index?tab=TSalesExpertId");
-                await hub.Clients.Group("مدیر فروش").SendAsync("notifInfo", msg, "/Cartable/Index?tab=TSalesAdminId");
+                await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo", msg, "/Cartable/Index?tab=TSalesExpertId");
+                await NotifyPreFactorAsync(pf, null, "مدیر فروش", "notifInfo", msg, "/Cartable/Index?tab=TSalesAdminId");
 
                 pushQueue.Enqueue(new PushQueueItem {
+
+                    Sources = PreFactorNotificationSources(pf),
                     UserId = pf.UserCreatorID,
                     Title = "عدم تایید پیش‌فاکتور",
                     Body = $"پیش فاکتور {pf.SerialNumber} توسط {user.FullName}، عدم تایید خورد!",
@@ -951,6 +975,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     Tag = "pf" + pf.SerialNumber
                 });
                 pushQueue.Enqueue(new PushQueueItem {
+                    Sources = PreFactorNotificationSources(pf),
                     RoleName = "مدیر فروش",
                     Title = "عدم تایید پیش‌فاکتور",
                     Body = $"پیش فاکتور {pf.SerialNumber} توسط {user.FullName}، عدم تایید خورد!",
@@ -1380,11 +1405,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (pf.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش)
                 {
                     var cusText = string.IsNullOrWhiteSpace(cus.CompanyName) ? $"({cus.AgentName})" : $"{cus.CompanyName} ({cus.AgentName})";
-                    await hub.Clients.Group("مدیر فروش").SendAsync("notifActionRequired",
+                    await NotifyPreFactorAsync(pf, null, "مدیر فروش", "notifActionRequired",
                         $"پیش فاکتور <b>{pf.SerialNumber}</b> توسط مشتری <b>{cusText}</b> تایید شد و در کارتابل شما قرار گرفت",
                         "/Cartable/Index?tab=TSalesAdminId"
                     );
                     pushQueue.Enqueue(new PushQueueItem {
+                        Sources = PreFactorNotificationSources(pf),
                         RoleName = "مدیر فروش",
                         Title = "تایید پیش‌فاکتور",
                         Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
@@ -1392,11 +1418,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         Tag = "pf" + pf.SerialNumber
                     });
 
-                    await hub.Clients.User(pf.UserCreatorID).SendAsync("notifInfo",
+                    await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo",
                         $"پیش فاکتور <b>{pf.SerialNumber}</b> توسط مشتری <b>{cusText}</b> تایید شد و در انتظار تایید مدیر فروش قرار گرفت",
                         $"/Customer/CustomerProfile?Id={pf.CustomerId}"
                     );
                     pushQueue.Enqueue(new PushQueueItem {
+                        Sources = PreFactorNotificationSources(pf),
                         UserId = pf.UserCreatorID,
                         Title = "تایید پیش‌فاکتور",
                         Body = $"پیش فاکتور {pf.SerialNumber} توسط مشتری {cusText} تایید شد.",
@@ -1445,11 +1472,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (pf.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش)
                 {
                     var cusText = string.IsNullOrWhiteSpace(cus.CompanyName) ? $"({cus.AgentName})" : $"{cus.CompanyName} ({cus.AgentName})";
-                    await hub.Clients.Group("مدیر فروش").SendAsync("notifActionRequired",
+                    await NotifyPreFactorAsync(pf, null, "مدیر فروش", "notifActionRequired",
                         $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b> به صورت دستی تایید و در کارتابل شما قرار گرفت",
                         "/Cartable/Index?tab=TSalesAdminId"
                     );
                     pushQueue.Enqueue(new PushQueueItem {
+                        Sources = PreFactorNotificationSources(pf),
                         RoleName = "مدیر فروش",
                         Title = "تایید پیش‌فاکتور",
                         Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
@@ -1732,8 +1760,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 return BadRequest("روش پرداخت نامعتبر است.");
             if (!await CanWriteAccountancyAsync(model)) return Forbid();
             if (documentAccess.IsEnforced("Accountancy") && ListAtt != null)
-                foreach (var attachment in ListAtt.Where(x => x.Id != Guid.Empty))
-                    if (!await db.Attachments.AsNoTracking().AnyAsync(x => x.Id == attachment.Id && x.EntityId == model.Id, AccessCt)) return Forbid();
+                if (!await documentAccess.OwnsAttachmentsAsync(model.Id, ListAtt?.Select(file => file.Id) ?? [], AccessCt)) return Forbid();
             if (!await CanReadInvoiceReferenceAsync(model.pfid, model.fid)) return Forbid();
             var sourceId = model.Id != Guid.Empty ? model.Id : model.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
@@ -1874,8 +1901,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 return BadRequest("روش پرداخت نامعتبر است.");
             if (!await CanWriteAccountancyAsync(model.AccData)) return Forbid();
             if (documentAccess.IsEnforced("Accountancy") && model.ListAttach != null)
-                foreach (var attachment in model.ListAttach.Where(x => x.Id != Guid.Empty))
-                    if (!await db.Attachments.AsNoTracking().AnyAsync(x => x.Id == attachment.Id && x.EntityId == model.AccData.Id, AccessCt)) return Forbid();
+                if (!await documentAccess.OwnsAttachmentsAsync(model.AccData.Id, model.ListAttach?.Select(file => file.Id) ?? [], AccessCt)) return Forbid();
             if (!await CanReadInvoiceReferenceAsync(model.AccData.pfid, model.AccData.fid)) return Forbid();
             var sourceId = model.AccData.Id != Guid.Empty ? model.AccData.Id : model.AccData.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
@@ -2124,7 +2150,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                     if (setting?.FinancialConfirm != true)
                     {
-                        await ts.CreatePreFactorAccountancyTasks(acc);
+                        await ts.CreatePreFactorAccountancyTasks(acc, AccessCt);
                     }
 
                     return acc.Id;
@@ -2157,7 +2183,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 if (setting?.FinancialConfirm != true)
                 {
-                    await ts.CreatePreFactorAccountancyTasks(model);
+                    await ts.CreatePreFactorAccountancyTasks(model, AccessCt);
                 }
 
                 return model.Id;
@@ -3085,12 +3111,20 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     var cusTxt = $"{model.Customer} ({model.AgentName})".Trim();
                     var message =
                         $"یک {title} به شماره سریال {model.SerialNumber} برای پیش‌فاکتور {model.PfactorSerialNumber} ،مشتری {cusTxt} ثبت شد.";
-                    await genService.AddEmail(title, message, user, model.SelerId, model.SelerFullName, EntityTypeEnum.Factor, model.Id);
-
-                    await hub.Clients.User(model.SelerId).SendAsync("notifInfo", message, "/Email/Index");
+                    var sources = new List<RecordAccessTarget> { new("Factor", model.Id) };
+                    if (model.PfactorID != Guid.Empty) sources.Add(new("PreFactor", model.PfactorID));
+                    if (model.CustomerId is Guid customerId) sources.Add(new("Customer", customerId));
+                    var recipients = await documentAccess.AllowedRecipientsAsync([model.SelerId], sources, AccessCt);
+                    if (recipients.Count != 0)
+                    {
+                        if ((await documentAccess.AllowedRecipientsAsync([model.SelerId], [new("Email")], AccessCt)).Count != 0)
+                            await genService.AddEmail(title, message, user, model.SelerId, model.SelerFullName, EntityTypeEnum.Factor, model.Id);
+                        await hub.Clients.User(model.SelerId).SendAsync("notifInfo", message, "/Email/Index", AccessCt);
+                    }
 
                     pushQueue.Enqueue(new PushQueueItem {
                         UserId = pf?.UserCreatorID ?? model.SelerId,
+                        Sources = sources.ToArray(),
                         Title = title,
                         Body = $"{title} شماره {model.SerialNumber} برای مشتری {cusTxt} ثبت شد.",
                         Url = "/Email/Index",
@@ -3163,12 +3197,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             await hub.Clients.Groups("کارشناس تامین", "مدیر ارشد").SendAsync("countOfPendingCartable");
             var cusTxt = pf.CustomerEntity != null ? $"{pf.CustomerEntity.CompanyName} ({pf.CustomerEntity.AgentName})".Trim() : pf.AgentName;
 
-            await hub.Clients.User(pf.UserTaminId.ToString()).SendAsync("notifActionRequired",
+            await NotifyPreFactorAsync(pf, pf.UserTaminId.ToString(), null, "notifActionRequired",
                 $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusTxt} توسط <b>{pf.UserCreator}</b> جهت تایید در کارتابل شما قرار گرفت",
                 "/Cartable/Index?tab=TTaminExpertId"
             );
 
             pushQueue.Enqueue(new PushQueueItem {
+
+                Sources = PreFactorNotificationSources(pf),
                 UserId = pf.UserTaminId.ToString(),
                 Title = "تایید پیش‌فاکتور",
                 Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
@@ -3196,11 +3232,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 });
 
                 var cusTxt = pf.CustomerEntity != null ? $"{pf.CustomerEntity.CompanyName} ({pf.CustomerEntity.AgentName})".Trim() : pf.AgentName;
-                await hub.Clients.User(pf.UserTaminId.ToString()).SendAsync("notifActionRequired",
+                await NotifyPreFactorAsync(pf, pf.UserTaminId.ToString(), null, "notifActionRequired",
                     $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusTxt} توسط <b>{pf.UserCreator}</b> جهت تایید در کارتابل شما قرار گرفت",
                     "/Cartable/Index?tab=TTaminExpertId"
                 );
                 pushQueue.Enqueue(new PushQueueItem {
+                    Sources = PreFactorNotificationSources(pf),
                     UserId = pf.UserTaminId.ToString(),
                     Title = "تایید پیش‌فاکتور",
                     Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
@@ -3612,7 +3649,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         await _logSystemService.LogChange(item, null, LogActionEnum.ثبت, user, null,
                             "پیوست ضمیمه پیش پرداخت از طرف " + (type == 5 ? "مشتری" : "کارشناس"));
 
-                        await hub.Clients.Group("کارشناس مالی").SendAsync("notifActionRequired",
+                        await NotifyPreFactorAsync(pf, null, "کارشناس مالی", "notifActionRequired",
                             $"<b>واریزی</b> برای پیش‌فاکتور <b>{pf.SerialNumber}</b> توسط <b>{(type == 5 ? "مشتری" : pf.UserCreator)}</b> پیوست شد و جهت ثبت در کارتابل شما قرار گرفت",
                             "/Cartable/Index?tab=TFinancialExpertId"
                         );

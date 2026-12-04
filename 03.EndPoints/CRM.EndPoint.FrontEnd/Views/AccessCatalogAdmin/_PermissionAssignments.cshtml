@@ -19,6 +19,9 @@
                     <span class="is-explicit-deny">منع اختصاصی</span>
                 </div>
                 <fieldset class="ac-assignment-controls" data-assignment-controls>
+                    @if (canManage) {
+                        <div class="ac-toolbar-actions"><button type="button" class="ac-btn" data-assignment-rules>شرایط پیش‌فرض و وابستگی‌ها</button></div>
+                    }
                     <nav class="ac-assignment-tabs" role="tablist" aria-label="دارندگان مجوز">
                         <button type="button" role="tab" id="acAssignmentsRolesTab" aria-controls="acAssignmentsRoles" aria-selected="true" data-assignment-tab="roles">نقش‌ها</button>
                         <button type="button" role="tab" id="acAssignmentsUsersTab" aria-controls="acAssignmentsUsers" aria-selected="false" tabindex="-1" data-assignment-tab="users">کاربران و منبع دسترسی</button>
@@ -62,8 +65,27 @@
                     @if (canManage) {
 <form class="ac-assignment-editor ac-fields" data-assignment-editor data-access-editor hidden>
                         <h3 data-assignment-editor-title></h3>
-                        <label><span data-assignment-mode-label>تنظیم شخصی همین مجوز</span><select name="mode" required></select></label>
+                        <label data-assignment-mode-field><span data-assignment-mode-label>تنظیم شخصی همین مجوز</span><select name="mode" required></select></label>
                         <label data-assignment-members-label hidden>کاربران محدوده<select name="members" multiple aria-label="کاربران محدوده"></select><small>خود کاربر قابل انتخاب نیست؛ حداقل دو حرف از نام کاربر موردنظر را جست‌وجو کنید.</small></label>
+                        <div data-assignment-conditions hidden>
+                            <label><span data-condition-mode-label>شرایط تخصیص</span><select name="conditionMode">
+                                <option value="0">ارث‌بری از پیش‌فرض مجوز</option>
+                                <option value="1">شرایط اختصاصی</option>
+                                <option value="2">بدون شرایط اختیاری</option>
+                            </select></label>
+                            <small data-assignment-defaults></small>
+                            <div data-assignment-groups hidden>
+                                <small>همهٔ شروط یک گروه و دست‌کم یک گروه از هر نوع باید برقرار باشند.</small>
+                                <div data-condition-groups></div>
+                                <button type="button" class="ac-btn" data-condition-add-group>افزودن گروه شرط</button>
+                            </div>
+                        </div>
+                        <div class="ac-fields" data-assignment-rule-details hidden>
+                            <p class="ac-assignment-note" data-assignment-rule-impact></p>
+                            <p class="ac-assignment-note" data-assignment-built-in></p>
+                            <div class="ac-fields" data-assignment-dependencies></div>
+                            <div class="ac-toolbar-actions"><button type="button" class="ac-btn" data-dependency-add>افزودن وابستگی</button></div>
+                        </div>
                         <p class="ac-assignment-note" data-assignment-editor-note>«منع شخصی» مجوز نقش‌ها را هم مسدود می‌کند. برای محدود کردن دامنهٔ نقش، یک دامنهٔ شخصی انتخاب کنید.</p>
                         <div class="ac-toolbar-actions"><button class="ac-btn ac-btn-primary" type="submit">ذخیرهٔ مجوز</button><button class="ac-btn" type="button" data-assignment-cancel-editor data-access-cancel>انصراف</button></div>
                     </form>

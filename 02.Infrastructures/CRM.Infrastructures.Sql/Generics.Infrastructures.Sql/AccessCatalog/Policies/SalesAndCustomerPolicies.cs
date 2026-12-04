@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.Customers.Entities;
 using CRM.Core.Domain.Deals.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
@@ -14,8 +15,6 @@ namespace CRM.Infrastructures.Sql.AccessCatalog.Policies;
 
 internal sealed class CustomerEntityPolicy(AccessPolicyContext context) : EntityAccessPolicy<Customer>(context)
 {
-    public override async Task<bool> HasCapabilityAsync(string action, CancellationToken ct) =>
-        await base.HasCapabilityAsync(action, ct) || (action == "View" && await Context.ExternalPersonAsync(ct) != null);
     protected override bool QueryMaterializedRows => true;
     protected override IQueryable<Customer> Records => Context.Database.Customers.IgnoreQueryFilters().AsNoTracking();
     public override Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct) =>
@@ -27,6 +26,17 @@ internal sealed class CustomerEntityPolicy(AccessPolicyContext context) : Entity
         });
     protected override async Task<IQueryable<Customer>> ApplyActionAsync(IQueryable<Customer> query, string action, CancellationToken ct)
     {
+        if (action == "View")
+        {
+            var snapshot = await Context.Scopes.GetSnapshotAsync(Context.UserId, ct);
+            if (snapshot.IsCustomer && !snapshot.IsEmployee)
+            {
+                var scope = snapshot.Scope(Key(action));
+                if (scope == AccessScopes.None || snapshot.ExternalPersonId is not Guid person) return query.Where(row => false);
+                query = query.Where(row => row.Id == person);
+                if (scope is AccessScopes.Own or AccessScopes.All) return query;
+            }
+        }
         var owners = await Context.CustomerOwnersAsync(Key(action), ct);
         if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(row => false);
         if (owners.AllowedOwnerIds is { } allowed)
@@ -43,7 +53,7 @@ internal sealed class CustomerEntityPolicy(AccessPolicyContext context) : Entity
 internal sealed class DealEntityPolicy(AccessPolicyContext context) : EntityAccessPolicy<Deal>(context)
 {
     protected override bool QueryMaterializedRows => true;
-    public override bool RequiresView(string action) => action is not ("View" or "ViewOverdue");
+    public override bool RequiresView(string action) => action is not ("View" or "ViewOverdue" or "ManageFollowUp");
     public override Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct) =>
         Context.OwnersAsync(Key(action), () => Context.Scopes.GetDealOwnerAccessAsync(Context.UserId, Key(action), ct));
     protected override async Task<IQueryable<Deal>> ApplyActionAsync(IQueryable<Deal> query, string action, CancellationToken ct)
@@ -62,29 +72,24 @@ internal sealed class DealEntityPolicy(AccessPolicyContext context) : EntityAcce
 internal sealed class PreFactorEntityPolicy(AccessPolicyContext context, ISalesDocumentAccess sales)
     : EntityAccessPolicy<PreFactor>(context)
 {
-    public async Task<bool> CanChangeExpertAsync(Guid id, string action, CancellationToken ct)
-    {
-        if (action is not ("ChangeSalesExpert" or "ChangeSupplyExpert")) return false;
-        if (!await CanAsync(action, id, ct)) return false;
-        return await Context.Database.PreFactors.AsNoTracking().AnyAsync(row => row.Id == id &&
-            (row.Deal == null || row.Deal.FinancialStatus != CRM.Core.Domain.Deals.Enums.DealFinancialStausEnum.تایید_شده), ct);
-    }
-    public override async Task<IQueryable<PreFactor>> ApplyAsync(IQueryable<PreFactor> query, string action, CancellationToken ct) =>
+    protected override async Task<IQueryable<PreFactor>> ApplyGrantAsync(IQueryable<PreFactor> query, string action, CancellationToken ct) =>
         query.Where(await sales.PreFactorFilterAsync(Context.UserId, action, ct));
-    public override Task<bool> AllowsAsync(PreFactor row, string action, CancellationToken ct) =>
+    protected override async Task<IQueryable<PreFactor>> ApplyActionAsync(IQueryable<PreFactor> query, string action, CancellationToken ct) =>
+        query.Where(await sales.PreFactorFilterAsync(Context.UserId, action, ct, includeView: false));
+
+    protected override Task<bool> AllowsGrantAsync(PreFactor row, string action, CancellationToken ct) =>
         sales.AllowsPreFactorAsync(Context.UserId, row, action, ct);
-    public override async Task<bool> HasViewAsync(CancellationToken ct) =>
-        await base.HasViewAsync(ct) || await Context.ExternalPersonAsync(ct) != null;
 }
 
 internal sealed class FactorEntityPolicy(AccessPolicyContext context, ISalesDocumentAccess sales)
     : EntityAccessPolicy<Factor>(context)
 {
     public override bool RequiresView(string action) => action is not ("View" or "ViewExternal");
-    public override async Task<IQueryable<Factor>> ApplyAsync(IQueryable<Factor> query, string action, CancellationToken ct) =>
+    internal override bool RequiresRecordView(string action) => action != "View";
+    protected override async Task<IQueryable<Factor>> ApplyGrantAsync(IQueryable<Factor> query, string action, CancellationToken ct) =>
         query.Where(await sales.FactorFilterAsync(Context.UserId, action, ct));
-    public override Task<bool> AllowsAsync(Factor row, string action, CancellationToken ct) =>
+    protected override async Task<IQueryable<Factor>> ApplyActionAsync(IQueryable<Factor> query, string action, CancellationToken ct) =>
+        query.Where(await sales.FactorFilterAsync(Context.UserId, action, ct, includeView: false));
+    protected override Task<bool> AllowsGrantAsync(Factor row, string action, CancellationToken ct) =>
         sales.AllowsFactorAsync(Context.UserId, row, action, ct);
-    public override async Task<bool> HasViewAsync(CancellationToken ct) =>
-        await base.HasViewAsync(ct) || await Context.ExternalPersonAsync(ct) != null;
 }

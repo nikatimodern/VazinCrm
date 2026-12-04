@@ -3,7 +3,6 @@ using TaskEntity = CRM.Core.Domain.Carizos.Entities.Carizo;
 using System.Linq;
 using CRM.Core.Domain.Carizos.Repositories;
 using CRM.Core.Domain.AccessCatalog.Repositories;
-using CRM.Core.Domain.AccessCatalog.Entities;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -19,7 +18,7 @@ using CRM.EndPoint.FrontEnd.Services.SignalR;
 using Microsoft.AspNetCore.SignalR;
 
 namespace CRM.EndPoint.FrontEnd.Services.Carizos;
-public sealed class CarizoEffects(IHubContext<TaskHub> hub, IPushQueue push, IViewRenderService views, IAccessScopeService scopes, ICarizoRepository repository) : ICarizoEffects
+public sealed class CarizoEffects(IHubContext<TaskHub> hub, IPushQueue push, IViewRenderService views, IDocumentAccess access, ICarizoRepository repository) : ICarizoEffects
 {
     public Task RefreshAsync(CancellationToken ct, Guid? taskId = null) =>
         taskId.HasValue && taskId.Value != Guid.Empty
@@ -36,7 +35,7 @@ public sealed class CarizoEffects(IHubContext<TaskHub> hub, IPushQueue push, IVi
     public async Task NotifyAsync(string userId, string message, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(userId)) return;
-        if (await scopes.GetEffectiveScopeAsync(userId, "Carizo.View", ct) is not (AccessScopes.Own or AccessScopes.All or AccessScopes.SelectedUsers or AccessScopes.AllExceptSelectedUsers)) return;
+        if (!(await access.AllowedRecipientsAsync([userId], [new("Carizo")], ct)).Contains(userId)) return;
         // A generic notification avoids exposing task text before row-level access is rechecked.
         await hub.Clients.User(userId).SendAsync("NotifTask",
             "فعالیت کاریز شما تغییر کرد.", ct);

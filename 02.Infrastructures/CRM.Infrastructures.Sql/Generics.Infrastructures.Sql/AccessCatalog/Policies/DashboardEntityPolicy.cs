@@ -28,8 +28,9 @@ internal sealed class DashboardEntityPolicy(AccessPolicyContext context, EntityP
             case "ViewCustomers":
                 return await policies.HasViewAsync("Customer", ct) && await policies.HasViewAsync("Factor", ct);
             case "ViewReportCount":
-            case "ViewReports":
                 return await policies.HasViewAsync("Report", ct);
+            case "ViewReports":
+                return true; // Its source permission is enforced by the shared rule catalog.
             case "ViewTasks":
                 return await policies.HasViewAsync("Carizo", ct);
             case "ViewBankBalance":

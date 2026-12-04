@@ -7,7 +7,6 @@ using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.Attachments.Enum;
 using CRM.Core.Domain.Attachments.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
-using CRM.Core.Domain.AccessCatalog.Entities;
 using Microsoft.Extensions.Configuration;
 using CRM.Core.Domain.Chats.Entities;
 using CRM.EndPoint.FrontEnd.IServices.PushNotification;
@@ -39,12 +38,11 @@ public class ChatController : Controller {
     private readonly IHubContext<TaskHub> hub;
     private readonly IPushQueue pushQueue;
     private readonly DocumentAccessPolicy access;
-    private readonly IAccessScopeService scopes;
     private static readonly HashSet<string> AllowedAttachmentExtensions = new(StringComparer.OrdinalIgnoreCase)
     { "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "jpg", "jpeg", "png", "gif", "webp", "jfif", "zip", "rar", "7z", "sql", "csv" };
 
     public ChatController(DateTimeServices dtService, CRMContextDb db, UserContextDb udb, UserManager<AppUser> userManager, FileSaver fileSaver,
-        IHubContext<TaskHub> hub, IPushQueue pushQueue, DocumentAccessPolicy access, IAccessScopeService scopes)
+        IHubContext<TaskHub> hub, IPushQueue pushQueue, DocumentAccessPolicy access)
     {
         this.dtService = dtService;
         this.db = db;
@@ -54,7 +52,6 @@ public class ChatController : Controller {
         this.hub = hub;
         this.pushQueue = pushQueue;
         this.access = access;
-        this.scopes = scopes;
     }
 
 
@@ -224,8 +221,7 @@ public class ChatController : Controller {
 
         var fromUser = await userManager.GetUserAsync(HttpContext.User);
         if (fromUser == null) return Unauthorized();
-        if (true &&
-            (user == null || await scopes.GetEffectiveScopeAsync(user.Id, "Chat.View", HttpContext.RequestAborted) != AccessScopes.All)) return Forbid();
+        if (user == null || !await CanReceiveChatAsync(user.Id)) return Forbid();
         if (string.IsNullOrEmpty(toUserTxt))
             toUserTxt = toUserId;
 
@@ -377,8 +373,7 @@ public class ChatController : Controller {
         if (mainChat == null) return;
         var notifUserId = mainChat.FromUserId == fromUser?.Id ? mainChat.ToUserId : mainChat.FromUserId;
 
-        if (string.IsNullOrWhiteSpace(notifUserId) ||
-            await scopes.GetEffectiveScopeAsync(notifUserId, "Chat.View", HttpContext.RequestAborted) != AccessScopes.All) return;
+        if (!await CanReceiveChatAsync(notifUserId)) return;
 
         const int maxLength = 50;
         var displayText = "";
@@ -400,6 +395,9 @@ public class ChatController : Controller {
             Tag = "chat"
         });
     }
+
+    private async Task<bool> CanReceiveChatAsync(string userId) => !string.IsNullOrWhiteSpace(userId) &&
+        (await access.AllowedRecipientsAsync([userId], [new("Chat")], HttpContext.RequestAborted)).Contains(userId);
 
     [Authorize]
     [CatalogPermission("Chat", "Delete")]

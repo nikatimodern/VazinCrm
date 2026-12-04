@@ -14,23 +14,41 @@
 
 <div class="pf-accepted-list">
     @if (Model != null) {
-        foreach (var item in Model.data ?? Enumerable.Empty<PreFactor>()) {
+        var source = Model.data?.ToArray() ?? Array.Empty<PreFactor>();
+        var ct = Context.RequestAborted;
+        var visible = await DocumentAccess.AllowedMaterializedIdsAsync(source, "View", ct);
+        var rows = source.Where(row => visible.Contains(row.Id)).ToArray();
+        var open = rows.Where(row => row.Deal?.FinancialStatus != DealFinancialStausEnum.تایید_شده).ToArray();
+        var actions = new Dictionary<string, IReadOnlySet<Guid>>(StringComparer.Ordinal);
+        foreach (var action in new[] { "Edit", "Delete", "ChangeStatus", "AssignTamin", "SendToCustomer", "ApproveCustomerManual", "ChangeSalesExpert", "ChangeSupplyExpert" }) {
+            actions[action] = await DocumentAccess.AllowedMaterializedIdsAsync(open, action, ct);
+        }
+        foreach (var action in new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" }) {
+            actions[action] = await DocumentAccess.AllowedMaterializedIdsAsync(rows, action, ct);
+        }
+        var visibleCustomers = await DocumentAccess.AllowedIdsAsync("Customer", "View",
+            rows.Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), ct);
+        var canViewStatements = await DocumentAccess.HasViewAsync("Accountancy", ct);
+        var canViewAllStatements = canViewStatements && await DocumentAccess.HasAsync("Accountancy", "View", ct);
+        var canAddStatements = await DocumentAccess.HasAnyAsync("Accountancy", "Create", ct);
+        var canAddOrders = await DocumentAccess.HasAnyAsync("OrderHead", "Create", ct);
+        var canViewOrders = await DocumentAccess.HasViewAsync("OrderHead", ct);
+        var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", ct);
+        var canCreateFactor = await DocumentAccess.HasAsync("Factor", "Create", ct);
+        var factorVisible = await DocumentAccess.HasViewAsync("Factor", ct);
+        var externalVisible = await DocumentAccess.CanViewExternalInvoicesAsync(ct);
+        foreach (var item in rows) {
             var isInvalid = item.Pftype is (int)PreFactorEnum.فاقد_اعتبار or (int)PreFactorEnum.بسته_شده
                 or (int)PreFactorEnum.حذف_شده or (int)PreFactorEnum.برگشت_خورده_از_طرف_مدیر_فروش;
             var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
-            if (!await DocumentAccess.AllowsPreFactorAsync(item, "View", Context.RequestAborted)) { continue; }
-            var hasAccess = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "Edit", Context.RequestAborted);
-            var canAssign = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "AssignTamin", Context.RequestAborted);
-            var canSend = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "SendToCustomer", Context.RequestAborted);
-            var canManualApprove = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "ApproveCustomerManual", Context.RequestAborted);
-            var canChangeStatus = !isDealClosed && await DocumentAccess.AllowsPreFactorAsync(item, "ChangeStatus", Context.RequestAborted);
-            var canViewStatements = await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted);
-            var canShowTotals = canViewStatements && (!DocumentAccess.IsEnforced("Accountancy") || item.CanShowAccountancyTotals || await DocumentAccess.HasAsync("Accountancy", "View", Context.RequestAborted));
-            var hideAddInvoiceBtns = isInvalid || isDealClosed || !await DocumentAccess.HasAnyAsync("Accountancy", "Create", Context.RequestAborted);
-            var canCreateOrder = !isDealClosed && await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted);
+            var canAssign = actions["AssignTamin"].Contains(item.Id);
+            var canSend = actions["SendToCustomer"].Contains(item.Id);
+            var canManualApprove = actions["ApproveCustomerManual"].Contains(item.Id);
+            var canChangeStatus = actions["ChangeStatus"].Contains(item.Id);
+            var canShowTotals = canViewStatements && (item.CanShowAccountancyTotals || canViewAllStatements);
+            var hideAddInvoiceBtns = isInvalid || isDealClosed || !canAddStatements;
+            var canCreateOrder = !isDealClosed && canAddOrders;
             var currency = item.CurrencyTypeTxt ?? "ريال";
-            var factorVisible = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
-            var externalVisible = await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted);
             var showCombinedFactors = (factorVisible || externalVisible) && !isDealView && !isCustomerProfile;
             var showFactors = !showCombinedFactors && ((factorVisible && Model._Setting?.CrmFactors == true)
                 || (externalVisible && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null));
@@ -72,7 +90,9 @@
                             <section class="pf-accepted-card__factors pf-accepted-card__section" aria-label="فاکتورها">
                                 <partial name="~/Views/PreFactor/_PreFactorFactorsCountPartial.cshtml"
                                          model="item"
-                                         view-data='new ViewDataDictionary(ViewData) { ["Setting"] = Model._Setting, ["PassType"] = passType, ["AcceptedCard"] = true }' />
+                                         view-data='new ViewDataDictionary(ViewData) { ["Setting"] = Model._Setting, ["PassType"] = passType, ["AcceptedCard"] = true,
+                                             ["CanViewFactor"] = factorVisible, ["CanViewExternalFactor"] = externalVisible,
+                                             ["CanExportPreFactor"] = actions["ExportExternal"].Contains(item.Id) }' />
                             </section>
                         }
                     </div>
@@ -85,7 +105,10 @@
                     <div class="pf-accepted-card__actions">
                         <partial name="~/Views/PreFactor/_PreFactorActions.cshtml"
                                  model="item"
-                                 view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["HasAccess"] = hasAccess, ["DealClosed"] = isDealClosed, ["AcceptedCard"] = true }' />
+                                 view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["AcceptedCard"] = true, ["PreFactorActions"] = actions, ["DealClosed"] = isDealClosed,
+                                             ["CanViewOrders"] = canViewOrders, ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
+                                             ["ExternalCustomer"] = externalCustomer,
+                                             ["CanViewCustomer"] = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value) }' />
                     </div>
                         <div class="pf-accepted-card__workflow" aria-label="عملیات پیش‌فاکتور">
                             @if (isDealView || isCustomerProfile) {

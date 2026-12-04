@@ -232,7 +232,6 @@
     Object.defineProperty(window, "userContext", {
         value: Object.freeze({
             id: @Html.Raw(Json.Serialize(User.GetUserId())),
-            roles: Object.freeze(@Html.Raw(Json.Serialize(User.GetRoleNames()))),
         }),
         writable: false,
         configurable: false,

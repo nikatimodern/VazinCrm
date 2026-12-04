@@ -4,12 +4,10 @@ using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
-using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.WebPushSubscriptions.Entities;
 using CRM.EndPoint.FrontEnd.IServices.PushNotification;
 using CRM.EndPoint.FrontEnd.Models.PushNotification;
 using CRM.Infrastructures.Sql;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
@@ -20,14 +18,12 @@ namespace CRM.EndPoint.FrontEnd.Services.PushNotification;
 public class PushService : IPushService {
     private readonly IConfiguration _config;
     private readonly CRMContextDb db;
-    private readonly UserManager<AppUser> userManager;
     private readonly WebPushClient client;
     private readonly VapidDetails _vapidDetails;
-    public PushService(IConfiguration config, CRMContextDb db, UserManager<AppUser> userManager, WebPushClient client)
+    public PushService(IConfiguration config, CRMContextDb db, WebPushClient client)
     {
         _config = config;
         this.db = db;
-        this.userManager = userManager;
         this.client = client;
         _vapidDetails = new VapidDetails(
             "mailto:it@vazinplast.com",
@@ -71,17 +67,6 @@ public class PushService : IPushService {
     {
         var subs = await db.WebPushSubscriptions
             .Where(x => x.UserId == userId && x.IsActive)
-            .ToListAsync(cancellationToken: ctsToken);
-
-        await SendInternalAsync(subs, title, body, url, tag, ctsToken);
-    }
-
-    public async Task SendToRoleAsync(string roleName, string title, string body, string url, string tag, CancellationToken ctsToken)
-    {
-        var userIds = (await userManager.GetUsersInRoleAsync(roleName)).Select(u => u.Id).ToHashSet();
-
-        var subs = await db.WebPushSubscriptions
-            .Where(s => s.IsActive && userIds.Contains(s.UserId))
             .ToListAsync(cancellationToken: ctsToken);
 
         await SendInternalAsync(subs, title, body, url, tag, ctsToken);

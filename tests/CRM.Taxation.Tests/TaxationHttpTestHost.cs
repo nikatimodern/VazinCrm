@@ -1,4 +1,8 @@
 using System.Net;
+using CRM.Core.Domain.AccessCatalog.Entities;
+using Generics.Infrastructures.Sql;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
@@ -57,6 +61,9 @@ internal static class TaxationHttpTestHost
         services.AddScoped<CRMContextDb>();
         services.AddIdentityCore<AppUser>().AddUserStore<TestUsers>();
         services.AddSingleton<IMenuService, EmptyMenu>();
+        await SeedAccessAsync(options, ct);
+        services.AddDbContext<UserContextDb>(db => db.UseSqlServer(UserConnection(options)));
+        services.AddDocumentAccess();
         services.AddScoped<ICqrsDispatcher, CqrsDispatcher>();
         services.AddTaxation();
         services.AddSingleton<ITaxSigningBindings>(authority);
@@ -99,6 +106,57 @@ internal static class TaxationHttpTestHost
         public Task<List<MenuItem>> GetMenusAsync(ClaimsPrincipal user) => Task.FromResult<List<MenuItem>>([]);
     }
 
+    private static string UserConnection(DbContextOptions<CRMContextDb> options)
+    {
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        if (connection.DataSource != @"(localdb)\VazinTaxationStage2Tests" ||
+            !connection.InitialCatalog.StartsWith("TaxationTests_", StringComparison.Ordinal))
+            throw new InvalidOperationException("The HTTP fixture requires its isolated LocalDB database.");
+        connection.InitialCatalog += "_Identity";
+        return connection.ConnectionString;
+    }
+
+    private static UserContextDb OpenUsers(DbContextOptions<CRMContextDb> options) =>
+        new(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(UserConnection(options)).Options);
+
+    internal static async Task DeleteUsersAsync(DbContextOptions<CRMContextDb> options)
+    {
+        await using var users = OpenUsers(options);
+        await users.Database.EnsureDeletedAsync();
+    }
+
+    private static async Task SeedAccessAsync(DbContextOptions<CRMContextDb> options, CancellationToken ct)
+    {
+        await using var users = OpenUsers(options);
+        if (!await users.Database.EnsureCreatedAsync(ct)) return;
+
+        users.Users.AddRange(
+            new AppUser { Id = "admin", UserName = "admin", IsEmployee = true },
+            new AppUser { Id = "sales", UserName = "sales", IsEmployee = true },
+            new AppUser { Id = "restricted", UserName = "restricted", IsEmployee = true });
+
+        void Register(string key, params string[] actions)
+        {
+            var entity = new AccessEntity { Key = key, Title = key, DbContextName = "Fixture", ModelFullName = key };
+            foreach (var action in actions)
+            {
+                var permission = new AccessPermission { AccessEntity = entity, Key = action, Title = action, SupportsScope = key == "Factor" };
+                users.AccessUserPermissions.Add(new AccessUserPermission
+                    { UserId = "admin", AccessPermission = permission, IsAllowed = true, Scope = AccessScopes.All });
+                if (key == "ASetting")
+                    users.AccessUserPermissions.Add(new AccessUserPermission
+                        { UserId = "restricted", AccessPermission = permission, IsAllowed = true, Scope = AccessScopes.All });
+                if (key == "Factor")
+                    users.AccessUserPermissions.Add(new AccessUserPermission
+                        { UserId = "restricted", AccessPermission = permission, IsAllowed = false, Scope = AccessScopes.All });
+            }
+        }
+
+        Register("ASetting", "View", "ManageTaxation");
+        Register("Factor", "View");
+        await users.SaveChangesAsync(ct);
+    }
+
     private sealed class TestUsers : IUserStore<AppUser>
     {
         public Task<AppUser> FindByIdAsync(string id, CancellationToken ct) => Task.FromResult(new AppUser { Id = id, UserName = id });
@@ -123,7 +181,7 @@ internal static class TaxationHttpTestHost
             if (string.IsNullOrEmpty(actor))
                 return Task.FromResult(AuthenticateResult.NoResult());
             var claims = new[] { new Claim(ClaimTypes.NameIdentifier, actor),
-                new Claim(ClaimTypes.Role, actor == "admin" ? AppRoles.Admin : AppRoles.SalesExpert) };
+                new Claim(ClaimTypes.Role, actor is "admin" or "restricted" ? AppRoles.Admin : AppRoles.SalesExpert) };
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
         }

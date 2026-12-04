@@ -6,26 +6,26 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Policies;
+using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
-using Generics.Infrastructures.Sql;
-using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog;
 
 /// <summary>Scoped to one operation/request. Background callers supply the recipient's user ID explicitly.</summary>
-public sealed class SalesDocumentAccess(IAccessScopeService scopes, UserContextDb users) : ISalesDocumentAccess
+public sealed class SalesDocumentAccess(IAccessScopeService scopes) : ISalesDocumentAccess
 {
     private readonly Dictionary<(string UserId, string Action), RecordAccessRule<PreFactor>> preFactorRules = [];
     private readonly Dictionary<(string UserId, string Action), RecordAccessRule<Factor>> factorRules = [];
-    private readonly Dictionary<string, Guid?> externalPeople = new(StringComparer.Ordinal);
 
-    public async Task<Expression<Func<PreFactor, bool>>> PreFactorFilterAsync(string userId, string action, CancellationToken ct) =>
-        (await PreFactorRuleAsync(userId, action, ct)).Filter;
+    public async Task<Expression<Func<PreFactor, bool>>> PreFactorFilterAsync(string userId, string action, CancellationToken ct, bool includeView = true) =>
+        includeView ? (await PreFactorRuleAsync(userId, action, ct)).Filter :
+            await ScopeFilterAsync(userId, "PreFactor", action, SalesDocumentAccessRules.PreFactor, (PreFactor row) => row.CustomerId, ct);
 
-    public async Task<Expression<Func<Factor, bool>>> FactorFilterAsync(string userId, string action, CancellationToken ct) =>
-        (await FactorRuleAsync(userId, action, ct)).Filter;
+    public async Task<Expression<Func<Factor, bool>>> FactorFilterAsync(string userId, string action, CancellationToken ct, bool includeView = true) =>
+        includeView ? (await FactorRuleAsync(userId, action, ct)).Filter :
+            await ScopeFilterAsync(userId, "Factor", action, SalesDocumentAccessRules.Factor, (Factor row) => row.CustomerId, ct);
 
     public async Task<bool> AllowsPreFactorAsync(string userId, PreFactor row, string action, CancellationToken ct) =>
         (await PreFactorRuleAsync(userId, action, ct)).Allows(row);
@@ -37,12 +37,8 @@ public sealed class SalesDocumentAccess(IAccessScopeService scopes, UserContextD
     {
         var key = (userId, action);
         if (preFactorRules.TryGetValue(key, out var cached)) return cached;
-        Expression<Func<PreFactor, bool>> filter;
-        if (action == "View" && await ExternalPersonAsync(userId, ct) is Guid person)
-            filter = row => row.CustomerId == person;
-        else
-            filter = SalesDocumentAccessRules.PreFactor(
-                await scopes.GetDocumentOwnerAccessAsync(userId, "PreFactor." + action, ct), action);
+        var filter = await ScopeFilterAsync(userId, "PreFactor", action, SalesDocumentAccessRules.PreFactor,
+            (PreFactor row) => row.CustomerId, ct);
         if (action != "View")
             filter = Intersect((await PreFactorRuleAsync(userId, "View", ct)).Filter, filter);
         var rule = new RecordAccessRule<PreFactor>(filter);
@@ -54,12 +50,8 @@ public sealed class SalesDocumentAccess(IAccessScopeService scopes, UserContextD
     {
         var key = (userId, action);
         if (factorRules.TryGetValue(key, out var cached)) return cached;
-        Expression<Func<Factor, bool>> filter;
-        if (action == "View" && await ExternalPersonAsync(userId, ct) is Guid person)
-            filter = row => row.CustomerId == person;
-        else
-            filter = SalesDocumentAccessRules.Factor(
-                await scopes.GetDocumentOwnerAccessAsync(userId, "Factor." + action, ct), action);
+        var filter = await ScopeFilterAsync(userId, "Factor", action, SalesDocumentAccessRules.Factor,
+            (Factor row) => row.CustomerId, ct);
         if (action != "View")
             filter = Intersect((await FactorRuleAsync(userId, "View", ct)).Filter, filter);
         var rule = new RecordAccessRule<Factor>(filter);
@@ -67,14 +59,25 @@ public sealed class SalesDocumentAccess(IAccessScopeService scopes, UserContextD
         return rule;
     }
 
-    private async Task<Guid?> ExternalPersonAsync(string userId, CancellationToken ct)
+    private async Task<Expression<Func<T, bool>>> ScopeFilterAsync<T>(string userId, string entity, string action,
+        Func<DealOwnerAccess, string, Expression<Func<T, bool>>> rule, Expression<Func<T, Guid?>> customer, CancellationToken ct)
     {
-        if (externalPeople.TryGetValue(userId, out var cached)) return cached;
-        var person = await users.Users.AsNoTracking()
-            .Where(user => user.Id == userId && !user.IsEmployee && user.IsCustomer)
-            .Select(user => user.PersonId).FirstOrDefaultAsync(ct);
-        externalPeople.Add(userId, person);
-        return person;
+        var key = entity + "." + action;
+        if (action == "View")
+        {
+            var snapshot = await scopes.GetSnapshotAsync(userId, ct);
+            if (snapshot.IsCustomer && !snapshot.IsEmployee)
+            {
+                var scope = snapshot.Scope(key);
+                if (scope == AccessScopes.None || snapshot.ExternalPersonId is not Guid person) return row => false;
+                Expression<Func<Guid?>> customerId = () => person;
+                var match = Expression.Lambda<Func<T, bool>>(
+                    Expression.Equal(customer.Body, customerId.Body), customer.Parameters);
+                if (scope is AccessScopes.Own or AccessScopes.All) return match;
+                return Intersect(match, rule(await scopes.GetDocumentOwnerAccessAsync(userId, key, ct), action));
+            }
+        }
+        return rule(await scopes.GetDocumentOwnerAccessAsync(userId, key, ct), action);
     }
 
     // Use one expression for SQL filtering and in-memory capabilities, including View for mutations.

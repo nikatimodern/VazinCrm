@@ -34,6 +34,7 @@ public sealed class AccessPermissionConfiguration : IEntityTypeConfiguration<Acc
         permission.Property(x => x.Title).IsRequired().HasMaxLength(150);
         permission.Property(x => x.Description).HasMaxLength(1000);
         permission.Property(x => x.SupportsScope).HasDefaultValue(false);
+        permission.Property(x => x.RuleSettings).HasMaxLength(PermissionRuleStorage.MaxLength);
         permission.HasIndex(x => new { x.AccessEntityId, x.Key }).IsUnique();
     }
 }
@@ -45,6 +46,7 @@ public sealed class AccessRolePermissionConfiguration : IEntityTypeConfiguration
         entity.ToTable("AccessRolePermissions");
         entity.HasKey(x => new { x.RoleId, x.AccessPermissionId });
         entity.Property(x => x.RoleId).IsRequired().HasMaxLength(450);
+        entity.Property(x => x.ConditionSettings).HasMaxLength(PermissionAssignmentStorage.MaxLength);
         entity.Property(x => x.Scope).HasColumnType("tinyint").HasDefaultValue(AccessScopes.All);
         entity.HasIndex(x => x.AccessPermissionId);
         entity.HasOne(x => x.AccessPermission).WithMany()
@@ -62,6 +64,7 @@ public sealed class AccessUserPermissionConfiguration : IEntityTypeConfiguration
         entity.HasKey(x => new { x.UserId, x.AccessPermissionId });
         entity.Property(x => x.UserId).IsRequired().HasMaxLength(450);
         entity.Property(x => x.Scope).HasColumnType("tinyint").HasDefaultValue(AccessScopes.All);
+        entity.Property(x => x.ConditionSettings).HasMaxLength(PermissionAssignmentStorage.MaxLength);
         entity.HasIndex(x => x.AccessPermissionId);
         entity.HasOne(x => x.AccessPermission).WithMany()
             .HasForeignKey(x => x.AccessPermissionId).OnDelete(DeleteBehavior.Restrict);

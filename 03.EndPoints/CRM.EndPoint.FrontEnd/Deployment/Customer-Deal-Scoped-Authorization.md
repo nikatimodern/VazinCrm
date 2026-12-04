@@ -121,8 +121,9 @@ AccessCatalog restore points may also contain the retired permission.
    and Customer.ManageExperts without Customer.Edit must perform only their
    designated operation. Old Edit All alone must not grant approval or expert
    changes once enforcement is on.
-10. **Legacy fallback**: disable both flags and compare behavior with the
-    previous branch. Verify role-only endpoints, token logins and integrations.
+10. **Legacy-role regression**: authenticate with a former privileged role and
+    an explicit grant denial. Verify that direct endpoints, token logins and
+    integrations enforce that denial with either rollout setting.
 11. **No grants / inactive catalog**: disabled entities, unknown permissions
     and missing selected members must deny access.
 

@@ -212,21 +212,6 @@ function closeNotification() {
 // }
 
 
-const checkAccess = async (elId) => {
-    let rols = JSON.parse(sessionStorage.getItem("Rols"));
-    let hasAccess = false;
-    
-    rols.forEach((rol) => {
-        if (document.getElementById(elId) && document.getElementById(elId).classList.contains(rol?.name)) {
-            hasAccess = true;
-            return hasAccess;
-        }
-        
-    });
-    return hasAccess;
-};
-
-
 (function () {
     const baseZ = 1060;
     const step = 10;
@@ -1006,10 +991,9 @@ const GetSelsOpId = async (Lid, valTriger = null, parentModal = null, type = 2) 
 
 let customersLoaded = false;
 const GetCustomersOpId = async (Lid, valTriger = null, parentModal = null) => {
-    if (customersLoaded) return;
-    
-    let roles = JSON.parse(sessionStorage.getItem("Rols"));
-    if (roles?.some(r => r.name === "Customer")) return;
+    if (customersLoaded || !document.getElementById(Lid) ||
+        window.AccessLive?.can("OrderHead", "View") !== true ||
+        window.AccessLive?.can("Customer", "View") !== true) return;
     $.get(baseUrl + "order/GetCustomersOpId", async (res) => {
         if (!res) return;
         $("#" + Lid).select2({
@@ -1854,7 +1838,6 @@ const GetUserLogin = async () => {
     return new Promise(resolve => {
         axios.post(`/Account/GetUserLogin`).then(res => {
             currentUser = res.data;
-            sessionStorage.setItem("Rols", JSON.stringify(currentUser.rollNames));
             
             // const imgSrc = currentUser.personImage ? `data:image/jpg;base64,${currentUser.personImage}` : "/Img/User.png";
             // document.getElementById("profileImage").src = imgSrc;

@@ -1,14 +1,18 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @model CRM.EndPoint.FrontEnd.Models.Warehouse.WarehousePageVModel
 @{
+    var ids = (Model.Warehouses ?? []).Select(item => item.Warehouse.Id).ToArray();
+    var editIds = await DocumentAccess.AllowedIdsAsync("Warehouse", "Edit", ids, Context.RequestAborted);
+    var deleteIds = await DocumentAccess.AllowedIdsAsync("Warehouse", "Delete", ids, Context.RequestAborted);
+    var manageSystem = await DocumentAccess.HasAsync("Warehouse", "ManageSystem", Context.RequestAborted);
     var isManager = Model.IsManager;
 }
 
 <div class="cards-grid">
     @foreach (var item in Model.Warehouses ?? []) {
         var warehouse = item.Warehouse;
-        var canEdit = await DocumentAccess.CanAsync("Warehouse", "Edit", warehouse.Id, Context.RequestAborted);
-        var canDelete = await DocumentAccess.CanAsync("Warehouse", "Delete", warehouse.Id, Context.RequestAborted);
+        var canEdit = editIds.Contains(warehouse.Id);
+        var canDelete = deleteIds.Contains(warehouse.Id);
         <div class="clickable-card warehouse-card @(warehouse.IsMain ? "warehouse-card--main" : "")" data-id="@warehouse.Id" data-warehouse-title="@warehouse.Title">
             <h5 class="clickable-card__title">@warehouse.Title</h5>
             @if (warehouse.IsMain) {
@@ -21,7 +25,7 @@
             }
             <span class="clickable-card__badge">@item.WarehouseProductsCount محصول ثبت شده</span>
 
-            @if (isManager && warehouse.CanManage((await DocumentAccess.HasAsync("Warehouse", "ManageSystem", Context.RequestAborted))) && (canEdit || canDelete)) {
+            @if (isManager && warehouse.CanManage((manageSystem)) && (canEdit || canDelete)) {
                 <div class="position-absolute" style="bottom: 4px;right: auto;left: 4px">
                     <div class="d-flex align-items-center gap-2 align-self-end" style="position:relative">
                         <div class="clickable-card__toggle ellipsis-icon" tabindex="0">

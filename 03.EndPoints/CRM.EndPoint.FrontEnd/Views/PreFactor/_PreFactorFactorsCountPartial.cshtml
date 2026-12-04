@@ -1,4 +1,3 @@
-@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @using CRM.Core.Domain.ASettings.Entities
 @model PreFactor
 
@@ -9,10 +8,9 @@
 
     if (Model == null) return;
 
-    var canViewFactor = await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted);
-    var canExport = await DocumentAccess.AllowsPreFactorAsync(Model, "ExportExternal", Context.RequestAborted);
-    var showInternal = canViewFactor && setting?.CrmFactors == true;
-    var showSepidar = await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted)
+    var canExport = ViewData["CanExportPreFactor"] is true;
+    var showInternal = ViewData["CanViewFactor"] is true && setting?.CrmFactors == true;
+    var showSepidar = ViewData["CanViewExternalFactor"] is true
                       && setting?.Sepidar == true
                       && Model.CountFactorSepidar != null;
 }

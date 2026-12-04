@@ -15,7 +15,8 @@ using Generics.Infrastructures.Sql;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog;
 
-public sealed partial class AccessCatalogRepository(UserContextDb db, UserManager<AppUser> userManager) : IAccessCatalogRepository
+public sealed partial class AccessCatalogRepository(UserContextDb db, UserManager<AppUser> userManager, IAccessScopeService scopes,
+    IAccessSubject actor, IAccessHistoryService history, CRMContextDb crm) : IAccessCatalogRepository
 {
     public async Task<string[]> GetChangeAudienceAsync(string? roleId, Guid? entityId, Guid? permissionId, CancellationToken ct, string? scopeOwnerUserId = null)
     {
@@ -101,6 +102,7 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
             try
             {
                 await db.SaveChangesAsync(ct);
+                if (!ValidRuleRows(await ReadRuleRowsAsync(ct))) throw new AccessCatalogConflictException();
                 await transaction.CommitAsync(ct);
             }
             catch (DbUpdateException ex) when (ex.InnerException is SqlException sql &&
@@ -115,7 +117,8 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
     public async Task<IReadOnlyList<AccessRoleGrant>> GetRolePermissionGrantsAsync(string roleId, CancellationToken ct) =>
         await db.AccessRolePermissions.AsNoTracking()
             .Where(x => x.RoleId == roleId)
-            .Select(x => new AccessRoleGrant(x.RoleId, x.AccessPermissionId, x.Scope)).ToArrayAsync(ct);
+            .Select(x => new AccessRoleGrant(x.RoleId, x.AccessPermissionId, x.Scope,
+                PermissionAssignmentStorage.Revision(x.ConditionSettings))).ToArrayAsync(ct);
 
     public async Task<bool> HasOwnScopeAssignmentsAsync(Guid permissionId, CancellationToken ct) =>
         await db.AccessRolePermissions.AnyAsync(x => x.AccessPermissionId == permissionId && x.Scope == AccessScopes.Own, ct) ||
@@ -134,8 +137,10 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
             // A retried transaction must not reuse entity state from the previous failed attempt.
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            if (!await CanManageAccessInTransactionAsync(ct)) throw new UnauthorizedAccessException();
             var current = await GetRolePermissionGrantsAsync(roleId, ct);
             if (AccessStateRevision.Role(current) != expectedRevision) throw new AccessCatalogConflictException();
+            var historyId = await history.BeginAsync("SaveRolePermissions", actor.UserId, ct);
             var active = activePermissionIds.ToArray();
             var desired = chosen.ToDictionary(x => x.AccessPermissionId, x => x.Scope);
             var existing = await db.AccessRolePermissions
@@ -159,6 +164,7 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
                 throw new AccessCatalogConflictException();
             }
             var revision = AccessStateRevision.Role(await GetRolePermissionGrantsAsync(roleId, ct));
+            await history.FinishAsync(historyId, succeeded: true, ct);
             await transaction.CommitAsync(ct);
             return revision;
         });
@@ -172,7 +178,8 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
             .Where(x => x.UserId == userId).Select(x => x.RoleId).ToArrayAsync(ct);
         var overrides = await db.AccessUserPermissions.AsNoTracking()
             .Where(x => x.UserId == userId)
-            .Select(x => new AccessUserOverride(x.AccessPermissionId, x.IsAllowed, x.Scope)).ToArrayAsync(ct);
+            .Select(x => new AccessUserOverride(x.AccessPermissionId, x.IsAllowed, x.Scope, null, null,
+                PermissionAssignmentStorage.Revision(x.ConditionSettings))).ToArrayAsync(ct);
         var targets = await db.AccessUserScopeMembers.AsNoTracking().Where(x => x.UserId == userId)
             .Select(x => new { x.AccessPermissionId, x.TargetUserId }).ToListAsync(ct);
         var ids = targets.Select(x => x.TargetUserId).Distinct().ToArray();
@@ -206,16 +213,24 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
                 x.UserName ?? "")).Take(25).ToArrayAsync(ct);
     }
 
-    public async Task<bool> ValidateScopeUsersAsync(string ownerUserId, IReadOnlyCollection<string> users, CancellationToken ct)
+    public Task<bool> ValidateScopeUsersAsync(string ownerUserId, IReadOnlyCollection<string> users, CancellationToken ct) =>
+        ValidateScopeGroupsAsync(ownerUserId, [users.ToArray()], ct);
+
+    public async Task<bool> ValidateScopeGroupsAsync(string ownerUserId, IEnumerable<string[]> groups, CancellationToken ct)
     {
-        var ids = users.ToArray();
-        if (ids.Length is < 1 or > 100 ||
-            ids.Distinct(StringComparer.Ordinal).Count() != ids.Length ||
-            ids.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 450 ||
-                          id == ownerUserId || !Guid.TryParse(id, out _)))
-            return false;
-        return await db.Users.AsNoTracking().CountAsync(x => ids.Contains(x.Id) &&
-            x.IsEmployee && !x.OrganAdmin, ct) == ids.Length;
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ids in groups)
+        {
+            if (ids.Length is < 1 or > 100 || ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length ||
+                ids.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 450 ||
+                    string.Equals(id, ownerUserId, StringComparison.OrdinalIgnoreCase) || !Guid.TryParse(id, out _)))
+                return false;
+            selected.UnionWith(ids);
+        }
+        foreach (var batch in selected.Chunk(1000))
+            if (await db.Users.AsNoTracking().CountAsync(x => batch.Contains(x.Id) &&
+                x.IsEmployee && !x.OrganAdmin, ct) != batch.Length) return false;
+        return true;
     }
 
     public async Task<IReadOnlyList<AccessRoleGrant>> RoleGrantsAsync(CancellationToken ct) =>
@@ -223,6 +238,17 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
             .Where(x => x.AccessPermission.IsActive && x.AccessPermission.AccessEntity.IsActive)
             .Select(x => new AccessRoleGrant(x.RoleId, x.AccessPermissionId, x.Scope))
             .ToArrayAsync(ct);
+
+    private async Task<bool> CanManageAccessInTransactionAsync(CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || string.IsNullOrWhiteSpace(actor.UserId)) return false;
+        // The fresh reads share this UserContextDb and the serializable write transaction.
+        var freshScopes = new AccessScopeService(db);
+        var authority = new DocumentAccessService(actor, freshScopes, crm, new SalesDocumentAccess(freshScopes));
+        return await authority.HasAsync("ASetting", "View", ct) &&
+               await authority.HasAsync("ASetting", "ViewAccess", ct) &&
+               await authority.HasAsync("ASetting", "ManageAccess", ct);
+    }
 
     public async Task<AccessUserWriteResult> ReplaceUserAccessAsync(
         string userId, IReadOnlyCollection<string> roleIds, IReadOnlyCollection<AccessUserOverride> overrides,
@@ -233,11 +259,14 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
         {
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            if (!await CanManageAccessInTransactionAsync(ct))
+                return new AccessUserWriteResult(false, Forbidden: true);
             var user = await userManager.FindByIdAsync(userId);
             if (user is null || user.OrganAdmin) return new AccessUserWriteResult(false, NotFound: true);
 
             var currentState = await UserAccessAsync(userId, ct);
             if (currentState == null || currentState.Revision != expectedRevision) throw new AccessCatalogConflictException();
+            var historyId = await history.BeginAsync("SaveUserAccess", actor.UserId, ct);
             var selected = roleIds.ToHashSet(StringComparer.Ordinal);
             var roleMap = await db.Roles.AsNoTracking().Where(x => selected.Contains(x.Id))
                 .Select(x => new { x.Id, x.Name }).ToListAsync(ct);
@@ -285,6 +314,7 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
                 if (requested.Remove(item.AccessPermissionId, out var desired))
                 {
                     item.IsAllowed = desired.IsAllowed;
+                    if (!desired.IsAllowed) item.ConditionSettings = null;
                     item.Scope = desired.Scope;
                 }
                 else
@@ -303,6 +333,7 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
             {
                 await db.SaveChangesAsync(ct);
                 var updated = await UserAccessAsync(userId, ct);
+                await history.FinishAsync(historyId, succeeded: true, ct);
                 await transaction.CommitAsync(ct);
                 return new AccessUserWriteResult(true, Revision: updated!.Revision);
             }
@@ -321,7 +352,17 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
 
     public async Task SaveAsync(CancellationToken ct)
     {
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct);
+                if (!ValidRuleRows(await ReadRuleRowsAsync(ct))) throw new AccessCatalogConflictException();
+                await tx.CommitAsync(ct);
+                db.ChangeTracker.AcceptAllChanges();
+            });
+        }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException sql && sql.Number is 2601 or 2627)
         {
             throw new AccessCatalogConflictException();

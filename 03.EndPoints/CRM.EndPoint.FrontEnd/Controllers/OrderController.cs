@@ -55,59 +55,78 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         return head.HasValue && await CanOrder(action, head.Value, ct);
     }
 
-    private async Task<bool> ValidateHead(OrderHead model, CancellationToken ct)
+    private async Task<bool> ValidateHeads(IReadOnlyCollection<OrderHead> models, CancellationToken ct)
     {
-        if (!access.IsEnforced("OrderHead")) return true;
-        if (model == null) return false;
-        if (model.Id == Guid.Empty)
+        if (models.Any(row => row == null)) return false;
+        var creates = models.Where(row => row.Id == Guid.Empty).ToArray();
+        if (creates.Length != 0 && !await access.HasAsync("OrderHead", "Create", ct)) return false;
+        var preFactorIds = creates.Where(row => row.Prefactor.HasValue).Select(row => row.Prefactor.Value).Distinct().ToArray();
+        var orderIds = models.Where(row => row.Id != Guid.Empty).Select(row => row.Id).Distinct().ToArray();
+        var preFactors = preFactorIds.Length == 0 ? new Dictionary<Guid, PreFactor>() :
+            await (await access.ApplyAsync(db.PreFactors.AsNoTracking(), "View", ct))
+                .Where(row => preFactorIds.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
+        var existing = orderIds.Length == 0 ? new Dictionary<Guid, OrderHead>() :
+            await (await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "Edit", ct))
+                .Where(row => orderIds.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
+        if (existing.Count != orderIds.Length || preFactors.Count != preFactorIds.Length) return false;
+
+        var items = models.SelectMany(row => row.Orders ?? []).ToArray();
+        var itemIds = items.Where(row => row.Id != Guid.Empty).Select(row => row.Id).Distinct().ToArray();
+        var sourceIds = items.Where(row => row.PreFactorItemId.HasValue).Select(row => row.PreFactorItemId.Value).Distinct().ToArray();
+        var parents = itemIds.Length == 0 ? new Dictionary<Guid, Guid?>() :
+            await db.Orders.AsNoTracking().Where(row => itemIds.Contains(row.Id))
+                .Select(row => new { row.Id, row.OrderHeadId }).ToDictionaryAsync(row => row.Id, row => row.OrderHeadId, ct);
+        var sources = sourceIds.Length == 0 ? new Dictionary<Guid, Guid>() :
+            await db.PreFactorItems.AsNoTracking().Where(row => sourceIds.Contains(row.Id))
+                .Select(row => new { row.Id, row.PrefactorId }).ToDictionaryAsync(row => row.Id, row => row.PrefactorId, ct);
+
+        foreach (var model in models)
         {
-            if (!await access.HasAsync("OrderHead", "Create", ct)) return false;
-            if (model.Prefactor.HasValue)
+            if (model.Id == Guid.Empty)
             {
-                if (!await access.CanAsync("PreFactor", "View", model.Prefactor.Value, ct)) return false;
-                var pf = await db.PreFactors.AsNoTracking().SingleOrDefaultAsync(x => x.Id == model.Prefactor.Value, ct);
-                if (pf == null) return false;
-                model.PrefactorSer = pf.SerialNumber;
-                model.Customer = pf.CustomerId;
-                model.CustomerCode = pf.CustomerCode;
-                model.CustomerTxt = pf.Customer;
-                model.DealId = pf.DealId;
-                model.DealSerialNumber = pf.DealSerialNumber;
-                model.UserTaminId = pf.UserTaminId;
-                model.UserTaminTxt = pf.UserTaminTxt;
+                if (model.Prefactor.HasValue)
+                {
+                    var pf = preFactors[model.Prefactor.Value];
+                    model.PrefactorSer = pf.SerialNumber;
+                    model.Customer = pf.CustomerId;
+                    model.CustomerCode = pf.CustomerCode;
+                    model.CustomerTxt = pf.Customer;
+                    model.DealId = pf.DealId;
+                    model.DealSerialNumber = pf.DealSerialNumber;
+                    model.UserTaminId = pf.UserTaminId;
+                    model.UserTaminTxt = pf.UserTaminTxt;
+                }
+                model.Status = CRM.Core.Domain.Orders.Enums.OrderHeadStatusEnum.ثبت_اولیه;
+                model.IsDeleted = false;
             }
-            model.Status = CRM.Core.Domain.Orders.Enums.OrderHeadStatusEnum.ثبت_اولیه;
-            model.IsDeleted = false;
-        }
-        else
-        {
-            if (!await CanOrder("Edit", model.Id, ct)) return false;
-            var current = await db.OrderHeads.AsNoTracking().SingleOrDefaultAsync(x => x.Id == model.Id, ct);
-            if (current == null) return false;
-            model.UserCreatorID = current.UserCreatorID;
-            model.UserCreator = current.UserCreator;
-            model.UserTaminId = current.UserTaminId;
-            model.UserTaminTxt = current.UserTaminTxt;
-            model.Status = current.Status;
-            model.IsDeleted = current.IsDeleted;
-            model.Prefactor = current.Prefactor;
-            model.PrefactorSer = current.PrefactorSer;
-            model.Customer = current.Customer;
-            model.CustomerCode = current.CustomerCode;
-            model.CustomerTxt = current.CustomerTxt;
-            model.DealId = current.DealId;
-            model.DealSerialNumber = current.DealSerialNumber;
-        }
-        model.Deal = null;
-        model.SupplyFactorOrderHeads = null;
-        model.RequestAmountOrderHeads = null;
-        model.CashOrderHeads = null;
-        foreach (var item in model.Orders ?? new List<Order>())
-        {
-            if (item.Id != Guid.Empty && !await db.Orders.AsNoTracking().AnyAsync(x => x.Id == item.Id && x.OrderHeadId == model.Id, ct)) return false;
-            if (item.PreFactorItemId.HasValue && !await db.PreFactorItems.AsNoTracking().AnyAsync(x => x.Id == item.PreFactorItemId && x.PrefactorId == model.Prefactor, ct)) return false;
-            item.OrderHead = null;
-            item.OrderHeadId = model.Id == Guid.Empty ? null : model.Id;
+            else
+            {
+                var current = existing[model.Id];
+                model.UserCreatorID = current.UserCreatorID;
+                model.UserCreator = current.UserCreator;
+                model.UserTaminId = current.UserTaminId;
+                model.UserTaminTxt = current.UserTaminTxt;
+                model.Status = current.Status;
+                model.IsDeleted = current.IsDeleted;
+                model.Prefactor = current.Prefactor;
+                model.PrefactorSer = current.PrefactorSer;
+                model.Customer = current.Customer;
+                model.CustomerCode = current.CustomerCode;
+                model.CustomerTxt = current.CustomerTxt;
+                model.DealId = current.DealId;
+                model.DealSerialNumber = current.DealSerialNumber;
+            }
+            model.Deal = null;
+            model.SupplyFactorOrderHeads = null;
+            model.RequestAmountOrderHeads = null;
+            model.CashOrderHeads = null;
+            foreach (var item in model.Orders ?? [])
+            {
+                if (item.Id != Guid.Empty && (!parents.TryGetValue(item.Id, out var parent) || parent != model.Id)) return false;
+                if (item.PreFactorItemId is Guid sourceId && (!sources.TryGetValue(sourceId, out var source) || source != model.Prefactor)) return false;
+                item.OrderHead = null;
+                item.OrderHeadId = model.Id == Guid.Empty ? null : model.Id;
+            }
         }
         return true;
     }
@@ -333,7 +352,7 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
     [HttpPost]
     public async Task<IActionResult> UpHeadOrder([FromBody] OrderHead model, CancellationToken ct)
     {
-        if (!await ValidateHead(model, ct)) return Forbid();
+        if (!await ValidateHeads([model], ct)) return Forbid();
         try
         {
             return StatusCode(await dispatcher.CommandAsync(new UpdateOrderHeadCommand(model), ct));
@@ -396,8 +415,7 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         if (access.IsEnforced("OrderHead"))
         {
             if (models == null || models.Count == 0) return BadRequest();
-            foreach (var head in models)
-                if (!await ValidateHead(head, ct)) return Forbid();
+            if (!await ValidateHeads(models, ct)) return Forbid();
         }
         try
         {

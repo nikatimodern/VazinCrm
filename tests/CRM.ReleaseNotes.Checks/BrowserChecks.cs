@@ -15,15 +15,19 @@ internal static class BrowserChecks
         var page = await context.NewPageAsync();
         var errors = new List<string>(); page.PageError += (_,message) => { errors.Add(message); Console.WriteLine("BROWSER ERROR " + message); };
         page.Console += (_,message) => { if(message.Type=="error") Console.WriteLine("BROWSER CONSOLE " + message.Text); };
-        var unseenCalls=0; var ackCalls=0; var ackSuccess=false; var ackFail=true; var session="first"; var admin=false;
+        var unseenCalls=0; var ackCalls=0; var ackSuccess=false; var ackFail=true; var session="first"; var admin=false; var canManage=true;
         var id=Guid.NewGuid();
         var note = new { id,version="7.0.5",title="تازه‌های سامانه <img src=x onerror=alert(1)>", description="توضیح طولانی برای بررسی خوانایی و چیدمان در صفحه کوچک",isImportant=true,publishDate=DateTime.UtcNow, status=0,audience=0,showPopup=true,rowVersion="AAAAAAAAAAA=",roles=Array.Empty<string>(), items=new[] { new { id=Guid.NewGuid(),title="قابلیت جدید",description=string.Join(" ",Enumerable.Repeat("توضیحات تغییرات",70)),type=1,sortOrder=0,imageUrl="javascript:alert(1)",learnMoreUrl="https://example.com/help" } } };
         string Clean(string html)
         {
-            html=Regex.Replace(html,@"^@(?:model|using).*$","",RegexOptions.Multiline);
+            html=Regex.Replace(html,@"^@(?:model|using|inject).*$","",RegexOptions.Multiline);
+            html=Regex.Replace(html,@"^@\{.*?^\}","",RegexOptions.Multiline | RegexOptions.Singleline);
             html=html.Replace("@Html.AntiForgeryToken()","<input type='hidden' name='__RequestVerificationToken' value='test-token'>");
             html=html.Replace("@Context.Session.GetString(\"ReleaseNotesSession\")",session).Replace("@User.GetUserId()","test-user");
             html=Regex.Replace(html,@"@foreach \(var role in Model.Roles\) \{.*?\}","<option value='مدیر ارشد'>مدیر ارشد</option>",RegexOptions.Singleline);
+            html=Regex.Replace(html,@"@(?:create|edit|publish|archive|delete)\.ToString\(\)\.ToLowerInvariant\(\)",canManage ? "true" : "false");
+            html=Regex.Replace(html,@"@if \((?:create[ |a-z]*)\) \{([^{}]*)\}",
+                match => canManage ? match.Groups[1].Value : "",RegexOptions.Singleline);
             html=Regex.Replace(html,@"@section Scripts.*$","",RegexOptions.Singleline);
             return html;
         }
@@ -103,6 +107,11 @@ internal static class BrowserChecks
         await page.EvaluateAsync("() => bootstrap.Modal.getInstance(document.getElementById('blocking')).hide()");
         await page.Locator("#releaseNotesModal.show").WaitForAsync();
         Check(unseenCalls==before+1,"Deferred popup resumes once");
+        canManage=false; ackSuccess=true; await page.ReloadAsync();
+        await page.EvaluateAsync("async () => { const script=document.createElement('script'); script.src='/js/releaseNotesAdmin.js'; const modules=await PageRuntime.prepare([script],location.href); await PageRuntime.mount(document.querySelector('main'),modules); }");
+        await page.Locator("[data-list] .rn-list-row").WaitForAsync();
+        Check(await page.Locator("[data-new], #releaseNoteEditor, [data-action=edit], [data-action=archive]").CountAsync()==0,
+            "Read-only administration omits the editor and write actions");
         Check(errors.Count==0,"No JavaScript errors: "+string.Join("; ",errors));
     }
 }

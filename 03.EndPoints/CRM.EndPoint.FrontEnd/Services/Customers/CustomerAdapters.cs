@@ -23,7 +23,8 @@ public sealed class CustomerEffects(LogSystemService log, IPushQueue push) : ICu
     public void NotifyAccepted(Customer customer, AppUser user)
     {
         var text = string.IsNullOrWhiteSpace(customer.CompanyName) ? $"{customer.CustomerCode} ({customer.AgentName})" : $"{customer.CustomerCode} {customer.CompanyName} ({customer.AgentName})";
-        push.Enqueue(new PushQueueItem { UserId = customer.UserCreatorID, Title = "تایید مشتری", Body = $"مشتری {text} توسط {user.FullName} تایید شد.", Url = "/Customer/Index", Tag = "customer" + customer.CustomerCode });
+        push.Enqueue(new PushQueueItem { UserId = customer.UserCreatorID, Sources = [new(nameof(Customer), customer.Id)],
+            Title = "تایید مشتری", Body = $"مشتری {text} توسط {user.FullName} تایید شد.", Url = "/Customer/Index", Tag = "customer" + customer.CustomerCode });
     }
 }
 public sealed class CustomerPresentation(IViewRenderService views) : ICustomerPresentation

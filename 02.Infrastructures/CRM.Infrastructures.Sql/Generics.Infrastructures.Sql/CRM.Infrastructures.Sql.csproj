@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CRM.Taxation.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\00.Framework\CRM.Framework\CRM.Framework.csproj" />
     <ProjectReference Include="..\..\..\01.Core\CRM.Core.Domain\CRM.Core.Domain.csproj" />
   </ItemGroup>

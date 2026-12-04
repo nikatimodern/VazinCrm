@@ -48,12 +48,42 @@ public sealed class AccessCatalogAdminController(
         return result == null ? NotFound(new { message = "دسترسی پیدا نشد." }) : Json(result);
     }
 
+    [HttpGet]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
+    public async Task<IActionResult> PermissionRules(Guid permissionId, CancellationToken ct)
+    {
+        var editor = await administration.PermissionRulesAsync(permissionId, ct);
+        return editor == null ? NotFound(new { message = "مجوز فعال قابل تنظیم پیدا نشد." }) : Json(editor);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(16384)]
+    [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
+    public async Task<IActionResult> SavePermissionRules([FromBody] PermissionRulesDraft draft, CancellationToken ct)
+    {
+        var (result, affectedUsers) = await administration.SavePermissionRulesAsync(draft, ct);
+        if (result.Success)
+        {
+            if (affectedUsers is { Length: > 0 }) await PublishAccessChangeAsync(null, affectedUsers);
+            return Ok(new { success = true });
+        }
+        if (result.Forbidden) return Forbid();
+        if (result.NotFound) return NotFound(new { message = "مجوز فعال پیدا نشد." });
+        if (result.Conflict) return Conflict(new { message = "قواعد مجوزها هم‌زمان تغییر کرده‌اند؛ دوباره بارگیری کنید." });
+        return BadRequest(new { message = result.Error });
+    }
+
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
     [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
-    public async Task<IActionResult> SavePermissionGrant([FromBody] PermissionGrantDraft draft, CancellationToken ct) =>
-        await Recorded("SavePermissionGrant", () => administration.SavePermissionGrantAsync(draft, ct), ct,
-            targetUserId: draft?.TargetType == "user" ? draft.TargetId : null,
-            roleId: draft?.TargetType == "role" ? draft.TargetId : null, permissionId: draft?.PermissionId);
+    public async Task<IActionResult> SavePermissionGrant([FromBody] PermissionGrantDraft draft, CancellationToken ct)
+    {
+        var roleRecipients = draft?.TargetType == "role"
+            ? await audience.GetChangeAudienceAsync(draft.TargetId, null, draft.PermissionId, ct)
+            : null;
+        var result = await administration.SavePermissionGrantAsync(draft, ct);
+        if (result.Status == 200 && draft != null)
+            await PublishAccessChangeAsync(draft.TargetType == "user" ? draft.TargetId : null, roleRecipients);
+        return Result(result);
+    }
 
     [HttpGet]
     public async Task<IActionResult> Roles(CancellationToken ct) =>
@@ -131,12 +161,13 @@ public sealed class AccessCatalogAdminController(
     [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> SaveUserAccess([FromBody] AccessUserSaveDraft draft, CancellationToken ct) =>
         await Recorded("SaveUserAccess", () => administration.SaveUserAccessAsync(draft, User.FindFirstValue(ClaimTypes.NameIdentifier), ct), ct,
-            targetUserId: draft?.UserId);
+            targetUserId: draft?.UserId, historyInOperation: true);
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
     [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
     public async Task<IActionResult> SaveRolePermissions([FromBody] RolePermissionsSaveDraft draft, CancellationToken ct) =>
-        await Recorded("SaveRolePermissions", () => administration.SaveRolePermissionsAsync(draft, ct), ct, roleId: draft?.RoleId);
+        await Recorded("SaveRolePermissions", () => administration.SaveRolePermissionsAsync(draft, ct), ct,
+            roleId: draft?.RoleId, historyInOperation: true);
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(65536)]
     [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "ManageAccess")]
@@ -215,7 +246,8 @@ public sealed class AccessCatalogAdminController(
     }
 
     private async Task<IActionResult> Recorded(string action, Func<Task<AccessCatalogResult>> operation,
-        CancellationToken ct, string? targetUserId = null, string? roleId = null, Guid? entityId = null, Guid? permissionId = null)
+        CancellationToken ct, string? targetUserId = null, string? roleId = null, Guid? entityId = null, Guid? permissionId = null,
+        bool historyInOperation = false)
     {
         // A before-image is persisted before any write, and completed only on success.
         // Incomplete events are never offered as restore points.
@@ -225,12 +257,15 @@ public sealed class AccessCatalogAdminController(
                 await audience.GetChangeAudienceAsync(null, null, null, ct, scopeOwnerUserId: targetUserId)
             : targetUserId != null ? new[] { targetUserId } :
                 await audience.GetChangeAudienceAsync(roleId, entityId, permissionId, ct);
-        var eventId = await history.BeginAsync(action, User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
+        Guid? eventId = historyInOperation ? null : await history.BeginAsync(action, User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
         try
         {
             var result = await operation();
-            using var completion = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await history.FinishAsync(eventId, result.Status == 200, completion.Token);
+            if (eventId.HasValue)
+            {
+                using var completion = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await history.FinishAsync(eventId.Value, result.Status == 200, completion.Token);
+            }
             if (result.Status == 200)
             {
                 // Only personal edits are targeted; role/catalog changes can
@@ -238,7 +273,6 @@ public sealed class AccessCatalogAdminController(
                 var userId = action switch
                 {
                     "SaveUserAccess" => targetUserId,
-                    "SavePermissionGrant" when targetUserId != null => targetUserId,
                     "SaveUserProfile" when string.IsNullOrWhiteSpace(targetUserId) => result.UserId,
                     _ => null
                 };
@@ -248,7 +282,7 @@ public sealed class AccessCatalogAdminController(
         }
         catch
         {
-            try { await history.FinishAsync(eventId, false, CancellationToken.None); }
+            try { if (eventId.HasValue) await history.FinishAsync(eventId.Value, false, CancellationToken.None); }
             catch { /* Preserve the original failure; unfinished entries are hidden. */ }
             throw;
         }

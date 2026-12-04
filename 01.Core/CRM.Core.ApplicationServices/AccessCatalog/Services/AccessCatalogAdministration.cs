@@ -211,9 +211,10 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
              (x.Scope is not (AccessScopes.SelectedUsers or AccessScopes.AllExceptSelectedUsers) &&
                   (x.SelectedUserIds?.Length ?? 0) > 0)))
             return new(400, "محدوده اختصاصی برای یک یا چند مجوز معتبر نیست.");
-        foreach (var choice in draft.Overrides.Where(x => x.Scope is AccessScopes.SelectedUsers or AccessScopes.AllExceptSelectedUsers))
-            if (!await repository.ValidateScopeUsersAsync(draft.UserId, choice.SelectedUserIds ?? [], ct))
-                return new(400, "حداقل یک کاربر معتبر و متفاوت از کاربر فعلی انتخاب کنید.");
+        var groups = draft.Overrides.Where(x => x.Scope is AccessScopes.SelectedUsers or AccessScopes.AllExceptSelectedUsers)
+            .Select(choice => choice.SelectedUserIds ?? []);
+        if (!await repository.ValidateScopeGroupsAsync(draft.UserId, groups, ct))
+            return new(400, "حداقل یک کاربر معتبر و متفاوت از کاربر فعلی انتخاب کنید.");
 
         if (string.Equals(draft.UserId, actorId, StringComparison.Ordinal))
         {
@@ -234,6 +235,7 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
         {
             var result = await repository.ReplaceUserAccessAsync(draft.UserId, roleIds.ToArray(),
                 draft.Overrides, permissionIds.ToArray(), draft.ExpectedRevision!, ct);
+            if (result.Forbidden) return new(403, "مجوز این عملیات مدیریتی را ندارید.");
             if (result.NotFound) return new(404, "کاربر پیدا نشد.");
             return result.Success ? new(200, Revision: result.Revision) : new(409, result.Error ?? "ثبت تغییرات موفق نبود.");
         }
@@ -289,6 +291,10 @@ public sealed partial class AccessCatalogAdministration(IAccessCatalogRepository
         {
             var revision = await repository.ReplaceActiveRolePermissionsAsync(draft.RoleId, activeIds.ToArray(), choices, draft.ExpectedRevision!, ct);
             return new(200, Revision: revision);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         }
         catch (AccessCatalogConflictException)
         {

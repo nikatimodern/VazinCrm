@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using Generics.Infrastructures.Sql;
 using Microsoft.AspNetCore.Identity;
@@ -20,21 +21,24 @@ namespace CRM.Infrastructures.Sql.AccessCatalog;
 public sealed partial class AccessHistoryService : IAccessHistoryService
 {
     private readonly UserContextDb db;
+    private readonly CRMContextDb crm;
     private readonly ILookupNormalizer normalizer;
-    public AccessHistoryService(UserContextDb context, ILookupNormalizer lookupNormalizer)
+    public AccessHistoryService(UserContextDb context, ILookupNormalizer lookupNormalizer, CRMContextDb crm)
     {
         db = context;
         normalizer = lookupNormalizer;
+        this.crm = crm;
     }
 
     private sealed record RoleState(string Id, string Name);
     private sealed record EntityState(Guid Id, string Key, string Title, string? Description,
         string DbContextName, string ModelFullName, bool IsActive);
     private sealed record PermissionState(Guid Id, Guid AccessEntityId, string Key, string Title,
-        string? Description, bool IsActive, bool SupportsScope = false);
-    private sealed record RolePermissionState(string RoleId, Guid PermissionId, byte Scope = AccessScopes.All);
+        string? Description, bool IsActive, bool SupportsScope = false, string? RuleSettings = null);
+    private sealed record RolePermissionState(string RoleId, Guid PermissionId, byte Scope = AccessScopes.All, string? ConditionSettings = null);
     private sealed record UserRoleState(string UserId, string RoleId);
-    private sealed record UserOverrideState(string UserId, Guid PermissionId, bool IsAllowed, byte Scope = AccessScopes.All, string[]? SelectedUserIds = null);
+    private sealed record UserOverrideState(string UserId, Guid PermissionId, bool IsAllowed, byte Scope = AccessScopes.All,
+        string[]? SelectedUserIds = null, string? ConditionSettings = null);
     private sealed record StateItem(string Key, string Kind, string Data);
     private sealed record StateDiff(string Key, StateItem? Before, StateItem? After);
     private sealed record RestorePlan(List<StateItem> Target, int Conflicts);
@@ -69,9 +73,9 @@ public sealed partial class AccessHistoryService : IAccessHistoryService
                 x.DbContextName, x.ModelFullName, x.IsActive)).ToListAsync(ct);
         var permissions = await db.AccessPermissions.AsNoTracking()
             .Select(x => new PermissionState(x.Id, x.AccessEntityId, x.Key, x.Title,
-                x.Description, x.IsActive, x.SupportsScope)).ToListAsync(ct);
+                x.Description, x.IsActive, x.SupportsScope, x.RuleSettings)).ToListAsync(ct);
         var rolePermissions = await db.AccessRolePermissions.AsNoTracking()
-            .Select(x => new RolePermissionState(x.RoleId, x.AccessPermissionId, x.Scope)).ToListAsync(ct);
+            .Select(x => new RolePermissionState(x.RoleId, x.AccessPermissionId, x.Scope, x.ConditionSettings)).ToListAsync(ct);
         var userRoles = await db.UserRoles.AsNoTracking()
             .Select(x => new UserRoleState(x.UserId, x.RoleId)).ToListAsync(ct);
         var selected = await db.AccessUserScopeMembers.AsNoTracking()
@@ -80,7 +84,7 @@ public sealed partial class AccessHistoryService : IAccessHistoryService
             .ToDictionary(g => g.Key, g => g.Select(x => x.TargetUserId)
                 .OrderBy(id => id, StringComparer.Ordinal).ToArray());
         var overrides = await db.AccessUserPermissions.AsNoTracking()
-            .Select(x => new UserOverrideState(x.UserId, x.AccessPermissionId, x.IsAllowed, x.Scope)).ToListAsync(ct);
+            .Select(x => new UserOverrideState(x.UserId, x.AccessPermissionId, x.IsAllowed, x.Scope, null, x.ConditionSettings)).ToListAsync(ct);
         overrides = overrides.Select(x => x with
             { SelectedUserIds = selectedByOverride.GetValueOrDefault((x.UserId, x.PermissionId)) ?? [] }).ToList();
         var items = new List<StateItem>(roles.Count + entities.Count + permissions.Count +
@@ -112,6 +116,7 @@ public sealed partial class AccessHistoryService : IAccessHistoryService
         "SaveRole" => ("roles", "ایجاد یا ویرایش نقش"),
         "DeleteRole" => ("roles", "حذف نقش و تعیین تکلیف مجوزها"),
         "SavePermissionGrant" => ("catalog", "مدیریت دارندگان یک مجوز"),
+        "SavePermissionRules" => ("catalog", "تغییر شرایط پیش‌فرض و وابستگی‌های مجوز"),
         "SaveRolePermissions" => ("roles", "تغییر مجوزهای نقش"),
         "SaveUserAccess" => ("users", "تغییر نقش‌ها و مجوزهای کاربر"),
         "SaveUserProfile" => ("users", "تغییر نقش‌های کاربر"),
@@ -283,7 +288,23 @@ public sealed partial class AccessHistoryService : IAccessHistoryService
     private static string FormatPermission(PermissionState x) =>
         x.Title + " (" + x.Key + ") — " + (x.IsActive ? "فعال" : "غیرفعال") +
         (x.SupportsScope ? " — دارای محدوده" : " — بدون محدوده") +
-        (string.IsNullOrWhiteSpace(x.Description) ? "" : " — " + x.Description);
+        (string.IsNullOrWhiteSpace(x.Description) ? "" : " — " + x.Description) + FormatRules(x.RuleSettings);
+
+    private static string FormatRules(string? stored)
+    {
+        if (stored == null) return " — قواعد برنامه";
+        if (PermissionRuleStorage.Read(stored) is not { } settings) return " — قواعد نامعتبر";
+        var defaults = settings.DefaultGroups switch
+        {
+            null => "پیش‌فرض برنامه",
+            { Count: 0 } => "بدون شرط پیش‌فرض",
+            var groups => string.Join(" | ", groups.Select(group => "(" + string.Join(" و ", group.Conditions.Select(condition =>
+                condition.Type + (condition.Operator == PermissionConditionOperator.Equal ? " = " : " ≠ ") + condition.Value)) + ")"))
+        };
+        var dependencies = settings.Dependencies.Select(edge => edge.Target + " (" + edge.Kind +
+            (edge.Link == null ? "" : " / " + edge.Link) + ")");
+        return " — " + defaults + (settings.Dependencies.Count == 0 ? "" : " — وابستگی‌ها: " + string.Join("، ", dependencies));
+    }
 
     public async Task<AccessHistoryDetail?> DetailAsync(Guid id, CancellationToken ct)
     {

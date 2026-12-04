@@ -11,7 +11,7 @@ namespace CRM.Core.ApplicationServices.Reports.Commands.AddReport;
 public sealed class AddReportCommandHandler(
     IReportRepository reports,
     IDealRepository deals,
-    IReportAuditLogger auditLogger, IDocumentReadAccess access) : ICommandHandler<AddReportCommand, AddReportResult>
+    IReportAuditLogger auditLogger, IDocumentAccess access) : ICommandHandler<AddReportCommand, AddReportResult>
 {
     public async Task<AddReportResult> HandleAsync(AddReportCommand command, CancellationToken cancellationToken)
     {
@@ -42,6 +42,10 @@ public sealed class AddReportCommandHandler(
         }
         model.ReportTypeTxt = Enum.GetValues<ReportTypeEnum>()
             .FirstOrDefault(type => type == model.ReportType).ToString().Replace("_", " ");
+
+        if (isNew ? !await access.IsWriteAuthorityCurrentAsync(cancellationToken) :
+            !await access.CanCommitAsync("Report", "Edit", model.Id, cancellationToken))
+            return AddReportResult.Forbidden;
 
         if (isNew)
         {

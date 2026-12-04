@@ -2,6 +2,7 @@ using CRM.Core.Domain.Deals.Repositories;
 using CRM.Infrastructures.Sql.Deals.Repositories;
 using CRM.Core.ApplicationServices.OverdueDeals.Queries.GetOverdueDeals;
 using CRM.Core.ApplicationServices.OverdueDeals.Queries.GetOverdueDealDetails;
+using CRM.Core.ApplicationServices.OverdueDeals.Queries.CanFilterOverdueCreators;
 using CRM.Core.ApplicationServices.OverdueDeals.Commands.UpdateOverdueFollowUp;
 using CRM.Core.Domain.Transfers.Repositories;
 using CRM.Infrastructures.Sql.Transfers.Repositories;
@@ -61,6 +62,7 @@ public static class PageModulesRegistration
         services.AddScoped<IOverdueDealRepository, OverdueDealRepository>();
         services.AddScoped<IQueryHandler<GetOverdueDealsQuery, OverdueDealsResult>, GetOverdueDealsQueryHandler>();
         services.AddScoped<IQueryHandler<GetOverdueDealDetailsQuery, OverdueDealDetails>, GetOverdueDealDetailsQueryHandler>();
+        services.AddScoped<IQueryHandler<CanFilterOverdueCreatorsQuery, bool>, CanFilterOverdueCreatorsQueryHandler>();
         services.AddScoped<ICommandHandler<UpdateOverdueFollowUpCommand, FollowUpResult>, UpdateOverdueFollowUpCommandHandler>();
         services.AddReleaseNotes();
         return services;

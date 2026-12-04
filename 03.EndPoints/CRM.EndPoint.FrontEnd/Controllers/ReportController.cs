@@ -74,6 +74,7 @@ public class ReportController(ICqrsDispatcher requests, DocumentAccessPolicy acc
     public async Task<IActionResult> GetAllReportPartial([FromBody] ReportFilterVModel model, [FromQuery] Guid? dealId = null, CancellationToken cancellationToken = default)
     {
         if (!await access.HasViewAsync("Report", cancellationToken)) return Forbid();
+        if (model == null && !dealId.HasValue) return BadRequest();
         var result = await requests.QueryAsync(new GetReportPartialQuery(dealId.HasValue ? new ReportSearch() : model.ToReportSearch(), dealId), cancellationToken);
         return Ok(new { count = result.Count, html = result.Html });
     }

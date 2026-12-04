@@ -41,7 +41,7 @@ public sealed class AccessClientState(IAccessScopeService scopes, DocumentAccess
         }
         var cartable = await access.GetCartableAccessAsync(ct);
         var dependencies = new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Transfer", "Deal" };
-        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", dependencies.Select(snapshot.Revision)))));
+        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", dependencies.Select(key => entities.TryGetValue(key, out var entry) ? entry.Revision : snapshot.Revision(key))))));
         entities["cartable"] = new(revision, new Dictionary<string, bool> { ["canView"] = cartable.CanOpen });
         return new(entities, snapshot.Roles, new(snapshot.IsEmployee, snapshot.IsCustomer, snapshot.IsSupplier, snapshot.IsExternalCustomer));
     }

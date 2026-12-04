@@ -65,7 +65,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> GetDashboardReports([FromBody] ReportFilterVModel model)
         {
-            if (!await Can("ViewReports") || !await documentAccess.HasViewAsync("Report", Ct)) return Forbid();
+            if (!await Can("ViewReports")) return Forbid();
             if (model == null) return BadRequest();
             var result = await requests.QueryAsync(new GetReportPartialQuery(model.ToReportSearch(), null), Ct);
             return Ok(new { count = result.Count, html = result.Html });
@@ -169,9 +169,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             {
                 // Bounded candidate window; apply parent checks before sending any row to the browser.
                 var candidates = await logSystem.AsNoTracking().OrderByDescending(f => f.ChangeTime).Take(100).ToListAsync(Ct);
-                var visible = new List<CRM.Core.Domain.LogSystems.Entities.LogSystem>();
-                foreach (var log in candidates)
-                    if (await AuditLogAccess.CanReadAsync(documentAccess, log, Ct)) visible.Add(log);
+                var visible = await AuditLogAccess.FilterAsync(documentAccess, candidates, Ct);
                 return Ok(visible.Select(f => new { f.Description, f.ChangeTimeTxt, f.ActionType,
                     ChangeDetails = canDetails && f.EntityName != nameof(AppUser) ? f.ChangeDetails : null,
                     CommentTxt = canDetails ? f.CommentTxt : null }));

@@ -1,14 +1,11 @@
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
-using CRM.Core.ApplicationServices.Security;
 using CRM.Core.Domain.QualityControls.Models;
 
 namespace CRM.Core.ApplicationServices.QualityControls.Services;
 
 public static class QualityControlAccessPolicy
 {
-    public const string Roles = AppRoles.QcExpert +","+ AppRoles.Admin;
-
     public static async Task<QualityControlAccess> ForAsync(ApplicationActor actor,
         IDocumentReadAccess permissions, string action, CancellationToken ct, bool requireQuestions = false)
     {

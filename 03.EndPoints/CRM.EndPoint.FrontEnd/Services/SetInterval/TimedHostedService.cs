@@ -193,7 +193,9 @@ namespace CRM.EndPoint.FrontEnd.Services.SetInterval {
                     .Select(task => new { task.Id, task.AssignUserId, DueAt = task.DateMiladi!.Value }).ToListAsync();
                 var current = due.Select(task => (task.Id, task.AssignUserId, task.DueAt)).ToHashSet();
                 deliveredReminders.IntersectWith(current);
-                foreach (var group in current.Where(task => !deliveredReminders.Contains(task)).GroupBy(task => task.AssignUserId))
+                var pending = current.Where(task => !deliveredReminders.Contains(task)).GroupBy(task => task.AssignUserId).ToArray();
+                await accessScopes.PreloadAsync(pending.Select(group => group.Key), CancellationToken.None);
+                foreach (var group in pending)
                 {
                     var owners = await accessScopes.GetDocumentOwnerAccessAsync(group.Key, "Carizo.View", CancellationToken.None);
                     if (!owners.Allows(group.Key)) continue;

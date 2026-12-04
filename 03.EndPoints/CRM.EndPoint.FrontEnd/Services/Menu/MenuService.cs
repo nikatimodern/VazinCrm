@@ -3,10 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using CRM.Core.ApplicationServices.Security;
-using CRM.Core.Domain.AccessCatalog.Entities;
-using CRM.Core.Domain.AccessCatalog.Repositories;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using CRM.Core.ApplicationServices.ReleaseNotes.Services;
 using CRM.Core.Domain.ReleaseNotes.Repositories;
@@ -29,7 +25,6 @@ public class MenuService(
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!string.IsNullOrWhiteSpace(userId))
         {
-            var scopes = serviceProvider.GetRequiredService<IAccessScopeService>();
             var access = serviceProvider.GetRequiredService<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
             foreach (var entry in new[] {
                 ("Dashboard", "/Dashboard/Index"), ("Customer", "/Customer/Index"),
@@ -49,7 +44,7 @@ public class MenuService(
                 ("SystemWarning", "#warnings")
             })
             {
-                var allowed = await scopes.GetEffectiveScopeAsync(userId, entry.Item1 + ".View", default) != AccessScopes.None;
+                var allowed = await access.HasViewAsync(entry.Item1, default);
                 catalogViews[entry.Item2] = allowed && catalogViews.GetValueOrDefault(entry.Item2, true);
             }
             catalogViews["/OverdueDeal/Index"] = await access.HasAnyAsync("Deal", "ViewOverdue", default);

@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.Sms.Enums;
-using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.EndPoint.FrontEnd.IServices.Sms;
 using CRM.EndPoint.FrontEnd.Models.Sms;
@@ -15,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace CRM.EndPoint.FrontEnd.Services.Chat;
 
-public class ChatReminderService(CRMContextDb db, UserContextDb udb, ISmsQueue smsQueue, ILogger<ChatReminderService> logger, IAccessScopeService scopes) {
+public class ChatReminderService(CRMContextDb db, UserContextDb udb, ISmsQueue smsQueue, ILogger<ChatReminderService> logger, IDocumentAccess access) {
     public async Task CheckUnreadChats(CancellationToken cancellationToken = default)
     {
         try
@@ -35,6 +34,7 @@ public class ChatReminderService(CRMContextDb db, UserContextDb udb, ISmsQueue s
             if (pendingMainChats.Count == 0) return;
 
             var jobsToQueue = new List<SmsJob>();
+            var candidates = new List<(CRM.Core.Domain.Chats.Entities.MainChat Chat, string UserId)>();
             var userIdsToFetch = new HashSet<string>();
 
             foreach (var mainChat in pendingMainChats)
@@ -73,8 +73,13 @@ public class ChatReminderService(CRMContextDb db, UserContextDb udb, ISmsQueue s
                 }
 
                 if (!shouldSendSms) continue;
-                if (await scopes.GetEffectiveScopeAsync(targetUserId, "Chat.View", cancellationToken) != AccessScopes.All) continue;
+                candidates.Add((mainChat, targetUserId));
+            }
 
+            var recipients = await access.AllowedRecipientsAsync(candidates.Select(row => row.UserId), [new("Chat")], cancellationToken);
+            foreach (var (mainChat, targetUserId) in candidates)
+            {
+                if (!recipients.Contains(targetUserId)) continue;
                 userIdsToFetch.Add(targetUserId);
 
                 mainChat.ReminderSentUserId = targetUserId;
@@ -89,12 +94,8 @@ public class ChatReminderService(CRMContextDb db, UserContextDb udb, ISmsQueue s
                 .ToDictionaryAsync(x => x.Id, x => x.PhoneNumber, cancellationToken);
 
 
-            foreach (var mainChat in pendingMainChats)
+            foreach (var targetId in userIdsToFetch)
             {
-                var targetId = mainChat.ReminderSentUserId;
-                if (string.IsNullOrEmpty(targetId) || !userIdsToFetch.Contains(targetId)) continue;
-                if (await scopes.GetEffectiveScopeAsync(targetId, "Chat.View", cancellationToken) != AccessScopes.All) continue;
-
                 if (usersPhones.TryGetValue(targetId, out var phone) && TextService.IsValidPhoneNumber(phone))
                 {
                     if (jobsToQueue.Any(j => j.Mobile == phone)) continue;

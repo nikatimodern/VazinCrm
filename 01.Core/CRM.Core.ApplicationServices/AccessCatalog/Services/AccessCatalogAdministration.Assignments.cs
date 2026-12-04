@@ -5,6 +5,17 @@ namespace CRM.Core.ApplicationServices.AccessCatalog.Services;
 
 public sealed partial class AccessCatalogAdministration
 {
+    public Task<PermissionRulesEditor?> PermissionRulesAsync(Guid id, CancellationToken ct) => repository.PermissionRulesAsync(id, ct);
+
+    public async Task<PermissionRulesWriteResult> SavePermissionRulesAsync(PermissionRulesDraft? draft, CancellationToken ct)
+    {
+        if (!await CRM.Core.ApplicationServices.Security.AdministrationAccess.HasAsync(access, "ManageAccess", ct))
+            return new(new(false, Forbidden: true));
+        if (draft == null || draft.PermissionId == Guid.Empty || draft.ExpectedRevision?.Length != 64)
+            return new(new(false, Error: "درخواست تغییر قواعد مجوز معتبر نیست."));
+        return await repository.SavePermissionRulesAsync(draft, ct);
+    }
+
     public Task<PermissionAssignments?> PermissionAssignmentsAsync(Guid id, string? search, string? filter, int page, CancellationToken ct)
     {
         var term = search?.Trim();
@@ -47,6 +58,7 @@ public sealed partial class AccessCatalogAdministration
             draft.Scope != AccessScopes.All && !permission.SupportsScope))
             return new(400, "دسترسی غیرفعال است یا محدودهٔ انتخابی را پشتیبانی نمی‌کند.");
         var result = await repository.SavePermissionGrantAsync(draft, ct);
+        if (result.Forbidden) return new(403, "مجوز این عملیات مدیریتی را ندارید.");
         return result.Success ? new(200) : result.NotFound ? new(404, "نقش، کاربر یا دسترسی پیدا نشد.") :
             result.Conflict ? new(409, "این مجوز هم‌زمان تغییر کرده است؛ فهرست را تازه‌سازی و دوباره بررسی کنید.") :
             new(400, result.Error ?? "تغییر مجوز انجام نشد.");

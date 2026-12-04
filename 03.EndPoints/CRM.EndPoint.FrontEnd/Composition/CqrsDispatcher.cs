@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CRM.EndPoint.FrontEnd.Composition;
@@ -19,13 +20,17 @@ public sealed class CqrsDispatcher(IServiceProvider services) : ICqrsDispatcher
         return dispatch(services, query, cancellationToken);
     }
 
-    public Task<TResult> CommandAsync<TResult>(ICommand<TResult> command, CancellationToken cancellationToken = default)
+    public async Task<TResult> CommandAsync<TResult>(ICommand<TResult> command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
+        var subject = services.GetRequiredService<IAccessSubject>();
+        if (subject.IsAuthenticated && (string.IsNullOrWhiteSpace(subject.UserId) ||
+            !await services.GetRequiredService<IAccessScopeService>().IsSnapshotCurrentAsync(subject.UserId, cancellationToken)))
+            throw new AccessChangedException();
         var dispatch = DispatchCache<TResult>.Commands.GetOrAdd(command.GetType(), static requestType =>
             CommandMethod.MakeGenericMethod(requestType, typeof(TResult))
                 .CreateDelegate<Func<IServiceProvider, ICommand<TResult>, CancellationToken, Task<TResult>>>());
-        return dispatch(services, command, cancellationToken);
+        return await dispatch(services, command, cancellationToken);
     }
 
     // Cache typed delegates, never handlers or scoped service providers.

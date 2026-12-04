@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +10,18 @@ namespace CRM.Infrastructures.Sql.AccessCatalog;
 
 public sealed partial class DocumentAccessService
 {
+    public async Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null)
+    {
+        var files = db.Attachments.AsNoTracking().Where(file => file.EntityId == parentId);
+        if (type.HasValue) files = files.Where(file => file._AttachType == type.Value);
+        foreach (var ids in attachmentIds.Where(id => id != Guid.Empty).Distinct().Chunk(1000))
+        {
+            if (parentId == Guid.Empty || await files.CountAsync(file => ids.Contains(file.Id), ct) != ids.Length)
+                return false;
+        }
+        return true;
+    }
+
     public async Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct)
     {
         if (!subject.IsAuthenticated) return false;

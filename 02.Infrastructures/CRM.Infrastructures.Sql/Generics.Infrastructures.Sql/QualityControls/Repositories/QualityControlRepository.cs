@@ -18,7 +18,7 @@ using CRM.Core.Domain.Factors.Enum;
 
 namespace CRM.Infrastructures.Sql.QualityControls.Repositories;
 
-public sealed class QualityControlRepository(CRMContextDb db, IDocumentReadAccess permissions, IAccessScopeService scopes) : IQualityControlRepository
+public sealed class QualityControlRepository(CRMContextDb db, IDocumentReadAccess permissions) : IQualityControlRepository
 {
     private const int NoResponseCooldownSeconds = 60;
 
@@ -1184,27 +1184,8 @@ public sealed class QualityControlRepository(CRMContextDb db, IDocumentReadAcces
         var factors = db.Factors.AsNoTracking();
         if (!permissions.IsEnforced("QualityControl")) return factors;
 
-        var customers = db.Customers.AsNoTracking().Where(c => !c.IsDeleted);
-        var customerScope = await scopes.GetCustomerOwnerAccessAsync(access.UserId, "Customer.View", ct);
-        if (customerScope.AllowedOwnerIds is { } allowedCustomers)
-            customers = customers.Where(c => db.UserCustomers.Any(u =>
-                u.CustomerId == c.Id && allowedCustomers.Contains(u.UserId)));
-        if (customerScope.ExcludedOwnerIds.Length > 0)
-        {
-            var excludedCustomers = customerScope.ExcludedOwnerIds;
-            customers = customers.Where(c => !db.UserCustomers.Any(u =>
-                u.CustomerId == c.Id && excludedCustomers.Contains(u.UserId)));
-        }
-
-        var deals = VisibleDeals(access).Where(d => !d.IsDeleted);
-        var dealScope = await scopes.GetDealOwnerAccessAsync(access.UserId, "Deal.View", ct);
-        if (dealScope.AllowedOwnerIds is { } allowedDeals)
-            deals = deals.Where(d => allowedDeals.Contains(d.UserCreatorID));
-        if (dealScope.ExcludedOwnerIds.Length > 0)
-        {
-            var excludedDeals = dealScope.ExcludedOwnerIds;
-            deals = deals.Where(d => !excludedDeals.Contains(d.UserCreatorID));
-        }
+        var customers = await permissions.ApplyAsync(db.Customers.AsNoTracking().Where(c => !c.IsDeleted), "View", ct);
+        var deals = await permissions.ApplyAsync(VisibleDeals(access).Where(d => !d.IsDeleted), "View", ct);
 
         factors = await permissions.FactorsAsync(factors, "View", ct);
         return from factor in factors

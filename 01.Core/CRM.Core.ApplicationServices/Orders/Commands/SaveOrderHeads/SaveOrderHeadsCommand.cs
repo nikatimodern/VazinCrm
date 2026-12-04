@@ -20,13 +20,15 @@ public sealed class SaveOrderHeadsCommandHandler(IOrderRepository repository, Cu
             return 400;
         var current = await actor.GetAsync(ct);
         await repository.BeginAsync(ct);
+        var ids = request.Heads.Where(head => head.Id != Guid.Empty).Select(head => head.Id).Distinct().ToArray();
+        var editable = await repository.GetEditableHeadsAsync(ids, ct);
+        if (editable.Count != ids.Length ||
+            request.Heads.Any(head => head.Id == Guid.Empty) && !await repository.CanCreateHeadAsync(ct))
+            return 403;
         foreach (var head in request.Heads)
         {
-            var old = head.Id == Guid.Empty ? null : await repository.GetHeadAsync(head.Id, false, ct);
-            var create = old == null;
-            if (create ? !await repository.CanCreateHeadAsync(ct) :
-                !await OrderAccess.CanMutateAsync(repository, current, old!, "Edit", ct))
-                return 403;
+            var create = head.Id == Guid.Empty;
+            var old = create ? null : editable[head.Id];
             if (!create && (head.Orders ?? []).Any(i => i.Id != Guid.Empty && !old!.Orders.Any(o => o.Id == i.Id)))
                 return 400;
             head.OrderDateMildi = dates.ParsePersian(head.OrderDate);

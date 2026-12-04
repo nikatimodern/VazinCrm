@@ -29,16 +29,8 @@ public sealed class ReportRepository : IReportRepository
         _access = access;
     }
 
-    private async Task<IQueryable<Report>> VisibleReportsAsync(CancellationToken ct)
-    {
-        var reports = await _access.ApplyAsync(_db.Reports.AsNoTracking(), "View", ct);
-        if (_access.IsEnforced("CallRecording"))
-        {
-            var calls = await _access.ApplyAsync(_db.CallRecordings.AsNoTracking(), "View", ct);
-            reports = reports.Where(r => !r.CallRecordingId.HasValue || calls.Any(c => c.Id == r.CallRecordingId.Value));
-        }
-        return reports;
-    }
+    private Task<IQueryable<Report>> VisibleReportsAsync(CancellationToken ct) =>
+        _access.ApplyAsync(_db.Reports.AsNoTracking(), "View", ct);
 
     public async Task<Report?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {

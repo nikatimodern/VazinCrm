@@ -2,19 +2,20 @@
 @using CRM.Core.Domain.ASettings.Entities
 @using CRM.Core.Domain.PreFactors.Enum
 @model CRM.EndPoint.FrontEnd.Models.Cartable.TaminViewModel
-@{ Layout = null; }
+@{
+    Layout = null;
+    var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
+        Model.PreFactors.Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
+}
 <div class="pf-accepted-list">
     @foreach (var item in Model.PreFactors) {
         var canApprove = await DocumentAccess.AllowsPreFactorAsync(item, "ApproveTamin", Context.RequestAborted);
         var canEditSupply = await DocumentAccess.AllowsPreFactorAsync(item, "EditSupply", Context.RequestAborted);
         var canViewSupply = await DocumentAccess.HasViewAsync("Supply", Context.RequestAborted);
         var canCreateOrder = await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted);
-        var canViewCustomer = item.CustomerId.HasValue && await DocumentAccess.CanCustomerAsync(item.CustomerId.Value, "View", Context.RequestAborted);
+        var canViewCustomer = item.CustomerId.HasValue && visibleCustomerIds.Contains(item.CustomerId.Value);
         var orderNumbers = Model.OrderNumbers.TryGetValue(item.Id, out var numbers) ? numbers : null;
         <article class="pf-accepted-card @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : item.SupplyMismatch ? "factor-card--returned" : "")">
-            @if (!DocumentAccess.IsEnforced("PreFactor") && !Model.IsAdmin && item.UserTaminId.ToString() != Model.UserId) {
-                <div class="disabled-overlay"></div>
-            }
             <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="item" />
             <div class="InfoDataItem_Prefactor pf-accepted-card__content supply-card">
                 <div class="pf-accepted-card__facts">

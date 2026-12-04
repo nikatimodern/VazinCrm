@@ -164,9 +164,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var details = await documentAccess.HasAsync("LogSystem", "ViewDetails", ct);
                 var logs = await logSystemService.GetEntityLogSystemAsync(entityName, entityId, details);
                 if (!enforced) return Ok(logs);
-                var visible = new List<CRM.Core.Domain.LogSystems.Entities.LogSystem>();
-                foreach (var log in logs)
-                    if (await AuditLogAccess.CanReadAsync(documentAccess, log, ct)) visible.Add(log);
+                var visible = await AuditLogAccess.FilterAsync(documentAccess, logs, ct);
                 return Ok(visible.Select(log => new { log.Id, log.EntityName, log.EntityId, log.EntitySerialNumber,
                     log.ParentEntityId, log.ParentEntityName, log.ChangeTime, log.ChangeTimeTxt, log.ChangedBy,
                     log.ChangedById, log.ActionType, log.ActionTypeTxt, log.Description,

@@ -17,13 +17,15 @@ PATTERNS = {
     "role-attribute": re.compile(r"Authorize\s*\([^\n]*\bRoles\s*=|\bRequireRole\s*\("),
     "role-check": re.compile(r"\b(?:IsInRole|HasRole|IsAdmin|IsSales(?:Admin|Expert)?|IsTamin(?:Admin|Expert)?|IsFinancial(?:Admin|Expert)?|IsManagingDirector|IsTanKhah|IsCustomer)\s*\("),
     "role-membership": re.compile(r"\b(?:GetRolesAsync|GetInRoleAsync|GetUsersInRoleAsync|IsInRoleAsync|GetRoleNames)\s*\("),
-    "role-value-gate": re.compile(r"\b(?:roles|Roles|AllowedRoles)\s*\.\s*(?:Contains|Any)\s*\(|\bIsInRole\b"),
+    "role-claim": re.compile(r"\bClaimTypes\s*\.\s*Role\b"),
+    "signalr-audience": re.compile(r"\bClients\s*\.\s*(?:Groups?|GroupExcept)\s*\("),
+    "role-value-gate": re.compile(r"\b(?:roles|Roles|rols|AllowedRoles)\s*\.\s*(?:Contains|Any|includes|some)\s*\(|\bIsInRole\b"),
     "role-dependent-ui": re.compile(r"\b(?:checkRoles|rollNames|roleNames|CanEditOthers|ReadAssigned)\b|\bRoles\s*\.\s*(?:Contains|Any)\s*\("),
 }
 
 
-def tracked_sources():
-    entries = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+def workspace_sources():
+    entries = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT)
     for item in entries.decode("utf-8", errors="replace").split("\0"):
         path = Path(item)
         parts = {part.lower() for part in path.parts}
@@ -41,14 +43,14 @@ def main():
     counts = Counter()
     findings = []
     scanned = 0
-    for path in tracked_sources():
+    for path in workspace_sources():
         scanned += 1
         for number, line in enumerate((ROOT / path).read_text(encoding="utf-8-sig", errors="replace").splitlines(), 1):
             matches = [kind for kind, pattern in PATTERNS.items() if pattern.search(line)]
             if matches:
                 counts.update(matches)
                 findings.append(f"{path.as_posix()}:{number} ({', '.join(matches)})")
-    summary = [f"Scanned {scanned} tracked source files; {len(findings)} candidate lines.",
+    summary = [f"Scanned {scanned} workspace source files; {len(findings)} candidate lines.",
                *[f"{key}: {value}" for key, value in sorted(counts.items())],
                "Candidates require semantic review; this is not an authorization test."]
     print("\n".join(summary + findings))

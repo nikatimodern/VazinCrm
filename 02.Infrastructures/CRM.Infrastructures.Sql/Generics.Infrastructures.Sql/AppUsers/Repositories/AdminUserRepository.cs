@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Data.SqlClient;
 
 namespace CRM.Infrastructures.Sql.AppUsers.Repositories;
-public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> users, RoleManager<IdentityRole> roles, IUserValidator<AppUser> userValidator, IPasswordValidator<AppUser> passwordValidator, IPasswordHasher<AppUser> hasher, CRM.Core.Domain.AccessCatalog.Repositories.IAccessSubject subject) : IAdminUserRepository
+public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> users, RoleManager<IdentityRole> roles, IUserValidator<AppUser> userValidator, IPasswordValidator<AppUser> passwordValidator, IPasswordHasher<AppUser> hasher, CRM.Core.Domain.AccessCatalog.Repositories.IAccessSubject subject, CRMContextDb crm) : IAdminUserRepository
 {
     private static AccountIdentityResult Map(IdentityResult result) => new(result.Succeeded, result.Errors.Select(e => new AccountIdentityError(e.Code, e.Description)).ToList());
     public Task<List<AdminRole>> GetRolesAsync(CancellationToken ct) => roles.Roles.AsNoTracking().Select(r => new AdminRole(r.Id, r.Name ?? "")).ToListAsync(ct);
@@ -78,7 +78,7 @@ public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> u
                     chosenRoles.Any(x => string.IsNullOrWhiteSpace(x.Name)))
                     return new AdminUserProfileWriteResult(409, "فهرست نقش‌ها تغییر کرده است. دوباره تلاش کنید.");
                 var desiredRoles = chosenRoles.Select(x => x.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var wasManager = !isCreate && await AccessAdministratorSafety.HasManagerAsync(db, ct, input.UserId);
+                var wasManager = !isCreate && await AccessAdministratorSafety.HasManagerAsync(db, crm, ct, input.UserId);
 
                 // Keep an existing archived position editable: do not force a user to
                 // lose their historical assignment just to update their name or phone.
@@ -137,9 +137,9 @@ public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> u
                     if (!added.Succeeded) return ProfileFailure(added);
                 }
 
-                if (wasManager && !await AccessAdministratorSafety.HasManagerAsync(db, ct, input.UserId) &&
+                if (wasManager && !await AccessAdministratorSafety.HasManagerAsync(db, crm, ct, input.UserId) &&
                     (string.Equals(actorId, input.UserId, StringComparison.Ordinal) ||
-                     !await AccessAdministratorSafety.HasManagerAsync(db, ct)))
+                     !await AccessAdministratorSafety.HasManagerAsync(db, crm, ct)))
                     return new AdminUserProfileWriteResult(409, "امکان قطع دسترسی مدیریت حساب فعلی یا آخرین مدیر دسترسی وجود ندارد.");
                 await transaction.CommitAsync(ct);
                 return new AdminUserProfileWriteResult(200, UserId: user.Id);
@@ -301,8 +301,8 @@ public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> u
                 ct.ThrowIfCancellationRequested();
                 db.ChangeTracker.Clear();
                 await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                var hadManager = await AccessAdministratorSafety.HasManagerAsync(db, ct);
-                var actorWasManager = await AccessAdministratorSafety.HasManagerAsync(db, ct, subject.UserId);
+                var hadManager = await AccessAdministratorSafety.HasManagerAsync(db, crm, ct);
+                var actorWasManager = await AccessAdministratorSafety.HasManagerAsync(db, crm, ct, subject.UserId);
                 var preview = await BuildRoleRemovalPreviewAsync(roleId, ct);
                 if (preview is null) return new RoleRemovalResult(404, "نقش پیدا نشد.");
                 if (!string.Equals(preview.RoleName, expectedName, StringComparison.Ordinal) ||
@@ -335,8 +335,8 @@ public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> u
                 var deleted = await roles.DeleteAsync(role);
                 if (!deleted.Succeeded)
                     return new RoleRemovalResult(409, string.Join("؛ ", deleted.Errors.Select(e => e.Description)));
-                if (hadManager && !await AccessAdministratorSafety.HasManagerAsync(db, ct) ||
-                    actorWasManager && !await AccessAdministratorSafety.HasManagerAsync(db, ct, subject.UserId))
+                if (hadManager && !await AccessAdministratorSafety.HasManagerAsync(db, crm, ct) ||
+                    actorWasManager && !await AccessAdministratorSafety.HasManagerAsync(db, crm, ct, subject.UserId))
                     return new RoleRemovalResult(409, "امکان قطع دسترسی حساب فعلی یا آخرین مدیر دسترسی وجود ندارد.");
                 await transaction.CommitAsync(ct);
                 return new RoleRemovalResult(200);
@@ -468,10 +468,10 @@ public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> u
             var current = await users.FindByIdAsync(user.Id);
             if (current is null || current.OrganAdmin)
                 return new AccountIdentityResult(false, [new("Protected", "حساب قابل حذف نیست.")]);
-            var wasManager = await AccessAdministratorSafety.HasManagerAsync(db, ct, current.Id);
+            var wasManager = await AccessAdministratorSafety.HasManagerAsync(db, crm, ct, current.Id);
             var result = Map(await users.DeleteAsync(current));
             if (!result.Succeeded) return result;
-            if (wasManager && (current.Id == subject.UserId || !await AccessAdministratorSafety.HasManagerAsync(db, ct)))
+            if (wasManager && (current.Id == subject.UserId || !await AccessAdministratorSafety.HasManagerAsync(db, crm, ct)))
                 return new AccountIdentityResult(false, [new("AccessContinuity", "امکان حذف حساب فعلی یا آخرین مدیر دسترسی وجود ندارد.")]);
             await tx.CommitAsync(ct);
             return result;
@@ -517,7 +517,7 @@ public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> u
             if (user == null || user.OrganAdmin)
                 return new AdminRoleUpdateResult(false, null, Array.Empty<string>());
 
-            var wasManager = await AccessAdministratorSafety.HasManagerAsync(db, ct, user.Id);
+            var wasManager = await AccessAdministratorSafety.HasManagerAsync(db, crm, ct, user.Id);
             var current = await users.GetRolesAsync(user);
             var remove = current.Except(selectedRoles).ToArray();
             var add = selectedRoles.Except(current).ToArray();
@@ -534,8 +534,8 @@ public sealed class AdminUserRepository(UserContextDb db, UserManager<AppUser> u
                     return new AdminRoleUpdateResult(true, Map(result), Array.Empty<string>());
             }
             var updated = await users.GetRolesAsync(user);
-            if (wasManager && !await AccessAdministratorSafety.HasManagerAsync(db, ct, user.Id) &&
-                (user.Id == subject.UserId || !await AccessAdministratorSafety.HasManagerAsync(db, ct)))
+            if (wasManager && !await AccessAdministratorSafety.HasManagerAsync(db, crm, ct, user.Id) &&
+                (user.Id == subject.UserId || !await AccessAdministratorSafety.HasManagerAsync(db, crm, ct)))
                 return new AdminRoleUpdateResult(true, new(false, [new("AccessContinuity", "امکان قطع دسترسی حساب فعلی یا آخرین مدیر دسترسی وجود ندارد.")]), current);
             await transaction.CommitAsync(ct);
             return new AdminRoleUpdateResult(true, null, updated);

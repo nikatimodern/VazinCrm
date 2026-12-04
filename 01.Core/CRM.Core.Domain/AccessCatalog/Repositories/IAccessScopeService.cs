@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,9 +28,11 @@ public sealed record DealOwnerAccess(string[]? AllowedOwnerIds, string[] Exclude
 
 public interface IAccessScopeService
 {
+    Task PreloadAsync(IEnumerable<string> userIds, CancellationToken ct);
+    Task<AccessSnapshot> ReadCurrentSnapshotAsync(string userId, CancellationToken ct);
+    Task<bool> IsSnapshotCurrentAsync(string userId, CancellationToken ct);
     Task<AccessSnapshot> GetSnapshotAsync(string userId, CancellationToken ct);
     Task<byte> GetEffectiveScopeAsync(string userId, string permissionKey, CancellationToken ct);
-    Task<bool> CanAccessCustomerAsync(string userId, string permissionKey, Guid customerId, CancellationToken ct);
     // null means All, an empty array means None; otherwise database queries must
     // restrict rows to objects assigned to one of these Identity user IDs.
     Task<Guid[]?> GetAllowedCustomerOwnerIdsAsync(string userId, string permissionKey, CancellationToken ct);
@@ -38,5 +41,4 @@ public interface IAccessScopeService
     Task<CustomerOwnerAccess> GetCustomerOwnerAccessAsync(string userId, string permissionKey, CancellationToken ct);
     Task<DealOwnerAccess> GetDealOwnerAccessAsync(string userId, string permissionKey, CancellationToken ct);
     Task<DealOwnerAccess> GetDocumentOwnerAccessAsync(string userId, string permissionKey, CancellationToken ct);
-    Task<bool> CanAccessDealAsync(string userId, string permissionKey, Guid dealId, CancellationToken ct);
 }

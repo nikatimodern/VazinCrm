@@ -24,6 +24,7 @@ public interface IOrderRepository
     Task<List<OrderHead>> GetBoardAsync(QueryFilter filter, int invoiceStatus, CancellationToken cancellationToken);
     Task<bool?> GetCatalogHeadAccessAsync(Guid id, string action, CancellationToken cancellationToken);
     Task<bool> CanCreateHeadAsync(CancellationToken cancellationToken);
+    Task<Dictionary<Guid, OrderHead>> GetEditableHeadsAsync(Guid[] ids, CancellationToken ct);
     Task<OrderHead?> GetHeadAsync(Guid id, bool tracking, CancellationToken cancellationToken);
     Task<Order?> GetItemAsync(Guid id, bool tracking, CancellationToken cancellationToken);
     Task<List<PreFactorItem>> GetMissingItemsAsync(Guid pfId, CancellationToken cancellationToken);

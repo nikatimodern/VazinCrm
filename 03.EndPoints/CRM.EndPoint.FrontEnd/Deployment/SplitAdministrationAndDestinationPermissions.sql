@@ -1,4 +1,4 @@
-﻿-- Run manually on SimuUserDb only. No CRM/Sepidar data is changed.
+-- Run manually on SimuUserDb only. No CRM/Sepidar data is changed.
 -- Preview first (@Apply=0); then set @Apply=1 and execute the whole file.
 -- Existing ManageAccess remains the grant for changing catalog/role/user permissions.
 -- ONLY newly created permissions inherit source assignments. Re-runs never restore revoked grants.
@@ -7,7 +7,13 @@
 -- Existing targets are preserved and listed for review; they are never widened by this script.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-DECLARE @Apply bit=0;
+DECLARE @Apply bit = 0;
+-- These bootstrap copies predate assignment conditions. Use the current grant
+-- editor for new grants after the conditions schema is installed.
+IF @Apply = 1 AND (COL_LENGTH(N'dbo.AccessRolePermissions', N'ConditionSettings') IS NOT NULL
+                OR COL_LENGTH(N'dbo.AccessUserPermissions', N'ConditionSettings') IS NOT NULL)
+    THROW 51000, 'This bootstrap script must run before the assignment conditions migration.', 1;
+
 IF DB_NAME()<>N'SimuUserDb' THROW 51320,'Select SimuUserDb before running this script.',1;
 IF OBJECT_ID(N'dbo.AccessUserScopeMembers',N'U') IS NULL THROW 51321,'Access catalog schema is incomplete.',1;
 DECLARE @Definitions TABLE(EntityKey nvarchar(128),SourceKey nvarchar(128),TargetKey nvarchar(128),Title nvarchar(256),SupportsScope bit,PRIMARY KEY(EntityKey,TargetKey));

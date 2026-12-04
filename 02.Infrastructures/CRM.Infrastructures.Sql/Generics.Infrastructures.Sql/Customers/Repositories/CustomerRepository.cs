@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,74 +28,63 @@ public sealed class CustomerRepository(CRMContextDb db, UserContextDb users, CRM
         if (includeRelations) query = query.Include(c => c.UserCustomers);
         return query.FirstOrDefaultAsync(c => c.Id == id, ct);
     }
-    public Task<Customer?> GetByMobileAsync(string mobile, CancellationToken ct) => db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Mobile == mobile, ct);
-    public Task<List<CustomerOption>> SearchOptionsAsync(string search, int? roleType, CancellationToken ct, Guid[]? allowedOwnerIds = null, Guid[]? excludedOwnerIds = null)
+    public async Task<Customer?> GetByMobileAsync(string mobile, CancellationToken ct) =>
+        await (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct))
+            .FirstOrDefaultAsync(c => c.Mobile == mobile, ct);
+
+    public async Task<IReadOnlySet<Guid>> GetDeletableIdsAsync(IEnumerable<Guid> ids, CancellationToken ct)
     {
-        var query = db.Customers.AsNoTracking().AsQueryable();
-        if (allowedOwnerIds != null)
-            query = query.Where(c => db.UserCustomers.Any(link => link.CustomerId == c.Id && allowedOwnerIds!.Contains(link.UserId)));
-        if (excludedOwnerIds is { Length: > 0 })
+        var candidates = ids.Distinct().ToArray();
+        if (candidates.Length == 0) return new HashSet<Guid>();
+        var customers = await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "Delete", ct);
+        var preFactors = db.PreFactors.AsNoTracking();
+        var factors = db.Factors.AsNoTracking();
+        var deletablePreFactors = await documentAccess.ApplyAsync(preFactors, "Delete", ct);
+        var deletableFactors = await documentAccess.ApplyAsync(factors, "Delete", ct);
+        var allowed = new HashSet<Guid>();
+        foreach (var batch in candidates.Chunk(1000))
         {
-            var excluded = excludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
+            var matches = await customers.Where(customer => batch.Contains(customer.Id) &&
+                !preFactors.Any(preFactor => preFactor.CustomerId == customer.Id &&
+                    (!deletablePreFactors.Any(item => item.Id == preFactor.Id) ||
+                     factors.Any(factor => factor.PfactorID == preFactor.Id &&
+                        !deletableFactors.Any(item => item.Id == factor.Id)))))
+                .Select(customer => customer.Id).ToListAsync(ct);
+            allowed.UnionWith(matches);
         }
+        return allowed;
+    }
+    public async Task<List<CustomerOption>> SearchOptionsAsync(string search, int? roleType, CancellationToken ct)
+    {
+        var query = (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct)).AsQueryable();
         if (roleType is 1 or 2)
             query = query.Where(c => (int)c.RoleType == roleType || (int)c.RoleType == 3);
 
-        return query.Where(c => EF.Functions.Like(c.AgentName, "%" + search + "%") || EF.Functions.Like(c.CompanyName, "%" + search + "%") || EF.Functions.Like(c.CustomerCode.ToString(), "%" + search + "%"))
+        return await query.Where(c => EF.Functions.Like(c.AgentName, "%" + search + "%") || EF.Functions.Like(c.CompanyName, "%" + search + "%") || EF.Functions.Like(c.CustomerCode.ToString(), "%" + search + "%"))
             .Select(c => new CustomerOption(c.Id, c.CompanyName + " " + c.AgentName + " کد مشتری: " + c.CustomerCode)).Take(20).ToListAsync(ct);
     }
-    public Task<List<CustomerSupplier>> GetSuppliersAsync(CancellationToken ct,
-        Guid[]? allowedOwnerIds = null, Guid[]? excludedOwnerIds = null)
+    public async Task<List<CustomerSupplier>> GetSuppliersAsync(CancellationToken ct)
     {
-        var query = db.Customers.AsNoTracking()
+        var query = (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct))
             .Where(c => (int)c.RoleType == 2 || (int)c.RoleType == 3);
-        if (allowedOwnerIds is not null)
-        {
-            var allowed = allowedOwnerIds;
-            query = query.Where(c => db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && allowed.Contains(link.UserId)));
-        }
-        if (excludedOwnerIds is { Length: > 0 })
-        {
-            var excluded = excludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
-        }
-        return query.Select(c => new CustomerSupplier(c.Id, c.CompanyName, c.AgentName, c.CustomerCode)).ToListAsync(ct);
+        return await query.Select(c => new CustomerSupplier(c.Id, c.CompanyName, c.AgentName, c.CustomerCode)).ToListAsync(ct);
     }
-    public async Task<List<Customer>> GetRelatedAsync(Guid id, CancellationToken ct, Guid[]? allowedOwnerIds = null, Guid[]? excludedOwnerIds = null)
+    public async Task<List<Customer>> GetRelatedAsync(Guid id, CancellationToken ct)
     {
-        var model = await GetAsync(id, false, false, ct); if (model == null) return [];
-        var query = db.Customers.AsNoTracking();
+        var query = await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct);
+        var model = await query.FirstOrDefaultAsync(customer => customer.Id == id, ct);
+        if (model == null) return [];
         query = model.Juridical == 1 ? query.Where(c => c.Id != id && ((c.ShenaseMeli == model.ShenaseMeli && model.ShenaseMeli != null) ||
             (c.EghtesadiCode == model.EghtesadiCode && model.EghtesadiCode != null) || (c.NumberRegister == model.NumberRegister && model.NumberRegister != null))) :
             query.Where(c => EF.Functions.Like(c.AgentName, "%" + model.AgentName + "%") || (c.Mobile == model.Mobile && model.Mobile != null && c.Id != id));
-        if (allowedOwnerIds != null)
-            query = query.Where(c => db.UserCustomers.Any(link => link.CustomerId == c.Id && allowedOwnerIds!.Contains(link.UserId)));
-        if (excludedOwnerIds is { Length: > 0 })
-        {
-            var excluded = excludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
-        }
         return await query.ToListAsync(ct);
     }
-    public Task<List<Customer>> GetDuplicatesAsync(Customer model, CancellationToken ct, Guid[]? allowedOwnerIds = null, Guid[]? excludedOwnerIds = null)
+    public async Task<List<Customer>> GetDuplicatesAsync(Customer model, CancellationToken ct)
     {
-        var query = db.Customers.AsNoTracking();
+        var query = (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct));
         query = model.Juridical == 1 ? query.Where(c => c.AgentName == model.AgentName || c.CompanyName == model.CompanyName || c.ShenaseMeli == model.ShenaseMeli || c.EghtesadiCode == model.EghtesadiCode || c.NumberRegister == model.NumberRegister) :
             query.Where(c => EF.Functions.Like(c.AgentName, "%" + model.AgentName + "%") || c.Mobile == model.Mobile);
-        if (allowedOwnerIds != null)
-            query = query.Where(c => db.UserCustomers.Any(link => link.CustomerId == c.Id && allowedOwnerIds!.Contains(link.UserId)));
-        if (excludedOwnerIds is { Length: > 0 })
-        {
-            var excluded = excludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
-        }
-        return query.ToListAsync(ct);
+        return await query.ToListAsync(ct);
     }
     public Task<bool> HasLegalDuplicateAsync(Customer model, CancellationToken ct) => db.Customers.AnyAsync(c =>
         (!string.IsNullOrEmpty(model.CompanyName) && c.CompanyName == model.CompanyName) || (!string.IsNullOrEmpty(model.EghtesadiCode) && c.EghtesadiCode == model.EghtesadiCode) ||
@@ -111,26 +101,9 @@ public sealed class CustomerRepository(CRMContextDb db, UserContextDb users, CRM
     { var ids = await db.UserCustomers.AsNoTracking().Where(c => c.CustomerId == customerId).Select(c => c.UserId.ToString()).ToListAsync(ct); return await users.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync(ct); }
     public async Task<string> GetUserNamesAsync(IReadOnlyList<Guid> userIds, CancellationToken ct)
     { var ids = userIds.Select(id => id.ToString()).ToArray(); var names = await users.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).Select(u => new { u.FirstName, u.LastName }).ToListAsync(ct); return string.Join(" _ ", names.Select(u => (u.FirstName + " " + u.LastName).Trim())); }
-    public async Task<List<Customer>> GetListAsync(CustomerListFilter filter, string userId, bool readAll, CancellationToken ct)
+    public async Task<List<Customer>> GetListAsync(CustomerListFilter filter, CancellationToken ct)
     {
-        var query = db.Customers.AsNoTracking().Include(c => c.UserCustomers).AsQueryable();
-        if (filter.AllowedOwnerIds is not null)
-        {
-            var owners = filter.AllowedOwnerIds;
-            query = query.Where(c => db.UserCustomers.Any(u =>
-                u.CustomerId == c.Id && owners.Contains(u.UserId)));
-        }
-        else if (!readAll)
-        {
-            if (!Guid.TryParse(userId, out var id)) return [];
-            query = query.Where(c => db.UserCustomers.Any(u => u.CustomerId == c.Id && u.UserId == id));
-        }
-        if (filter.ExcludedOwnerIds is { Length: > 0 })
-        {
-            var excluded = filter.ExcludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
-        }
+        var query = (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct)).Include(c => c.UserCustomers).AsQueryable();
         if (filter.RoleType == 1) query = query.Where(c => (int)c.RoleType == 1 || (int)c.RoleType == 3);
         if (filter.RoleType == 2) query = query.Where(c => (int)c.RoleType == 2 || (int)c.RoleType == 3);
         if (filter.Juridical != -1) query = query.Where(c => c.Juridical == filter.Juridical);
@@ -148,58 +121,26 @@ public sealed class CustomerRepository(CRMContextDb db, UserContextDb users, CRM
     }
     public async Task<CustomerTableResult> GetTableAsync(CustomerTableRequest filter, CancellationToken ct)
     {
-        var query = db.Customers.AsNoTracking().Where(c => c.Juridical == filter.Juridical);
-        if (filter.AllowedOwnerIds is not null)
-        {
-            var owners = filter.AllowedOwnerIds;
-            query = query.Where(c => db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && owners.Contains(link.UserId)));
-        }
-        if (filter.ExcludedOwnerIds is { Length: > 0 })
-        {
-            var excluded = filter.ExcludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
-        }
+        var query = (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct)).Where(c => c.Juridical == filter.Juridical);
         if (!string.IsNullOrEmpty(filter.Search)) query = query.Where(c => c.AgentName.Contains(filter.Search));
         var count = await query.CountAsync(ct);
         query = filter.SortColumn == "AgentName" ? (filter.Ascending ? query.OrderBy(c => c.AgentName) : query.OrderByDescending(c => c.AgentName)) :
             (filter.Ascending ? query.OrderBy(c => c.CreateDate) : query.OrderByDescending(c => c.CreateDate));
         return new(filter.Draw, count, count, await query.Skip(filter.Skip).Take(filter.Take).ToListAsync(ct));
     }
-    public Task<List<CustomerSummary>> GetSummariesAsync(CancellationToken ct,
-        Guid[]? allowedOwnerIds = null, Guid[]? excludedOwnerIds = null)
+    public async Task<List<CustomerSummary>> GetSummariesAsync(CancellationToken ct)
     {
-        var query = db.Customers.AsNoTracking().AsQueryable();
-        if (allowedOwnerIds is not null)
-        {
-            var allowed = allowedOwnerIds;
-            query = query.Where(c => db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && allowed.Contains(link.UserId)));
-        }
-        if (excludedOwnerIds is { Length: > 0 })
-        {
-            var excluded = excludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
-        }
-        return query.Select(c => new CustomerSummary(c.Id, c.Mobile, c.Tel, (int)c.RoleType,
+        var query = (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct)).AsQueryable();
+        return await query.Select(c => new CustomerSummary(c.Id, c.Mobile, c.Tel, (int)c.RoleType,
             (c.CompanyName + " " + c.AgentName).Trim(), c.CustomerCode, c.CompanyName, c.AgentName)).ToListAsync(ct);
     }
-    public Task<List<CustomerPhone>> GetPhonebookAsync(string search, string[] keywords, CancellationToken ct, Guid[]? allowedOwnerIds = null, Guid[]? excludedOwnerIds = null)
+    public async Task<List<CustomerPhone>> GetPhonebookAsync(string search, string[] keywords, CancellationToken ct)
     {
-        var query = db.Customers.AsNoTracking().AsQueryable();
-        if (allowedOwnerIds != null) query = query.Where(c => db.UserCustomers.Any(link => link.CustomerId == c.Id && allowedOwnerIds!.Contains(link.UserId)));
-        if (excludedOwnerIds is { Length: > 0 })
-        {
-            var excluded = excludedOwnerIds;
-            query = query.Where(c => !db.UserCustomers.Any(link =>
-                link.CustomerId == c.Id && excluded.Contains(link.UserId)));
-        }
+        var query = (await documentAccess.ApplyAsync(db.Customers.AsNoTracking(), "View", ct)).AsQueryable();
         if (string.IsNullOrWhiteSpace(search)) query = query.OrderByDescending(c => c.ModifyDate).Take(50);
         else query = query.Where(c => keywords.Any(k => c.NormalizedCompanyName.Contains(k) || c.NormalizedAgentName.Contains(k) || c.Tel.Contains(search) || c.Mobile.Contains(search)) || c.CustomerCode.ToString() == search)
             .OrderByDescending(c => (c.NormalizedCompanyName == search ? 100 : 0) + (c.NormalizedAgentName == search ? 100 : 0) + (c.NormalizedCompanyName.StartsWith(search) ? 50 : 0) + (c.NormalizedAgentName.StartsWith(search) ? 50 : 0) + keywords.Count(k => c.NormalizedAgentName.Contains(k) || c.NormalizedCompanyName.Contains(k)) * 10).ThenByDescending(c => c.ModifyDate);
-        return query.Select(c => new CustomerPhone(c.Id, c.CompanyName + " " + c.AgentName, c.Tel, c.CustomerCode, c.Mobile, c.ModifyDate, c.NormalizedAgentName, c.NormalizedCompanyName)).ToListAsync(ct);
+        return await query.Select(c => new CustomerPhone(c.Id, c.CompanyName + " " + c.AgentName, c.Tel, c.CustomerCode, c.Mobile, c.ModifyDate, c.NormalizedAgentName, c.NormalizedCompanyName)).ToListAsync(ct);
     }
     public Task<List<Customer>> GetForNormalizationAsync(CancellationToken ct) => db.Customers.ToListAsync(ct);
     public Task<ASetting?> GetSettingsAsync(CancellationToken ct) => db.ASettings.AsNoTracking().FirstOrDefaultAsync(ct);
@@ -233,7 +174,9 @@ public sealed class CustomerRepository(CRMContextDb db, UserContextDb users, CRM
         foreach (var a in await db.Accountancies.Where(a => a.DealId.HasValue && ids.Contains(a.DealId.Value)).ToListAsync(ct)) { a.CustomerId = model.Id; a.CustomerCode = model.CustomerCode; a.CustomerName = name; }
     }
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
-    public async Task BeginWriteAsync(CancellationToken ct) { transaction = await db.Database.BeginTransactionAsync(ct); }
+    public async Task BeginWriteAsync(CancellationToken ct, bool serializable = false) =>
+        transaction = serializable ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) :
+            await db.Database.BeginTransactionAsync(ct);
     public async Task CommitAsync(CancellationToken ct) { if (transaction != null) await transaction.CommitAsync(ct); }
     public async ValueTask DisposeAsync() { if (transaction != null) await transaction.DisposeAsync(); }
     public async Task<List<PreFactor>> GetPreFactorsAsync(Guid? customerId, Guid? dealId, bool includeDeleted, CancellationToken ct)

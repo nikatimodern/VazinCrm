@@ -1,20 +1,15 @@
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.Domain.AccessCatalog.Repositories;
-using Microsoft.Extensions.Configuration;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
-using CRM.Core.Domain.LogSystems.Entities;
-using CRM.Framework;
-using CRM.Core.Domain.Deals;
 using CRM.Core.Domain.Deals.Enums;
 using CRM.Core.Domain.Deals.Repositories;
-using CRM.Core.Domain.Querying;
 
 namespace CRM.Core.ApplicationServices.OverdueDeals.Commands.UpdateOverdueFollowUp;
 public sealed record FollowUpResult(int Status, string? Message = null);
 public sealed record UpdateOverdueFollowUpCommand(Guid Id, string? FollowUpDate, DealStatusEnum Status, string? Note) : ICommand<FollowUpResult>;
 public sealed class UpdateOverdueFollowUpCommandHandler(IDealRepository repository, CurrentActor actor, IApplicationDates dates,
-    IAccessScopeService accessScopes, IDocumentAccess documentAccess) : ICommandHandler<UpdateOverdueFollowUpCommand, FollowUpResult>
+    IDocumentAccess documentAccess) : ICommandHandler<UpdateOverdueFollowUpCommand, FollowUpResult>
 {
     public async Task<FollowUpResult> HandleAsync(UpdateOverdueFollowUpCommand request, CancellationToken ct)
     {
@@ -33,13 +28,10 @@ public sealed class UpdateOverdueFollowUpCommandHandler(IDealRepository reposito
         var current = await actor.FindAsync(ct);
         if (current == null)
             return new(401);
-        {
-            if (!await documentAccess.CanAsync("Deal", "ViewOverdue", request.Id, ct) ||
-                !await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.ManageFollowUp", request.Id, ct) ||
-                (request.Status != DealStatusEnum.باز &&
-                 !await accessScopes.CanAccessDealAsync(current.User.Id, "Deal.ChangeStatus", request.Id, ct)))
-                return new(403);
-        }
+        if (request.Status != DealStatusEnum.باز &&
+                !await documentAccess.CanDealAsync(request.Id, "ChangeStatus", ct) ||
+            !await documentAccess.CanCommitAsync("Deal", "ManageFollowUp", request.Id, ct))
+            return new(403);
         var result = await repository.UpdateOverdueFollowUpAsync(request.Id, followUpAt, request.Status, request.Note, current.User.Id, current.User.FullName, ct);
         return result switch
         {

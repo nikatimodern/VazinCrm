@@ -158,26 +158,14 @@ namespace CRM.EndPoint.FrontEnd {
             services.AddSession();
             services.AddTransient<IUnitOfWork, UnitOfWork>();
             services.AddTransient<RequestServices>();
-            services.AddControllersWithViews();
+            services.AddControllersWithViews(options => options.Filters.Add(new AccessChangedFilter()));
             services.AddScoped<DateTimeServices>();
             services.AddTransient<FileSaver>();
             services.AddScoped<Service>();
             services.AddTransient<SmsService>();
-            services.AddHttpContextAccessor();
-            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.ISalesDocumentAccess,
-                CRM.Infrastructures.Sql.AccessCatalog.SalesDocumentAccess>();
-            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessSubject,
-                CRM.EndPoint.FrontEnd.Security.HttpAccessSubject>();
-            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess,
-                CRM.Infrastructures.Sql.AccessCatalog.DocumentAccessService>();
-            services.AddScoped<CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy>();
-            services.AddScoped<CRM.EndPoint.FrontEnd.Services.Access.AccessClientState>();
-            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess>(sp =>
-                sp.GetRequiredService<CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess>());
+            services.AddDocumentAccess();
             services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessHistoryService,
                 CRM.Infrastructures.Sql.AccessCatalog.AccessHistoryService>();
-            services.AddScoped<CRM.Core.Domain.AccessCatalog.Repositories.IAccessScopeService,
-                CRM.Infrastructures.Sql.AccessCatalog.AccessScopeService>();
 //            services.AddScoped<SepidarService>();
             services.AddSingleton<HubSessionValidation>();
             services.AddScoped<AccountSessionStamp>();
