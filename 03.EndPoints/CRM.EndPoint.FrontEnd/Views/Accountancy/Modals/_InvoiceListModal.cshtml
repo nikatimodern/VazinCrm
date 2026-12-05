@@ -40,6 +40,4 @@
 @if (await DocumentAccess.HasAnyAsync("Accountancy", "Settle", Context.RequestAborted)) {
     <partial name="_InvoiceVosolModal.cshtml" />
 }
-@if (await DocumentAccess.HasAnyAsync("Accountancy", "Approve", Context.RequestAborted)) {
-    <partial name="Modals/_NotAcceptModal" />
-}
+@* The shared rejection modal is rendered once in _Layout with independent document capabilities. *@

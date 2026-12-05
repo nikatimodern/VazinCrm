@@ -908,13 +908,18 @@ function getFieldRules(formId, customRules = {}) {
 let idNotAccept;
 let typeNotAccept;
 async function showModalNotAccept(id, type) { // type: acc= 0 / pf= 12 financial | 13 tamin | 14: SaleAdmin
+    const modal = document.getElementById("NotAcceptModal");
     const notAcceptCommentElm = document.getElementById("NotAcceptComment");
-    if (!notAcceptCommentElm) return;
+    const header = document.getElementById("NotAcceptHeader");
+    if (!modal || !notAcceptCommentElm || !header) {
+        toastifyError("پنجره عدم تایید در دسترس نیست؛ صفحه را به‌روزرسانی کنید.");
+        return;
+    }
     notAcceptCommentElm.value = "";
-    document.getElementById("NotAcceptHeader").textContent = type !== 0 ? "عدم تایید پیش‌فاکتور" : "عدم تایید واریزی";
+    header.textContent = type !== 0 ? "عدم تایید پیش‌فاکتور" : "عدم تایید واریزی";
     idNotAccept = id;
     typeNotAccept = type;
-    ModalToggle("#NotAcceptModal");
+    ModalToggle(modal, "show");
 }
 
 async function submitNotAccept() { // رد تایید و بازگشت | عدم تایید
@@ -952,7 +957,7 @@ async function submitNotAccept() { // رد تایید و بازگشت | عدم �
                 switch (typeNotAccept) {
                     case 12:
                         await GetPreFactorFinancialExpert();
-                        ModalToggle("#InvoiceListModalId", "hide");
+                        if (isModalOpen("InvoiceListModalId")) ModalToggle("#InvoiceListModalId", "hide");
                         break;
                     case 13:
                         await GetPreFactorTaminExpert();
@@ -965,7 +970,7 @@ async function submitNotAccept() { // رد تایید و بازگشت | عدم �
         });
     }
     notAcceptCommentElm.value = "";
-    ModalToggle("#NotAcceptModal");
+    ModalToggle("#NotAcceptModal", "hide");
 }
 
 async function getSuppliesByPfId(pfId) {
