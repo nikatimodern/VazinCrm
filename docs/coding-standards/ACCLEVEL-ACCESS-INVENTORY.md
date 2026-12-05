@@ -63,7 +63,7 @@ The inventory tracks 49 entities in total: the 48 registered baseline entities a
 
 | Entity | Domain model | Status | Permission design |
 |---|---|---|---|
-| Attachment | `CRM.Core.Domain.Attachments.Entities.Attachment` | Pending implementation and registration (entity 49) | Evaluate independent View, Create and Delete permissions, with exact parent-record authorization and parent entity/type conditions through the shared rule infrastructure. Confirm keys and operations during implementation; no implicit grant from parent Edit. |
+| Attachment | `CRM.Core.Domain.Attachments.Entities.Attachment` | Central policy and typed metadata implemented; caller migration, registration and acceptance pending (entity 49) | Evaluate independent View, Create and Delete permissions, with exact parent-record authorization and parent entity/type conditions through the shared rule infrastructure. Confirm keys and operations during implementation; no implicit grant from parent Edit. |
 
 - Inventory every attachment type, parent relationship, shared upload/read/delete route, embedded attachment editor and private file delivery path. Preserve existing record Scope, explicit denials, and business constraints. Do not equate the ability to manage attachments with the ability to edit the parent document.
 - Follow `crm-access-control` and the mandatory entity acceptance workflow in `AGENTS.md`. Keep the registered baseline counts unchanged until registration is complete; update the inventory and checkpoint with verified results.

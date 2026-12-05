@@ -1,0 +1,33 @@
+#nullable enable
+using System;
+using System.Linq;
+using CRM.Core.Domain.Attachments.Enum;
+
+namespace CRM.Core.Domain.AccessCatalog.Policies;
+
+/// <summary>Allowlisted attachment-to-parent relationships. Unknown types never authorize a record.</summary>
+public static class AttachmentAccessRules
+{
+    public static string? ParentEntity(_AttachType type) => type switch
+    {
+        _AttachType.AcceptedCusPreFactor or _AttachType.UploadCustomerPf or _AttachType.UploadSalesExpertPf => "PreFactor",
+        _AttachType.DocPayFactor or _AttachType.DocPayPreFactor => "Accountancy",
+        _AttachType.ContractAttach => "Contract",
+        _AttachType.Chat => "Chat",
+        _AttachType.SupplyFactor => "SupplyFactor",
+        _AttachType.Payment => "Payment",
+        _AttachType.Cash => "Cash",
+        _AttachType.requestAmount => "RequestAmount",
+        _AttachType.transfer => "Transfer",
+        _ => null
+    };
+
+    public static _AttachType[] KnownTypes => Enum.GetValues<_AttachType>()
+        .Where(type => ParentEntity(type) != null).ToArray();
+
+    public static string[] ParentEntities => KnownTypes.Select(type => ParentEntity(type)!)
+        .Distinct(StringComparer.Ordinal).ToArray();
+
+    public static _AttachType[] TypesForParent(string entity) => KnownTypes
+        .Where(type => string.Equals(ParentEntity(type), entity, StringComparison.Ordinal)).ToArray();
+}

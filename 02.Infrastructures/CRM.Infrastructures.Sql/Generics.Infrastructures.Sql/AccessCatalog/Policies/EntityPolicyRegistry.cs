@@ -13,6 +13,7 @@ using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.Orders.Entities;
 using CRM.Core.Domain.Supplies.Entities;
 using CRM.Core.Domain.Accountancies.Entities;
+using CRM.Core.Domain.Attachments.Entities;
 using CRM.Core.Domain.RequestAmounts.Entities;
 using CRM.Core.Domain.Payments.Entities;
 using CRM.Core.Domain.Checks.Entities;
@@ -89,6 +90,7 @@ internal sealed class EntityPolicyRegistry
         Register(new EntityAccessPolicy<BaseCenterCash>(context));
         Register(new EntityAccessPolicy<CashGroup>(context));
         Register(new EntityAccessPolicy<Contract>(context));
+        Register(new AttachmentEntityPolicy(context));
         Register(new AgentEntityPolicy(context, this));
         Register(new ContactEntityPolicy(context, this));
         Register(new ReportEntityPolicy(context, this));

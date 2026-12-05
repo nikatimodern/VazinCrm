@@ -13,6 +13,8 @@ using CRM.Core.Domain.Deals.Entities;
 using CRM.Core.Domain.Customers.Entities;
 using CRM.Core.Domain.Customers.Enum;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.Attachments.Entities;
+using CRM.Core.Domain.Attachments.Enum;
 using CRM.Core.Domain.Warehouses.Entities;
 using CRM.Framework.Domain;
 
@@ -209,6 +211,19 @@ internal sealed class PermissionRuleCatalog
                     _ => false
                 };
                 return condition.Operator == PermissionConditionOperator.Equal ? match : !match;
+            });
+        catalog.RegisterEnumField<Attachment, _AttachType>("attachment-type", row => row._AttachType, "نوع پیوست");
+        catalog.RegisterCondition<Attachment>(new("attachment-parent", PermissionConditionTarget.Record,
+            PermissionConditionInput.Choice, AttachmentAccessRules.ParentEntities
+                .Select(parent => new PermissionConditionOption(parent, parent)).ToArray(),
+            [PermissionConditionOperator.Equal, PermissionConditionOperator.NotEqual], "انتیتی والد پیوست"),
+            condition =>
+            {
+                var known = AttachmentAccessRules.KnownTypes;
+                var selected = AttachmentAccessRules.TypesForParent(condition.Value);
+                return condition.Operator == PermissionConditionOperator.Equal
+                    ? row => known.Contains(row._AttachType) && selected.Contains(row._AttachType)
+                    : row => known.Contains(row._AttachType) && !selected.Contains(row._AttachType);
             });
         const string dealStatus = "related-deal-financial-status";
         catalog.RegisterEnumField<Deal, DealFinancialStausEnum>("deal-financial-status",
