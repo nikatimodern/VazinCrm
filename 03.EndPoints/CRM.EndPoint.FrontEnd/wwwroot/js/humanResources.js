@@ -6,6 +6,15 @@
     const dossier = root.querySelector("#hrEmployeeDossier");
     if (dossier && !dossier.dataset.initialized) {
         dossier.dataset.initialized = "true";
+        const avatar = dossier.querySelector("[data-hr-avatar-fallback]");
+        if (avatar) {
+            const restoreAvatar = () => {
+                if (avatar.getAttribute("src") !== avatar.dataset.hrAvatarFallback)
+                    avatar.src = avatar.dataset.hrAvatarFallback;
+            };
+            avatar.addEventListener("error", restoreAvatar);
+            if (avatar.complete && !avatar.naturalWidth) restoreAvatar();
+        }
         const dossierModal = bootstrap.Modal.getOrCreateInstance(dossier);
         const signal = window.PageRuntime?.current?.signal;
         const canRestore = () => root.isConnected && !signal?.aborted &&
