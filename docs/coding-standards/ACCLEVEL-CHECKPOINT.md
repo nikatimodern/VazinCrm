@@ -186,3 +186,9 @@ Catalog-wide endpoint and UI acceptance, remaining owner-only paths, system acto
 - The wallet fixture passed eight authenticated MVC and Razor checks on disposable data. It verified both button dispositions, the antiforgery token, rejection of GET and tokenless POST, explicit record denial and the authorized write.
 - The final Razor solution build passed with zero errors. The complete solution test run with both LocalDB fixtures enabled passed 172 tests with zero failures and zero skips. Onion project references, coding-standards structure, touched JavaScript syntax and diff whitespace checks passed.
 - Keep operational acceptance and the target simulations above separate from this development pass. Do not treat the presence of a policy binding as evidence that an unimplemented product operation exists.
+
+## Test cleanup and publish isolation
+
+- Removed `Deployment/SelectedUsers-Scope-Tests.md`. Its manual rollout instructions assumed Customer was the only selectable-owner module and that a rollout flag reinstated legacy roles. Current behavior and verification are recorded in the catalog skill, this checkpoint and the access tests.
+- Recycled seven disposable AccLevel fixture directories and 23 standalone run logs and path markers. Retained the automated domain, LocalDB, endpoint and browser cases. Shared assertions at different boundaries serve as regression checks. The Access Catalog console runner remains the lightweight CI entry point.
+- Marked all three test projects non-publishable. The default Debug publish manifest contained 389 entries and no test artifacts. The Release FolderProfile manifest also contained no test artifacts when computed without compression. The default Release manifest check reported two missing compressed assets referenced by the existing cache. No publish destination was written. Microsoft Playwright remains an application dependency for production document rendering.
