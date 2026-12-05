@@ -38,6 +38,7 @@
     Guid.TryParse(Context.Request.Query["lastEmployeeId"], out var lastEmployeeId);
     var highlightedEmployeeId = selected?.Id ?? lastEmployeeId;
     var openEmployeeEditor = Context.Request.Query["editor"].ToString() == "employee";
+    var editor = Context.Request.Query["editor"].ToString();
     var message = TempData["HrEmployeeMessage"] as string;
     var success = TempData["HrEmployeeSuccess"] is true;
 }
@@ -53,9 +54,16 @@
                 <p class="small text-muted mb-0">پرونده پرسنلی و قراردادهای کاری</p>
             </div>
             @if (Model.CanCreate) {
+                <div class="d-flex flex-wrap gap-1">
+                <a class="hr-action" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search"
+                   asp-route-sort="@Model.Sort" asp-route-page="@Model.Page" asp-route-editor="chart">چارت سازمانی</a>
+                <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrOrganization">
+                    <i class="fa fa-sitemap" aria-hidden="true"></i> ساختار سازمانی
+                </button>
                 <button type="button" class="hr-action hr-primary" data-bs-toggle="modal" data-bs-target="#hrCreateEmployee">
                     <i class="fa fa-plus" aria-hidden="true"></i> افزودن پرسنل
                 </button>
+                </div>
             }
         </header>
         @if (selected == null && message != null) {
@@ -66,7 +74,11 @@
                 شما مجوز دسترسی به منابع انسانی را ندارید.
             </p>
         }
+        @if (Model.CanView) {
+            @await Html.PartialAsync("_Statistics", Model)
+        }
         <form method="get" action="@Url.Action("Index")" class="d-flex gap-2 flex-wrap align-items-center mb-2">
+            <input type="hidden" name="filter" value="@Model.Filter" />
             <label class="visually-hidden" for="hrSearch">جستجوی پرسنل</label>
             <div class="hr-search-box">
                 <i class="fa fa-search" aria-hidden="true"></i>
@@ -103,16 +115,41 @@
                                 <div class="hr-personnel-code">کد پرسنلی <strong><bdi>@employee.PersonnelCode</bdi></strong></div>
                             </div>
                         </div>
+                        @{
+                            var employment = employee.Employment;
+                            var assignment = employee.Assignment;
+                            var hasEnded = employment?.EndDate < Model.BusinessDate;
+                        }
+                        <dl class="hr-personnel-details small mb-0">
+                            <dt>وضعیت اشتغال</dt>
+                            <dd class="@(employment == null ? "text-muted" : hasEnded ? "text-danger" : "text-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</dd>
+                            <dt>تاریخ استخدام</dt><dd><bdi>@PersianDate(employment?.HireDate)</bdi></dd>
+                            <dt>نوع همکاری</dt><dd>@(employment?.Type ?? "—")</dd>
+                            <dt>واحد سازمانی</dt><dd>@(assignment?.Department ?? "—")</dd>
+                            <dt>سمت شغلی</dt><dd>@(assignment?.Position ?? "—")</dd>
+                            <dt>مدیر مستقیم</dt><dd>@(assignment?.Manager ?? "—")</dd>
+                            @if (Model.ContractGaps.TryGetValue(employee.Id, out var gap)) {
+                                <dt>وضعیت قرارداد</dt>
+                                <dd class="text-danger">@(gap switch {
+                                    HrContractGap.NotRecorded => "ثبت نشده", HrContractGap.Draft => "پیش‌نویس",
+                                    HrContractGap.Cancelled => "لغوشده", HrContractGap.Terminated => "فسخ شده",
+                                    HrContractGap.Upcoming => "شروع نشده", HrContractGap.Expired => "منقضی شده",
+                                    _ => "فاقد قرارداد معتبر"
+                                })</dd>
+                            }
+                        </dl>
                         <div class="hr-personnel-actions d-flex flex-wrap gap-1">
+                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search"
+                               asp-route-page="@Model.Page" asp-route-employeeId="@employee.Id" asp-route-editor="history">سوابق شغلی</a>
                             @if (isSelected) {
                                 <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEmployeeDossier">قراردادها</button>
                                 <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEditEmployee">
                                     <i class="fa fa-user-edit" aria-hidden="true"></i> @(Model.CanEdit ? "ویرایش اطلاعات" : "مشاهده اطلاعات")
                                 </button>
                             } else {
-                                <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
+                                <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
                                    asp-route-employeeId="@employee.Id">قراردادها</a>
-                                <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
+                                <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
                                    asp-route-employeeId="@employee.Id" asp-route-editor="employee">
                                     <i class="fa fa-user-edit" aria-hidden="true"></i> ویرایش اطلاعات
                                 </a>
@@ -126,16 +163,25 @@
         }
         @if (Model.CanView && (Model.Page > 1 || Model.HasNextPage)) {
             <nav class="d-flex align-items-center justify-content-end gap-2 mt-2" aria-label="صفحه‌بندی پرسنل">
-                @if (Model.Page > 1) { <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">قبلی</a> }
+                @if (Model.Page > 1) { <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">قبلی</a> }
                 <span class="small">صفحه @Model.Page</span>
-                @if (Model.HasNextPage) { <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">بعدی</a> }
+                @if (Model.HasNextPage) { <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">بعدی</a> }
             </nav>
         }
     </section>
     @if (Model.CanCreate) {
         @await Html.PartialAsync("_EmployeeEditor", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrEditorMode"] = "create" })
     }
+    @if (Model.Organization != null) {
+        @await Html.PartialAsync("_OrganizationEditor", Model)
+        @if (editor == "chart") {
+            @await Html.PartialAsync("_OrganizationChart", Model)
+        }
+    }
     @if (selected != null) {
+        @if (editor == "history" || (editor == "career" && Model.CanEdit && Model.Organization != null)) {
+            @await Html.PartialAsync("_Career", Model)
+        }
         <div class="modal fade hr-employee-modal" id="hrEmployeeDossier" tabindex="-1" aria-labelledby="hrEmployeeDossierTitle" aria-hidden="true" dir="rtl"
              data-hr-open-editor="@(openEmployeeEditor ? "true" : null)">
             <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -177,7 +223,7 @@
                         <tbody>
                         @foreach (var contract in Model.Contracts) {
                             var today = Model.BusinessDate.Value;
-                            var state = ContractExpiryPolicy.GetState(contract.Status, contract.StartDate, contract.EndDate, contract.TerminatedOn, today, 30);
+                            var state = ContractExpiryPolicy.GetState(contract.Status, contract.StartDate, contract.EndDate, contract.TerminatedOn, today, Model.WarningDays);
                             var remaining = contract.EndDate.HasValue ? contract.EndDate.Value.DayNumber - today.DayNumber : (int?)null;
                             var showRemaining = contract.Status == EmploymentContractStatus.Approved && remaining.HasValue;
                             <tr>
@@ -226,15 +272,15 @@
                 @if (Model.ContractPage > 1 || Model.HasNextContractPage) {
                     <nav class="d-flex align-items-center justify-content-end gap-2 mt-2" aria-label="صفحه‌بندی قراردادها">
                         @if (Model.ContractPage > 1) {
-                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-contractPage="@(Model.ContractPage - 1)">قبلی</a>
+                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-contractPage="@(Model.ContractPage - 1)">قبلی</a>
                         }
                         <span class="small">صفحه @Model.ContractPage</span>
                         @if (Model.HasNextContractPage) {
-                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-contractPage="@(Model.ContractPage + 1)">بعدی</a>
+                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-contractPage="@(Model.ContractPage + 1)">بعدی</a>
                         }
                     </nav>
                 }
-                <small class="text-muted">بازه هشدار اولیه: ۳۰ روز قبل از پایان قرارداد.</small>
+                <small class="text-muted">بازهٔ هشدار @Model.WarningDays روز قبل از پایان قرارداد است.</small>
             }
         </section>
                     </div>

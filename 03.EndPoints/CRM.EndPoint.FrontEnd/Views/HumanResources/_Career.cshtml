@@ -1,0 +1,158 @@
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
+@using CRM.Core.Domain.HumanResources.Entities
+@using System.Globalization
+@functions {
+    private static string FormatDate(DateOnly date)
+    {
+        var value = date.ToDateTime(TimeOnly.MinValue);
+        var calendar = new PersianCalendar();
+        return $"{calendar.GetYear(value):0000}/{calendar.GetMonth(value):00}/{calendar.GetDayOfMonth(value):00}";
+    }
+
+    private static string EventName(EmployeeCareerEventKind kind) => kind switch
+    {
+        EmployeeCareerEventKind.EmploymentStarted => "شروع همکاری",
+        EmployeeCareerEventKind.EmploymentEnded => "قطع همکاری (علت)",
+        EmployeeCareerEventKind.Rehired => "همکاری مجدد",
+        EmployeeCareerEventKind.DepartmentChanged => "تغییر واحد",
+        EmployeeCareerEventKind.PositionChanged => "تغییر سمت",
+        EmployeeCareerEventKind.ManagerChanged => "تغییر مدیر مستقیم",
+        EmployeeCareerEventKind.EmploymentTypeChanged => "تغییر نوع همکاری",
+        EmployeeCareerEventKind.EmploymentStatusChanged => "تغییر وضعیت اشتغال",
+        _ => "تغییر"
+    };
+}
+@{
+    var editing = Context.Request.Query["editor"].ToString() == "career";
+}
+<div class="modal fade hr-employee-modal" id="hrCareer" tabindex="-1" aria-labelledby="hrCareerTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="hr-heading modal-title mb-0" id="hrCareerTitle">@(editing ? "ثبت تغییر شغلی" : "سوابق شغلی") · @Model.Selected.FirstName @Model.Selected.LastName</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                @if (editing) {
+                    <form asp-action="SaveCareerChange" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" method="post" data-hr-career-form>
+                        <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
+                        <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
+                        <div class="hr-fields">
+                            <div>
+                                <label for="hrCareerOperation">عملیات</label>
+                                <select id="hrCareerOperation" name="Operation" class="form-select">
+                                    <option value="1">شروع همکاری</option><option value="2">قطع همکاری</option>
+                                    <option value="3">همکاری مجدد</option><option value="4">تغییر نوع همکاری</option>
+                                    <option value="5">تغییر انتساب سازمانی</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="hrCareerDate">تاریخ مؤثر</label>
+                                <div class="hr-personnel-birth-date">
+                                    <input id="hrCareerDate" name="EffectiveDateText" class="form-control sdate hr-personnel-birth-date-input"
+                                           dir="ltr" inputmode="numeric" maxlength="10" placeholder="----/--/--" required
+                                           data-datepicker-change aria-describedby="hrCareerDateError" />
+                                    <button type="button" class="hr-contract-date-button crm-mobile-density-exempt"
+                                            data-hr-date-picker="hrCareerDate" aria-label="انتخاب تاریخ مؤثر">
+                                        <i class="fa fa-calendar-alt" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                                <small id="hrCareerDateError" class="text-danger hr-birth-date-error" role="status" hidden></small>
+                            </div>
+                            <div data-hr-career-operations="1 3 4">
+                                <label for="hrCareerType">نوع همکاری</label>
+                                <input id="hrCareerType" name="EmploymentType" class="form-control" maxlength="64" required />
+                            </div>
+                            <div data-hr-career-operations="2" hidden>
+                                <label for="hrCareerReason">علت قطع همکاری</label>
+                                <input id="hrCareerReason" name="Reason" class="form-control" maxlength="1000" required disabled />
+                            </div>
+                            <div data-hr-career-operations="5" hidden>
+                                <label for="hrCareerDepartment">واحد سازمانی</label>
+                                <select id="hrCareerDepartment" name="DepartmentId" class="form-select" required disabled>
+                                    <option value="">انتخاب کنید</option>
+                                    @foreach (var unit in Model.Organization.Departments.Where(x => x.Enabled)) {
+                                        <option value="@unit.Id">@unit.Name (@unit.Code)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div data-hr-career-operations="5" hidden>
+                                <label for="hrCareerPosition">سمت شغلی</label>
+                                <select id="hrCareerPosition" name="PositionId" class="form-select" required disabled>
+                                    <option value="">انتخاب کنید</option>
+                                    @foreach (var position in Model.Organization.Positions.Where(x => x.Enabled)) {
+                                        <option value="@position.Id">@position.Name (@position.Code)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div data-hr-career-operations="5" hidden>
+                                <label for="hrCareerManager">مدیر مستقیم</label>
+                                <select id="hrCareerManager" name="ManagerId" class="form-select" disabled>
+                                    <option value="">بدون مدیر مستقیم</option>
+                                    @foreach (var manager in Model.Managers.Where(x => x.Id != Model.Selected.Id)) {
+                                        <option value="@manager.Id">@manager.Name (@manager.Code)</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <button class="hr-action hr-primary mt-2" type="submit"><i class="fa fa-save" aria-hidden="true"></i> ثبت تغییر</button>
+                    </form>
+                } else {
+                    @if (Model.CanEdit && Model.Organization != null) {
+                        <a class="hr-action hr-primary mb-2" asp-action="Index" asp-route-editor="career" asp-route-employeeId="@Model.Selected.Id"
+                           asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">ثبت تغییر شغلی</a>
+                    }
+                    @if (Model.CareerHistory.Count == 0) {
+                        <p class="text-muted mb-0">رویداد شغلی ثبت نشده است.</p>
+                    } else {
+                        <div class="table-responsive">
+                            <table class="table table-sm hr-table">
+                                <thead><tr><th>تاریخ مؤثر</th><th>رویداد</th><th>مقدار قبلی</th><th>مقدار جدید</th><th>ثبت‌کننده</th></tr></thead>
+                                <tbody>
+                                @foreach (var entry in Model.CareerHistory) {
+                                    <tr>
+                                        <td><bdi>@FormatDate(entry.EffectiveDate)</bdi></td><td>@EventName(entry.Kind)</td>
+                                        <td>@(entry.PreviousValue ?? "—")</td><td>@(entry.NewValue ?? "—")</td><td>@entry.RecordedBy</td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    @if (Model.EmploymentPeriods.Count > 0) {
+                        <h3 class="hr-group-title mt-2">دوره‌های همکاری</h3>
+                        <ul class="list-unstyled small mb-2">
+                            @foreach (var entry in Model.EmploymentPeriods) {
+                                <li><bdi>@FormatDate(entry.StartDate)</bdi> تا <bdi>@(entry.EndDate.HasValue ? FormatDate(entry.EndDate.Value) : "ادامه دارد")</bdi> · @entry.EmploymentType
+                                    @if (!string.IsNullOrEmpty(entry.EndReason)) { <span> · @entry.EndReason</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (Model.AssignmentPeriods.Count > 0) {
+                        <h3 class="hr-group-title mt-2">دوره‌های انتساب سازمانی</h3>
+                        <ul class="list-unstyled small mb-2">
+                            @foreach (var entry in Model.AssignmentPeriods) {
+                                <li><bdi>@FormatDate(entry.EffectiveFrom)</bdi> تا <bdi>@(entry.EffectiveTo.HasValue ? FormatDate(entry.EffectiveTo.Value) : "ادامه دارد")</bdi>
+                                    · @entry.Department · @entry.Position @if (!string.IsNullOrEmpty(entry.Manager)) { <span> · @entry.Manager</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (Model.HistoryPage > 1 || Model.HasNextHistoryPage) {
+                        <nav class="d-flex gap-2" aria-label="صفحه‌بندی سوابق شغلی">
+                            @if (Model.HistoryPage > 1) {
+                                <a class="hr-action" asp-action="Index" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage - 1)"
+                                   asp-route-employeeId="@Model.Selected.Id" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">قبلی</a>
+                            }
+                            @if (Model.HasNextHistoryPage) {
+                                <a class="hr-action" asp-action="Index" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage + 1)"
+                                   asp-route-employeeId="@Model.Selected.Id" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">بعدی</a>
+                            }
+                        </nav>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>

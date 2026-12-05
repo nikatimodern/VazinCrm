@@ -76,6 +76,11 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                     b.Property<bool>("SmallOffice")
                         .HasColumnType("bit");
 
+                    b.Property<int>("HrContractWarningDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(30);
+
                     b.Property<Guid>("SmsServiceCode")
                         .HasColumnType("uniqueidentifier");
 
@@ -9542,6 +9547,47 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         });
                 });
 
+            modelBuilder.Entity("CRM.Core.Domain.HumanResources.Entities.EmployeeCareerEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RecordedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "EffectiveDate", "Id");
+
+                    b.ToTable("HrEmployeeCareerEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HrEmployeeCareerEvents_Kind", "[Kind] BETWEEN 1 AND 8");
+                        });
+                });
+
             modelBuilder.Entity("CRM.Core.Domain.HumanResources.Entities.EmploymentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9559,6 +9605,10 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("EmploymentType")
                         .IsRequired()
@@ -9722,6 +9772,15 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasForeignKey("EmployeeId", "PreviousContractId")
                         .HasPrincipalKey("EmployeeId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CRM.Core.Domain.HumanResources.Entities.EmployeeCareerEvent", b =>
+                {
+                    b.HasOne("CRM.Core.Domain.HumanResources.Entities.EmployeeProfile", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CRM.Core.Domain.HumanResources.Entities.EmploymentRecord", b =>

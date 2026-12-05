@@ -2,11 +2,13 @@ using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.HumanResources.Abstractions;
 using CRM.Core.Domain.HumanResources.Repositories;
 using CRM.Core.ApplicationServices.HumanResources.Services;
+using CRM.Core.Domain.HumanResources.Services;
 
 namespace CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory;
 
 public sealed record GetEmployeeDirectoryQuery(string Search, int Page, Guid? EmployeeId, int ContractPage = 1,
-    EmployeeDirectorySort Sort = EmployeeDirectorySort.PersonnelCode)
+    EmployeeDirectorySort Sort = EmployeeDirectorySort.PersonnelCode, string Editor = null, int HistoryPage = 1,
+    HrDirectoryFilter Filter = HrDirectoryFilter.All)
     : IQuery<EmployeeDirectoryPage>;
 
 public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool CanEdit, bool CanViewContracts,
@@ -17,11 +19,24 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     bool CanUploadEducationOnCreate, bool CanViewEducationDocument, bool CanEditEducationDocument)
 {
     public EmployeeDirectorySort Sort { get; init; }
+    public HrOrganizationCatalog? Organization { get; init; }
+    public IReadOnlyList<HrOrganizationPerson> Managers { get; init; } = [];
+    public IReadOnlyList<HrChartMember> Chart { get; init; } = [];
+    public IReadOnlyList<HrCareerHistoryItem> CareerHistory { get; init; } = [];
+    public IReadOnlyList<EmploymentHistoryItem> EmploymentPeriods { get; init; } = [];
+    public IReadOnlyList<EmployeeAssignmentItem> AssignmentPeriods { get; init; } = [];
+    public int HistoryPage { get; init; } = 1;
+    public bool HasNextHistoryPage { get; init; }
+    public int WarningDays { get; init; } = 30;
+    public HrDirectoryFilter Filter { get; init; }
+    public int ResultCount { get; init; }
+    public IReadOnlyDictionary<HrDirectoryFilter, int> Statistics { get; init; } = new Dictionary<HrDirectoryFilter, int>();
+    public IReadOnlyDictionary<Guid, HrContractGap> ContractGaps { get; init; } = new Dictionary<Guid, HrContractGap>();
 }
 
 public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
     IEmployeeDirectoryReadRepository directory, IEmployeeProfileRepository profiles,
-    IEmploymentContractReadRepository contracts)
+    IEmploymentContractReadRepository contracts, IHrOrganizationRepository organization, IHrCareerRepository career)
     : IQueryHandler<GetEmployeeDirectoryQuery, EmployeeDirectoryPage>
 {
     private const int PageSize = 20;
@@ -35,7 +50,17 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         if (!rights.CanView || string.IsNullOrWhiteSpace(rights.ActorId))
             return new(false, false, false, false, "", 1, false, [], null, [], [], false, false, false, false, null, 1, false, false, false, false);
 
-        var rows = await directory.SearchAsync(rights.ViewEmployeeIds, search, query.Sort, (page - 1) * PageSize, PageSize + 1, ct);
+        var businessDate = HrBusinessDate.Today();
+        var warningDays = await organization.GetWarningDaysAsync(ct);
+        var indicators = await directory.GetIndicatorsAsync(rights.ViewEmployeeIds, rights.ContractViewEmployeeIds,
+            businessDate, warningDays, ct);
+        var filter = Enum.IsDefined(query.Filter) ? query.Filter : HrDirectoryFilter.All;
+        var statistics = Enum.GetValues<HrDirectoryFilter>().ToDictionary(key => key, key => indicators.Count(x => x.Matches(key)));
+        var filteredIds = indicators.Where(x => x.Matches(filter)).Select(x => x.EmployeeId).ToArray();
+        var resultCount = string.IsNullOrEmpty(search) ? filteredIds.Length : await directory.CountAsync(filteredIds, search, ct);
+        page = Math.Min(page, Math.Max(1, (resultCount + PageSize - 1) / PageSize));
+        var rows = await directory.SearchAsync(filteredIds, search, query.Sort, businessDate,
+            (page - 1) * PageSize, PageSize + 1, ct);
         var selected = query.EmployeeId.HasValue
             ? await profiles.GetAsync(query.EmployeeId.Value, rights.ViewEmployeeIds, ct) : null;
         var canEdit = selected != null && rights.EditEmployeeIds.Contains(selected.Id);
@@ -47,18 +72,42 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var candidates = rights.CanCreate
             ? await profiles.GetCandidatesAsync(rights.ImportAccountIds, ct)
             : Array.Empty<EmployeeAccountCandidate>();
+        var historyPage = Math.Clamp(query.HistoryPage, 1, 100000);
+        var showHistory = selected != null && query.Editor == "history";
+        var historyOffset = (historyPage - 1) * PageSize;
+        var history = showHistory
+            ? await career.GetHistoryAsync(selected!.Id, historyOffset, PageSize + 1, ct)
+            : Array.Empty<HrCareerHistoryItem>();
+        var periods = showHistory ? await directory.GetHistoryAsync(selected!.Id, rights.ViewEmployeeIds,
+            historyOffset, PageSize + 1, ct) : [];
+        var assignments = showHistory ? await directory.GetAssignmentsAsync(selected!.Id, rights.ViewEmployeeIds,
+            historyOffset, PageSize + 1, ct) : [];
         return new(true, rights.CanCreate, canEdit, canViewContracts, search, page, rows.Count > PageSize,
             rows.Take(PageSize).ToArray(), selected, candidates, contractRows.Take(PageSize).ToArray(),
             canViewContracts && rights.ContractCreateEmployeeIds.Contains(selected.Id),
             canViewContracts && rights.ContractEditEmployeeIds.Contains(selected.Id),
             canViewContracts && rights.ContractApproveEmployeeIds.Contains(selected.Id),
             canViewContracts && rights.ContractTerminateEmployeeIds.Contains(selected.Id),
-            canViewContracts ? HrBusinessDate.Today() : null, contractPage, contractRows.Count > PageSize,
+            businessDate, contractPage, contractRows.Count > PageSize,
             rights.CanCreate && rights.CanUploadEducationOnCreate,
             selected != null && rights.EducationDocumentViewIds.Contains(selected.Id),
             canEdit && rights.EducationDocumentEditIds.Contains(selected.Id))
         {
-            Sort = query.Sort
+            Sort = query.Sort,
+            Organization = rights.CanCreate ? await organization.GetCatalogAsync(ct) : null,
+            Managers = canEdit && query.Editor == "career" ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],
+            Chart = rights.CanCreate && query.Editor == "chart" ? await career.GetChartAsync(rights.ViewEmployeeIds, businessDate, ct) : [],
+            CareerHistory = history.Take(PageSize).ToArray(),
+            EmploymentPeriods = periods.Take(PageSize).ToArray(),
+            AssignmentPeriods = assignments.Take(PageSize).ToArray(),
+            HistoryPage = historyPage,
+            HasNextHistoryPage = history.Count > PageSize || periods.Count > PageSize || assignments.Count > PageSize,
+            WarningDays = warningDays,
+            Filter = filter,
+            ResultCount = resultCount,
+            Statistics = statistics,
+            ContractGaps = indicators.Where(x => x.ContractGap != HrContractGap.None)
+                .ToDictionary(x => x.EmployeeId, x => x.ContractGap)
         };
     }
 }

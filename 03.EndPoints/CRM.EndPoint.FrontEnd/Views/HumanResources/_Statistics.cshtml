@@ -1,0 +1,67 @@
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
+@using CRM.Core.Domain.HumanResources.Services
+@{
+    var labels = new Dictionary<HrDirectoryFilter, string> {
+        [HrDirectoryFilter.All] = "کل پرسنل", [HrDirectoryFilter.Employed] = "پرسنل شاغل",
+        [HrDirectoryFilter.Ended] = "قطع همکاری", [HrDirectoryFilter.MissingContract] = "فاقد قرارداد معتبر",
+        [HrDirectoryFilter.Expiring] = "قرارداد نزدیک به انقضا", [HrDirectoryFilter.MissingOrganization] = "فاقد واحد یا سمت سازمانی",
+        [HrDirectoryFilter.NoContract] = "بدون قرارداد", [HrDirectoryFilter.Expired] = "منقضی‌شده"
+    };
+    var cards = new[] {
+        (HrDirectoryFilter.All, "fa-users"), (HrDirectoryFilter.Employed, "fa-user-check"),
+        (HrDirectoryFilter.Ended, "fa-user-minus"), (HrDirectoryFilter.MissingContract, "fa-file-excel"),
+        (HrDirectoryFilter.Expiring, "fa-clock"), (HrDirectoryFilter.MissingOrganization, "fa-sitemap")
+    };
+    var total = Model.Statistics[HrDirectoryFilter.All];
+}
+<section class="mb-2" aria-labelledby="hrStatisticsTitle">
+    <header class="d-flex align-items-center gap-2 mb-2">
+        <h2 class="hr-heading mb-0" id="hrStatisticsTitle">آمار پرسنل</h2>
+        <button type="button" class="hr-action crm-mobile-density-exempt" aria-label="به‌روزرسانی آمار" data-hr-refresh-statistics>
+            <i class="fa fa-sync-alt" aria-hidden="true"></i>
+        </button>
+    </header>
+    <div class="hr-statistics-grid">
+        @foreach (var (card, icon) in cards) {
+            var split = card == HrDirectoryFilter.MissingContract;
+            var active = card == Model.Filter || (split && Model.Filter is HrDirectoryFilter.NoContract or HrDirectoryFilter.Expired);
+            var issue = card is HrDirectoryFilter.MissingContract or HrDirectoryFilter.Expiring or HrDirectoryFilter.MissingOrganization;
+            var options = split ? new[] { HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired, card } : new[] { card };
+            <article class="hr-statistics-card @(active ? "hr-selected" : null)">
+                <h3 class="hr-heading mb-0"><i class="fa @icon" aria-hidden="true"></i> @labels[card]</h3>
+                <p class="mb-0"><strong class="hr-statistics-count @(issue && Model.Statistics[card] > 0 ? "text-danger" : null)">@Model.Statistics[card]</strong> <small class="text-muted">از @total</small></p>
+                @foreach (var option in options) {
+                    var child = option != card;
+                    var selected = Model.Filter == option;
+                    var caption = selected ? "انتخاب شده" : split && !child ? "مشاهده کلی" : "مشاهده";
+                    var count = Model.Statistics[option];
+                    <div class="d-flex align-items-center justify-content-between gap-1 @(child ? null : "mt-auto")">
+                        @if (child) {
+                            <span class="small">@labels[option] <strong>@count</strong></span>
+                        }
+                        @if (count == 0) {
+                            <button type="button" class="hr-action" disabled aria-current="@(selected ? "true" : null)">
+                                @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }
+                                @caption
+                            </button>
+                        } else {
+                            <a class="hr-action @(selected ? "hr-primary" : null)" aria-current="@(selected ? "true" : null)"
+                               asp-action="Index" asp-route-filter="@(selected ? HrDirectoryFilter.All : option)"
+                               asp-route-search="@Model.Search" asp-route-sort="@Model.Sort">
+                                @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }
+                                @caption
+                            </a>
+                        }
+                    </div>
+                }
+            </article>
+        }
+    </div>
+</section>
+<div class="d-flex align-items-center gap-2 mb-2">
+    <span class="small">@labels[Model.Filter] · @Model.ResultCount نتیجه</span>
+    @if (Model.Filter != HrDirectoryFilter.All) {
+        <a class="hr-action" asp-action="Index" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort"
+           aria-label="حذف فیلتر آماری"><i class="fa fa-times" aria-hidden="true"></i></a>
+    }
+</div>

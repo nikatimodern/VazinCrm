@@ -9,6 +9,7 @@ namespace CRM.Infrastructures.Sql.ASettings.Configs
         public void Configure(EntityTypeBuilder<ASetting> builder)
         {
             builder.HasKey(f => f.Id);
+            builder.Property(x => x.HrContractWarningDays).HasDefaultValue(30).HasSentinel(30);
         }
     }
 }

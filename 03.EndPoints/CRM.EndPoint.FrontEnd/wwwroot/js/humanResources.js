@@ -4,6 +4,17 @@
     enableMomentumScrollScope(root);
 
     const pageSignal = window.PageRuntime?.current?.signal;
+    const refresh = root.querySelector("[data-hr-refresh-statistics]");
+    refresh?.addEventListener("click", async () => {
+        refresh.disabled = true;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("editor");
+        url.searchParams.delete("employeeId");
+        if (!await window.refreshWorkspacePage(url.href) && !pageSignal?.aborted) {
+            refresh.disabled = false;
+            toastifyError("به‌روزرسانی آمار انجام نشد.");
+        }
+    }, { signal: pageSignal });
     for (const avatar of root.querySelectorAll("[data-hr-avatar-fallback]")) {
         const restoreAvatar = () => {
             if (avatar.getAttribute("src") !== avatar.dataset.hrAvatarFallback)
@@ -101,8 +112,15 @@
             toastifySuccess(result.message);
             const url = new URL(window.location.href);
             url.searchParams.delete("editor");
-            if (contract) {
+            if (form.hasAttribute("data-hr-career-form")) {
                 url.searchParams.set("employeeId", data.get("EmployeeId"));
+                url.searchParams.set("editor", "history");
+                url.searchParams.delete("historyPage");
+            } else if (contract) {
+                url.searchParams.set("employeeId", data.get("EmployeeId"));
+            } else if (form.matches("[data-hr-organization-form], [data-hr-warning-form]")) {
+                url.searchParams.set("editor", "organization");
+                url.searchParams.delete("employeeId");
             } else {
                 const employeeId = data.get("Id");
                 if (employeeId) url.searchParams.set("lastEmployeeId", employeeId);
@@ -116,7 +134,36 @@
         }
     }
 
-    for (const form of root.querySelectorAll("[data-hr-employee-form]")) {
+    for (const form of root.querySelectorAll("[data-hr-organization-form]")) {
+        const fields = form.elements;
+        const item = fields.namedItem("Id");
+        item.addEventListener("change", () => {
+            const data = item.selectedOptions[0].dataset;
+            fields.namedItem("Code").value = data.code || "";
+            fields.namedItem("Code").readOnly = Boolean(item.value);
+            fields.namedItem("Name").value = data.name || "";
+            fields.namedItem("RelatedId").value = data.related || "";
+            fields.namedItem("Enabled").value = data.enabled || "true";
+            fields.namedItem("Version").value = data.version || "";
+            form.querySelector("[data-hr-save-feedback]").hidden = true;
+        }, { signal: pageSignal });
+        form.addEventListener("submit", event => { void saveForm(event, form); }, { signal: pageSignal });
+    }
+    root.querySelector("[data-hr-warning-form]")?.addEventListener("submit", event => {
+        void saveForm(event, event.currentTarget);
+    }, { signal: pageSignal });
+
+    for (const form of root.querySelectorAll("[data-hr-career-form]")) {
+        const operation = form.elements.namedItem("Operation");
+        operation.addEventListener("change", () => {
+            for (const field of form.querySelectorAll("[data-hr-career-operations]")) {
+                field.hidden = !field.dataset.hrCareerOperations.split(" ").includes(operation.value);
+                field.querySelector("input, select").disabled = field.hidden;
+            }
+        }, { signal: pageSignal });
+    }
+
+    for (const form of root.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")) {
         const editor = form.closest(".modal");
         editor.addEventListener("hidden.bs.modal", () => {
             form.querySelectorAll(".sdate").forEach(input => $(input).data("myPersianDatepicker")?.hide());
@@ -217,8 +264,12 @@
         }, { signal: pageSignal });
     });
 
+    const chart = root.querySelector("#hrOrganizationChart");
+    if (chart) bootstrap.Modal.getOrCreateInstance(chart).show();
+    const organization = root.querySelector("#hrOrganization[data-hr-open-organization]");
+    if (organization) bootstrap.Modal.getOrCreateInstance(organization).show();
     const dossier = root.querySelector("#hrEmployeeDossier");
-    if (dossier && !dossier.dataset.initialized) {
+    if (!chart && !organization && dossier && !dossier.dataset.initialized) {
         dossier.dataset.initialized = "true";
         const signal = pageSignal;
         const dossierModal = bootstrap.Modal.getOrCreateInstance(dossier);
@@ -247,9 +298,9 @@
         }, { signal });
         // The selected record is resolved and authorized by the server, including
         // after contract pagination and the existing post/redirect/get workflow.
-        const employeeEditor = dossier.dataset.hrOpenEditor === "true"
+        const employeeEditor = root.querySelector("#hrCareer") || (dossier.dataset.hrOpenEditor === "true"
             ? root.querySelector("#hrEditEmployee")
-            : null;
+            : null);
         if (employeeEditor) {
             bootstrap.Modal.getOrCreateInstance(employeeEditor).show();
         } else {

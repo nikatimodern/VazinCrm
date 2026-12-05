@@ -21,12 +21,23 @@ public sealed class EmploymentRecord : BaseEntity
     public DateOnly StartDate { get; private set; }
     public DateOnly? EndDate { get; private set; }
     public string EmploymentType { get; private set; }
+    public string EndReason { get; private set; }
 
     // Inclusive end date; cross-record overlap and approval checked by use case.
-    public void End(DateOnly endDate)
+    public void End(DateOnly endDate, string reason)
     {
         if (EndDate.HasValue) throw new InvalidOperationException("Employment record has already ended.");
         if (endDate < StartDate) throw new ArgumentOutOfRangeException(nameof(endDate));
+        EndReason = EmployeeProfile.Required(reason, 1000, nameof(reason));
         EndDate = endDate;
+    }
+
+    public EmploymentRecord ChangeType(DateOnly effectiveDate, string employmentType)
+    {
+        if (EndDate.HasValue || effectiveDate <= StartDate)
+            throw new InvalidOperationException("Type changes require a later date in an open employment period.");
+        var successor = new EmploymentRecord(EmployeeId, effectiveDate, employmentType);
+        EndDate = effectiveDate.AddDays(-1);
+        return successor;
     }
 }

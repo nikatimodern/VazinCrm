@@ -88,7 +88,7 @@ public sealed class EmployeeProfile : BaseEntity
         EmergencyContactPhone = emergencyPhone;
     }
 
-    private static string Optional(string value, int max, string parameter)
+    internal static string Optional(string value, int max, string parameter)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         return Required(value, max, parameter);

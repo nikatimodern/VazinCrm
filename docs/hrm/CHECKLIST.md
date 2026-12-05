@@ -14,6 +14,15 @@ Update only with evidence. Counts are task counts, not effort. Design is not imp
 - [x] Draft personnel, organization, device, raw attendance and work-rule relational schema and ingestion contract (TECHNICAL-DESIGN.md).
 - [ ] Review design, relationships, retention, security, and obtain schema approval.
 ## H02 — Personnel and organization
+- [x] Reuse the current HR tables for directory cards showing the effective employment period, primary department and position, and authorized direct manager. Profiles with no effective employment period display an unknown status.
+- [x] Document the existing ERP position mapping, required additive career history schema, and dashboard classification and settings design in TECHNICAL-DESIGN.md.
+- [x] Generate `20261205134159_AddHrCareerEvents` for CRMContextDb after explicit authorization. Review confirmed a nullable end reason, a career event table and its index. Database application remains pending.
+- [ ] Verify directory projection against SQL Server and review the cards at desktop and mobile widths.
+- [x] Implement senior-admin forms and commands for department and position maintenance, dated employment and assignment changes, career history, and the organization chart. The existing Identity positions can be mapped explicitly.
+- [x] Implement the six dashboard cards and the mutually exclusive contract gap filters. Counts and filtered membership use the same employee-level indicators. Store the warning interval in the existing CRM settings table.
+- [x] Generate and review `20261205135929_AddHrContractWarningSetting`. Its Up operation adds only the warning-days setting with a database default of 30.
+- [x] Verify domain date transitions, future manager cycles, dashboard partitions, and SQL Server query translation without opening a connection. Check JavaScript refresh and save/error modal behavior with a simulated page.
+- [ ] Apply the career event and warning setting migrations on an authorized database, then verify end-to-end saves, concurrent writes, modal interactions, and dashboard data with representative employee records.
 - [x] Add five initial Domain entities with per-record constructor/date/reference validation: EmployeeProfile, EmploymentRecord, Department, JobPosition, EmployeeAssignment (uncompiled).
 - [x] Add five per-entity EF configurations, named CRMContextDb sets, and bounded employee directory/history/assignment read repository contract and SQL implementation; source only.
 - [ ] Complete scoped application use cases and transactional write repository; apply only an approved and verified migration.

@@ -40,6 +40,7 @@ namespace CRM.Infrastructures.Sql {
 
         public DbSet<EmployeeProfile> HrEmployeeProfiles { get; set; }
         public DbSet<EmploymentRecord> HrEmploymentRecords { get; set; }
+        public DbSet<EmployeeCareerEvent> HrEmployeeCareerEvents { get; set; }
         public DbSet<Department> HrDepartments { get; set; }
         public DbSet<JobPosition> HrJobPositions { get; set; }
         public DbSet<EmployeeAssignment> HrEmployeeAssignments { get; set; }
