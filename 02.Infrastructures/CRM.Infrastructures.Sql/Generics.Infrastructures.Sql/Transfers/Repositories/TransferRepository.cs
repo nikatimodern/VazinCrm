@@ -95,6 +95,12 @@ public sealed class TransferRepository(CRMContextDb db, CRM.Core.Domain.AccessCa
             await transaction.CommitAsync(ct);
     }
 
+    public async Task RollbackAsync(CancellationToken ct)
+    {
+        if (transaction != null)
+            await transaction.RollbackAsync(ct);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (transaction != null)

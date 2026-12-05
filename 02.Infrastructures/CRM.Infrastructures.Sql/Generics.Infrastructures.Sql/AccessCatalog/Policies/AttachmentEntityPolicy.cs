@@ -82,7 +82,7 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
                 var userId = Context.UserId;
                 if (string.IsNullOrEmpty(userId) || !await Registry.HasAsync("Chat", "View", ct))
                     return db.Chats.Where(row => false).Select(row => (Guid?)row.Id);
-                return db.Chats.AsNoTracking().Where(row => db.MainChats.Any(parent => parent.Id == row.MainChatId &&
+                return db.Chats.AsNoTracking().Where(row => !row.IsDeleted && db.MainChats.Any(parent => !parent.IsDeleted && parent.Id == row.MainChatId &&
                     (parent.FromUserId == userId || parent.ToUserId == userId))).Select(row => (Guid?)row.Id);
             default:
                 return db.Attachments.Where(row => false).Select(row => (Guid?)row.Id);

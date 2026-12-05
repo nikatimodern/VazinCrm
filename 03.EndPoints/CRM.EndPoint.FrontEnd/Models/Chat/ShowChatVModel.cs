@@ -10,6 +10,7 @@ public class ShowChatVModel
     public List<ChatGroupVModel> Groups { get; set; } = [];
     public string CurrentUserId { get; set; }
     public Guid? FirstUnreadChatId { get; set; }
+    public IReadOnlyDictionary<Guid, string> AuthorizedFileUrls { get; set; } = new Dictionary<Guid, string>();
 }
 public class ChatGroupVModel
 {

@@ -170,12 +170,10 @@ public class ChatController : Controller {
 
         HttpContext.Session.SetString("mainChatId", mainChat.Id.ToString());
 
-        // Omit unauthorized file URLs from the response without persisting the redaction.
-        foreach (var chat in mainChat.Chats)
-        {
-            db.Entry(chat).State = EntityState.Detached;
-            chat.FileAddress = attachments.FirstOrDefault(x => x.EntityId == chat.Id)?.Url;
-        }
+        // The view consumes only authorized file URLs, never the tracked message's raw file address.
+        var authorizedFileUrls = attachments.Where(file => file.EntityId.HasValue && !string.IsNullOrEmpty(file.Url))
+            .GroupBy(file => file.EntityId.Value).Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.Single().Url);
 
         var groups = mainChat.Chats
             .GroupBy(x => x.CreateDate.Date)
@@ -189,7 +187,8 @@ public class ChatController : Controller {
             MainChat = mainChat,
             Groups = groups,
             CurrentUserId = fromUser.Id,
-            FirstUnreadChatId = firstUnreadChatId
+            FirstUnreadChatId = firstUnreadChatId,
+            AuthorizedFileUrls = authorizedFileUrls
         };
 
         return PartialView(vm);
