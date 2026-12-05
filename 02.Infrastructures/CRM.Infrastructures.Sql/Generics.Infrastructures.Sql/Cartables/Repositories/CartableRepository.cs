@@ -447,14 +447,18 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         query = string.IsNullOrEmpty(search) ? query.Take(100) : query;
         var allStatements = db.Accountancies.AsNoTracking().ForPreFactor();
         var visibleStatements = await access.ApplyAsync(allStatements, "View", ct);
+        // Compose custom query extensions outside the correlated SQL expression.
+        var unsettledStatements = visibleStatements.NotVosoled();
+        var financialStatements = visibleStatements.OnlyFinancial();
+        var supplyStatements = visibleStatements.OnlyTamin();
         var fullStatementAccess = await access.HasAsync("Accountancy", "View", ct);
         var result = await query.Select(pf => new CartableFinancialRow
         {
             PreFactor = pf,
-            ReceiveAmount = visibleStatements.NotVosoled().Where(a => a.pfid == pf.Id)
+            ReceiveAmount = unsettledStatements.Where(a => a.pfid == pf.Id)
                 .Sum(f => f.AccType == AcEnum.واریزی ? f.credit : -f.BackWard) ?? 0,
-            NotAcceptedFiAccCount = visibleStatements.OnlyFinancial().Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده),
-            NotAcceptedMdAccCount = visibleStatements.OnlyTamin().Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده),
+            NotAcceptedFiAccCount = financialStatements.Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده),
+            NotAcceptedMdAccCount = supplyStatements.Count(a => a.pfid == pf.Id && a.Status != AccStatusEnum.تایید_شده),
             TotalAccCount = visibleStatements.Count(a => a.pfid == pf.Id),
             CanShowAccountancyTotals = fullStatementAccess || (visibleStatements.Any(a => a.pfid == pf.Id) &&
                 !allStatements.Any(a => a.pfid == pf.Id && !visibleStatements.Any(v => v.Id == a.Id))),
@@ -496,10 +500,12 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         };
         var allStatements = db.Accountancies.AsNoTracking().ForPreFactor();
         var visibleStatements = await access.ApplyAsync(allStatements, "View", ct);
+        // Expand NotVosoled to a Where expression before EF translates the projection.
+        var unsettledStatements = visibleStatements.NotVosoled();
         var fullStatementAccess = await access.HasAsync("Accountancy", "View", ct);
         var pList = await (
             from pf in query
-            let receiveAmount = visibleStatements.NotVosoled().Where(a => a.pfid == pf.Id).Sum(f => f.AccType == AcEnum.واریزی ? (f.credit ?? 0) : -(f.BackWard ?? 0))
+            let receiveAmount = unsettledStatements.Where(a => a.pfid == pf.Id).Sum(f => f.AccType == AcEnum.واریزی ? (f.credit ?? 0) : -(f.BackWard ?? 0))
             select new CartableSalesRow
             {
                 PreFactor = pf,

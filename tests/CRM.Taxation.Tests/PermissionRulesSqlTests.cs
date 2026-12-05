@@ -913,6 +913,66 @@ public sealed partial class TaxationSqlTests
         Assert.False(await ownOverride.CanAsync("Accountancy", "Delete", pending.Id, Ct));
     }
 
+    [TaxationSqlFact]
+    public async Task CartableSalesAndFinancialTranslateScopedStatementQueries()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other);
+        foreach (var entity in new[] { "PreFactor", "Accountancy" })
+            users.AccessUserPermissions.Add(new()
+            {
+                UserId = actor.Id, IsAllowed = true,
+                Scope = entity == "Accountancy" ? AccessScopes.Own : AccessScopes.All,
+                AccessPermission = new()
+                {
+                    Key = "View", SupportsScope = true,
+                    AccessEntity = new() { Key = entity, DbContextName = "Fixture", ModelFullName = entity }
+                }
+            });
+        await users.SaveChangesAsync(Ct);
+
+        var sales = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id,
+            Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مدیر_فروش, SumTotalAmount = 1000 };
+        var financial = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id,
+            Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مالی, SumTotalAmount = 1000 };
+        db.AddRange(sales, financial);
+        foreach (var pf in new[] { sales, financial })
+        {
+            Accountancy Receipt(PayTypeEnum payType, decimal amount, string owner, bool settled = false) => new()
+            {
+                Id = Guid.NewGuid(), pfid = pf.Id, InvoiceType = InvoiceTypeEnum.پیش_فاکتور,
+                AccType = AcEnum.واریزی, PayType = payType, credit = amount,
+                UserCreatorID = owner, Vosoled = settled, Status = AccStatusEnum.ثبت_اولیه
+            };
+            db.AddRange(Receipt(PayTypeEnum.نقدی, 100, actor.Id),
+                Receipt(PayTypeEnum.چکی, 200, actor.Id, true),
+                Receipt(PayTypeEnum.تهاتری, 50, actor.Id),
+                Receipt(PayTypeEnum.نقدی, 500, other.Id));
+        }
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var scopes = new AccessScopeService(users);
+        var access = new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
+        // These two repository methods use only CRMContextDb, never the Sepidar contexts.
+        var repository = new CRM.Infrastructures.Sql.Cartables.Repositories.CartableRepository(db, null!, null!, access);
+        var salesRow = Assert.Single((await repository.GetSalesAsync(null, 1, 0, Ct)).Data);
+        Assert.Equal(sales.Id, salesRow.PreFactor.Id);
+        Assert.Equal(150m, salesRow.ReceiveAmount);
+        Assert.Equal(850m, salesRow.PaymentAmount);
+        var financialRow = Assert.Single((await repository.GetFinancialAsync(null, 1, 0, Ct)).Data);
+        Assert.Equal(financial.Id, financialRow.PreFactor.Id);
+        Assert.Equal(150m, financialRow.ReceiveAmount);
+        Assert.Equal(3, financialRow.TotalAccCount);
+        Assert.Equal(2, financialRow.NotAcceptedFiAccCount);
+        Assert.Equal(1, financialRow.NotAcceptedMdAccCount);
+    }
+
     private sealed record RuleSubject(string UserId) : IAccessSubject
     {
         public bool IsAuthenticated => true;
