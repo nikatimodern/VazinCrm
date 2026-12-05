@@ -2246,11 +2246,22 @@
     border-color: var(--pf-operation-accent);
     color: #fff;
 }
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn--empty:not([aria-pressed="true"]),
 :is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:disabled {
     background: transparent;
     color: var(--pf-operation-accent);
     border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
     box-shadow: none;
+}
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn--empty:not([aria-pressed="true"]):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--pf-operation-accent) 8%, transparent);
+    border-color: var(--pf-operation-accent);
+}
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn[aria-pressed="true"]:not(:disabled) {
+    background: var(--pf-card-accent);
+    border-color: var(--pf-card-accent);
+    color: #fff;
+    font-weight: 700;
 }
 :is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__invoice-selected-label {
     order: -1;

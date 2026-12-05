@@ -220,7 +220,7 @@
                                 @if (!isDealView) {
                                     <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 }
-                                <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"
+                                <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn @(item.CountFactor == 0 ? "pf-accepted-card__view-factors-btn--empty" : "")"
                                         aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber" data-pf-pass-type="@passType"
                                         disabled="@(item.CountFactor == 0 && !externalVisible)" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>

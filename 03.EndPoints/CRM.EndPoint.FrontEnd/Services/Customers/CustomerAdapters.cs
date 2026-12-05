@@ -27,10 +27,17 @@ public sealed class CustomerEffects(LogSystemService log, IPushQueue push) : ICu
             Title = "تایید مشتری", Body = $"مشتری {text} توسط {user.FullName} تایید شد.", Url = "/Customer/Index", Tag = "customer" + customer.CustomerCode });
     }
 }
-public sealed class CustomerPresentation(IViewRenderService views) : ICustomerPresentation
+public sealed class CustomerPresentation(IViewRenderService views, PreFactorService factors) : ICustomerPresentation
 {
     public Task<string> RenderInvoicesAsync(List<Invoice> invoices, int passType, CancellationToken ct)
     { ct.ThrowIfCancellationRequested(); return views.RenderToStringAsync("GetSepidarFactors", invoices, new Dictionary<string, object> { { "PassType", passType } }); }
-    public Task<string> RenderPreFactorsAsync(List<PreFactor> preFactors, IList<AppUser> supplyUsers, ASetting settings, int passType, CancellationToken ct)
-    { ct.ThrowIfCancellationRequested(); return views.RenderToStringAsync("~/Views/Customer/GetAllPreFactorPartial.cshtml", new PrefactorViewModel { data = preFactors, UserTamin = supplyUsers, _Setting = settings }, new Dictionary<string, object> { { "PassType", passType } }); }
+    public async Task<string> RenderPreFactorsAsync(List<PreFactor> preFactors, IList<AppUser> supplyUsers, ASetting settings, int passType, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        // Order cards share the Cartable detail calculation, including visible statement counts.
+        if (passType == 4)
+            await factors.FillDetailsAsync(preFactors, combinedCartable: true);
+        ct.ThrowIfCancellationRequested();
+        return await views.RenderToStringAsync("~/Views/Customer/GetAllPreFactorPartial.cshtml", new PrefactorViewModel { data = preFactors, UserTamin = supplyUsers, _Setting = settings }, new Dictionary<string, object> { { "PassType", passType } });
+    }
 }
