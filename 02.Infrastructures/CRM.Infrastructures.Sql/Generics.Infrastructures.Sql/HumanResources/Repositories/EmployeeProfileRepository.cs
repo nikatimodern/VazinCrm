@@ -20,10 +20,16 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
     public async Task<EmployeeProfileDetail> GetAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct)
     {
         if (allowedIds is null || !allowedIds.Contains(id)) return null;
-        return await db.HrEmployeeProfiles.AsNoTracking().Where(x => x.Id == id && !x.IsDeleted)
-            .Select(x => new EmployeeProfileDetail(x.Id, x.PersonnelCode, x.FirstName, x.LastName,
+        var row = await db.HrEmployeeProfiles.AsNoTracking().Where(x => x.Id == id && !x.IsDeleted)
+            .Select(x => new { x.AppUserId, Detail = new EmployeeProfileDetail(x.Id, x.PersonnelCode, x.FirstName, x.LastName,
                 x.AppUserId != null, EF.Property<byte[]>(x, "RowVersion"),
-                new EmployeePersonalDetails(x.FatherName, x.NationalCode, x.BirthCertificateNumber, x.BirthDate, x.Mobile, x.Telephone, x.Email, x.Address, x.Education, x.EmergencyContactName, x.EmergencyContactPhone, x.Latitude, x.Longitude), x.EducationDocumentContent != null)).SingleOrDefaultAsync(ct);
+                new EmployeePersonalDetails(x.FatherName, x.NationalCode, x.BirthCertificateNumber, x.BirthDate, x.Mobile, x.Telephone, x.Email, x.Address, x.Education, x.EmergencyContactName, x.EmergencyContactPhone, x.Latitude, x.Longitude), x.EducationDocumentContent != null) }).SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+        if (string.IsNullOrWhiteSpace(row.AppUserId)) return row.Detail;
+
+        var imageUrl = await users.Users.AsNoTracking().Where(x => x.Id == row.AppUserId)
+            .Select(x => x.PersonImageUrl).SingleOrDefaultAsync(ct);
+        return row.Detail with { PersonImageUrl = imageUrl };
     }
 
     public async Task<EmployeeEducationDocument> GetEducationDocumentAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct)
