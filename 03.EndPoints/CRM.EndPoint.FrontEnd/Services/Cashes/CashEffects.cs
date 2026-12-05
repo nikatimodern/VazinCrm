@@ -17,7 +17,7 @@ public sealed class CashEffects(FileSaver files, UserManager<AppUser> users, Sep
 {
     public int ParseNumber(string value) => TextService.convertToInt(value ?? "");
     public string Normalize(string value) => TextService.NormalizePersianText(value);
-    public IList<Attachment> SaveAttachments(IList<Attachment> attachments) => files.SaveAttachments(attachments, _AttachType.Cash);
+    public IList<Attachment> SaveAttachments(IList<Attachment> attachments) => files.SaveAttachments(attachments, _AttachType.Cash, removeFile: false);
     public async Task SetCashierRoleAsync(Guid userId, bool enabled, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(userId.ToString()) ?? throw new InvalidOperationException("User not found.");

@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using CRM.Core.Domain.Attachments.Enum;
+using CRM.Core.Domain.Attachments.Entities;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -23,6 +24,10 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct);
     Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null);
     Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct);
+    // Canonical changed records only; null means invalid input or denied mutation.
+    Task<IList<Attachment>?> PrepareAttachmentChangesAsync(Guid parentId, _AttachType type,
+        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct) =>
+        Task.FromResult<IList<Attachment>?>(null);
     Task<IQueryable<Customer>> CustomersAsync(IQueryable<Customer> query, string action, CancellationToken ct);
     Task<IQueryable<Deal>> DealsAsync(IQueryable<Deal> query, string action, CancellationToken ct);
     Task<bool> CanCustomerAsync(Guid id, string action, CancellationToken ct);

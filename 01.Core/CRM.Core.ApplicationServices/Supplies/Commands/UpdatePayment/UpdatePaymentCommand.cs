@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Supplies.Dtos;
@@ -10,7 +11,7 @@ using CRM.Core.Domain.Supplies.Repositories;
 
 namespace CRM.Core.ApplicationServices.Supplies.Commands.UpdatePayment;
 public sealed record UpdatePaymentCommand(Payment Model) : ICommand<SupplyResult>;
-public sealed class UpdatePaymentCommandHandler(ISupplyWriteRepository repository, ISupplyIntegrationServices integrations, CurrentActor actor) : ICommandHandler<UpdatePaymentCommand, SupplyResult>
+public sealed class UpdatePaymentCommandHandler(ISupplyWriteRepository repository, ISupplyIntegrationServices integrations, CurrentActor actor, IDocumentAccess access) : ICommandHandler<UpdatePaymentCommand, SupplyResult>
 {
     public async Task<SupplyResult> HandleAsync(UpdatePaymentCommand command, CancellationToken cancellationToken)
     {
@@ -36,7 +37,10 @@ public sealed class UpdatePaymentCommandHandler(ISupplyWriteRepository repositor
             await integrations.LogChangeAsync(entity, model, LogActionEnum.ویرایش, user, cancellationToken, ["PaymentSupplyFactors"]);
             entity.PaymentSupplyFactors = model.PaymentSupplyFactors;
             repository.ApplyPaymentChanges(entity, model);
-            var attach = integrations.SaveAttachments(model.Attachments, _AttachType.Payment);
+            await repository.SaveChangesAsync(cancellationToken);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Payment, model.Attachments, user.FullName, cancellationToken);
+            if (changes == null) return SupplyResult.Denied();
+            var attach = integrations.SaveAttachments(changes, _AttachType.Payment, false);
             foreach (var att in attach)
             {
                 att.EntityId = model.Id;
@@ -44,6 +48,7 @@ public sealed class UpdatePaymentCommandHandler(ISupplyWriteRepository repositor
 
             repository.UpdateAttachments(attach);
             await repository.SaveChangesAsync(cancellationToken);
+            if (!await access.IsWriteAuthorityCurrentAsync(cancellationToken)) return SupplyResult.Denied();
             await transaction.CommitAsync(cancellationToken);
             return SupplyResult.Success();
         }

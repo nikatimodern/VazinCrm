@@ -11,6 +11,6 @@ namespace CRM.EndPoint.FrontEnd.Services.Transfers;
 public sealed class TransferEffects(FileSaver files, IHubContext<TaskHub> hub) : ITransferEffects
 {
     public int ParseSearchNumber(string value) => TextService.convertToInt(value);
-    public IList<Attachment> SaveAttachments(IList<Attachment> attachments) => files.SaveAttachments(attachments, _AttachType.transfer);
+    public IList<Attachment> SaveAttachments(IList<Attachment> attachments) => files.SaveAttachments(attachments, _AttachType.transfer, removeFile: false);
     public Task NotifyPendingAsync(CancellationToken ct) => hub.Clients.All.SendAsync("countOfPendingCartable", ct);
 }

@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using CRM.Core.Domain.Attachments.Enum;
+using CRM.Core.Domain.Attachments.Entities;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -33,6 +34,10 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
 
     public Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct) =>
         access.CanReadAttachmentPathAsync(path, ct);
+
+    public Task<IList<Attachment>?> PrepareAttachmentChangesAsync(Guid parentId, _AttachType type,
+        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct) =>
+        access.PrepareAttachmentChangesAsync(parentId, type, submitted, actorName, ct);
 
     public bool IsEnforced(string entity) =>
         access.IsEnforced(entity);

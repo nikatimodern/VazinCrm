@@ -1,3 +1,5 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.Attachments.Enum;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
@@ -19,7 +21,7 @@ using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Commands.AddCash;
 public sealed record AddCashCommand(Cash Model) : ICommand<CashOutcome>;
-public sealed class AddCashCommandHandler(ICashRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, ICashEffects effects, CashWorkflow workflow) : ICommandHandler<AddCashCommand, CashOutcome>
+public sealed class AddCashCommandHandler(ICashRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, ICashEffects effects, CashWorkflow workflow, IDocumentAccess access) : ICommandHandler<AddCashCommand, CashOutcome>
 {
     public async Task<CashOutcome> HandleAsync(AddCashCommand request, CancellationToken ct)
     {
@@ -66,7 +68,14 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
                 oldCash.CashOrderHeads = model.CashOrderHeads;
             }
 
-            var attach = effects.SaveAttachments(model.Attachments ?? []);
+            await repository.SaveAsync(ct);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Cash, model.Attachments, user.FullName, ct);
+            if (changes == null)
+            {
+                await repository.RollbackAsync(CancellationToken.None);
+                return new(403);
+            }
+            var attach = effects.SaveAttachments(changes);
             foreach (var att in attach ?? [])
             {
                 att.EntityId = model.Id;
@@ -75,6 +84,11 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
             repository.SaveAttachments(attach ?? []);
             await workflow.SyncCashAccountancyDebit(model, user, ct);
             await repository.SaveAsync(ct);
+            if (!await access.IsWriteAuthorityCurrentAsync(ct))
+            {
+                await repository.RollbackAsync(CancellationToken.None);
+                return new(403);
+            }
             await repository.CommitAsync(ct);
             return new(200);
         }

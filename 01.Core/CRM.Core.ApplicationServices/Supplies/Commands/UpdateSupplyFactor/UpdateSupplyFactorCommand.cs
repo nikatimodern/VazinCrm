@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Supplies.Dtos;
@@ -10,7 +11,7 @@ using CRM.Core.Domain.Supplies.Repositories;
 
 namespace CRM.Core.ApplicationServices.Supplies.Commands.UpdateSupplyFactor;
 public sealed record UpdateSupplyFactorCommand(SupplyFactor Model) : ICommand<SupplyResult>;
-public sealed class UpdateSupplyFactorCommandHandler(ISupplyWriteRepository repository, ISupplyInventoryRepository supplyWarehouse, ISupplyIntegrationServices integrations, CurrentActor actor, ISupplyFinancialRepository financial) : ICommandHandler<UpdateSupplyFactorCommand, SupplyResult>
+public sealed class UpdateSupplyFactorCommandHandler(ISupplyWriteRepository repository, ISupplyInventoryRepository supplyWarehouse, ISupplyIntegrationServices integrations, CurrentActor actor, ISupplyFinancialRepository financial, IDocumentAccess access) : ICommandHandler<UpdateSupplyFactorCommand, SupplyResult>
 {
     public async Task<SupplyResult> HandleAsync(UpdateSupplyFactorCommand command, CancellationToken cancellationToken)
     {
@@ -84,7 +85,10 @@ public sealed class UpdateSupplyFactorCommandHandler(ISupplyWriteRepository repo
                 entity.Items.Add(added);
             }
 
-            var attach = integrations.SaveAttachments(model.Attachments, _AttachType.SupplyFactor, false);
+            await repository.SaveChangesAsync(cancellationToken);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.SupplyFactor, model.Attachments, user.FullName, cancellationToken);
+            if (changes == null) return SupplyResult.Denied();
+            var attach = integrations.SaveAttachments(changes, _AttachType.SupplyFactor, false);
             foreach (var att in attach.Where(f => f.EntityId == null))
             {
                 att.EntityId = model.Id;
@@ -94,6 +98,7 @@ public sealed class UpdateSupplyFactorCommandHandler(ISupplyWriteRepository repo
             await repository.SaveChangesAsync(cancellationToken);
             foreach (var supplyItem in entity.Items.OrderBy(i => i.Id))
                 await supplyWarehouse.SynchronizeAsync(supplyItem, user, cancellationToken);
+            if (!await access.IsWriteAuthorityCurrentAsync(cancellationToken)) return SupplyResult.Denied();
             await transaction.CommitAsync(cancellationToken);
             return SupplyResult.Success();
         }
