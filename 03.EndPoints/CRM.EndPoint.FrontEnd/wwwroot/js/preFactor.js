@@ -1027,8 +1027,10 @@ let attachmentEditorRevision = 0;
 const AttachDoc = async (id) => {
     const revision = ++attachmentEditorRevision;
     const host = document.getElementById("acceptedAttachmentEditorHost");
-    if (!host) return;
+    const actions = document.getElementById("acceptedAttachmentEditorActions");
+    if (!host || !actions) return;
     host.replaceChildren();
+    actions.replaceChildren();
     attachPfId = id;
     window.AcceptedAttachment = [];
     await sendApiRequest({
@@ -1066,10 +1068,10 @@ const AttachDoc = async (id) => {
             if (data.canCreate || deletable.size > 0) {
                 const submit = document.createElement("button");
                 submit.type = "button";
-                submit.className = "buttonGreen3 mt-2";
+                submit.className = "accepted-attachment-submit";
                 submit.textContent = "ثبت";
                 submit.addEventListener("click", SubmitAcAttach);
-                host.append(submit);
+                actions.append(submit);
             }
             initializeUploadInputs(host);
             renderManagedAttachmentPreview(window.AcceptedAttachment, preview);
@@ -1094,6 +1096,7 @@ const cancelAttachment = () => {
     ModalToggle("Attachments", "hide");
     window.AcceptedAttachment = [];
     document.getElementById("acceptedAttachmentEditorHost")?.replaceChildren();
+    document.getElementById("acceptedAttachmentEditorActions")?.replaceChildren();
 };
 
 

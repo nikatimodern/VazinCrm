@@ -9312,3 +9312,173 @@ div:where(.swal2-container) div:where(.swal2-html-container) {
 
 .access-live-banner { position:fixed;top:75px;left:50%;transform:translateX(-50%);z-index:2147483000;background:#fff8e8;color:#633d0a;border:1px solid #e5bc72;border-radius:9px;box-shadow:0 3px 18px rgba(0,0,0,.15);padding:10px 14px;max-width:min(94vw,630px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:13px }
 .access-live-banner button { background:#00665c;color:#fff;border:0;padding:6px 12px;border-radius:6px;cursor:pointer }
+
+
+/* Accepted prefactor attachment editor; scoped to its modal. */
+#Attachments {
+    --attachment-primary: #004944;
+    --attachment-action: #00665C;
+    --attachment-light: #E7F3F0;
+    --attachment-border: #DDE1E8;
+    --attachment-danger: #A41350;
+}
+#Attachments .modal-content {
+    padding: 0;
+    border: 1px solid var(--attachment-border);
+    border-radius: 12px;
+    background: #fff;
+    color: #212529;
+    overflow: hidden;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
+#Attachments .accepted-attachment-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--attachment-border);
+    background: var(--attachment-light);
+    color: var(--attachment-primary);
+}
+#Attachments .accepted-attachment-header h2 {
+    margin: 0;
+    font: 15px/1.6 IRANSansBold;
+}
+#Attachments .accepted-attachment-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--attachment-primary);
+}
+#Attachments .accepted-attachment-icon-button:hover {
+    background: #fff;
+    border-color: var(--attachment-border);
+}
+#Attachments .modal-body {
+    padding: 12px 14px;
+    scrollbar-color: var(--attachment-action) transparent;
+}
+#Attachments .container-uploader {
+    padding: 12px;
+    gap: 10px;
+    border: 1px dashed #A3B8B3;
+    border-radius: 8px;
+    background: #F7FAF9;
+    box-shadow: none;
+    transform: none;
+}
+#Attachments .container-uploader:hover,
+#Attachments .container-uploader.dragover {
+    border-color: var(--attachment-action);
+    background: var(--attachment-light);
+    box-shadow: none;
+    transform: none;
+}
+#Attachments .container-uploader > label {
+    min-height: 34px;
+    padding: 6px 14px;
+    border: 1px solid #A3B8B3;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--attachment-primary);
+    font: 13px/1.6 IRANSansMedium;
+    box-shadow: none;
+}
+#Attachments .container-uploader > label:hover {
+    border-color: var(--attachment-action);
+    background: var(--attachment-light);
+}
+#Attachments .container-uploader > input.uploadBtn {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+#Attachments .image-display {
+    gap: 8px;
+    max-width: 100%;
+}
+#Attachments .image-display:empty {
+    display: none;
+}
+#Attachments .boxAttach {
+    max-width: 100%;
+    border: 1px solid var(--attachment-border);
+    border-radius: 8px;
+    box-shadow: none;
+    transform: none;
+}
+#Attachments .boxAttach .deleteBtn {
+    background: var(--attachment-danger);
+    color: #fff;
+    border-radius: 6px;
+    box-shadow: none;
+}
+#Attachments .accepted-attachment-footer {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 12px;
+    border-top: 1px solid var(--attachment-border);
+    background: #F0F1F7;
+}
+#Attachments #acceptedAttachmentEditorActions {
+    display: flex;
+    margin: 0;
+}
+#Attachments #acceptedAttachmentEditorActions:empty {
+    display: none;
+}
+#Attachments :is(.accepted-attachment-close, .accepted-attachment-submit) {
+    min-height: 34px;
+    min-width: 72px;
+    margin: 0;
+    padding: 5px 16px;
+    border: 1px solid var(--attachment-border);
+    border-radius: 6px;
+    font: 13px/1.6 IRANSansMedium;
+    box-shadow: none;
+}
+#Attachments .accepted-attachment-close {
+    background: #fff;
+    color: var(--attachment-primary);
+}
+#Attachments .accepted-attachment-close:hover {
+    border-color: var(--attachment-action);
+    background: var(--attachment-light);
+}
+#Attachments .accepted-attachment-submit {
+    border-color: var(--attachment-action);
+    background: var(--attachment-action);
+    color: #fff;
+}
+#Attachments .accepted-attachment-submit:hover {
+    background: var(--attachment-primary);
+}
+#Attachments button:focus-visible,
+#Attachments .container-uploader > input.uploadBtn:focus-visible + label {
+    outline: 2px solid var(--attachment-action);
+    outline-offset: 2px;
+}
+@media (max-width: 575px) {
+    #Attachments .modal-body { padding: 10px; }
+    #Attachments .boxAttach { width: 112px; height: 112px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #Attachments :is(.container-uploader, .container-uploader label, .boxAttach, .deleteBtn) {
+        transition: none;
+    }
+}
