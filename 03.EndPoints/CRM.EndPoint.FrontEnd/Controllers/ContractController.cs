@@ -50,8 +50,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!await access.CanAsync("Contract", "View", id, HttpContext.RequestAborted)) return Forbid();
             var data = await db.Contracts.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted, HttpContext.RequestAborted);
             if (data == null) return NotFound();
-            data.Attachments = await db.Attachments.AsNoTracking().Where(a => a.EntityId == id &&
-                a._AttachType == _AttachType.ContractAttach && !a.IsDeleted).ToListAsync(HttpContext.RequestAborted);
+            var attachments = db.Attachments.AsNoTracking().Where(a => a.EntityId == id &&
+                a._AttachType == _AttachType.ContractAttach && !a.IsDeleted);
+            data.Attachments = await (await access.ApplyAsync(attachments, "View", HttpContext.RequestAborted)).ToListAsync(HttpContext.RequestAborted);
             ViewBag.CanEdit = await access.AllowsRowAsync(data, "Edit", HttpContext.RequestAborted);
             return Ok(new { data.Id, data.CTitle, data.Employer, data.Contractor, data.fromDate, data.fromDateSh, data.toDate, data.toDateSh, data.description, data.Attachments, canEdit = (bool)ViewBag.CanEdit });
         }

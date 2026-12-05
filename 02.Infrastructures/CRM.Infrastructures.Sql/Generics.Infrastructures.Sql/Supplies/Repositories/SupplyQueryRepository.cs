@@ -332,11 +332,12 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
         {
             var query = await access.ApplyAsync(db.Payments.AsNoTracking().Where(f => f.Id == paymentId), "View", cancellationToken);
             var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", cancellationToken);
+            var visibleAttachments = await access.ApplyAsync(db.Attachments.AsNoTracking().Where(a => !a.IsDeleted && a._AttachType == _AttachType.Payment), "View", cancellationToken);
             var data = await query.Include(f => f.PaymentSupplyFactors).AsNoTracking().Select(p => new {
                 Payment = p,
                 SupplyFactorSerials = p.PaymentSupplyFactors
                     .Join(visibleSupplyFactors, pSf => pSf.SupplyFactorId, sf => sf.Id, (pSf, sf) => sf.SerialNumber).ToList(),
-                Attachments = db.Attachments.Where(a => a.EntityId == p.Id && a._AttachType == _AttachType.Payment).ToList()
+                Attachments = visibleAttachments.Where(a => a.EntityId == p.Id).ToList()
             }).FirstOrDefaultAsync(cancellationToken);
             return SupplyResult.Success(data);
         }
@@ -456,7 +457,9 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     {
         try
         {
-            var data = await db.SupplyFactors.AsNoTracking().Where(f => f.Id == id).Include(f => f.SupplyFactorOrderHeads).Include(f => f.Items)
+            var factors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking().Where(f => f.Id == id), "View", cancellationToken);
+            var visibleAttachments = await access.ApplyAsync(db.Attachments.AsNoTracking().Where(a => !a.IsDeleted && a._AttachType == _AttachType.SupplyFactor), "View", cancellationToken);
+            var data = await factors.Include(f => f.SupplyFactorOrderHeads).Include(f => f.Items)
                 .Select(sf => new {
                     SupplyFactor = sf,
                     HasFinancialTransfer = db.ExternalMappings.Any(mapping => mapping.EntityId == sf.Id &&
@@ -464,7 +467,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
                         (mapping.MapType == ExternalMappingTypeEnum.فاکتور_خرید || mapping.MapType == ExternalMappingTypeEnum.رسید_انبار)),
                     OrderSerials = sf.SupplyFactorOrderHeads.Join(db.OrderHeads, sfo => sfo.OrderHeadId, oh => oh.Id, (sfo, oh) => oh.OrderNumber)
                         .ToList(),
-                    Attachments = db.Attachments.Where(a => a.EntityId == sf.Id && a._AttachType == _AttachType.SupplyFactor).ToList()
+                    Attachments = visibleAttachments.Where(a => a.EntityId == sf.Id).ToList()
                 }).FirstOrDefaultAsync(cancellationToken);
             return SupplyResult.Success(data);
         }

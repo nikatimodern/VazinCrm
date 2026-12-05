@@ -38,9 +38,10 @@ public sealed class CashRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalo
     {
         var query = await VisibleCashesAsync(ct);
         var orders = await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct);
+        var attachments = await access.ApplyAsync(db.Attachments.AsNoTracking().Where(a => !a.IsDeleted && a._AttachType == _AttachType.Cash), "View", ct);
         return await query.Where(c => c.Id == id).Select(c => new CashDetail(c,
             c.CashOrderHeads.Where(o => orders.Any(h => h.Id == o.OrderHeadId)).Select(o => o.OrderHead.OrderNumber).ToList(),
-            db.Attachments.Where(a => a.EntityId == c.Id && a._AttachType == _AttachType.Cash).ToList())).FirstOrDefaultAsync(ct);
+            attachments.Where(a => a.EntityId == c.Id).ToList())).FirstOrDefaultAsync(ct);
     }
     public Task<Cashier?> GetCashierAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.Cashiers : db.Cashiers.AsNoTracking()).Include(c => c.CashierExternalSoftwares).FirstOrDefaultAsync(c => c.Id == id, ct);
     public Task<BaseCash?> GetBaseAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.BaseCashes : db.BaseCashes.AsNoTracking()).FirstOrDefaultAsync(c => c.Id == id, ct);

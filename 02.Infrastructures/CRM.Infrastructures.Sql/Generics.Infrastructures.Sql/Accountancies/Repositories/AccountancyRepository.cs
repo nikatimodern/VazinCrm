@@ -21,7 +21,8 @@ namespace CRM.Infrastructures.Sql.Accountancies.Repositories;
 public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : IAccountancyRepository
 {
     public Task<Accountancy?> GetAsync(Guid id, bool parent, bool tracking, CancellationToken ct) => (tracking ? db.Accountancies : db.Accountancies.AsNoTracking()).Include(a => a.AccountancyTransfer).FirstOrDefaultAsync(a => parent ? a.ParentId == id : a.Id == id, ct);
-    public Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct) => db.Attachments.AsNoTracking().Where(a => a.EntityId == id).ToListAsync(ct);
+    public async Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct) =>
+        await (await access.ApplyAsync(db.Attachments.AsNoTracking().Where(a => a.EntityId == id && !a.IsDeleted), "View", ct)).ToListAsync(ct);
     public Task<PreFactor?> GetPreFactorAsync(Guid? id, CancellationToken ct) => db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
     public async Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct) => await (await access.ApplyAsync(db.Accountancies.AsNoTracking(), "View", ct)).ForCustomer(customerId).NotVosoled().Where(a => a.Wallet && a.AccType == AcEnum.واریزی).ToListAsync(ct);
     public async Task<List<BankAccount>> GetBankAccountsAsync(BankAccountTypeEnum? type, CancellationToken ct) => await (await access.ApplyAsync(db.BankAccounts.AsNoTracking(), "View", ct)).Where(b => !type.HasValue || b.BankAccountType == type).OrderBy(b => b.AccountName).ToListAsync(ct);

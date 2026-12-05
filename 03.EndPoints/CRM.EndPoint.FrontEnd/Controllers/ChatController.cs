@@ -126,13 +126,10 @@ public class ChatController : Controller {
             .ToDictionaryAsync(x => x.Id, x => x.PersonImageUrl);
 
         var chatIds = mainChat.Chats.Select(x => x.Id).ToList();
-        var attachments = await db.Attachments.AsNoTracking().Where(x => !x.IsDeleted && x._AttachType == _AttachType.Chat && x.EntityId.HasValue && chatIds.Contains(x.EntityId.Value))
-            .Select(x => new {
-                x.EntityId,
-                x.OriginalFilename,
-                x.FileSize
-            })
-            .ToListAsync();
+        var attachmentQuery = db.Attachments.AsNoTracking().Where(x => !x.IsDeleted && x._AttachType == _AttachType.Chat && x.EntityId.HasValue && chatIds.Contains(x.EntityId.Value));
+        var attachments = await (await access.ApplyAsync(attachmentQuery, "View", HttpContext.RequestAborted))
+            .Select(x => new { x.EntityId, x.OriginalFilename, x.FileSize, x.Url })
+            .ToListAsync(HttpContext.RequestAborted);
 
         var firstUnreadChatId = mainChat.Chats
             .Where(x => !x.Read && x.UserCreatorID != fromUser.Id)
@@ -148,7 +145,7 @@ public class ChatController : Controller {
 
             var attachment = attachments.FirstOrDefault(x => x.EntityId == chat.Id);
 
-            chat.FileName = attachment?.OriginalFilename ?? Path.GetFileName(chat.FileAddress);
+            chat.FileName = attachment?.OriginalFilename ?? Path.GetFileName(attachment?.Url);
             chat.FileSize = FileSaver.FormatFileSize(attachment?.FileSize);
 
             if (!chat.Read && chat.UserCreatorID != fromUser.Id)
@@ -172,6 +169,13 @@ public class ChatController : Controller {
 
 
         HttpContext.Session.SetString("mainChatId", mainChat.Id.ToString());
+
+        // Omit unauthorized file URLs from the response without persisting the redaction.
+        foreach (var chat in mainChat.Chats)
+        {
+            db.Entry(chat).State = EntityState.Detached;
+            chat.FileAddress = attachments.FirstOrDefault(x => x.EntityId == chat.Id)?.Url;
+        }
 
         var groups = mainChat.Chats
             .GroupBy(x => x.CreateDate.Date)

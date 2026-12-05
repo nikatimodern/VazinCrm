@@ -63,7 +63,12 @@ public sealed class TransferRepository(CRMContextDb db, CRM.Core.Domain.AccessCa
         return new(request.Draw, total, filtered, await query.ToListAsync(ct), counts);
     }
 
-    public Task<TransferDetails?> GetDetailsAsync(Guid id, CancellationToken ct) => db.Transfers.AsNoTracking().Where(t => t.Id == id).Select(t => new TransferDetails(t, db.Attachments.Where(a => a.EntityId == t.Id && a._AttachType == _AttachType.transfer).ToList())).FirstOrDefaultAsync(ct);
+    public async Task<TransferDetails?> GetDetailsAsync(Guid id, CancellationToken ct)
+    {
+        var transfers = await access.ApplyAsync(db.Transfers.AsNoTracking().Where(t => t.Id == id), "View", ct);
+        var attachments = await access.ApplyAsync(db.Attachments.AsNoTracking().Where(a => !a.IsDeleted && a._AttachType == _AttachType.transfer), "View", ct);
+        return await transfers.Select(t => new TransferDetails(t, attachments.Where(a => a.EntityId == t.Id).ToList())).FirstOrDefaultAsync(ct);
+    }
     public Task<Transfer?> GetAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.Transfers : db.Transfers.AsNoTracking()).FirstOrDefaultAsync(t => t.Id == id, ct);
     public async Task SaveAsync(Transfer transfer, bool create, CancellationToken ct)
     {
