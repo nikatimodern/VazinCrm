@@ -466,6 +466,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var pf = await db.PreFactors.Include(f => f.CustomerEntity).FirstOrDefaultAsync(f => f.Id == model.Id);
 
                 if (pf == null) return NotFound("خطا! پیش فاکتور یافت نشد.");
+                if (user == null) return Unauthorized();
+                var attachments = await GetDeletablePreFactorAttachmentsAsync(pf.Id, AccessCt);
+                if (attachments == null) return Forbid();
 
                 pf.CommentText = string.IsNullOrWhiteSpace(pf.CommentText)
                     ? model.Description?.Trim()
@@ -481,19 +484,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 pf.Accepted = false;
                 pf.Signature = null;
                 pf.SignatureDes = "";
-                var att = await db.Attachments.Where(f => f.EntityId == pf.Id).ToListAsync();
-                if (att.Count != 0)
-                {
-                    foreach (var item in att)
-                    {
-                        fileSaver.DeleteFile(item.Url);
-                        item.IsDeleted = true;
-                    }
-                }
+                MarkWorkflowAttachmentsDeleted(attachments, user);
 
                 pf = await preFactorService.AcceptOrRejectPreFactor(pf, 2);
 
                 await _logSystemService.LogChange(oldPf, pf, LogActionEnum.رد_و_تغییر_وضعیت, user);
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
                 await db.SaveChangesAsync();
                 var cusText = string.IsNullOrWhiteSpace(pf.Customer)
                     ? $"{pf.CustomerCode} ({pf.AgentName})"
@@ -531,6 +527,10 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
+            if (pf == null) return NotFound();
+            if (user == null) return Unauthorized();
+            var attachments = await GetDeletablePreFactorAttachmentsAsync(pf.Id, AccessCt);
+            if (attachments == null) return Forbid();
 
             pf.ModifyDate = DateTime.Now;
             pf.ModifyDateTxt = dtService.GetDateTimePersian();
@@ -566,15 +566,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 pf.ValidityDade = dtService.GetDatePersian();
             }*/
 
-            var att = await db.Attachments.Where(f => f.EntityId == pf.Id).ToListAsync();
-            if (att.Count != 0)
-            {
-                foreach (var item in att)
-                {
-                    fileSaver.DeleteFile(item.Url);
-                    item.IsDeleted = true;
-                }
-            }
+            MarkWorkflowAttachmentsDeleted(attachments, user);
 
             /*var accS = await db.Accountancies.Where(f =>
                 f.pfid == pf.Id &&
@@ -589,7 +581,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }*/
 
             await _logSystemService.LogChange(oldPf, pf, LogActionEnum.تغییر_وضعیت, user);
-
+            if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
             await db.SaveChangesAsync();
             await tran.CommitAsync();
             return Ok();
@@ -1937,7 +1929,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 // Existing receipts remain unchanged unless explicitly deleted. A pending
                 // pre-factor receipt may be moved only with source Delete and destination Create.
                 var referencedIds = inputs.Where(file => file.Id != Guid.Empty).Select(file => file.Id).Distinct().ToArray();
-                var referenced = await db.Attachments.Where(file => !file.IsDeleted && referencedIds.Contains(file.Id)).ToListAsync(ct);
+                var referenced = await db.Attachments.AsNoTracking().Where(file => !file.IsDeleted && referencedIds.Contains(file.Id)).ToListAsync(ct);
                 if (referenced.Count != referencedIds.Length) return Forbid();
                 var moving = referenced.Where(file => file.EntityId != accountancyId).ToArray();
                 if (moving.Length != 0)
@@ -1969,6 +1961,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     file.ModifyDateTxt = dtService.GetDateTimePersian();
                     file.UserModifyID = user.Id;
                     file.UserModify = user.FullName;
+                    db.Attachments.Update(file);
                 }
 
                 if (cus != null)
@@ -2103,6 +2096,27 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
+
+        private async Task<List<Attachment>> GetDeletablePreFactorAttachmentsAsync(Guid id, CancellationToken ct)
+        {
+            var types = CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.TypesForParent("PreFactor");
+            var attachments = await db.Attachments.Where(file => !file.IsDeleted && file.EntityId == id &&
+                types.Contains(file._AttachType)).ToListAsync(ct);
+            var allowed = await documentAccess.AllowedIdsAsync("Attachment", "Delete", attachments.Select(file => file.Id), ct);
+            return attachments.All(file => allowed.Contains(file.Id)) ? attachments : null;
+        }
+
+        private void MarkWorkflowAttachmentsDeleted(IEnumerable<Attachment> attachments, AppUser user)
+        {
+            foreach (var file in attachments)
+            {
+                file.IsDeleted = true;
+                file.ModifyDate = DateTime.Now;
+                file.ModifyDateTxt = dtService.GetDateTimePersian();
+                file.UserModifyID = user.Id;
+                file.UserModify = user.FullName;
+            }
+        }
 
         private void SavePreparedFinancialAttachments(IList<Attachment> changes, string filenamePrefix)
         {
