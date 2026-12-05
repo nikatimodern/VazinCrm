@@ -8,7 +8,10 @@ using CRM.Core.Domain.HumanResources.Entities;
 namespace CRM.Core.Domain.HumanResources.Repositories;
 
 public sealed record EmployeeProfileDetail(Guid Id, string PersonnelCode, string FirstName, string LastName,
-    bool HasAccount, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, bool HasEducationDocument = false);
+    bool HasAccount, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, bool HasEducationDocument = false)
+{
+    public string PersonImageUrl { get; init; }
+}
 public sealed record EmployeeAccountCandidate(string Id, string FirstName, string LastName);
 public sealed record CreateEmployeeProfileInput(string FirstName, string LastName, string AppUserId, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public sealed record EditEmployeeProfileInput(Guid Id, string FirstName, string LastName, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
