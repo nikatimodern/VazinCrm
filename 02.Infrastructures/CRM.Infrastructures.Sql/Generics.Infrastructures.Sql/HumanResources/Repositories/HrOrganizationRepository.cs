@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -65,9 +66,11 @@ public sealed class HrOrganizationRepository(CRMContextDb db, UserContextDb user
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            var code = change.Id.HasValue ? null : await NextCodeAsync(change.Kind, ct);
+            if (!change.Id.HasValue && code is null) return EmployeeSaveStatus.Conflict;
             var status = change.Kind == HrOrganizationItemKind.Department
-                ? await ChangeDepartmentAsync(change, actorId, businessDate, ct)
-                : await ChangePositionAsync(change, actorId, businessDate, ct);
+                ? await ChangeDepartmentAsync(change, code, actorId, businessDate, ct)
+                : await ChangePositionAsync(change, code, actorId, businessDate, ct);
             if (status != EmployeeSaveStatus.Saved) return status;
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -79,11 +82,21 @@ public sealed class HrOrganizationRepository(CRMContextDb db, UserContextDb user
         catch (SqlException ex) when (ex.Number == 1205) { return EmployeeSaveStatus.Conflict; }
     }
 
-    private async Task<EmployeeSaveStatus> ChangeDepartmentAsync(HrOrganizationChange change, string actor, DateOnly day, CancellationToken ct)
+    private async Task<string> NextCodeAsync(HrOrganizationItemKind kind, CancellationToken ct)
+    {
+        // Allocate inside the save transaction, including inactive and deleted records.
+        var sql = kind == HrOrganizationItemKind.Department
+            ? "SELECT COALESCE(MAX(TRY_CONVERT(bigint, [Code])), CONVERT(bigint, 1000)) AS [Value] FROM [HrDepartments] WITH (UPDLOCK, HOLDLOCK)"
+            : "SELECT COALESCE(MAX(TRY_CONVERT(bigint, [Code])), CONVERT(bigint, 1000)) AS [Value] FROM [HrJobPositions] WITH (UPDLOCK, HOLDLOCK)";
+        var maximum = (await db.Database.SqlQueryRaw<long>(sql).ToListAsync(ct)).Single();
+        return maximum == long.MaxValue ? null : (Math.Max(1000L, maximum) + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private async Task<EmployeeSaveStatus> ChangeDepartmentAsync(HrOrganizationChange change, string code, string actor, DateOnly day, CancellationToken ct)
     {
         var department = change.Id.HasValue
             ? await db.HrDepartments.SingleOrDefaultAsync(x => x.Id == change.Id && !x.IsDeleted, ct)
-            : new Department(change.Code, change.Name);
+            : new Department(code, change.Name);
         if (department is null) return EmployeeSaveStatus.NotFound;
         if (!SetVersion(department, change)) return EmployeeSaveStatus.Conflict;
         var units = await db.HrDepartments.Where(x => !x.IsDeleted)
@@ -106,11 +119,11 @@ public sealed class HrOrganizationRepository(CRMContextDb db, UserContextDb user
         return EmployeeSaveStatus.Saved;
     }
 
-    private async Task<EmployeeSaveStatus> ChangePositionAsync(HrOrganizationChange change, string actor, DateOnly day, CancellationToken ct)
+    private async Task<EmployeeSaveStatus> ChangePositionAsync(HrOrganizationChange change, string code, string actor, DateOnly day, CancellationToken ct)
     {
         var position = change.Id.HasValue
             ? await db.HrJobPositions.SingleOrDefaultAsync(x => x.Id == change.Id && !x.IsDeleted, ct)
-            : new JobPosition(change.Code, change.Name);
+            : new JobPosition(code, change.Name);
         if (position is null) return EmployeeSaveStatus.NotFound;
         if (!SetVersion(position, change)) return EmployeeSaveStatus.Conflict;
         if (change.RelatedId.HasValue)

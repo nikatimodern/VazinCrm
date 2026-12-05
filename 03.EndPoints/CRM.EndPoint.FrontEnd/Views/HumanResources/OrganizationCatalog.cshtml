@@ -5,6 +5,9 @@
     var departments = Model.Kind == HrOrganizationPageKind.Departments;
     var title = departments ? "واحدهای سازمانی" : "سمت‌های شغلی";
     var action = departments ? "Departments" : "Positions";
+    var itemLabel = departments ? "واحد" : "سمت";
+    var pageIcon = departments ? "fa-sitemap" : "fa-briefcase";
+    var description = departments ? "مدیریت واحدها و سلسله‌مراتب سازمانی شرکت" : "مدیریت عنوان‌ها و سمت‌های شغلی پرسنل";
     var relatedLabel = departments ? "واحد بالادست" : "سمت متناظر در ERP";
     var relatedOptions = departments
         ? Model.Catalog.Departments.Select(x => (x.Id, x.Name)).ToArray()
@@ -17,44 +20,62 @@
     <link rel="stylesheet" href="~/css/humanResources.css" asp-append-version="true" />
 }
 <div id="hrEmployeeWorkspace" class="crm-settings-theme p-2" dir="rtl">
-    <section class="InfoData">
-        <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <h1 class="hr-title mb-0">@title</h1>
+    <section class="InfoData hr-catalog">
+        <header class="hr-catalog-header">
+            <div class="hr-page-identity">
+                <span class="hr-page-icon"><i class="fa @pageIcon" aria-hidden="true"></i></span>
+                <div>
+                    <h1 class="hr-title mb-0">@title</h1>
+                    <p class="small text-muted mb-0">@description</p>
+                </div>
+            </div>
             <button type="button" class="hr-action hr-primary" data-bs-toggle="modal" data-bs-target="#hrCatalogEditor">
                 <i class="fa fa-plus" aria-hidden="true"></i> @(departments ? "افزودن واحد" : "افزودن سمت")
             </button>
         </header>
         @await Html.PartialAsync("_SaveNotice")
-        <form method="get" action="@Url.Action(action)" class="d-flex align-items-center gap-2 flex-wrap mb-2" role="search">
-            <label for="hrCatalogSearch" class="visually-hidden">جستجوی @title</label>
-            <input id="hrCatalogSearch" name="search" type="search" maxlength="100" value="@Model.Search"
-                   class="form-control hr-search" placeholder="جستجو بر اساس نام یا کد" />
-            <button type="submit" class="hr-action"><i class="fa fa-search" aria-hidden="true"></i> جستجو</button>
-            @if (!string.IsNullOrEmpty(Model.Search)) {
-                <a asp-action="@action" class="hr-action">پاک کردن</a>
-            }
-        </form>
-        <div class="table-responsive">
+        <div class="hr-catalog-toolbar">
+            <form method="get" action="@Url.Action(action)" class="hr-catalog-search" role="search">
+                <label for="hrCatalogSearch" class="visually-hidden">جستجوی @title</label>
+                <div class="hr-search-box">
+                    <i class="fa fa-search" aria-hidden="true"></i>
+                    <input id="hrCatalogSearch" name="search" type="search" maxlength="100" value="@Model.Search"
+                           class="form-control hr-search" placeholder="جستجو بر اساس نام یا کد" />
+                </div>
+                <button type="submit" class="hr-action">جستجو</button>
+                @if (!string.IsNullOrEmpty(Model.Search)) {
+                    <a asp-action="@action" class="hr-action"><i class="fa fa-times" aria-hidden="true"></i> پاک کردن</a>
+                }
+            </form>
+            <span class="hr-catalog-result"><strong>@Model.Items.Count</strong> @itemLabel</span>
+        </div>
+        <div class="table-responsive hr-catalog-table">
             <table class="table table-sm hr-table align-middle mb-0">
                 <thead><tr><th scope="col">کد</th><th scope="col">نام</th><th scope="col">@relatedLabel</th><th scope="col">وضعیت</th><th scope="col">تعداد پرسنل</th><th scope="col">عملیات</th></tr></thead>
                 <tbody>
                 @foreach (var item in Model.Items) {
                     <tr>
-                        <td><bdi>@item.Code</bdi></td>
-                        <th scope="row">@item.Name</th>
+                        <td><bdi class="hr-catalog-code">@item.Code</bdi></td>
+                        <th scope="row"><i class="fa @pageIcon hr-catalog-row-icon" aria-hidden="true"></i> @item.Name</th>
                         <td>@(item.RelatedId.HasValue ? relatedNames.GetValueOrDefault(item.RelatedId.Value, "در دسترس نیست") : "—")</td>
-                        <td>@(item.Enabled ? "فعال" : "غیرفعال")</td>
-                        <td>@Model.AssignedPeople.GetValueOrDefault(item.Id)</td>
+                        <td><span class="hr-catalog-status @(item.Enabled ? "is-enabled" : "is-disabled")"><i class="fa @(item.Enabled ? "fa-check-circle" : "fa-minus-circle")" aria-hidden="true"></i> @(item.Enabled ? "فعال" : "غیرفعال")</span></td>
+                        <td><span class="hr-catalog-count">@Model.AssignedPeople.GetValueOrDefault(item.Id)</span></td>
                         <td>
                             <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrCatalogEditor"
                                     data-item-id="@item.Id" data-code="@item.Code" data-name="@item.Name"
                                     data-related="@item.RelatedId" data-enabled="@item.Enabled.ToString().ToLowerInvariant()"
-                                    data-version="@Convert.ToBase64String(item.Version)">ویرایش</button>
+                                    data-version="@Convert.ToBase64String(item.Version)"><i class="fa fa-edit" aria-hidden="true"></i> ویرایش</button>
                         </td>
                     </tr>
                 }
                 @if (Model.Items.Count == 0) {
-                    <tr><td colspan="6" class="text-center text-muted">موردی پیدا نشد.</td></tr>
+                    <tr><td colspan="6">
+                        <div class="hr-catalog-empty">
+                            <i class="fa @pageIcon" aria-hidden="true"></i>
+                            <strong>@(string.IsNullOrEmpty(Model.Search) ? "هنوز اطلاعاتی ثبت نشده است." : "نتیجه‌ای برای جستجو پیدا نشد.")</strong>
+                            <small>@(string.IsNullOrEmpty(Model.Search) ? $"برای شروع، از دکمه افزودن {itemLabel} استفاده کنید." : "عبارت جستجو را تغییر دهید.")</small>
+                        </div>
+                    </td></tr>
                 }
                 </tbody>
             </table>
@@ -74,19 +95,19 @@
                     <input type="hidden" name="Id" />
                     <input type="hidden" name="Version" />
                     <input type="hidden" name="Kind" value="@(departments ? HrOrganizationItemKind.Department : HrOrganizationItemKind.Position)" />
+                    <div class="hr-catalog-code-note mb-2" aria-live="polite">
+                        <i class="fa fa-hashtag" aria-hidden="true"></i>
+                        <span data-hr-code-display>کد پس از ثبت به‌صورت خودکار تعیین می‌شود.</span>
+                    </div>
                     <div class="row g-2">
-                        <div class="col-sm-6">
-                            <label for="hrOrganizationCode">کد</label>
-                            <input id="hrOrganizationCode" name="Code" maxlength="40" class="form-control" required />
-                        </div>
-                        <div class="col-sm-6">
-                            <label for="hrOrganizationName">نام</label>
-                            <input id="hrOrganizationName" name="Name" maxlength="150" class="form-control" required />
+                        <div class="col-12">
+                            <label for="hrOrganizationName">نام @itemLabel <span class="text-danger">*</span></label>
+                            <input id="hrOrganizationName" name="Name" maxlength="150" class="form-control" placeholder="@(departments ? "مثال: فروش" : "مثال: کارشناس فروش")" required />
                         </div>
                         <div class="col-sm-6">
                             <label for="hrOrganizationRelated">@relatedLabel</label>
                             <select id="hrOrganizationRelated" name="RelatedId" class="form-select">
-                                <option value="">انتخاب نشده</option>
+                                <option value="">@(departments ? "بدون واحد بالادست" : "بدون سمت متناظر")</option>
                                 @foreach (var option in relatedOptions) {
                                     <option value="@option.Id">@option.Name</option>
                                 }
@@ -102,6 +123,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <button type="button" class="hr-action" data-bs-dismiss="modal">انصراف</button>
                     <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره</button>
                 </div>
             </form>

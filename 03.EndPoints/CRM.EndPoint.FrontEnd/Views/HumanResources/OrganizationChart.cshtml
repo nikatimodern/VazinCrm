@@ -17,10 +17,19 @@
     <link rel="stylesheet" href="~/css/humanResources.css" asp-append-version="true" />
 }
 <div id="hrEmployeeWorkspace" class="crm-settings-theme p-2" dir="rtl">
-    <section class="InfoData">
-                <h1 class="hr-title">چارت سازمانی</h1>
+    <section class="InfoData hr-chart-page">
+                <header class="hr-catalog-header">
+                    <div class="hr-page-identity">
+                        <span class="hr-page-icon"><i class="fa fa-sitemap" aria-hidden="true"></i></span>
+                        <div>
+                            <h1 class="hr-title mb-0">چارت سازمانی</h1>
+                            <p class="small text-muted mb-0">سلسله‌مراتب واحدها و انتساب جاری پرسنل</p>
+                        </div>
+                    </div>
+                    <a asp-action="Departments" class="hr-action"><i class="fa fa-sitemap" aria-hidden="true"></i> واحدهای سازمانی</a>
+                </header>
                 @if (units.Count == 0) {
-                    <p class="text-muted mb-0">واحد سازمانی ثبت نشده است.</p>
+                    <div class="hr-catalog-empty"><i class="fa fa-sitemap" aria-hidden="true"></i><strong>واحد سازمانی ثبت نشده است.</strong><small>ابتدا واحدها و انتساب پرسنل را تعریف کنید.</small></div>
                 }
                 <ul class="hr-org-chart mb-0">
                     @while (pending.TryPop(out var branch)) {
@@ -28,16 +37,19 @@
                         foreach (var unit in children[branch.Unit.Id].Reverse()) {
                             pending.Push((unit, branch.Depth + 1));
                         }
-                        <li class="hr-org-chart-unit" style="margin-inline-start:@(Math.Min(branch.Depth, 6) * 12)px">
-                            <strong>@branch.Unit.Name</strong>
+                        <li class="hr-org-chart-unit" style="--hr-chart-depth:@(Math.Min(branch.Depth, 6))">
+                            <div class="hr-chart-unit-heading">
+                            <i class="fa fa-sitemap" aria-hidden="true"></i><strong>@branch.Unit.Name</strong>
                             @if (branch.Unit.RelatedId.HasValue && unitsById.TryGetValue(branch.Unit.RelatedId.Value, out var parent)) {
                                 <small class="text-muted"> · بالادست @parent.Name</small>
                             }
                             @if (!branch.Unit.Enabled) { <small class="text-muted">غیرفعال</small> }
+                            <span class="hr-catalog-count">@people[branch.Unit.Id].Count() نفر</span>
+                            </div>
                             @if (people[branch.Unit.Id].Any()) {
                                 <ul>
                                 @foreach (var person in people[branch.Unit.Id]) {
-                                    <li><span>@person.Name</span> <small class="text-muted">@person.Position @(string.IsNullOrEmpty(person.Manager) ? "" : $"· مدیر مستقیم {person.Manager}")</small></li>
+                                    <li class="hr-chart-person"><i class="fa fa-user text-muted" aria-hidden="true"></i><strong>@person.Name</strong> <small class="text-muted">@person.Position @(string.IsNullOrEmpty(person.Manager) ? "" : $"· مدیر مستقیم {person.Manager}")</small></li>
                                 }
                                 </ul>
                             }

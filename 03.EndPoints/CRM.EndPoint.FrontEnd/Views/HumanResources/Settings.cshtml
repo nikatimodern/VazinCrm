@@ -8,10 +8,19 @@
 }
 <div id="hrEmployeeWorkspace" class="crm-settings-theme p-2" dir="rtl">
     <section class="InfoData">
-        <h1 class="hr-title">تنظیمات منابع انسانی</h1>
+        <header class="hr-catalog-header">
+            <div class="hr-page-identity">
+                <span class="hr-page-icon"><i class="fa fa-cog" aria-hidden="true"></i></span>
+                <div>
+                    <h1 class="hr-title mb-0">تنظیمات منابع انسانی</h1>
+                    <p class="small text-muted mb-0">مدیریت تنظیمات عمومی ماژول منابع انسانی</p>
+                </div>
+            </div>
+        </header>
         @await Html.PartialAsync("_SaveNotice")
-        <form asp-action="SaveWarningDays" method="post" data-hr-warning-form>
-            <h2 class="hr-group-title">هشدار قرارداد</h2>
+        <form asp-action="SaveWarningDays" method="post" class="hr-settings-panel" data-hr-warning-form>
+            <h2 class="hr-group-title"><i class="fa fa-clock" aria-hidden="true"></i> هشدار قرارداد</h2>
+            <p class="hr-settings-help">قراردادهای نزدیک به انقضا بر اساس تعداد روز تعیین‌شده در آمار پرسنل نمایش داده می‌شوند.</p>
             <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
             <div class="hr-fields">
                 <div>

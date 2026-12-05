@@ -16,10 +16,9 @@ public sealed class SaveHrOrganizationItemCommandHandler(IHrEmployeeAccess acces
         if (!rights.CanView || !rights.CanCreate || string.IsNullOrWhiteSpace(rights.ActorId))
             return EmployeeSaveStatus.Denied;
         var change = command.Change;
-        if (!Enum.IsDefined(change.Kind) || string.IsNullOrWhiteSpace(change.Name) || change.Name.Trim().Length > 150 ||
+        if (change is null || !Enum.IsDefined(change.Kind) || string.IsNullOrWhiteSpace(change.Name) || change.Name.Trim().Length > 150 ||
             change.Id == Guid.Empty || change.RelatedId == Guid.Empty ||
-            (change.Id.HasValue ? change.Version?.Length != 8 :
-                string.IsNullOrWhiteSpace(change.Code) || change.Code.Trim().Length > 40))
+            (change.Id.HasValue && change.Version?.Length != 8))
             return EmployeeSaveStatus.Invalid;
         return await repository.SaveAsync(change, rights.ActorId, HrBusinessDate.Today(), ct);
     }

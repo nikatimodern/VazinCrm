@@ -140,8 +140,10 @@
             form.reset();
             const data = event.relatedTarget?.dataset || {};
             fields.namedItem("Id").value = data.itemId || "";
-            fields.namedItem("Code").value = data.code || "";
-            fields.namedItem("Code").readOnly = Boolean(data.itemId);
+            const codeDisplay = form.querySelector("[data-hr-code-display]");
+            codeDisplay.textContent = data.itemId
+                ? `کد: ${data.code || "—"}`
+                : "کد پس از ثبت به‌صورت خودکار تعیین می‌شود.";
             fields.namedItem("Name").value = data.name || "";
             const related = fields.namedItem("RelatedId");
             if (fields.namedItem("Kind").value === "Department") {

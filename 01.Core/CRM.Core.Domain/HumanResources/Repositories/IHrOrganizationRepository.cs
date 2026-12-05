@@ -11,7 +11,7 @@ public sealed record HrOrganizationItem(Guid Id, string Code, string Name, Guid?
 public sealed record HrLegacyPosition(Guid Id, string Name);
 public sealed record HrOrganizationCatalog(IReadOnlyList<HrOrganizationItem> Departments,
     IReadOnlyList<HrOrganizationItem> Positions, IReadOnlyList<HrLegacyPosition> LegacyPositions);
-public sealed record HrOrganizationChange(HrOrganizationItemKind Kind, Guid? Id, string Code, string Name,
+public sealed record HrOrganizationChange(HrOrganizationItemKind Kind, Guid? Id, string Name,
     Guid? RelatedId, bool Enabled, byte[] Version);
 
 public interface IHrOrganizationRepository
