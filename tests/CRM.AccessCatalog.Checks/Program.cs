@@ -39,7 +39,7 @@ Check(!own.Allows(null), "Own denies missing owner");
 foreach (var entity in new[] { "PreFactor", "Factor", "OrderHead", "Supply", "SupplyFactor", "Accountancy",
     "RequestAmount", "Payment", "BankAccount", "Checkbook", "Check", "Transfer", "Cashier", "Cash", "BaseCash",
     "BaseCenterCash", "CashGroup", "Warehouse", "WarehouseProduct", "WarehouseTransaction", "WarehouseVoucher",
-    "Contract", "Carizo", "Report", "CallRecording", "Contact", "Dashboard", "Agent" })
+    "Contract", "Carizo", "Report", "CallRecording", "Contact", "Dashboard", "Agent", "Attachment" })
     Check(AccessScopes.SupportsDocumentOwners(entity) && AccessScopes.SupportsSelectedOwners(entity), entity + " owner resolver registered");
 foreach (var entity in new[] { "Customer", "Deal" })
     Check(!AccessScopes.SupportsDocumentOwners(entity) && AccessScopes.SupportsSelectedOwners(entity), entity + " uses its dedicated owner resolver");
@@ -53,4 +53,9 @@ Check(CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope("ViewSales")
     !CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope("ViewBankBalance") &&
     !CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope("View"), "Dashboard scope rules distinguish aggregates and global gates");
 
+var attachmentTypes = Enum.GetValues<CRM.Core.Domain.Attachments.Enum._AttachType>();
+Check(attachmentTypes.All(type => CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.ParentEntity(type) != null),
+    "Every declared attachment type has an allowlisted parent");
+Check(CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.ParentEntity((CRM.Core.Domain.Attachments.Enum._AttachType)999) == null,
+    "Unknown attachment type has no parent");
 Console.WriteLine($"{checks} access catalog domain checks passed. Database, endpoints and live revocation require integration tests.");

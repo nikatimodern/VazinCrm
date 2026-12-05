@@ -59,11 +59,11 @@ Baseline: 48 entities and 285 permission keys. The baseline has 235 literal refe
 
 ## Pending catalog additions
 
-The inventory tracks 49 entities in total: the 48 registered baseline entities above and one pending addition below. Pending entities and proposed permission keys are excluded from registered permission counts and operational acceptance until implemented, registered, and verified.
+The inventory tracks 49 entities in total: the 48 historical baseline entities above and one pending addition below. The consolidated script now declares Attachment with three keys (289 total including ReleaseNote.ReadPublished). Pending keys are excluded from deployed registration and acceptance counts until applied and verified.
 
 | Entity | Domain model | Status | Permission design |
 |---|---|---|---|
-| Attachment | `CRM.Core.Domain.Attachments.Entities.Attachment` | Central policy, shared attachment listing/file reads and standalone pre-factor editor migrated; other embedded callers, registration and acceptance pending (entity 49) | Evaluate independent View, Create and Delete permissions, with exact parent-record authorization and parent entity/type conditions through the shared rule infrastructure. Confirm keys and operations during implementation; no implicit grant from parent Edit. |
+| Attachment | `CRM.Core.Domain.Attachments.Entities.Attachment` | Central policy, owner Scope, shared reads and principal write paths implemented; registration script prepared, UI audit and runtime acceptance pending (entity 49) | Independent View, Create and Delete permissions, with exact parent-record authorization and parent entity/type conditions through the shared rule infrastructure. No implicit grant from parent Edit. Receipt movement requires source Delete and destination Create. |
 
 - Inventory every attachment type, parent relationship, shared upload/read/delete route, embedded attachment editor and private file delivery path. Preserve existing record Scope, explicit denials, and business constraints. Do not equate the ability to manage attachments with the ability to edit the parent document.
 - Follow `crm-access-control` and the mandatory entity acceptance workflow in `AGENTS.md`. Keep the registered baseline counts unchanged until registration is complete; update the inventory and checkpoint with verified results.

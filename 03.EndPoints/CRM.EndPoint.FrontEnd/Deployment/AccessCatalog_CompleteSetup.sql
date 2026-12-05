@@ -1,4 +1,5 @@
--- Consolidated registration for the 45 later entities, with prerequisite validation for Customer and Deal.
+-- Consolidated registration for the 46 later entities, with prerequisite validation for Customer and Deal.
+-- Attachment is registered without automatic grants; use the current permission editor after migration.
 -- UserConnection only. Existing grants, overrides and scope memberships are never overwritten.
 -- The original Customer/Deal role-backfill file is not stored in this branch; do not invent its grants.
 -- Apply the original Customer/Deal setup first if the prerequisite report shows missing keys.
@@ -80,9 +81,13 @@ INSERT INTO @Entities VALUES
 (N'ExternalMapping',N'مدیریت تطبیق اطلاعات',N'مدیریت تطبیق اطلاعات',N'CRM.Core.Domain.ExternalSoftwares.Entites.ExternalMapping'),
 (N'SentSms',N'پیامک‌های ارسالی',N'پیامک‌های ارسالی',N'CRM.Core.Domain.Sms.Entities.SentSms'),
 (N'ReceivedSms',N'پیامک‌های دریافتی',N'پیامک‌های دریافتی',N'CRM.Core.Domain.Sms.Entities.ReceivedSms'),
-(N'Dashboard',N'داشبورد',N'داشبورد',N'CRM.Core.Domain.AccessCatalog.Modules.Dashboard');
+(N'Dashboard',N'داشبورد',N'داشبورد',N'CRM.Core.Domain.AccessCatalog.Modules.Dashboard'),
+(N'Attachment',N'پیوست‌ها',N'مدیریت مستقل پیوست‌ها با کنترل دسترسی سند والد',N'CRM.Core.Domain.Attachments.Entities.Attachment');
 DECLARE @Permissions TABLE(EntityKey nvarchar(128),PermissionKey nvarchar(128),Title nvarchar(256),[Description] nvarchar(512),SupportsScope bit,PRIMARY KEY(EntityKey,PermissionKey));
 INSERT INTO @Permissions VALUES
+(N'Attachment',N'View',N'مشاهده پیوست',N'مشاهده و دریافت فایل در محدوده مجاز سند والد',1),
+(N'Attachment',N'Create',N'افزودن پیوست',N'ثبت فایل در محدوده مجاز سند والد',1),
+(N'Attachment',N'Delete',N'حذف پیوست',N'حذف منطقی پیوست مجاز',1),
 (N'ASetting',N'ChangeUserStatus',N'قفل و بازکردن حساب کاربران',N'قفل و بازکردن حساب کاربران',0),
 (N'Factor',N'DeleteExternal',N'حذف فاکتور از نرم‌افزار مقصد',N'حذف فاکتور از نرم‌افزار مقصد',1),
 (N'PreFactor',N'DeleteExternal',N'حذف پیش‌فاکتور از نرم‌افزار مقصد',N'حذف پیش‌فاکتور از نرم‌افزار مقصد',1),

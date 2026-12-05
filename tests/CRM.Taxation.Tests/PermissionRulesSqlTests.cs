@@ -21,6 +21,8 @@ using CRM.Infrastructures.Sql.Customers.Repositories;
 using CRM.Core.Domain.Deals.Enums;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.Attachments.Entities;
+using CRM.Core.Domain.Attachments.Enum;
 using CRM.Core.Domain.Warehouses.Entities;
 using CRM.Core.Domain.Warehouses.Enums;
 using CRM.Infrastructures.Sql.AccessCatalog;
@@ -771,6 +773,90 @@ public sealed partial class TaxationSqlTests
         var closedResult = Assert.IsType<OkObjectResult>(await DealPage(employee).GetRelatedDocumentCapabilities(closedDeal.Id, Ct));
         Assert.False(Assert.IsType<DealDocumentCreationAccess>(closedResult.Value).CanCreatePreFactor);
         Assert.IsType<ForbidResult>(await DealPage(conditionedUser).GetRelatedDocumentCapabilities(openDeal.Id, Ct));
+    }
+
+    [TaxationSqlFact]
+    public async Task AttachmentRulesIntersectParentAndOwnScopeWithoutPreFactorEdit()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other);
+
+        var parentEntity = new AccessEntity { Key = "PreFactor", DbContextName = "Fixture", ModelFullName = nameof(PreFactor) };
+        var attachments = new AccessEntity { Key = "Attachment", DbContextName = "Fixture", ModelFullName = nameof(Attachment) };
+        var parentView = new AccessPermission { AccessEntity = parentEntity, Key = "View", SupportsScope = true };
+        var view = new AccessPermission { AccessEntity = attachments, Key = "View", SupportsScope = true };
+        var create = new AccessPermission { AccessEntity = attachments, Key = "Create", SupportsScope = true };
+        var delete = new AccessPermission { AccessEntity = attachments, Key = "Delete", SupportsScope = true };
+        var condition = PermissionAssignmentStorage.Write(new(PermissionConditionMode.Custom,
+            [new(PermissionConditionTarget.Record,
+                [new("attachment-parent", "PreFactor", PermissionConditionOperator.Equal),
+                 new("attachment-type", nameof(_AttachType.AcceptedCusPreFactor), PermissionConditionOperator.Equal)])]));
+        users.AccessUserPermissions.AddRange(
+            new() { UserId = actor.Id, AccessPermission = parentView, IsAllowed = true, Scope = AccessScopes.Own },
+            new() { UserId = actor.Id, AccessPermission = view, IsAllowed = true, Scope = AccessScopes.All, ConditionSettings = condition },
+            new() { UserId = actor.Id, AccessPermission = create, IsAllowed = true, Scope = AccessScopes.Own },
+            new() { UserId = actor.Id, AccessPermission = delete, IsAllowed = true, Scope = AccessScopes.Own },
+            new() { UserId = other.Id, AccessPermission = parentView, IsAllowed = true, Scope = AccessScopes.All },
+            new() { UserId = other.Id, AccessPermission = view, IsAllowed = false, Scope = AccessScopes.All });
+        await users.SaveChangesAsync(Ct);
+
+        var ownParent = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id, Pftype = 2 };
+        var otherParent = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = other.Id, Pftype = 2 };
+        var ownFile = new Attachment { Id = Guid.NewGuid(), EntityId = ownParent.Id, UserCreatorID = actor.Id,
+            _AttachType = _AttachType.AcceptedCusPreFactor, Url = "/Uploaded/AcceptedPreFactorImg/test-own.pdf" };
+        var otherFile = new Attachment { Id = Guid.NewGuid(), EntityId = ownParent.Id, UserCreatorID = other.Id,
+            _AttachType = _AttachType.AcceptedCusPreFactor };
+        var hiddenFile = new Attachment { Id = Guid.NewGuid(), EntityId = otherParent.Id, UserCreatorID = actor.Id,
+            _AttachType = _AttachType.AcceptedCusPreFactor };
+        var wrongType = new Attachment { Id = Guid.NewGuid(), EntityId = ownParent.Id, UserCreatorID = actor.Id,
+            _AttachType = _AttachType.UploadCustomerPf };
+        db.AddRange(ownParent, otherParent, ownFile, otherFile, hiddenFile, wrongType);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        DocumentAccessService Access(AppUser user)
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new RuleSubject(user.Id), scopes, db, new SalesDocumentAccess(scopes));
+        }
+        var access = Access(actor);
+        Assert.False(await access.CanAsync("PreFactor", "Edit", ownParent.Id, Ct));
+        var proposed = new Attachment { Id = Guid.Empty, EntityId = ownParent.Id, UserCreatorID = actor.Id,
+            _AttachType = _AttachType.AcceptedCusPreFactor };
+        Assert.True(await access.CanCreateAsync(proposed, Ct));
+        proposed.EntityId = otherParent.Id;
+        Assert.False(await access.CanCreateAsync(proposed, Ct));
+        proposed.EntityId = ownParent.Id;
+        proposed._AttachType = _AttachType.UploadCustomerPf;
+        Assert.False(await access.CanCreateAsync(proposed, Ct));
+        proposed._AttachType = _AttachType.AcceptedCusPreFactor;
+        proposed.UserCreatorID = other.Id;
+        Assert.False(await access.CanCreateAsync(proposed, Ct));
+
+        Guid[] ids = [ownFile.Id, otherFile.Id, hiddenFile.Id, wrongType.Id];
+        var visible = await access.AllowedIdsAsync("Attachment", "View", ids, Ct);
+        Assert.True(visible.SetEquals([ownFile.Id, otherFile.Id]));
+        Assert.Equal(ownFile.Id, Assert.Single(await access.AllowedIdsAsync("Attachment", "Delete", ids, Ct)));
+        Assert.True(await access.CanReadAttachmentPathAsync(ownFile.Url, Ct));
+        Assert.False(await Access(other).CanReadAttachmentPathAsync(ownFile.Url, Ct));
+        Assert.False(await Access(other).CanAsync("Attachment", "View", ownFile.Id, Ct));
+
+        var changes = await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
+            [new Attachment { File = [1, 2, 3], Filename = "test.pdf", fileExten = "pdf", EntityId = otherParent.Id,
+                UserCreatorID = other.Id }], "Fixture actor", Ct);
+        var canonical = Assert.Single(changes!);
+        Assert.Equal(actor.Id, canonical.UserCreatorID);
+        Assert.Equal(ownParent.Id, canonical.EntityId);
+        Assert.Null(await access.PrepareAttachmentChangesAsync(otherParent.Id, _AttachType.AcceptedCusPreFactor,
+            [new Attachment { Id = ownFile.Id, IsDeleted = true }], "Fixture actor", Ct));
+        Assert.Null(await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
+            [new Attachment { Id = otherFile.Id, IsDeleted = true }], "Fixture actor", Ct));
     }
 
     private sealed record RuleSubject(string UserId) : IAccessSubject
