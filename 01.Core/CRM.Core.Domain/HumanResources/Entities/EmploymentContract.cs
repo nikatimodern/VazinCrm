@@ -10,16 +10,17 @@ public sealed class EmploymentContract : BaseEntity
 {
     private EmploymentContract() { }
 
-    public EmploymentContract(Guid employeeId, string contractNumber, EmploymentContractTerm term,
+    public EmploymentContract(Guid employeeId, EmploymentContractTerm term,
         DateOnly agreementDate, DateOnly startDate, DateOnly? endDate, Guid? previousContractId = null)
     {
         if (employeeId == Guid.Empty) throw new ArgumentException("Employee is required.", nameof(employeeId));
         if (previousContractId == Guid.Empty) throw new ArgumentException("Invalid predecessor.", nameof(previousContractId));
         Id = Guid.NewGuid();
+        ContractNumber = $"HR-{Id:N}";
         EmployeeId = employeeId;
         PreviousContractId = previousContractId;
         Status = EmploymentContractStatus.Draft;
-        SetTerms(contractNumber, term, agreementDate, startDate, endDate);
+        SetTerms(term, agreementDate, startDate, endDate);
     }
 
     public Guid EmployeeId { get; private set; }
@@ -39,11 +40,10 @@ public sealed class EmploymentContract : BaseEntity
 
     // Only drafts may be edited. Changes after approval require a separate
     // approved amendment or replacement workflow, not an overwritten history.
-    public void SetTerms(string number, EmploymentContractTerm term, DateOnly agreementDate,
+    public void SetTerms(EmploymentContractTerm term, DateOnly agreementDate,
         DateOnly startDate, DateOnly? endDate)
     {
         RequireDraft();
-        var validatedNumber = EmployeeProfile.Required(number, 64, nameof(number));
         if (!Enum.IsDefined(term)) throw new ArgumentOutOfRangeException(nameof(term));
         if (agreementDate == default || startDate == default)
             throw new ArgumentException("Agreement and start dates are required.");
@@ -51,7 +51,6 @@ public sealed class EmploymentContract : BaseEntity
             throw new ArgumentException("Fixed-term contracts require a valid end date.", nameof(endDate));
         if (term == EmploymentContractTerm.OpenEnded && endDate.HasValue)
             throw new ArgumentException("Open-ended contracts cannot have an end date.", nameof(endDate));
-        ContractNumber = validatedNumber;
         Term = term;
         AgreementDate = agreementDate;
         StartDate = startDate;
@@ -70,14 +69,14 @@ public sealed class EmploymentContract : BaseEntity
         Status = EmploymentContractStatus.Approved;
     }
 
-    public EmploymentContract CreateRenewalDraft(string number, EmploymentContractTerm term,
+    public EmploymentContract CreateRenewalDraft(EmploymentContractTerm term,
         DateOnly agreementDate, DateOnly startDate, DateOnly? endDate)
     {
         if (Status != EmploymentContractStatus.Approved || !EndDate.HasValue)
             throw new InvalidOperationException("Only approved fixed-term contracts can be renewed using this workflow.");
         if (startDate <= EndDate.Value)
             throw new ArgumentException("Renewal must start after the predecessor ends.", nameof(startDate));
-        return new EmploymentContract(EmployeeId, number, term, agreementDate, startDate, endDate, Id);
+        return new EmploymentContract(EmployeeId, term, agreementDate, startDate, endDate, Id);
     }
 
     public void CancelDraft(string actorId, string reason, DateTimeOffset at)

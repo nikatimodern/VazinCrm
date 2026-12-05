@@ -3,20 +3,225 @@
     if (!root) return;
     enableMomentumScrollScope(root);
 
+    const pageSignal = window.PageRuntime?.current?.signal;
+    for (const avatar of root.querySelectorAll("[data-hr-avatar-fallback]")) {
+        const restoreAvatar = () => {
+            if (avatar.getAttribute("src") !== avatar.dataset.hrAvatarFallback)
+                avatar.src = avatar.dataset.hrAvatarFallback;
+        };
+        avatar.addEventListener("error", restoreAvatar, { signal: pageSignal });
+        if (avatar.complete && !avatar.naturalWidth) restoreAvatar();
+    }
+
+    for (const button of root.querySelectorAll(".hr-personnel-birth-date [data-hr-date-picker]")) {
+        const input = root.querySelector("#" + CSS.escape(button.dataset.hrDatePicker));
+        if (!input) continue;
+        const error = input.parentElement.parentElement.querySelector(".hr-birth-date-error");
+        button.addEventListener("click", () => {
+            if (!input.disabled) input.focus();
+        }, { signal: pageSignal });
+        input.addEventListener("input", () => {
+            const value = toEnglishDigits(input.value);
+            const digits = value.replace(/\D/g, "").slice(0, 8);
+            const digitsBeforeCaret = value.slice(0, input.selectionStart).replace(/\D/g, "").length;
+            const masked = [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join("/");
+            if (input.value !== masked) {
+                input.value = masked;
+                let caret = 0;
+                for (let count = 0; count < digitsBeforeCaret && caret < masked.length; caret++) {
+                    if (masked[caret] !== "/") count++;
+                }
+                input.setSelectionRange(caret, caret);
+            }
+            input.setCustomValidity("");
+            input.removeAttribute("aria-invalid");
+            if (error) error.hidden = true;
+        }, { signal: pageSignal });
+        input.addEventListener("change", () => {
+            if (!input.value.trim()) return;
+            const parts = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(toEnglishDigits(input.value));
+            const valid = parts && (() => {
+                const [year, month, day] = parts.slice(1).map(Number);
+                if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+                const date = new persianDate([year, month, day]).toLeapYearMode("astronomical");
+                return date.year() === year && date.month() === month && date.date() === day;
+            })();
+            const message = valid ? "" : "تاریخ شمسی معتبری با قالب سال/ماه/روز وارد کنید.";
+            input.setCustomValidity(message);
+            if (message) input.setAttribute("aria-invalid", "true");
+            else input.removeAttribute("aria-invalid");
+            if (error) {
+                error.textContent = message;
+                error.hidden = !message;
+            }
+        }, { signal: pageSignal });
+        input.form?.addEventListener("submit", event => {
+            if (input.disabled || !input.value.trim()) return;
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+            if (!input.checkValidity()) {
+                event.preventDefault();
+                input.reportValidity();
+            }
+        }, { signal: pageSignal });
+    }
+
+    async function saveForm(event, form, contract = false) {
+        event.preventDefault();
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton.disabled) return;
+        const data = new FormData(form);
+        const feedback = form.querySelector("[data-hr-save-feedback]");
+        feedback.hidden = true;
+        submitButton.disabled = true;
+        let saved = false;
+        const showError = message => {
+            feedback.textContent = message;
+            feedback.hidden = false;
+            feedback.scrollIntoView({ block: "nearest" });
+        };
+        try {
+            const result = await sendApiRequest({
+                url: form.action,
+                method: "POST",
+                data,
+                successMsg: null,
+                showError: false,
+                logError: false,
+                onError: ({ response }) => {
+                    if (pageSignal?.aborted) return;
+                    const message = response?.data?.message;
+                    showError(message || (response?.status === 403 ? "مجوز انجام این عملیات را ندارید."
+                        : response?.status === 404 ? "پرونده یا قرارداد پیدا نشد."
+                        : response?.status === 413 ? "حجم فایل از حد مجاز بیشتر است."
+                        : "نتیجهٔ ذخیره مشخص نیست. وضعیت پرونده را بررسی کنید."));
+                }
+            });
+            if (!result?.message || pageSignal?.aborted) return;
+            saved = true;
+            toastifySuccess(result.message);
+            const url = new URL(window.location.href);
+            url.searchParams.delete("editor");
+            if (contract) {
+                url.searchParams.set("employeeId", data.get("EmployeeId"));
+            } else {
+                const employeeId = data.get("Id");
+                if (employeeId) url.searchParams.set("lastEmployeeId", employeeId);
+                url.searchParams.delete("employeeId");
+                url.searchParams.delete("contractPage");
+            }
+            if (!await window.refreshWorkspacePage(url.href) && !pageSignal?.aborted)
+                showError("ذخیره انجام شد. نمایش اطلاعات تازه با خطا روبه‌رو شد.");
+        } finally {
+            if (!saved) submitButton.disabled = false;
+        }
+    }
+
+    for (const form of root.querySelectorAll("[data-hr-employee-form]")) {
+        const editor = form.closest(".modal");
+        editor.addEventListener("hidden.bs.modal", () => {
+            form.querySelectorAll(".sdate").forEach(input => $(input).data("myPersianDatepicker")?.hide());
+        }, { signal: pageSignal });
+        pageSignal?.addEventListener("abort", () => disposeDateTimePickers(form), { once: true });
+        form.addEventListener("submit", event => {
+            if (!event.defaultPrevented) void saveForm(event, form);
+        }, { signal: pageSignal });
+    }
+
+    const searchForm = root.querySelector("form[method='get'][asp-action='Index']")
+        || root.querySelector("#hrSearch")?.form;
+    const searchInput = root.querySelector("#hrSearch");
+    const searchClear = root.querySelector(".hr-search-clear");
+    if (searchForm && searchInput && searchClear) {
+        searchInput.addEventListener("input", () => { searchClear.hidden = !searchInput.value; }, { signal: pageSignal });
+        searchClear.addEventListener("click", () => {
+            searchInput.value = "";
+            searchClear.hidden = true;
+            searchInput.focus();
+            searchForm.requestSubmit();
+        }, { signal: pageSignal });
+    }
+
+    root.querySelectorAll(".hr-education-uploader").forEach(uploader => {
+        const input = uploader.querySelector(".hr-education-file");
+        const fileList = uploader.querySelector(".hr-education-file-list");
+        const error = uploader.querySelector(".hr-education-file-error");
+        const acceptedTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+
+        const renderFile = file => {
+            fileList.replaceChildren();
+            if (!file) return;
+            const row = document.createElement("div");
+            row.className = "hr-education-file-row";
+            const icon = document.createElement("i");
+            icon.className = file.type === "application/pdf" ? "fa fa-file-pdf" : "fa fa-file-image";
+            icon.setAttribute("aria-hidden", "true");
+            const name = document.createElement("span");
+            name.className = "hr-education-file-name";
+            name.textContent = file.name;
+            const size = document.createElement("span");
+            size.className = "hr-education-file-size";
+            size.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} مگابایت`;
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "hr-education-file-remove crm-mobile-density-exempt";
+            remove.setAttribute("aria-label", "حذف فایل انتخاب‌شده");
+            const removeIcon = document.createElement("i");
+            removeIcon.className = "fa fa-times";
+            removeIcon.setAttribute("aria-hidden", "true");
+            remove.append(removeIcon);
+            remove.addEventListener("click", () => {
+                input.value = "";
+                fileList.replaceChildren();
+                error.hidden = true;
+            }, { signal: pageSignal });
+            row.append(icon, name, size, remove);
+            fileList.append(row);
+        };
+
+        const acceptFiles = files => {
+            error.hidden = true;
+            const file = files?.[0];
+            if (!file) return;
+            if (!acceptedTypes.has(file.type) || file.size > Number(input.dataset.maxSize)) {
+                input.value = "";
+                fileList.replaceChildren();
+                error.textContent = !acceptedTypes.has(file.type)
+                    ? "فقط فایل PDF یا تصویر JPG و PNG قابل انتخاب است."
+                    : "حجم فایل باید حداکثر ۵ مگابایت باشد.";
+                error.hidden = false;
+                return;
+            }
+            if (files.length > 1) {
+                error.textContent = "فقط یک مدرک تحصیلی انتخاب کنید.";
+                error.hidden = false;
+            }
+            renderFile(file);
+        };
+
+        input.addEventListener("change", () => acceptFiles(input.files), { signal: pageSignal });
+        for (const eventName of ["dragover", "drop"]) {
+            uploader.addEventListener(eventName, event => {
+                event.preventDefault();
+                if (eventName === "dragover") uploader.classList.add("dragover");
+            }, { signal: pageSignal });
+        }
+        for (const eventName of ["dragleave", "drop"]) {
+            uploader.addEventListener(eventName, () => uploader.classList.remove("dragover"), { signal: pageSignal });
+        }
+        uploader.addEventListener("drop", event => {
+            if (input.matches(":disabled") || !event.dataTransfer.files.length) return;
+            const files = new DataTransfer();
+            files.items.add(event.dataTransfer.files[0]);
+            input.files = files.files;
+            acceptFiles(event.dataTransfer.files);
+        }, { signal: pageSignal });
+    });
+
     const dossier = root.querySelector("#hrEmployeeDossier");
     if (dossier && !dossier.dataset.initialized) {
         dossier.dataset.initialized = "true";
-        const avatar = dossier.querySelector("[data-hr-avatar-fallback]");
-        if (avatar) {
-            const restoreAvatar = () => {
-                if (avatar.getAttribute("src") !== avatar.dataset.hrAvatarFallback)
-                    avatar.src = avatar.dataset.hrAvatarFallback;
-            };
-            avatar.addEventListener("error", restoreAvatar);
-            if (avatar.complete && !avatar.naturalWidth) restoreAvatar();
-        }
+        const signal = pageSignal;
         const dossierModal = bootstrap.Modal.getOrCreateInstance(dossier);
-        const signal = window.PageRuntime?.current?.signal;
         const canRestore = () => root.isConnected && !signal?.aborted &&
             !root.closest('[aria-busy="true"]');
         let ready = false;
@@ -42,7 +247,14 @@
         }, { signal });
         // The selected record is resolved and authorized by the server, including
         // after contract pagination and the existing post/redirect/get workflow.
-        dossierModal.show();
+        const employeeEditor = dossier.dataset.hrOpenEditor === "true"
+            ? root.querySelector("#hrEditEmployee")
+            : null;
+        if (employeeEditor) {
+            bootstrap.Modal.getOrCreateInstance(employeeEditor).show();
+        } else {
+            dossierModal.show();
+        }
     }
 
     const modal = root.querySelector("#hrContractEditor");
@@ -54,21 +266,119 @@
     const termination = modal.querySelector("#hrTerminationField");
     const note = modal.querySelector("#hrContractOperationNote");
     const submit = modal.querySelector("#hrContractSubmit");
+    const dateError = modal.querySelector("#hrContractDateError");
+    const endRequired = modal.querySelector("#hrContractEndRequired");
+    const dateInputs = [...modal.querySelectorAll("input.sdate")];
     const field = name => form.elements.namedItem(name);
+    const startInput = field("StartDateText");
+    const endInput = field("EndDateText");
+    const endPickerButton = modal.querySelector('[data-hr-date-picker="hrContractEnd"]');
     const captions = { 1: "افزودن قرارداد", 2: "ویرایش قرارداد", 3: "تمدید قرارداد", 4: "تأیید قرارداد", 5: "لغو پیش‌نویس", 6: "فسخ قرارداد" };
-    function updateEndDate() {
-        const input = field("EndDateText");
-        const fixed = field("Term").value === "1";
-        input.disabled = terms.disabled || !fixed;
-        input.required = !terms.disabled && fixed;
-        if (!fixed) input.value = "";
+
+    function parseDate(value) {
+        const parts = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(toEnglishDigits(value.trim()));
+        if (!parts) return null;
+        const [year, month, day] = parts.slice(1).map(Number);
+        if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+        const date = new persianDate([year, month, day]).toLeapYearMode("astronomical");
+        return date.year() === year && date.month() === month && date.date() === day
+            ? date.valueOf()
+            : null;
     }
+
+    function showDateError(input, message) {
+        dateError.textContent = message;
+        dateError.hidden = !message;
+        dateInputs.forEach(dateInput => {
+            const invalid = dateInput === input;
+            dateInput.setCustomValidity(invalid ? message : "");
+            if (invalid) dateInput.setAttribute("aria-invalid", "true");
+            else dateInput.removeAttribute("aria-invalid");
+        });
+        return input;
+    }
+
+    function validateDates() {
+        const dates = new Map();
+        for (const input of dateInputs) {
+            if (input.matches(":disabled") || !input.value) continue;
+            const date = parseDate(input.value);
+            if (date === null) return showDateError(input, "تاریخ شمسی معتبری با قالب سال/ماه/روز وارد کنید.");
+            dates.set(input, date);
+        }
+        const end = field("EndDateText");
+        const startDate = dates.get(field("StartDateText"));
+        const endDate = dates.get(end);
+        if (startDate !== undefined && endDate !== undefined && endDate < startDate) {
+            return showDateError(end, "«تا تاریخ» نمی‌تواند قبل از «از تاریخ» باشد.");
+        }
+        return showDateError(null, "");
+    }
+
+    function updateEndDate() {
+        const fixed = field("Term").value === "1";
+        endInput.disabled = terms.disabled || !fixed;
+        endInput.required = !endInput.disabled;
+        endRequired.hidden = !endInput.required;
+        endPickerButton.disabled = endInput.disabled;
+        if (!fixed) endInput.value = "";
+    }
+
+    function openDatePicker(input) {
+        if (input.matches(":disabled")) return;
+        if (document.activeElement === input) input.click();
+        else input.focus();
+    }
+
+    function prepareEndPicker() {
+        const picker = $(endInput).data("myPersianDatepicker");
+        if (!picker) return;
+        const start = parseDate(startInput.value);
+        const end = parseDate(endInput.value);
+        picker.model.options.checkDate = day => start === null || day >= start;
+        const viewDate = end !== null && (start === null || end >= start) ? end : start;
+        if (viewDate !== null) picker.getState().setViewDateTime("unix", viewDate);
+        picker.model.view.render();
+    }
+
+    for (const button of modal.querySelectorAll("[data-hr-date-picker]")) {
+        button.addEventListener("click", () => {
+            openDatePicker(modal.querySelector("#" + button.dataset.hrDatePicker));
+        });
+    }
+    endInput.addEventListener("focus", prepareEndPicker);
+    endInput.addEventListener("click", prepareEndPicker);
+    startInput.addEventListener("change", event => {
+        // The shared picker dispatches a synthetic change after closing.
+        if (!event.isTrusted && parseDate(startInput.value) !== null) openDatePicker(endInput);
+    });
     field("Term").addEventListener("change", updateEndDate);
+    for (const input of dateInputs) {
+        input.addEventListener("input", () => {
+            const value = toEnglishDigits(input.value);
+            const digits = value.replace(/\D/g, "").slice(0, 8);
+            const digitsBeforeCaret = value.slice(0, input.selectionStart).replace(/\D/g, "").length;
+            const masked = [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join("/");
+            if (input.value !== masked) {
+                input.value = masked;
+                let caret = 0;
+                for (let count = 0; count < digitsBeforeCaret && caret < masked.length; caret++) {
+                    if (masked[caret] !== "/") count++;
+                }
+                input.setSelectionRange(caret, caret);
+            }
+            showDateError(null, "");
+        });
+        input.addEventListener("change", validateDates);
+    }
+    field("Term").addEventListener("change", validateDates);
     modal.addEventListener("show.bs.modal", event => {
         const trigger = event.relatedTarget;
         const operation = Number(trigger?.dataset.operation);
         if (!Object.hasOwn(captions, operation)) { event.preventDefault(); return; }
         form.reset();
+        form.querySelector("[data-hr-save-feedback]").hidden = true;
+        showDateError(null, "");
         submit.disabled = false;
         field("Operation").value = String(operation);
         field("ContractId").value = trigger.dataset.contractId || "";
@@ -84,19 +394,33 @@
         termination.hidden = operation !== 6;
         field("TerminationDateText").disabled = operation !== 6;
         field("TerminationDateText").required = operation === 6;
-        field("Number").value = operation === 2 ? trigger.dataset.number || "" : "";
         field("Term").value = operation === 2 ? trigger.dataset.term || "1" : "1";
-        field("AgreementDateText").value = operation === 2 ? trigger.dataset.agreement || "" : "";
-        field("StartDateText").value = operation === 2 || operation === 3 ? trigger.dataset.start || "" : "";
-        field("EndDateText").value = operation === 2 ? trigger.dataset.end || "" : "";
-        note.hidden = operation < 3;
+        field("AgreementDateText").value = trigger.dataset.agreement || "";
+        field("StartDateText").value = trigger.dataset.start || "";
+        field("EndDateText").value = trigger.dataset.end || "";
         const number = trigger.dataset.number || "";
-        note.textContent = operation === 3 ? "تمدید قرارداد " + number + " با ایجاد پیش‌نویس جدید؛ قرارداد قبلی حفظ می‌شود."
+        note.textContent = operation === 1 ? "شماره قرارداد پس از ذخیره پیش‌نویس به‌صورت خودکار تعیین می‌شود."
+            : operation === 2 ? "شماره قرارداد: " + number
+            : operation === 3 ? "تمدید قرارداد " + number + " با یک پیش‌نویس و شماره جدید ثبت می‌شود."
             : operation === 4 ? "قرارداد " + number + " پس از تأیید مستقیماً قابل ویرایش نیست."
             : operation === 5 ? "پیش‌نویس " + number + " لغو می‌شود و در سوابق باقی می‌ماند."
             : operation === 6 ? "قرارداد " + number + " با ثبت تاریخ مؤثر و دلیل فسخ تعیین تکلیف می‌شود." : "";
         updateEndDate();
     });
-    form.addEventListener("submit", () => { submit.disabled = true; });
-    window.addEventListener("pageshow", () => { submit.disabled = false; }, { signal: window.PageRuntime?.current?.signal });
+    form.addEventListener("submit", event => {
+        const invalidDate = validateDates();
+        if (invalidDate) {
+            event.preventDefault();
+            invalidDate.reportValidity();
+            return;
+        }
+        void saveForm(event, form, true);
+    });
+    modal.addEventListener("hidden.bs.modal", () => {
+        modal.querySelectorAll(".sdate").forEach(input => {
+            $(input).data("myPersianDatepicker")?.hide();
+        });
+    }, { signal: pageSignal });
+    pageSignal?.addEventListener("abort", () => disposeDateTimePickers(modal), { once: true });
+    window.addEventListener("pageshow", () => { submit.disabled = false; }, { signal: pageSignal });
 })();

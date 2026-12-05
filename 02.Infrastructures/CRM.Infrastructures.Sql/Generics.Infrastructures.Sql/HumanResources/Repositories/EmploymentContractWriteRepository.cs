@@ -45,19 +45,19 @@ public sealed class EmploymentContractWriteRepository(CRMContextDb db) : IEmploy
             switch (change.Operation)
             {
                 case ContractOperation.Create:
-                    entity = new EmploymentContract(change.EmployeeId, change.Number, change.Term,
+                    entity = new EmploymentContract(change.EmployeeId, change.Term,
                         change.AgreementDate, change.StartDate, change.EndDate);
                     Add(entity, actorId);
                     break;
                 case ContractOperation.Edit:
-                    entity.SetTerms(change.Number, change.Term, change.AgreementDate, change.StartDate, change.EndDate);
+                    entity.SetTerms(change.Term, change.AgreementDate, change.StartDate, change.EndDate);
                     if (!await ValidPredecessorAsync(entity, ct)) return new(ContractSaveStatus.InvalidPredecessor);
                     break;
                 case ContractOperation.Renew:
                     if (await db.HrEmploymentContracts.AnyAsync(x => x.EmployeeId == entity.EmployeeId &&
                         x.PreviousContractId == entity.Id && !x.IsDeleted && x.Status != EmploymentContractStatus.Cancelled, ct))
                         return new(ContractSaveStatus.InvalidPredecessor);
-                    entity = entity.CreateRenewalDraft(change.Number, change.Term,
+                    entity = entity.CreateRenewalDraft(change.Term,
                         change.AgreementDate, change.StartDate, change.EndDate);
                     Add(entity, actorId);
                     break;

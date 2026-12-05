@@ -24,28 +24,24 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
 {
     [HttpGet]
     public async Task<IActionResult> Index(string search, int page = 1, Guid? employeeId = null,
-        int contractPage = 1, CancellationToken ct = default) =>
-        View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage), ct));
+        int contractPage = 1, EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode, CancellationToken ct = default) =>
+        View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage, sort), ct));
 
     [HttpPost]
     [RequestSizeLimit(6 * 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
-    public async Task<IActionResult> SaveEmployee(EmployeeProfileForm input, CancellationToken ct)
+    public async Task<IActionResult> SaveEmployee(EmployeeProfileForm input, CancellationToken ct, [FromQuery] string sort = null)
     {
         if (!ModelState.IsValid || !input.TryGetDetails(out var details))
         {
-            TempData["HrEmployeeMessage"] = "اطلاعات واردشده یا تاریخ تولد معتبر نیست.";
-            TempData["HrEmployeeSuccess"] = false;
-            return RedirectToAction(nameof(Index), new { employeeId = input.Id });
+            return SaveResponse(400, "اطلاعات واردشده یا تاریخ تولد معتبر نیست.", input.Id, sort);
         }
         byte[] document = null;
         if (input.EducationDocument != null)
         {
             if (input.EducationDocument.Length is < 8 or > 5 * 1024 * 1024)
             {
-                TempData["HrEmployeeMessage"] = "حجم مدرک تحصیلی معتبر نیست؛ حداکثر ۵ مگابایت.";
-                TempData["HrEmployeeSuccess"] = false;
-                return RedirectToAction(nameof(Index), new { employeeId = input.Id });
+                return SaveResponse(400, "حجم مدرک تحصیلی معتبر نیست (حداکثر ۵ مگابایت).", input.Id, sort);
             }
             using var buffer = new MemoryStream();
             await input.EducationDocument.CopyToAsync(buffer, ct);
@@ -55,14 +51,14 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
             input.FirstName, input.LastName, input.AppUserId, input.RowVersion, details, document), ct);
         if (result.Status == EmployeeSaveStatus.Denied) return Forbid();
         if (result.Status == EmployeeSaveStatus.NotFound) return NotFound();
-        TempData["HrEmployeeMessage"] = result.Status switch
+        var message = result.Status switch
         {
             EmployeeSaveStatus.Saved => "اطلاعات پرسنلی ذخیره شد.",
             EmployeeSaveStatus.Conflict => "کد پرسنلی، کد ملی یا حساب تکراری است، یا اطلاعات هم‌زمان تغییر کرده است. دوباره بررسی کنید.",
             _ => "اطلاعات پرسنلی معتبر نیست."
         };
-        TempData["HrEmployeeSuccess"] = result.Status == EmployeeSaveStatus.Saved;
-        return RedirectToAction(nameof(Index), new { employeeId = result.Id ?? input.Id });
+        var status = result.Status == EmployeeSaveStatus.Saved ? 200 : result.Status == EmployeeSaveStatus.Conflict ? 409 : 400;
+        return SaveResponse(status, message, result.Id ?? input.Id, sort);
     }
     [HttpGet]
     public async Task<IActionResult> DownloadEducationDocument(Guid employeeId, CancellationToken ct)
@@ -79,18 +75,16 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
     }
 
     [HttpPost]
-    public async Task<IActionResult> SaveContract(EmploymentContractForm input, CancellationToken ct)
+    public async Task<IActionResult> SaveContract(EmploymentContractForm input, CancellationToken ct, [FromQuery] string sort = null)
     {
         if (!ModelState.IsValid || !input.TryGetChange(out var change))
         {
-            TempData["HrEmployeeMessage"] = "اطلاعات قرارداد یا تاریخ‌ها معتبر نیست.";
-            TempData["HrEmployeeSuccess"] = false;
-            return RedirectToAction(nameof(Index), new { employeeId = input.EmployeeId });
+            return SaveResponse(400, "اطلاعات قرارداد یا تاریخ‌ها معتبر نیست.", input.EmployeeId, sort);
         }
         var result = await dispatcher.CommandAsync(new SaveEmploymentContractCommand(change), ct);
         if (result.Status == ContractSaveStatus.Denied) return Forbid();
         if (result.Status == ContractSaveStatus.NotFound) return NotFound();
-        TempData["HrEmployeeMessage"] = result.Status switch
+        var message = result.Status switch
         {
             ContractSaveStatus.Saved => "عملیات قرارداد با موفقیت ثبت شد.",
             ContractSaveStatus.Conflict => "شماره قرارداد تکراری است یا اطلاعات هم‌زمان تغییر کرده است؛ دوباره بررسی کنید.",
@@ -98,7 +92,16 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
             ContractSaveStatus.InvalidPredecessor => "ارتباط با قرارداد قبلی یا تمدید موجود معتبر نیست.",
             _ => "اطلاعات یا وضعیت قرارداد برای این عملیات معتبر نیست."
         };
-        TempData["HrEmployeeSuccess"] = result.Status == ContractSaveStatus.Saved;
-        return RedirectToAction(nameof(Index), new { employeeId = input.EmployeeId });
+        var status = result.Status == ContractSaveStatus.Saved ? 200 : result.Status == ContractSaveStatus.Invalid ? 400 : 409;
+        return SaveResponse(status, message, input.EmployeeId, sort);
+    }
+    private IActionResult SaveResponse(int status, string message, Guid? employeeId, string sort)
+    {
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            return StatusCode(status, new { message });
+
+        TempData["HrEmployeeMessage"] = message;
+        TempData["HrEmployeeSuccess"] = status == 200;
+        return RedirectToAction(nameof(Index), new { employeeId, sort });
     }
 }

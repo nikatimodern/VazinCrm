@@ -83,8 +83,8 @@
             root.focus({ preventScroll: true });
         }
     }
-    async function navigate(url, push = true, initial = false) {
-        if (!initial && url.href === currentUrl && !pending) return;
+    async function navigate(url, push = true, initial = false, refresh = false) {
+        if (!initial && !refresh && url.href === currentUrl && !pending) return;
         cancel();
         const version = ++generation;
         const controller = new AbortController();
@@ -138,21 +138,28 @@
             }
             const data = packet(doc, url);
             if (!data) {
+                if (refresh) throw new Error("Missing page content.");
                 normal(url);
                 return;
             }
             const modules = await PageRuntime.prepare(data.scripts, url);
             if (controller.signal.aborted || version !== generation) return;
             await commit(data, modules, url, push, version);
+            return version === generation;
         } catch (error) {
             if (error.name === "AbortError" || version !== generation) return;
             console.error("Page navigation failed.", error);
             cancel();
+            if (refresh) return false;
             if (initial) {
                 content.textContent = "بارگذاری صفحه انجام نشد؛ صفحه را دوباره بارگذاری کنید.";
             } else normal(url);
         }
     }
+    window.refreshWorkspacePage = href => {
+        const url = new URL(href, location.href);
+        return supported(url) ? navigate(url, url.href !== currentUrl, false, true) : Promise.resolve(false);
+    };
     document.addEventListener("click", event => {
         if (nativeNavigation || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         const link = event.target.closest("a[href]");

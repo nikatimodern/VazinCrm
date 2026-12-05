@@ -1,101 +1,135 @@
 (() => {
     const root = document.getElementById("hrEmployeeWorkspace");
     if (!root) return;
-    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-    const tileSize = 256;
-    const toWorld = (lat, lon, zoom) => {
-        const size = tileSize * 2 ** zoom;
-        const r = clamp(lat, -85.05112878, 85.05112878) * Math.PI / 180;
-        return [(lon + 180) / 360 * size, (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * size];
-    };
-    const toGeo = (x, y, zoom) => {
-        const size = tileSize * 2 ** zoom;
-        return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / size))) * 180 / Math.PI,
-            ((x / size * 360) % 360 + 360) % 360 - 180];
-    };
+
+    const signal = window.PageRuntime?.current?.signal;
+    const defaultCenter = { lat: 35.6892, lng: 51.3890 };
+
+    function loadGoogleMaps(key) {
+        if (window.google?.maps?.Map) return Promise.resolve(window.google.maps);
+        if (window.hrGoogleMapsLoading) return window.hrGoogleMapsLoading;
+
+        const url = new URL("https://maps.googleapis.com/maps/api/js");
+        url.search = new URLSearchParams({
+            key, loading: "async", callback: "hrGoogleMapsReady", language: "fa"
+        });
+        const script = document.createElement("script");
+        script.src = url.href;
+        script.async = true;
+
+        const previousAuthFailure = window.gm_authFailure;
+        window.gm_authFailure = () => {
+            document.dispatchEvent(new Event("hr-google-maps-auth-failed"));
+            previousAuthFailure?.();
+        };
+
+        window.hrGoogleMapsLoading = new Promise((resolve, reject) => {
+            window.hrGoogleMapsReady = () => {
+                delete window.hrGoogleMapsReady;
+                resolve(window.google.maps);
+            };
+            script.onerror = () => {
+                script.remove();
+                delete window.hrGoogleMapsReady;
+                delete window.hrGoogleMapsLoading;
+                window.gm_authFailure = previousAuthFailure;
+                reject(new Error("Google Maps failed to load."));
+            };
+            document.head.append(script);
+        });
+        return window.hrGoogleMapsLoading;
+    }
 
     for (const picker of root.querySelectorAll(".hr-location")) {
         if (picker.dataset.initialized) continue;
         picker.dataset.initialized = "true";
+
         const latitude = picker.querySelector('[name="Latitude"]');
         const longitude = picker.querySelector('[name="Longitude"]');
+        const toggle = picker.querySelector("[data-hr-map-open]");
         const panel = picker.querySelector("[data-hr-map-panel]");
         const canvas = picker.querySelector("[data-hr-map-canvas]");
         const label = picker.querySelector("[data-hr-map-value]");
         const load = picker.querySelector("[data-hr-map-load]");
-        let zoom = 12, center = [35.6892, 51.3890], active = false;
-        const chosen = () => latitude.value !== "" && longitude.value !== "" ?
-            [Number(latitude.value), Number(longitude.value)] : null;
-        if (chosen()) { center = chosen(); zoom = 16; }
-        function showValue() {
-            const point = chosen();
-            label.textContent = point ? point.map(v => v.toFixed(6)).join(", ") : "موقعیتی انتخاب نشده";
+        const status = picker.querySelector("[data-hr-map-status]");
+        const key = picker.dataset.googleMapsKey?.trim();
+        let marker;
+        let mapClick;
+        let authFailed = false;
+
+        function selectedPoint() {
+            if (latitude.value === "" || longitude.value === "") return null;
+            return { lat: Number(latitude.value), lng: Number(longitude.value) };
         }
-        function render() {
-            if (!active || panel.hidden || !canvas.clientWidth) return;
-            const width = canvas.clientWidth, height = canvas.clientHeight;
-            const [cx, cy] = toWorld(center[0], center[1], zoom);
-            const left = cx - width / 2, top = cy - height / 2;
-            const count = 2 ** zoom;
-            const fragment = document.createDocumentFragment();
-            for (let y = Math.floor(top / tileSize); y <= Math.floor((top + height) / tileSize); y++) {
-                if (y < 0 || y >= count) continue;
-                for (let x = Math.floor(left / tileSize); x <= Math.floor((left + width) / tileSize); x++) {
-                    const tile = document.createElement("img");
-                    tile.alt = "";
-                    tile.draggable = false;
-                    tile.src = "https://tile.openstreetmap.org/" + zoom + "/" + ((x % count + count) % count) + "/" + y + ".png";
-                    tile.style.left = (x * tileSize - left) + "px";
-                    tile.style.top = (y * tileSize - top) + "px";
-                    fragment.append(tile);
-                }
-            }
-            const point = chosen();
-            if (point) {
-                const [px, py] = toWorld(point[0], point[1], zoom);
-                const marker = document.createElement("span");
-                marker.className = "hr-map-pin";
-                marker.style.left = (px - left) + "px";
-                marker.style.top = (py - top) + "px";
-                marker.setAttribute("aria-hidden", "true");
-                fragment.append(marker);
-            }
-            canvas.replaceChildren(fragment);
+
+        function updateSelection() {
+            const point = selectedPoint();
+            label.textContent = point ? latitude.value + ", " + longitude.value : "موقعیتی انتخاب نشده";
+            marker?.setPosition(point);
+            marker?.setVisible(Boolean(point));
         }
-        picker.querySelector("[data-hr-map-open]").addEventListener("click", () => {
+
+        toggle.addEventListener("click", () => {
             panel.hidden = !panel.hidden;
-            if (!panel.hidden) render();
+            toggle.setAttribute("aria-expanded", String(!panel.hidden));
         });
-        load.addEventListener("click", () => { active = true; load.hidden = true; render(); });
         picker.querySelector("[data-hr-map-clear]").addEventListener("click", () => {
-            latitude.value = ""; longitude.value = ""; showValue(); render();
+            latitude.value = "";
+            longitude.value = "";
+            updateSelection();
         });
-        for (const button of picker.querySelectorAll("[data-hr-map-nav]")) {
-            button.addEventListener("click", () => {
-                if (!active) return;
-                const direction = button.dataset.hrMapNav;
-                if (direction === "plus" || direction === "minus") zoom = clamp(zoom + (direction === "plus" ? 1 : -1), 3, 19);
-                else {
-                    const [x, y] = toWorld(center[0], center[1], zoom);
-                    const d = 2 ** zoom * tileSize;
-                    center = toGeo(x + (direction === "left" ? -160 : direction === "right" ? 160 : 0),
-                        clamp(y + (direction === "up" ? -160 : direction === "down" ? 160 : 0), 0, d), zoom);
-                }
-                render();
-            });
+
+        if (!key) {
+            load.hidden = true;
+            status.textContent = "کلید Google Maps در تنظیمات برنامه وارد نشده است.";
         }
-        canvas.addEventListener("click", event => {
-            if (!active) return;
-            const box = canvas.getBoundingClientRect();
-            const [cx, cy] = toWorld(center[0], center[1], zoom);
-            const point = toGeo(cx + event.clientX - box.left - canvas.clientWidth / 2,
-                clamp(cy + event.clientY - box.top - canvas.clientHeight / 2, 0, tileSize * 2 ** zoom), zoom);
-            latitude.value = point[0].toFixed(6); longitude.value = point[1].toFixed(6);
-            showValue(); render();
+
+        document.addEventListener("hr-google-maps-auth-failed", () => {
+            authFailed = true;
+            mapClick?.remove();
+            canvas.hidden = true;
+            load.hidden = true;
+            status.textContent = "Google Maps کلید این سایت را نپذیرفت.";
+        }, { signal });
+
+        load.addEventListener("click", async () => {
+            load.disabled = true;
+            status.textContent = "در حال بارگذاری نقشه…";
+            try {
+                const maps = await loadGoogleMaps(key);
+                if (signal?.aborted || !picker.isConnected || authFailed) return;
+
+                const point = selectedPoint();
+                canvas.hidden = false;
+                const map = new maps.Map(canvas, {
+                    center: point ?? defaultCenter,
+                    zoom: point ? 16 : 12,
+                    clickableIcons: false,
+                    streetViewControl: false,
+                    fullscreenControl: false,
+                    draggableCursor: "crosshair"
+                });
+                marker = new maps.Marker({ map, clickable: false });
+                mapClick = map.addListener("click", ({ latLng }) => {
+                    if (!latLng) return;
+                    latitude.value = latLng.lat().toFixed(6);
+                    longitude.value = latLng.lng().toFixed(6);
+                    updateSelection();
+                });
+                updateSelection();
+                load.hidden = true;
+                status.textContent = "برای انتخاب موقعیت، روی نقشه کلیک کنید.";
+            } catch {
+                canvas.hidden = true;
+                status.textContent = "بارگذاری Google Maps انجام نشد. دوباره تلاش کنید.";
+            } finally {
+                load.disabled = false;
+            }
         });
-        const resize = new ResizeObserver(() => render());
-        resize.observe(canvas);
-        window.PageRuntime?.current?.signal?.addEventListener("abort", () => resize.disconnect(), { once: true });
-        showValue();
+        signal?.addEventListener("abort", () => {
+            mapClick?.remove();
+            marker?.setMap(null);
+        }, { once: true });
+        updateSelection();
     }
 })();

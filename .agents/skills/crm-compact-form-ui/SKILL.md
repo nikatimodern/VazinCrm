@@ -33,6 +33,20 @@ This skill applies to **new forms and changes to existing forms**. It applies wh
 - **Do not change JavaScript behaviors, field names, form submission, validation, permissions, or API contracts** just to compact the layout.
 - **RTL first** for Persian forms; preserve readable number entry, icons, labels, and localized text. Use the project's existing font skill.
 
+## Persian dates and date pickers
+
+Apply these defaults whenever a CRM form, modal, filter, or other editable control contains a date. Keep the date picker, typed value, validation, and server-bound value in the same documented Persian-calendar format.
+
+- Use the existing Persian date picker and shared `dateTimePicker(container)` initialization from `Layout.js`. Mark date fields with `.sdate` so they receive the shared Jalali calendar, Persian locale, existing keyboard/touch behavior, and cleanup lifecycle. Inspect the helper and script load order before relying on it. Do not add a competing date library or a one-off calendar implementation.
+- Display and accept Jalali dates in **year/month/day** order with the visible mask **`----/--/--`**. Set `maxlength="10"`, `inputmode="numeric"`, and a clear hint where appropriate. Accept Persian and Latin digits, insert separators as the user types, and preserve caret position during edits. Keep the input's mask and the shared date picker format in sync.
+- Add an accessible calendar icon button inside the date control when the user requests or the field pattern calls for an explicit picker affordance. It should open the existing picker, remain keyboard accessible, have an accessible Persian name, and respect disabled state. Keep it compact and preserve usable touch and focus targets.
+- Validate the Jalali date itself, including month lengths and leap years. For a date range, label the endpoints clearly, normally `از تاریخ` and `تا تاریخ`, and reject an end date earlier than the start date. If the end date is selected by a picker, open its calendar after a valid start-date selection and prevent selecting days before that start. Disable the end date control for an open-ended range.
+- Show an inline Persian validation message and connect it to the input with `aria-describedby` and `aria-invalid` as appropriate. Prevent invalid submission in the browser and repeat authoritative validation on the server. Never rely on picker restrictions alone.
+- Keep date formats explicit at boundaries. Convert a Jalali input to the representation expected by the existing request model before submitting. Preserve existing field names and endpoint contracts, and keep edit values, renewal defaults, and picker selections consistent with the mask.
+- Cover required and optional dates, empty values, Persian and Latin digits, malformed dates, leap days, range order, open-ended controls, edit/renew prefills, and final submitted format. Use existing date parsing utilities when their contract fits; do not copy hidden assumptions about a different calendar or date format.
+
+Do not silently reformat unrelated date fields or change a page's public request format. Scope date controls and validation to the feature when general shared helpers cannot support the format without affecting other callers.
+
 ## Coordination and activation
 
 - This skill is additive. Do not rename, remove, or rewrite existing project skills.

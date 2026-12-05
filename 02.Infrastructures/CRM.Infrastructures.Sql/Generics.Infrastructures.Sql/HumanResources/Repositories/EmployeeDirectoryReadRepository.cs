@@ -4,14 +4,15 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.HumanResources.Repositories;
+using Generics.Infrastructures.Sql;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.HumanResources.Repositories;
 
-public sealed class EmployeeDirectoryReadRepository(CRMContextDb db) : IEmployeeDirectoryReadRepository
+public sealed class EmployeeDirectoryReadRepository(CRMContextDb db, UserContextDb users) : IEmployeeDirectoryReadRepository
 {
     public async Task<IReadOnlyList<EmployeeDirectoryItem>> SearchAsync(IReadOnlyCollection<Guid> authorizedEmployeeIds,
-        string search, int offset, int limit, CancellationToken ct)
+        string search, EmployeeDirectorySort sort, int offset, int limit, CancellationToken ct)
     {
         if (authorizedEmployeeIds is null || authorizedEmployeeIds.Count == 0) return Array.Empty<EmployeeDirectoryItem>();
         var ids = authorizedEmployeeIds.Distinct().ToArray();
@@ -22,9 +23,23 @@ public sealed class EmployeeDirectoryReadRepository(CRMContextDb db) : IEmployee
             if (term.Length > 100) return Array.Empty<EmployeeDirectoryItem>();
             query = query.Where(x => x.PersonnelCode.Contains(term) || x.FirstName.Contains(term) || x.LastName.Contains(term));
         }
-        return await query.OrderBy(x => x.PersonnelCode).ThenBy(x => x.Id)
+        var ordered = sort switch
+        {
+            EmployeeDirectorySort.FirstName => query.OrderBy(x => x.FirstName).ThenBy(x => x.LastName),
+            EmployeeDirectorySort.LastName => query.OrderBy(x => x.LastName).ThenBy(x => x.FirstName),
+            _ => query.OrderBy(x => x.PersonnelCode)
+        };
+        var profiles = await ordered.ThenBy(x => x.Id)
             .Skip(Math.Max(0, offset)).Take(Math.Clamp(limit, 1, 100))
-            .Select(x => new EmployeeDirectoryItem(x.Id, x.PersonnelCode, x.FirstName, x.LastName)).ToListAsync(ct);
+            .Select(x => new { x.Id, x.PersonnelCode, x.FirstName, x.LastName, x.AppUserId }).ToListAsync(ct);
+        var accountIds = profiles.Where(x => x.AppUserId != null).Select(x => x.AppUserId).Distinct().ToArray();
+        var photos = accountIds.Length == 0
+            ? new Dictionary<string, string>()
+            : await users.Users.AsNoTracking().Where(x => accountIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.PersonImageUrl })
+                .ToDictionaryAsync(x => x.Id, x => x.PersonImageUrl, ct);
+        return profiles.Select(x => new EmployeeDirectoryItem(x.Id, x.PersonnelCode, x.FirstName, x.LastName,
+            x.AppUserId != null && photos.TryGetValue(x.AppUserId, out var imageUrl) ? imageUrl : null)).ToArray();
     }
 
     public async Task<IReadOnlyList<EmploymentHistoryItem>> GetHistoryAsync(Guid employeeId,

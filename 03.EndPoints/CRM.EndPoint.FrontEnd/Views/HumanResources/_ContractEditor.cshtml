@@ -1,23 +1,31 @@
 @model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
+@{
+    var employee = Model.Selected;
+    var defaultPhoto = Url.Content("~/Img/User.png");
+    var photo = string.IsNullOrWhiteSpace(employee.PersonImageUrl)
+        ? defaultPhoto : Url.Content(employee.PersonImageUrl);
+}
 <div class="modal fade hr-employee-modal" id="hrContractEditor" tabindex="-1" aria-labelledby="hrContractEditorTitle" aria-hidden="true" dir="rtl">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" asp-controller="HumanResources" asp-action="SaveContract" method="post" id="hrContractForm">
+        <form class="modal-content" asp-controller="HumanResources" asp-action="SaveContract" asp-route-sort="@Model.Sort" method="post" id="hrContractForm">
             <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
             <input type="hidden" name="Operation" />
             <input type="hidden" name="ContractId" />
             <input type="hidden" name="RowVersion" />
             <div class="modal-header">
-                <h2 class="modal-title hr-heading mb-0" id="hrContractEditorTitle">قرارداد پرسنلی</h2>
+                <div class="d-flex align-items-center gap-2">
+                    <img class="hr-employee-avatar" src="@photo" data-hr-avatar-fallback="@defaultPhoto" alt="" width="44" height="44" />
+                    <div>
+                        <h2 class="modal-title hr-heading mb-0" id="hrContractEditorTitle">قرارداد پرسنلی</h2>
+                        <small class="text-muted">@employee.FirstName @employee.LastName | کد پرسنلی: <strong>@employee.PersonnelCode</strong></small>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">@Model.Selected.FirstName @Model.Selected.LastName | کد پرسنلی: @Model.Selected.PersonnelCode</p>
+                <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
                 <p class="hr-notice mb-2" id="hrContractOperationNote" role="status" hidden></p>
                 <fieldset id="hrContractTerms" class="hr-fields">
-                    <div>
-                        <label for="hrContractNumber">شماره قرارداد *</label>
-                        <input id="hrContractNumber" name="Number" class="form-control" maxlength="64" required />
-                    </div>
                     <div>
                         <label for="hrContractTerm">نوع قرارداد *</label>
                         <select id="hrContractTerm" name="Term" class="form-select" required>
@@ -27,28 +35,53 @@
                     </div>
                     <div>
                         <label for="hrAgreementDate">تاریخ تنظیم *</label>
-                        <input id="hrAgreementDate" name="AgreementDateText" class="form-control" maxlength="10" inputmode="numeric" dir="ltr" placeholder="1405/09/01" required />
+                        <div class="hr-contract-date">
+                            <input id="hrAgreementDate" name="AgreementDateText" class="form-control sdate" data-datepicker-change aria-describedby="hrContractDateHint hrContractDateError" maxlength="10" inputmode="numeric" dir="ltr" placeholder="----/--/--" required />
+                            <button type="button" class="hr-contract-date-button crm-mobile-density-exempt" data-hr-date-picker="hrAgreementDate" aria-label="انتخاب تاریخ تنظیم">
+                                <i class="fa fa-calendar-alt" aria-hidden="true"></i>
+                            </button>
+                        </div>
                     </div>
-                    <div>
-                        <label for="hrContractStart">تاریخ شروع *</label>
-                        <input id="hrContractStart" name="StartDateText" class="form-control" maxlength="10" inputmode="numeric" dir="ltr" placeholder="1405/09/01" required />
-                    </div>
-                    <div>
-                        <label for="hrContractEnd">تاریخ پایان</label>
-                        <input id="hrContractEnd" name="EndDateText" class="form-control" maxlength="10" inputmode="numeric" dir="ltr" placeholder="1405/12/29" required />
+                    <div class="hr-field-wide">
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <label for="hrContractStart">از تاریخ *</label>
+                                <div class="hr-contract-date">
+                                    <input id="hrContractStart" name="StartDateText" class="form-control sdate" data-datepicker-change aria-describedby="hrContractDateHint hrContractDateError" maxlength="10" inputmode="numeric" dir="ltr" placeholder="----/--/--" required />
+                                    <button type="button" class="hr-contract-date-button crm-mobile-density-exempt" data-hr-date-picker="hrContractStart" aria-label="انتخاب از تاریخ">
+                                        <i class="fa fa-calendar-alt" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="hrContractEnd">تا تاریخ <span id="hrContractEndRequired" aria-hidden="true">*</span></label>
+                                <div class="hr-contract-date">
+                                    <input id="hrContractEnd" name="EndDateText" class="form-control sdate" data-datepicker-change aria-describedby="hrContractDateHint hrContractDateError" maxlength="10" inputmode="numeric" dir="ltr" placeholder="----/--/--" required />
+                                    <button type="button" class="hr-contract-date-button crm-mobile-density-exempt" data-hr-date-picker="hrContractEnd" aria-label="انتخاب تا تاریخ">
+                                        <i class="fa fa-calendar-alt" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </fieldset>
                 <fieldset id="hrContractResolution" class="hr-fields" hidden disabled>
                     <div id="hrTerminationField" hidden>
                         <label for="hrTerminationDate">تاریخ فسخ *</label>
-                        <input id="hrTerminationDate" name="TerminationDateText" class="form-control" maxlength="10" inputmode="numeric" dir="ltr" />
+                        <div class="hr-contract-date">
+                            <input id="hrTerminationDate" name="TerminationDateText" class="form-control sdate" data-datepicker-change aria-describedby="hrContractDateHint hrContractDateError" maxlength="10" inputmode="numeric" dir="ltr" placeholder="----/--/--" />
+                            <button type="button" class="hr-contract-date-button crm-mobile-density-exempt" data-hr-date-picker="hrTerminationDate" aria-label="انتخاب تاریخ فسخ">
+                                <i class="fa fa-calendar-alt" aria-hidden="true"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="hr-field-wide">
                         <label for="hrContractReason">دلیل *</label>
                         <textarea id="hrContractReason" name="Reason" class="form-control" maxlength="1000" rows="3" required></textarea>
                     </div>
                 </fieldset>
-                <small class="text-muted" id="hrContractDateHint">تاریخ‌ها به شمسی و با قالب سال/ماه/روز وارد شوند.</small>
+                <small class="text-muted" id="hrContractDateHint">تاریخ‌ها را از تقویم شمسی انتخاب کنید یا با قالب سال/ماه/روز وارد کنید.</small>
+                <p class="small text-danger mt-1 mb-0" id="hrContractDateError" role="status" hidden></p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="hr-action" data-bs-dismiss="modal">انصراف</button>

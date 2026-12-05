@@ -9,7 +9,7 @@ public enum ContractOperation { Create = 1, Edit = 2, Renew = 3, Approve = 4, Ca
 public enum ContractSaveStatus { Saved, Invalid, Denied, NotFound, Conflict, Overlap, InvalidPredecessor }
 public sealed record ContractSaveResult(ContractSaveStatus Status, Guid? Id = null);
 public sealed record ContractChange(Guid EmployeeId, Guid? ContractId, ContractOperation Operation,
-    string Number, EmploymentContractTerm Term, DateOnly AgreementDate, DateOnly StartDate,
+    EmploymentContractTerm Term, DateOnly AgreementDate, DateOnly StartDate,
     DateOnly? EndDate, DateOnly? TerminationDate, string Reason, byte[] RowVersion);
 
 public interface IEmploymentContractWriteRepository

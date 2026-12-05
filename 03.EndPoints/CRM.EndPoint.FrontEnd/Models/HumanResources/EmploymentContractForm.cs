@@ -9,7 +9,6 @@ public sealed class EmploymentContractForm
     public Guid EmployeeId { get; set; }
     public Guid? ContractId { get; set; }
     public ContractOperation Operation { get; set; }
-    public string Number { get; set; }
     public EmploymentContractTerm Term { get; set; }
     public string AgreementDateText { get; set; }
     public string StartDateText { get; set; }
@@ -34,7 +33,7 @@ public sealed class EmploymentContractForm
         if (Operation == ContractOperation.Terminate &&
             (!HrPersianDate.TryParseOptional(TerminationDateText, out termination) || !termination.HasValue))
             return false;
-        change = new ContractChange(EmployeeId, ContractId, Operation, Number, Term,
+        change = new ContractChange(EmployeeId, ContractId, Operation, Term,
             agreement.GetValueOrDefault(), start.GetValueOrDefault(), end, termination, Reason, RowVersion);
         return true;
     }

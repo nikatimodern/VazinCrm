@@ -19,14 +19,15 @@
 }
 <div class="modal fade hr-employee-modal" id="@modalId" tabindex="-1" aria-labelledby="@($"{modalId}_title")" aria-hidden="true" dir="rtl">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" asp-controller="HumanResources" asp-action="SaveEmployee" method="post" enctype="multipart/form-data">
+        <form class="modal-content" asp-controller="HumanResources" asp-action="SaveEmployee" asp-route-sort="@Model.Sort" method="post" enctype="multipart/form-data" data-hr-employee-form>
             <div class="modal-header">
                 <h2 class="modal-title hr-heading mb-0" id="@($"{modalId}_title")"><i class="fa fa-user" aria-hidden="true"></i> @title</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
+                <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
                 @if (isEdit && Model.CanViewEducationDocument && profile?.HasEducationDocument == true) {
-                    <a class="hr-action mb-2" asp-action="DownloadEducationDocument" asp-route-employeeId="@profile.Id"><i class="fa fa-paperclip" aria-hidden="true"></i> دریافت مدرک تحصیلی</a>
+                    <a class="hr-action mb-2" asp-action="DownloadEducationDocument" asp-route-employeeId="@profile.Id" download><i class="fa fa-paperclip" aria-hidden="true"></i> دریافت مدرک تحصیلی</a>
                 }
                 @if (!canSave) {
                     <p class="hr-notice mb-2"><i class="fa fa-lock" aria-hidden="true"></i> @(Model.CanView ? "مجوز ویرایش این پرونده را ندارید." : "شما مجوز دسترسی به منابع انسانی را ندارید.")</p>
@@ -64,7 +65,17 @@
                         </div>
                         <div>
                             <label for="@($"{modalId}_BirthDateText")">تاریخ تولد (شمسی)</label>
-                            <input id="@($"{modalId}_BirthDateText")" name="BirthDateText" class="form-control" type="text" maxlength="10" value="@PersianDate(details?.BirthDate)" inputmode="numeric" dir="ltr" placeholder="1400/01/01" />
+                            <div class="hr-personnel-birth-date">
+                                <input id="@($"{modalId}_BirthDateText")" name="BirthDateText" class="form-control sdate hr-personnel-birth-date-input"
+                                    type="text" maxlength="10" value="@PersianDate(details?.BirthDate)" inputmode="numeric" dir="ltr"
+                                    placeholder="----/--/--" data-datepicker-change aria-describedby="@($"{modalId}_BirthDateHint {modalId}_BirthDateError")" />
+                                <button type="button" class="hr-contract-date-button crm-mobile-density-exempt"
+                                    data-hr-date-picker="@($"{modalId}_BirthDateText")" aria-label="انتخاب تاریخ تولد">
+                                    <i class="fa fa-calendar-alt" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <small id="@($"{modalId}_BirthDateHint")" class="text-muted">تاریخ شمسی با قالب روز/ماه/سال، مانند <bdi dir="ltr">۱۳۶۷/۰۶/۳۱</bdi>.</small>
+                            <small id="@($"{modalId}_BirthDateError")" class="text-danger hr-birth-date-error" role="status" hidden></small>
                         </div>
                         <div>
                             <label for="@($"{modalId}_Education")">مدرک / رشته تحصیلی</label>
@@ -73,8 +84,20 @@
                         @if (isEdit ? Model.CanEditEducationDocument : Model.CanUploadEducationOnCreate) {
                             <div>
                                 <label for="@($"{modalId}_EducationDocument")">پیوست مدرک تحصیلی (اختیاری)</label>
-                                <input id="@($"{modalId}_EducationDocument")" name="EducationDocument" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />
-                                <small class="text-muted">PDF یا تصویر؛ حداکثر ۵ مگابایت.</small>
+                                <div class="container-uploader hr-education-uploader">
+                                    <input id="@($"{modalId}_EducationDocument")" name="EducationDocument" type="file"
+                                        class="hr-education-file" accept=".pdf,.jpg,.jpeg,.png" data-max-size="5242880"
+                                        aria-describedby="@($"{modalId}_EducationDocumentHint")" />
+                                    <label for="@($"{modalId}_EducationDocument")">
+                                        <span class="hr-education-upload-icon"><i class="fa fa-paperclip" aria-hidden="true"></i></span>
+                                        <span class="hr-education-upload-copy">
+                                            <strong>انتخاب مدرک تحصیلی</strong>
+                                            <small id="@($"{modalId}_EducationDocumentHint")">فایل را اینجا رها کنید یا برای انتخاب کلیک کنید. PDF یا تصویر تا ۵ مگابایت.</small>
+                                        </span>
+                                    </label>
+                                    <div class="hr-education-file-list" aria-live="polite"></div>
+                                    <p class="hr-education-file-error text-danger small mb-0" role="alert" hidden></p>
+                                </div>
                             </div>
                         }
                     </div>
@@ -95,27 +118,8 @@
                         <div class="hr-field-wide">
                             <label for="@($"{modalId}_Address")">نشانی محل سکونت</label>
                             <textarea id="@($"{modalId}_Address")" name="Address" class="form-control" maxlength="500" rows="2">@(details?.Address)</textarea>
-                            <div class="hr-location mt-2">
-                                <input type="hidden" name="Latitude" value="@(details?.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
-                                <input type="hidden" name="Longitude" value="@(details?.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
-                                <button type="button" class="hr-action" data-hr-map-open><i class="fa fa-map-marker-alt" aria-hidden="true"></i> انتخاب موقعیت روی نقشه</button>
-                                <button type="button" class="hr-action" data-hr-map-clear>پاک کردن موقعیت</button>
-                                <small data-hr-map-value class="text-muted" dir="ltr"></small>
-                                <div data-hr-map-panel hidden class="mt-2">
-                                    <p class="small text-muted mb-1">با تأیید بارگذاری نقشه، محدوده مشاهده‌شده به OpenStreetMap ارسال می‌شود؛ روی نقشه کلیک کنید.</p>
-                                    <button type="button" class="hr-action mb-1" data-hr-map-load>بارگذاری نقشه آنلاین</button>
-                                    <div class="d-flex gap-1 flex-wrap mb-1" dir="ltr">
-                                        <button type="button" class="hr-action" data-hr-map-nav="left" aria-label="غرب">←</button>
-                                        <button type="button" class="hr-action" data-hr-map-nav="up" aria-label="شمال">↑</button>
-                                        <button type="button" class="hr-action" data-hr-map-nav="down" aria-label="جنوب">↓</button>
-                                        <button type="button" class="hr-action" data-hr-map-nav="right" aria-label="شرق">→</button>
-                                        <button type="button" class="hr-action" data-hr-map-nav="plus" aria-label="بزرگنمایی">+</button>
-                                        <button type="button" class="hr-action" data-hr-map-nav="minus" aria-label="کوچکنمایی">−</button>
-                                    </div>
-                                    <div class="hr-map-canvas" data-hr-map-canvas dir="ltr" aria-label="نقشه انتخاب موقعیت"></div>
-                                    <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></small>
-                                </div>
-                            </div>
+                            <input type="hidden" name="Latitude" value="@(details?.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                            <input type="hidden" name="Longitude" value="@(details?.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
                         </div>
                     </div>
                     <h3 class="hr-group-title"><i class="fa fa-address-book" aria-hidden="true"></i> تماس اضطراری</h3>
@@ -129,8 +133,8 @@
                             <input id="@($"{modalId}_EmergencyContactPhone")" name="EmergencyContactPhone" class="form-control" type="tel" maxlength="24" value="@(details?.EmergencyContactPhone)" dir="ltr" />
                         </div>
                     </div>
-                    <h3 class="hr-group-title"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری ERP</h3>
                     @if (!isEdit) {
+                        <h3 class="hr-group-title"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری ERP</h3>
                         <label for="@($"{modalId}_AppUserId")">انتخاب کاربر موجود (اختیاری)</label>
                         <select id="@($"{modalId}_AppUserId")" name="AppUserId" class="form-select">
                             <option value="">بدون حساب کاربری</option>
@@ -139,8 +143,6 @@
                             }
                         </select>
                         <small class="text-muted">برای کاربر موجود، نام و نام خانوادگی از همان حساب دریافت می‌شود؛ در ثبت دستی وارد کردن هر دو الزامی است.</small>
-                    } else {
-                        <span>حساب کاربری: <strong>@(profile?.HasAccount == true ? "متصل" : "بدون حساب")</strong></span>
                     }
                     <p class="small text-muted mt-2 mb-0">سوابق استخدام، سمت، واحد سازمانی و قراردادها جداگانه در پرونده پرسنلی ثبت خواهند شد.</p>
                 </fieldset>

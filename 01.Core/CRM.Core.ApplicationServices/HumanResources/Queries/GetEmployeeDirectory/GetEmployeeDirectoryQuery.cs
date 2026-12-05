@@ -5,7 +5,8 @@ using CRM.Core.ApplicationServices.HumanResources.Services;
 
 namespace CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory;
 
-public sealed record GetEmployeeDirectoryQuery(string Search, int Page, Guid? EmployeeId, int ContractPage = 1)
+public sealed record GetEmployeeDirectoryQuery(string Search, int Page, Guid? EmployeeId, int ContractPage = 1,
+    EmployeeDirectorySort Sort = EmployeeDirectorySort.PersonnelCode)
     : IQuery<EmployeeDirectoryPage>;
 
 public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool CanEdit, bool CanViewContracts,
@@ -13,7 +14,10 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     EmployeeProfileDetail Selected, IReadOnlyList<EmployeeAccountCandidate> Candidates,
     IReadOnlyList<EmploymentContractItem> Contracts, bool CanCreateContract, bool CanEditContract,
     bool CanApproveContract, bool CanTerminateContract, DateOnly? BusinessDate, int ContractPage, bool HasNextContractPage,
-    bool CanUploadEducationOnCreate, bool CanViewEducationDocument, bool CanEditEducationDocument);
+    bool CanUploadEducationOnCreate, bool CanViewEducationDocument, bool CanEditEducationDocument)
+{
+    public EmployeeDirectorySort Sort { get; init; }
+}
 
 public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
     IEmployeeDirectoryReadRepository directory, IEmployeeProfileRepository profiles,
@@ -31,7 +35,7 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         if (!rights.CanView || string.IsNullOrWhiteSpace(rights.ActorId))
             return new(false, false, false, false, "", 1, false, [], null, [], [], false, false, false, false, null, 1, false, false, false, false);
 
-        var rows = await directory.SearchAsync(rights.ViewEmployeeIds, search, (page - 1) * PageSize, PageSize + 1, ct);
+        var rows = await directory.SearchAsync(rights.ViewEmployeeIds, search, query.Sort, (page - 1) * PageSize, PageSize + 1, ct);
         var selected = query.EmployeeId.HasValue
             ? await profiles.GetAsync(query.EmployeeId.Value, rights.ViewEmployeeIds, ct) : null;
         var canEdit = selected != null && rights.EditEmployeeIds.Contains(selected.Id);
@@ -52,6 +56,9 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             canViewContracts ? HrBusinessDate.Today() : null, contractPage, contractRows.Count > PageSize,
             rights.CanCreate && rights.CanUploadEducationOnCreate,
             selected != null && rights.EducationDocumentViewIds.Contains(selected.Id),
-            canEdit && rights.EducationDocumentEditIds.Contains(selected.Id));
+            canEdit && rights.EducationDocumentEditIds.Contains(selected.Id))
+        {
+            Sort = query.Sort
+        };
     }
 }
