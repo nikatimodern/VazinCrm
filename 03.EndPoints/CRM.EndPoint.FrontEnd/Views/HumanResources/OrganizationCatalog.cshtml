@@ -1,0 +1,113 @@
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetHrOrganizationPage.HrOrganizationPage
+@using CRM.Core.ApplicationServices.HumanResources.Queries.GetHrOrganizationPage
+@using CRM.Core.Domain.HumanResources.Repositories
+@{
+    var departments = Model.Kind == HrOrganizationPageKind.Departments;
+    var title = departments ? "واحدهای سازمانی" : "سمت‌های شغلی";
+    var action = departments ? "Departments" : "Positions";
+    var relatedLabel = departments ? "واحد بالادست" : "سمت متناظر در ERP";
+    var relatedOptions = departments
+        ? Model.Catalog.Departments.Select(x => (x.Id, x.Name)).ToArray()
+        : Model.Catalog.LegacyPositions.Select(x => (x.Id, x.Name)).ToArray();
+    var relatedNames = relatedOptions.ToDictionary(x => x.Id, x => x.Name);
+    ViewData["Title"] = title;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/settingsTheme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/humanResources.css" asp-append-version="true" />
+}
+<div id="hrEmployeeWorkspace" class="crm-settings-theme p-2" dir="rtl">
+    <section class="InfoData">
+        <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h1 class="hr-title mb-0">@title</h1>
+            <button type="button" class="hr-action hr-primary" data-bs-toggle="modal" data-bs-target="#hrCatalogEditor">
+                <i class="fa fa-plus" aria-hidden="true"></i> @(departments ? "افزودن واحد" : "افزودن سمت")
+            </button>
+        </header>
+        @await Html.PartialAsync("_SaveNotice")
+        <form method="get" action="@Url.Action(action)" class="d-flex align-items-center gap-2 flex-wrap mb-2" role="search">
+            <label for="hrCatalogSearch" class="visually-hidden">جستجوی @title</label>
+            <input id="hrCatalogSearch" name="search" type="search" maxlength="100" value="@Model.Search"
+                   class="form-control hr-search" placeholder="جستجو بر اساس نام یا کد" />
+            <button type="submit" class="hr-action"><i class="fa fa-search" aria-hidden="true"></i> جستجو</button>
+            @if (!string.IsNullOrEmpty(Model.Search)) {
+                <a asp-action="@action" class="hr-action">پاک کردن</a>
+            }
+        </form>
+        <div class="table-responsive">
+            <table class="table table-sm hr-table align-middle mb-0">
+                <thead><tr><th scope="col">کد</th><th scope="col">نام</th><th scope="col">@relatedLabel</th><th scope="col">وضعیت</th><th scope="col">تعداد پرسنل</th><th scope="col">عملیات</th></tr></thead>
+                <tbody>
+                @foreach (var item in Model.Items) {
+                    <tr>
+                        <td><bdi>@item.Code</bdi></td>
+                        <th scope="row">@item.Name</th>
+                        <td>@(item.RelatedId.HasValue ? relatedNames.GetValueOrDefault(item.RelatedId.Value, "در دسترس نیست") : "—")</td>
+                        <td>@(item.Enabled ? "فعال" : "غیرفعال")</td>
+                        <td>@Model.AssignedPeople.GetValueOrDefault(item.Id)</td>
+                        <td>
+                            <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrCatalogEditor"
+                                    data-item-id="@item.Id" data-code="@item.Code" data-name="@item.Name"
+                                    data-related="@item.RelatedId" data-enabled="@item.Enabled.ToString().ToLowerInvariant()"
+                                    data-version="@Convert.ToBase64String(item.Version)">ویرایش</button>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Items.Count == 0) {
+                    <tr><td colspan="6" class="text-center text-muted">موردی پیدا نشد.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <div class="modal fade hr-employee-modal" id="hrCatalogEditor" tabindex="-1" aria-labelledby="hrCatalogEditorTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form asp-action="SaveOrganizationItem" method="post" class="modal-content" data-hr-organization-form>
+                <div class="modal-header">
+                    <h2 class="hr-heading modal-title mb-0" id="hrCatalogEditorTitle"
+                        data-add-title="@(departments ? "افزودن واحد" : "افزودن سمت")"
+                        data-edit-title="@(departments ? "ویرایش واحد" : "ویرایش سمت")">@title</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
+                    <input type="hidden" name="Id" />
+                    <input type="hidden" name="Version" />
+                    <input type="hidden" name="Kind" value="@(departments ? HrOrganizationItemKind.Department : HrOrganizationItemKind.Position)" />
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <label for="hrOrganizationCode">کد</label>
+                            <input id="hrOrganizationCode" name="Code" maxlength="40" class="form-control" required />
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="hrOrganizationName">نام</label>
+                            <input id="hrOrganizationName" name="Name" maxlength="150" class="form-control" required />
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="hrOrganizationRelated">@relatedLabel</label>
+                            <select id="hrOrganizationRelated" name="RelatedId" class="form-select">
+                                <option value="">انتخاب نشده</option>
+                                @foreach (var option in relatedOptions) {
+                                    <option value="@option.Id">@option.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="hrOrganizationEnabled">وضعیت</label>
+                            <select id="hrOrganizationEnabled" name="Enabled" class="form-select">
+                                <option value="true">فعال</option>
+                                <option value="false">غیرفعال</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script src="~/js/humanResources.js" asp-append-version="true"></script>
+}

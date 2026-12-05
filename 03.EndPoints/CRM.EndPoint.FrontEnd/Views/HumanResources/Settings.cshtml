@@ -1,0 +1,29 @@
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetHrOrganizationPage.HrOrganizationPage
+@{
+    ViewData["Title"] = "تنظیمات منابع انسانی";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/settingsTheme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/humanResources.css" asp-append-version="true" />
+}
+<div id="hrEmployeeWorkspace" class="crm-settings-theme p-2" dir="rtl">
+    <section class="InfoData">
+        <h1 class="hr-title">تنظیمات منابع انسانی</h1>
+        @await Html.PartialAsync("_SaveNotice")
+        <form asp-action="SaveWarningDays" method="post" data-hr-warning-form>
+            <h2 class="hr-group-title">هشدار قرارداد</h2>
+            <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
+            <div class="hr-fields">
+                <div>
+                    <label for="hrWarningDays">تعداد روز پیش از انقضای قرارداد</label>
+                    <input id="hrWarningDays" name="Days" type="number" class="form-control"
+                           min="0" max="365" value="@Model.WarningDays" required />
+                </div>
+            </div>
+            <button class="hr-action hr-primary mt-2" type="submit">ذخیره تنظیم هشدار</button>
+        </form>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/humanResources.js" asp-append-version="true"></script>
+}

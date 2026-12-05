@@ -15,6 +15,20 @@ namespace CRM.Infrastructures.Sql.HumanResources.Repositories;
 
 public sealed class HrOrganizationRepository(CRMContextDb db, UserContextDb users) : IHrOrganizationRepository
 {
+    public async Task<IReadOnlyDictionary<Guid, int>> CountAssignedPeopleAsync(HrOrganizationItemKind kind,
+        IReadOnlyCollection<Guid> employeeIds, DateOnly day, CancellationToken ct)
+    {
+        var counts = await db.HrEmployeeAssignments.AsNoTracking()
+            .Where(x => !x.IsDeleted && x.IsPrimary && employeeIds.Contains(x.EmployeeId) &&
+                x.EffectiveFrom <= day && (x.EffectiveTo == null || x.EffectiveTo >= day))
+            .Select(x => new { ItemId = kind == HrOrganizationItemKind.Department ? x.DepartmentId : x.PositionId, x.EmployeeId })
+            .Distinct()
+            .GroupBy(x => x.ItemId)
+            .Select(group => new { Id = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        return counts;
+    }
+
     public async Task<int> GetWarningDaysAsync(CancellationToken ct) =>
         Math.Clamp(await db.ASettings.AsNoTracking().OrderBy(x => x.Id).Select(x => (int?)x.HrContractWarningDays)
             .FirstOrDefaultAsync(ct) ?? 30, 0, 365);

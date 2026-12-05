@@ -14,6 +14,9 @@ Update only with evidence. Counts are task counts, not effort. Design is not imp
 - [x] Draft personnel, organization, device, raw attendance and work-rule relational schema and ingestion contract (TECHNICAL-DESIGN.md).
 - [ ] Review design, relationships, retention, security, and obtain schema approval.
 ## H02 — Personnel and organization
+- [x] Separate departments, positions, organization chart, and HR settings into senior-admin pages linked by the shared HR menu. Department and position catalogs show distinct employees in effective primary assignments.
+- [x] Keep individual career and assignment editing in the employee workspace and require an explicit editor or modal trigger to open an employee modal.
+- [x] Verify Release compilation, SQL Server translation of catalog counts without a database connection, controller role metadata, and simulated menu and modal behavior for the separated pages.
 - [x] Reuse the current HR tables for directory cards showing the effective employment period, primary department and position, and authorized direct manager. Profiles with no effective employment period display an unknown status.
 - [x] Document the existing ERP position mapping, required additive career history schema, and dashboard classification and settings design in TECHNICAL-DESIGN.md.
 - [x] Generate `20261205134159_AddHrCareerEvents` for CRMContextDb after explicit authorization. Review confirmed a nullable end reason, a career event table and its index. Database application remains pending.

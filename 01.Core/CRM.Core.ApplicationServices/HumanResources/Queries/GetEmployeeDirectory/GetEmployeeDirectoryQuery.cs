@@ -21,7 +21,6 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     public EmployeeDirectorySort Sort { get; init; }
     public HrOrganizationCatalog? Organization { get; init; }
     public IReadOnlyList<HrOrganizationPerson> Managers { get; init; } = [];
-    public IReadOnlyList<HrChartMember> Chart { get; init; } = [];
     public IReadOnlyList<HrCareerHistoryItem> CareerHistory { get; init; } = [];
     public IReadOnlyList<EmploymentHistoryItem> EmploymentPeriods { get; init; } = [];
     public IReadOnlyList<EmployeeAssignmentItem> AssignmentPeriods { get; init; } = [];
@@ -94,9 +93,8 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             canEdit && rights.EducationDocumentEditIds.Contains(selected.Id))
         {
             Sort = query.Sort,
-            Organization = rights.CanCreate ? await organization.GetCatalogAsync(ct) : null,
+            Organization = canEdit && query.Editor == "career" ? await organization.GetCatalogAsync(ct) : null,
             Managers = canEdit && query.Editor == "career" ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],
-            Chart = rights.CanCreate && query.Editor == "chart" ? await career.GetChartAsync(rights.ViewEmployeeIds, businessDate, ct) : [],
             CareerHistory = history.Take(PageSize).ToArray(),
             EmploymentPeriods = periods.Take(PageSize).ToArray(),
             AssignmentPeriods = assignments.Take(PageSize).ToArray(),

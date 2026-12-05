@@ -19,5 +19,7 @@ public interface IHrOrganizationRepository
     Task<int> GetWarningDaysAsync(CancellationToken ct);
     Task SaveWarningDaysAsync(int days, CancellationToken ct);
     Task<HrOrganizationCatalog> GetCatalogAsync(CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, int>> CountAssignedPeopleAsync(HrOrganizationItemKind kind,
+        IReadOnlyCollection<Guid> employeeIds, DateOnly day, CancellationToken ct);
     Task<EmployeeSaveStatus> SaveAsync(HrOrganizationChange change, string actorId, DateOnly businessDate, CancellationToken ct);
 }

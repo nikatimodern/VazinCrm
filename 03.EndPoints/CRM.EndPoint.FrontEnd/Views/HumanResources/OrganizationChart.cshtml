@@ -1,24 +1,24 @@
-@model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetHrOrganizationPage.HrOrganizationPage
 @using CRM.Core.Domain.HumanResources.Repositories
 @{
-    var units = Model.Organization.Departments;
-    var unitIds = units.Select(x => x.Id).ToHashSet();
+    ViewData["Title"] = "چارت سازمانی";
+    var units = Model.Catalog.Departments;
+    var unitsById = units.ToDictionary(x => x.Id);
     var children = units.ToLookup(x => x.RelatedId);
     var people = Model.Chart.ToLookup(x => x.DepartmentId);
     var visited = new HashSet<Guid>();
     var pending = new Stack<(HrOrganizationItem Unit, int Depth)>();
-    foreach (var unit in units.Where(x => !x.RelatedId.HasValue || !unitIds.Contains(x.RelatedId.Value)).Reverse()) {
+    foreach (var unit in units.Where(x => !x.RelatedId.HasValue || !unitsById.ContainsKey(x.RelatedId.Value)).Reverse()) {
         pending.Push((unit, 0));
     }
 }
-<div class="modal fade hr-employee-modal" id="hrOrganizationChart" tabindex="-1" aria-labelledby="hrOrganizationChartTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="hr-heading modal-title mb-0" id="hrOrganizationChartTitle">چارت سازمانی</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
-            </div>
-            <div class="modal-body">
+@section Styles {
+    <link rel="stylesheet" href="~/css/settingsTheme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/humanResources.css" asp-append-version="true" />
+}
+<div id="hrEmployeeWorkspace" class="crm-settings-theme p-2" dir="rtl">
+    <section class="InfoData">
+                <h1 class="hr-title">چارت سازمانی</h1>
                 @if (units.Count == 0) {
                     <p class="text-muted mb-0">واحد سازمانی ثبت نشده است.</p>
                 }
@@ -28,8 +28,11 @@
                         foreach (var unit in children[branch.Unit.Id].Reverse()) {
                             pending.Push((unit, branch.Depth + 1));
                         }
-                        <li style="margin-inline-start:@(Math.Min(branch.Depth, 6) * 12)px">
+                        <li class="hr-org-chart-unit" style="margin-inline-start:@(Math.Min(branch.Depth, 6) * 12)px">
                             <strong>@branch.Unit.Name</strong>
+                            @if (branch.Unit.RelatedId.HasValue && unitsById.TryGetValue(branch.Unit.RelatedId.Value, out var parent)) {
+                                <small class="text-muted"> · بالادست @parent.Name</small>
+                            }
                             @if (!branch.Unit.Enabled) { <small class="text-muted">غیرفعال</small> }
                             @if (people[branch.Unit.Id].Any()) {
                                 <ul>
@@ -44,7 +47,5 @@
                 @if (visited.Count < units.Count) {
                     <p class="text-danger mb-0">بخشی از واحدها به دلیل وجود رابطهٔ حلقوی نمایش داده نشدند.</p>
                 }
-            </div>
-        </div>
-    </div>
+    </section>
 </div>

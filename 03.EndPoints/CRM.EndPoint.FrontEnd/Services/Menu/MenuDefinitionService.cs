@@ -540,6 +540,34 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         Url = "/HumanResources/Index",
                         Roles = [AppRoles.Admin],
                         DisplayOrder = 1
+                    },
+                    new MenuItem {
+                        Id = "hrDepartments",
+                        DisplayType = MenuDisplayType.Link,
+                        Title = "واحدهای سازمانی",
+                        Url = "/HumanResources/Departments",
+                        DisplayOrder = 2
+                    },
+                    new MenuItem {
+                        Id = "hrPositions",
+                        DisplayType = MenuDisplayType.Link,
+                        Title = "سمت‌های شغلی",
+                        Url = "/HumanResources/Positions",
+                        DisplayOrder = 3
+                    },
+                    new MenuItem {
+                        Id = "hrOrganizationChart",
+                        DisplayType = MenuDisplayType.Link,
+                        Title = "چارت سازمانی",
+                        Url = "/HumanResources/OrganizationChart",
+                        DisplayOrder = 4
+                    },
+                    new MenuItem {
+                        Id = "hrSettings",
+                        DisplayType = MenuDisplayType.Link,
+                        Title = "تنظیمات منابع انسانی",
+                        Url = "/HumanResources/Settings",
+                        DisplayOrder = 5
                     }
                 ]
             },

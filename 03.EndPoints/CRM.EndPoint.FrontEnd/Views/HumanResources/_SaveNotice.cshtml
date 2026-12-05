@@ -1,0 +1,3 @@
+@if (TempData["HrEmployeeMessage"] is string message) {
+    <p role="status" class="@(TempData["HrEmployeeSuccess"] is true ? "text-success" : "text-danger") mb-2">@message</p>
+}

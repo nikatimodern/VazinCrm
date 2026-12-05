@@ -118,10 +118,8 @@
                 url.searchParams.delete("historyPage");
             } else if (contract) {
                 url.searchParams.set("employeeId", data.get("EmployeeId"));
-            } else if (form.matches("[data-hr-organization-form], [data-hr-warning-form]")) {
-                url.searchParams.set("editor", "organization");
-                url.searchParams.delete("employeeId");
-            } else {
+                url.searchParams.set("editor", "contracts");
+            } else if (form.hasAttribute("data-hr-employee-form")) {
                 const employeeId = data.get("Id");
                 if (employeeId) url.searchParams.set("lastEmployeeId", employeeId);
                 url.searchParams.delete("employeeId");
@@ -136,15 +134,24 @@
 
     for (const form of root.querySelectorAll("[data-hr-organization-form]")) {
         const fields = form.elements;
-        const item = fields.namedItem("Id");
-        item.addEventListener("change", () => {
-            const data = item.selectedOptions[0].dataset;
+        const editor = form.closest(".modal");
+        const title = editor.querySelector(".modal-title");
+        editor.addEventListener("show.bs.modal", event => {
+            form.reset();
+            const data = event.relatedTarget?.dataset || {};
+            fields.namedItem("Id").value = data.itemId || "";
             fields.namedItem("Code").value = data.code || "";
-            fields.namedItem("Code").readOnly = Boolean(item.value);
+            fields.namedItem("Code").readOnly = Boolean(data.itemId);
             fields.namedItem("Name").value = data.name || "";
-            fields.namedItem("RelatedId").value = data.related || "";
+            const related = fields.namedItem("RelatedId");
+            if (fields.namedItem("Kind").value === "Department") {
+                for (const option of related.options) option.disabled = option.value === data.itemId;
+            }
+            related.value = data.related || "";
+            if (related.selectedIndex < 0) related.value = "";
             fields.namedItem("Enabled").value = data.enabled || "true";
             fields.namedItem("Version").value = data.version || "";
+            title.textContent = data.itemId ? title.dataset.editTitle : title.dataset.addTitle;
             form.querySelector("[data-hr-save-feedback]").hidden = true;
         }, { signal: pageSignal });
         form.addEventListener("submit", event => { void saveForm(event, form); }, { signal: pageSignal });
@@ -264,12 +271,8 @@
         }, { signal: pageSignal });
     });
 
-    const chart = root.querySelector("#hrOrganizationChart");
-    if (chart) bootstrap.Modal.getOrCreateInstance(chart).show();
-    const organization = root.querySelector("#hrOrganization[data-hr-open-organization]");
-    if (organization) bootstrap.Modal.getOrCreateInstance(organization).show();
     const dossier = root.querySelector("#hrEmployeeDossier");
-    if (!chart && !organization && dossier && !dossier.dataset.initialized) {
+    if (dossier && !dossier.dataset.initialized) {
         dossier.dataset.initialized = "true";
         const signal = pageSignal;
         const dossierModal = bootstrap.Modal.getOrCreateInstance(dossier);
@@ -298,12 +301,13 @@
         }, { signal });
         // The selected record is resolved and authorized by the server, including
         // after contract pagination and the existing post/redirect/get workflow.
-        const employeeEditor = root.querySelector("#hrCareer") || (dossier.dataset.hrOpenEditor === "true"
+        const requestedEditor = dossier.dataset.hrRequestedEditor;
+        const employeeEditor = root.querySelector("#hrCareer") || (requestedEditor === "employee"
             ? root.querySelector("#hrEditEmployee")
             : null);
         if (employeeEditor) {
             bootstrap.Modal.getOrCreateInstance(employeeEditor).show();
-        } else {
+        } else if (requestedEditor === "contracts") {
             dossierModal.show();
         }
     }

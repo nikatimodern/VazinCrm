@@ -98,7 +98,7 @@
                         <button class="hr-action hr-primary mt-2" type="submit"><i class="fa fa-save" aria-hidden="true"></i> ثبت تغییر</button>
                     </form>
                 } else {
-                    @if (Model.CanEdit && Model.Organization != null) {
+                    @if (Model.CanEdit) {
                         <a class="hr-action hr-primary mb-2" asp-action="Index" asp-route-editor="career" asp-route-employeeId="@Model.Selected.Id"
                            asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">ثبت تغییر شغلی</a>
                     }

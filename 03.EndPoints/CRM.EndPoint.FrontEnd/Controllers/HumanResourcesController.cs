@@ -11,6 +11,7 @@ using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrCareerChange;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrWarningDays;
 using CRM.Core.Domain.HumanResources.Services;
 using CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory;
+using CRM.Core.ApplicationServices.HumanResources.Queries.GetHrOrganizationPage;
 using CRM.Core.ApplicationServices.Security;
 using CRM.Core.Domain.HumanResources.Repositories;
 using CRM.EndPoint.FrontEnd.Models.HumanResources;
@@ -31,6 +32,28 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         int contractPage = 1, EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode,
         string editor = null, int historyPage = 1, HrDirectoryFilter filter = HrDirectoryFilter.All, CancellationToken ct = default) =>
         View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage, sort, editor, historyPage, filter), ct));
+
+    [HttpGet]
+    public Task<IActionResult> Departments(string search, CancellationToken ct) =>
+        OrganizationPage(HrOrganizationPageKind.Departments, "OrganizationCatalog", search, ct);
+
+    [HttpGet]
+    public Task<IActionResult> Positions(string search, CancellationToken ct) =>
+        OrganizationPage(HrOrganizationPageKind.Positions, "OrganizationCatalog", search, ct);
+
+    [HttpGet]
+    public Task<IActionResult> OrganizationChart(CancellationToken ct) =>
+        OrganizationPage(HrOrganizationPageKind.Chart, "OrganizationChart", null, ct);
+
+    [HttpGet]
+    public Task<IActionResult> Settings(CancellationToken ct) =>
+        OrganizationPage(HrOrganizationPageKind.Settings, "Settings", null, ct);
+
+    private async Task<IActionResult> OrganizationPage(HrOrganizationPageKind kind, string view, string search, CancellationToken ct)
+    {
+        var page = await dispatcher.QueryAsync(new GetHrOrganizationPageQuery(kind, search), ct);
+        return page == null ? Forbid() : View(view, page);
+    }
 
     [HttpPost]
     [RequestSizeLimit(6 * 1024 * 1024)]
@@ -101,18 +124,19 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         return SaveResponse(status, message, input.EmployeeId, sort);
     }
     [HttpPost]
-    public async Task<IActionResult> SaveOrganizationItem(HrOrganizationChange input, CancellationToken ct, [FromQuery] string sort = null)
+    public async Task<IActionResult> SaveOrganizationItem(HrOrganizationChange input, CancellationToken ct)
     {
+        var redirect = input?.Kind == HrOrganizationItemKind.Position ? nameof(Positions) : nameof(Departments);
         if (!ModelState.IsValid)
-            return SaveResponse(400, "اطلاعات واحد یا سمت معتبر نیست.", null, sort);
+            return SaveResponse(400, "اطلاعات واحد یا سمت معتبر نیست.", null, null, redirect);
         var result = await dispatcher.CommandAsync(new SaveHrOrganizationItemCommand(input), ct);
         return result switch
         {
-            EmployeeSaveStatus.Saved => SaveResponse(200, "اطلاعات ساختار سازمانی ذخیره شد.", null, sort),
-            EmployeeSaveStatus.Conflict => SaveResponse(409, "اطلاعات تغییر کرده، کد یا سمت متناظر تکراری است یا مورد انتخابی انتساب فعال دارد.", null, sort),
+            EmployeeSaveStatus.Saved => SaveResponse(200, "اطلاعات ساختار سازمانی ذخیره شد.", null, null, redirect),
+            EmployeeSaveStatus.Conflict => SaveResponse(409, "اطلاعات تغییر کرده، کد یا سمت متناظر تکراری است یا مورد انتخابی انتساب فعال دارد.", null, null, redirect),
             EmployeeSaveStatus.NotFound => NotFound(),
             EmployeeSaveStatus.Denied => Forbid(),
-            _ => SaveResponse(400, "نام، کد یا رابطهٔ انتخاب‌شده معتبر نیست.", null, sort)
+            _ => SaveResponse(400, "نام، کد یا رابطهٔ انتخاب‌شده معتبر نیست.", null, null, redirect)
         };
     }
 
@@ -136,24 +160,24 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
     }
 
     [HttpPost]
-    public async Task<IActionResult> SaveWarningDays(int? days, CancellationToken ct, [FromQuery] string sort = null)
+    public async Task<IActionResult> SaveWarningDays(int? days, CancellationToken ct)
     {
         if (!ModelState.IsValid || !days.HasValue)
-            return SaveResponse(400, "بازهٔ هشدار باید عددی بین صفر و ۳۶۵ روز باشد.", null, sort);
+            return SaveResponse(400, "بازهٔ هشدار باید عددی بین صفر و ۳۶۵ روز باشد.", null, null, nameof(Settings));
         var result = await dispatcher.CommandAsync(new SaveHrWarningDaysCommand(days.Value), ct);
         if (result == EmployeeSaveStatus.Denied) return Forbid();
         return result == EmployeeSaveStatus.Saved
-            ? SaveResponse(200, "بازهٔ هشدار ذخیره شد.", null, sort)
-            : SaveResponse(400, "بازهٔ هشدار باید عددی بین صفر و ۳۶۵ روز باشد.", null, sort);
+            ? SaveResponse(200, "بازهٔ هشدار ذخیره شد.", null, null, nameof(Settings))
+            : SaveResponse(400, "بازهٔ هشدار باید عددی بین صفر و ۳۶۵ روز باشد.", null, null, nameof(Settings));
     }
 
-    private IActionResult SaveResponse(int status, string message, Guid? employeeId, string sort)
+    private IActionResult SaveResponse(int status, string message, Guid? employeeId, string sort, string action = nameof(Index))
     {
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             return StatusCode(status, new { message });
 
         TempData["HrEmployeeMessage"] = message;
         TempData["HrEmployeeSuccess"] = status == 200;
-        return RedirectToAction(nameof(Index), new { employeeId, sort });
+        return RedirectToAction(action, new { employeeId, sort });
     }
 }

@@ -72,6 +72,7 @@
 #hrEmployeeWorkspace .hr-org-chart { list-style: none; padding-inline-start: 0; }
 #hrEmployeeWorkspace .hr-org-chart ul { list-style: none; padding-inline-start: 14px; border-inline-start: 1px solid var(--hr-border); }
 #hrEmployeeWorkspace .hr-org-chart li { margin-block: 4px; }
+#hrEmployeeWorkspace .hr-org-chart-unit { padding: 6px 8px; border-inline-start: 2px solid var(--hr-border); overflow-wrap: anywhere; }
 #hrEmployeeWorkspace .hr-personnel-identity .hr-heading { font-family: IRANSansBold, IRANSans, sans-serif; font-weight: 700; }
 #hrEmployeeWorkspace .hr-table th { background: var(--hr-light); color: var(--hr-primary); white-space: nowrap; }
 #hrEmployeeWorkspace .hr-action {
