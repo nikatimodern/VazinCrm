@@ -96,54 +96,55 @@
                 @foreach (var employee in Model.Employees) {
                     var isSelected = selected?.Id == employee.Id;
                     var isHighlighted = highlightedEmployeeId == employee.Id;
+                    var employment = employee.Employment;
+                    var assignment = employee.Assignment;
+                    var hasEnded = employment?.EndDate < Model.BusinessDate;
                     var employeePhoto = string.IsNullOrWhiteSpace(employee.PersonImageUrl)
                         ? Url.Content("~/Img/User.png") : Url.Content(employee.PersonImageUrl);
                     <li class="hr-personnel-card @(isHighlighted ? "hr-selected" : null)" aria-current="@(isHighlighted ? "true" : null)">
                         <div class="hr-personnel-identity">
                             <img class="hr-personnel-avatar" src="@employeePhoto" data-hr-avatar-fallback="@Url.Content("~/Img/User.png")"
-                                 alt="" width="44" height="44" loading="lazy" />
+                                 alt="" width="34" height="34" loading="lazy" />
                             <div>
-                                <h2 class="hr-heading mb-0"><bdi>@employee.FirstName @employee.LastName</bdi></h2>
+                                <div class="hr-personnel-name">
+                                    <h2 class="hr-heading mb-0"><bdi>@employee.FirstName @employee.LastName</bdi></h2>
+                                    <span class="hr-personnel-status @(employment == null ? "text-muted" : hasEnded ? "text-danger" : "text-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</span>
+                                </div>
                                 <div class="hr-personnel-code">کد پرسنلی <strong><bdi>@employee.PersonnelCode</bdi></strong></div>
                             </div>
                         </div>
-                        @{
-                            var employment = employee.Employment;
-                            var assignment = employee.Assignment;
-                            var hasEnded = employment?.EndDate < Model.BusinessDate;
-                        }
-                        <dl class="hr-personnel-details small mb-0">
-                            <dt>وضعیت اشتغال</dt>
-                            <dd class="@(employment == null ? "text-muted" : hasEnded ? "text-danger" : "text-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</dd>
-                            <dt>تاریخ استخدام</dt><dd><bdi>@PersianDate(employment?.HireDate)</bdi></dd>
-                            <dt>نوع همکاری</dt><dd>@(employment?.Type ?? "—")</dd>
-                            <dt>واحد سازمانی</dt><dd>@(assignment?.Department ?? "—")</dd>
-                            <dt>سمت شغلی</dt><dd>@(assignment?.Position ?? "—")</dd>
-                            <dt>مدیر مستقیم</dt><dd>@(assignment?.Manager ?? "—")</dd>
+                        <dl class="hr-personnel-details mb-0">
+                            <div><dt>واحد سازمانی</dt><dd>@(assignment?.Department ?? "—")</dd></div>
+                            <div><dt>سمت شغلی</dt><dd>@(assignment?.Position ?? "—")</dd></div>
+                            <div><dt>مدیر مستقیم</dt><dd>@(assignment?.Manager ?? "—")</dd></div>
+                            <div><dt>تاریخ استخدام</dt><dd><bdi>@PersianDate(employment?.HireDate)</bdi></dd></div>
+                            <div><dt>نوع همکاری</dt><dd>@(employment?.Type ?? "—")</dd></div>
                             @if (Model.ContractGaps.TryGetValue(employee.Id, out var gap)) {
-                                <dt>وضعیت قرارداد</dt>
-                                <dd class="text-danger">@(gap switch {
-                                    HrContractGap.NotRecorded => "ثبت نشده", HrContractGap.Draft => "پیش‌نویس",
-                                    HrContractGap.Cancelled => "لغوشده", HrContractGap.Terminated => "فسخ شده",
-                                    HrContractGap.Upcoming => "شروع نشده", HrContractGap.Expired => "منقضی شده",
-                                    _ => "فاقد قرارداد معتبر"
-                                })</dd>
+                                <div>
+                                    <dt>وضعیت قرارداد</dt>
+                                    <dd class="text-danger">@(gap switch {
+                                        HrContractGap.NotRecorded => "ثبت نشده", HrContractGap.Draft => "پیش‌نویس",
+                                        HrContractGap.Cancelled => "لغوشده", HrContractGap.Terminated => "فسخ شده",
+                                        HrContractGap.Upcoming => "شروع نشده", HrContractGap.Expired => "منقضی شده",
+                                        _ => "فاقد قرارداد معتبر"
+                                    })</dd>
+                                </div>
                             }
                         </dl>
-                        <div class="hr-personnel-actions d-flex flex-wrap gap-1">
+                        <div class="hr-personnel-actions">
                             <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search"
                                asp-route-page="@Model.Page" asp-route-employeeId="@employee.Id" asp-route-editor="history">سوابق شغلی</a>
                             @if (isSelected) {
                                 <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEmployeeDossier">قراردادها</button>
                                 <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEditEmployee">
-                                    <i class="fa fa-user-edit" aria-hidden="true"></i> @(Model.CanEdit ? "ویرایش اطلاعات" : "مشاهده اطلاعات")
+                                    <i class="fa fa-user-edit" aria-hidden="true"></i> @(Model.CanEdit ? "ویرایش" : "مشاهده")
                                 </button>
                             } else {
                                 <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
                                    asp-route-employeeId="@employee.Id" asp-route-editor="contracts">قراردادها</a>
                                 <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
                                    asp-route-employeeId="@employee.Id" asp-route-editor="employee">
-                                    <i class="fa fa-user-edit" aria-hidden="true"></i> ویرایش اطلاعات
+                                    <i class="fa fa-user-edit" aria-hidden="true"></i> ویرایش
                                 </a>
                             }
                         </div>
