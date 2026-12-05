@@ -89,6 +89,8 @@ for the same scroll element.
 | `renderMoneyHtml(value,{currency='ريال',empty='-',className=''})`, `renderDateTimeHtml(value,{empty='-',className=''})` | HTML string. | Render existing table values; escape any caller-supplied class/currency. |
 | `calculateTotalPrice(weight,unitPrice)` | Number; returns computed price. | Existing price formula. |
 | `resolveElement(target)`, `initSearchInput(input,callback)`, `initChangeRadio(name,callback,delegation=false)` | Element resolver; event setup functions return void. | `callback` may be async. Avoid initializing twice because listeners accumulate. |
+
+A transition from a non-empty search input to an empty value automatically invokes its callback; other edits still require Enter or the search icon.
 | `debounce(fn,delay=300)`, `getUrlParams()`, `setUrlParams(paramsObj,{replace:true})`, `flashItem(el,options={})` | Debounced function; URL params; void; void. | Shared timing, URL state, highlight. |
 | `updateFilterSwitchState({...})`, `updateTabSwitchState({...})`, `initEyeToggle({...})` | See source for full UI-specific options. | Existing filter/tab/visibility controls. |
 | `createRating(containerId,{resultId,count,value,onRate})`, `escapeHtml(value)`, `copyToClipboard(text)`, `toBoolean(str)` | Rating UI; escaped string; clipboard side effect; boolean. | `copyToClipboard` does not return its inner Promise. |

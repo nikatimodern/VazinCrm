@@ -5,8 +5,9 @@
 @{
     Layout = null;
     var isDealView = ViewData["DealCards"] as bool? ?? false;
-    var passType = isDealView ? 4 : 0;
-    var invoicePassType = isDealView ? 4 : 2;
+    var isCustomerProfile = ViewData["CustomerProfileCards"] as bool? ?? false;
+    var passType = isDealView ? 4 : isCustomerProfile ? 1 : 0;
+    var invoicePassType = isDealView ? 4 : isCustomerProfile ? 1 : 2;
 }
 
 <div class="pf-accepted-list">
@@ -18,11 +19,12 @@
             var hasAccess = !isDealClosed && (User.IsAdmin() || User.IsSalesAdmin() || item.UserCreatorID == User.GetUserId());
             var hideAddInvoiceBtns = isInvalid || !hasAccess;
             var currency = item.CurrencyTypeTxt ?? "ريال";
-            var showFactors = Model._Setting?.CrmFactors == true
-                || (!User.IsCustomer() && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null);
+            var showCombinedFactors = !isDealView && !isCustomerProfile && !User.IsCustomer();
+            var showFactors = !showCombinedFactors && (Model._Setting?.CrmFactors == true
+                || (!User.IsCustomer() && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null));
 
             <article class="pf-accepted-card @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
-                @if (isDealView && item.IsDeleted) { <div class="pf-accepted-card__deleted-overlay"><span>حذف شده</span></div> }
+                @if ((isDealView || isCustomerProfile) && item.IsDeleted) { <div class="pf-accepted-card__deleted-overlay"><span>حذف شده</span></div> }
                 <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="item" />
                 <div data-serialnumber="@item.SerialNumber" class="InfoDataItem_Prefactor pf-accepted-card__content">
                     <div class="pf-accepted-card__facts" aria-label="مشخصات پیش‌فاکتور">
@@ -37,7 +39,7 @@
                     <div class="pf-accepted-card__body @(showFactors ? "pf-accepted-card__body--with-factors" : "")">
                         <section class="pf-accepted-card__section pf-accepted-card__financial" aria-label="اطلاعات مالی">
                             <h3><span>اطلاعات مالی</span><i class="fa fa-coins" aria-hidden="true"></i></h3>
-                            <div class="pf-accepted-card__row"><span>مبلغ کل</span><strong><bdi dir="ltr">@($"{(isDealView ? item.SumTotalAmountTax : item.SumTotalAmount + item.TotalTax):n0}")</bdi> <small>@currency</small></strong></div>
+                            <div class="pf-accepted-card__row"><span>مبلغ کل</span><strong><bdi dir="ltr">@($"{((isDealView || isCustomerProfile) ? item.SumTotalAmountTax : item.SumTotalAmount + item.TotalTax):n0}")</bdi> <small>@currency</small></strong></div>
                             <div class="pf-accepted-card__row">
                                 <span>پرداخت شده</span>
                                 <strong><bdi dir="ltr">@($"{item.ReciveAmount:n0}")</bdi> <small>@currency</small></strong>
@@ -71,10 +73,9 @@
                                  model="item"
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["HasAccess"] = hasAccess, ["AcceptedCard"] = true }' />
                     </div>
-                    @if (isDealView || item.CustomerId.HasValue) {
                         <div class="pf-accepted-card__workflow" aria-label="عملیات پیش‌فاکتور">
-                            @if (isDealView) {
-                                if (!isInvalid) {
+                            @if (isDealView || isCustomerProfile) {
+                                if (isCustomerProfile || !isInvalid) {
                                     <span class="pf-accepted-card__workflow-status">@item.PftypeTxt</span>
                                 }
                                 switch (item.Pftype) {
@@ -167,16 +168,26 @@
                                         break;
                                 }
                             }
-                            @if (item.CustomerId.HasValue) {
-                                <button type="button" class="pf-accepted-card__deposit-btn"
-                                        onclick="ShowModalListInvoice('@item.Id', 1,'@item.SerialNumber', @invoicePassType, @hideAddInvoiceBtns.ToString().ToLower())">
+                                <button type="button" class="pf-accepted-card__deposit-btn @(item.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
+                                        disabled="@(!item.CustomerId.HasValue)"
+                                        title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : "صورتحساب")"
+                                        onclick="@(item.CustomerId.HasValue ? $"ShowModalListInvoice('{item.Id}', 1,'{item.SerialNumber}', {invoicePassType}, {hideAddInvoiceBtns.ToString().ToLower()})" : null)">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
                                     صورتحساب
+                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد صورتحساب‌ها"><bdi class="pf-accepted-card__counter-value">@item.StatementCount</bdi></span>
+                                </button>
+                            @if (showCombinedFactors) {
+                                <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
+                                <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"
+                                        aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber"
+                                        disabled="@(item.CountFactor == 0)" onclick="showPreFactorInvoices(this)">
+                                    <i class="fa fa-eye" aria-hidden="true"></i>
+                                    مشاهده فاکتورها
+                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP"><bdi class="pf-accepted-card__counter-value">@item.CountFactor</bdi></span>
                                 </button>
                             }
                         </div>
-                    }
-                    @if ((!isDealView || !User.IsCustomer()) && (!string.IsNullOrEmpty(item.CommentText) || isDealClosed)) {
+                    @if (((!isDealView && !isCustomerProfile) || !User.IsCustomer()) && (!string.IsNullOrEmpty(item.CommentText) || isDealClosed)) {
                         <div class="pf-accepted-card__description">
                             <partial name="~/Views/PreFactor/_PreFactorDescription.cshtml"
                                      model="item"

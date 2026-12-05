@@ -171,6 +171,26 @@ button.external-pf-related-caption {
     text-align: start;
 }
 
+.external-pf-related-heading {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    gap: .2rem .45rem;
+    min-inline-size: 0;
+}
+
+.external-pf-related-header-detail {
+    padding: .1rem .4rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary-action, #00665C) 22%, var(--color-primary-light, #E7F3F0));
+    border-radius: .35rem;
+    background: var(--color-primary-light, #E7F3F0);
+    color: var(--color-primary, #004944);
+    font-size: 11px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
 .external-pf-related-caption[aria-expanded="true"] .fa-chevron-down {
     transform: rotate(180deg);
 }
@@ -211,7 +231,7 @@ button.external-pf-related-caption {
 }
 
 .external-pf-missing {
-    border-inline-start-color: var(--color-danger, #C2185B);
+    border-inline-start-color: var(--color-danger, #A41350);
     background: var(--color-danger-light, #FCE8F0);
 }
 
@@ -228,12 +248,12 @@ button.external-pf-related-caption {
     padding: .25rem .5rem;
     border-radius: .35rem;
     background: var(--color-danger-light, #FCE8F0);
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
     overflow-wrap: anywhere;
 }
 
 .external-pf-missing > .external-pf-missing-message {
-    background: color-mix(in srgb, var(--color-danger-light, #FCE8F0) 90%, var(--color-danger, #C2185B));
+    background: color-mix(in srgb, var(--color-danger-light, #FCE8F0) 90%, var(--color-danger, #A41350));
 }
 
 .external-pf-discrepancy {
@@ -242,10 +262,10 @@ button.external-pf-related-caption {
     flex-wrap: wrap;
     gap: .4rem .75rem;
     padding: .45rem .55rem;
-    border-inline-start: 2px solid var(--color-danger, #C2185B);
+    border-inline-start: 2px solid var(--color-danger, #A41350);
     border-radius: .4rem;
     background: var(--color-danger-light, #FCE8F0);
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
     font-size: 12px;
     line-height: 1.65;
 }
@@ -270,24 +290,24 @@ button.external-pf-related-caption {
 
 .external-pf-discrepancy .external-pf-sync-action {
     margin-inline-start: auto;
-    border-color: var(--color-danger, #C2185B);
+    border-color: var(--color-danger, #A41350);
     background: var(--color-surface, #fff);
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
 }
 
 .external-pf-discrepancy .external-pf-sync-action:hover:not(:disabled) {
-    background: var(--color-danger, #C2185B);
+    background: var(--color-danger, #A41350);
     color: var(--color-surface, #fff);
 }
 
 .external-pf-sync-action:focus-visible {
-    outline: 2px solid var(--color-danger, #C2185B);
+    outline: 2px solid var(--color-danger, #A41350);
     outline-offset: 2px;
 }
 
 .external-pf-remove,
 .external-pf-remove:hover:not(:disabled) {
-    color: var(--color-danger, #C2185B);
+    color: var(--color-danger, #A41350);
 }
 
 .external-pf-remove:hover:not(:disabled) {
@@ -297,3 +317,14 @@ button.external-pf-related-caption {
 #preFactorDestinationEditModal .external-mapping-step:empty {
     display: none;
 }
+
+#externalSoftwareFactorsModal .modal-body { display:flex; flex-direction:column; overflow:hidden; min-height:0; }
+#externalSoftwareFactorsModal .factor-history-search { flex:none; margin-bottom:8px; }
+#externalSoftwareFactorsModal .factor-history-search input { width:100%; padding:6px 10px; border:1px solid #DDE1E8; border-radius:6px; }
+#externalSoftwareFactorsModal .external-pf-list { overflow-y:auto; min-height:0; align-content:start; }
+#externalSoftwareFactorsModal .external-pf-card { --history-accent:#004944; --history-bg:#E7F3F0; background:var(--history-bg); border:2px solid var(--history-accent); gap:5px; padding:6px; }
+#externalSoftwareFactorsModal .external-pf-card:nth-of-type(even) { --history-accent:#302047; --history-bg:#F3EDFC; }
+#externalSoftwareFactorsModal .external-pf-card.external-pf-missing { --history-accent:#545961; --history-bg:#F0F1F7; }
+#externalSoftwareFactorsModal .external-pf-card[hidden] { display:none; }
+#externalSoftwareFactorsModal .external-pf-card-header, #externalSoftwareFactorsModal .external-pf-record-fields { background:#fff; border:1px solid #DDE1E8; border-radius:5px; padding:5px 7px; }
+#externalSoftwareFactorsModal .external-pf-software { color:var(--history-accent); }

@@ -536,6 +536,9 @@ async function openSupplyFinancial(sourceId) {
                         const missing = !document || unrelated;
                         return historyCard.relatedItem({
                             title: "رسید انبار",
+                            headerDetail: !missing && document.voucherNumber != null
+                                ? { label: "سند حسابداری", value: document.voucherNumber.toLocaleString("fa-IR", { useGrouping: false }) }
+                                : null,
                             missing,
                             fields: [["شماره رسید انبار", missing ? null : document.number],
                                 ["تحویل‌دهنده", missing ? null : document.partyTitle]],

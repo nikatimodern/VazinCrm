@@ -17,6 +17,10 @@ public sealed class AccountUserRepository(UserManager<AppUser> users, UserContex
         cancellationToken.ThrowIfCancellationRequested();
         return id is null ? null : await users.FindByIdAsync(id);
     }
+    public Task<string?> GetSecurityStampAsync(string userId, CancellationToken cancellationToken) =>
+        db.Users.Where(user => user.Id == userId)
+            .Select(user => user.SecurityStamp)
+            .SingleOrDefaultAsync(cancellationToken);
     public async Task<AppUser?> FindByNameAsync(string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -59,6 +63,12 @@ public sealed class AccountUserRepository(UserManager<AppUser> users, UserContex
         cancellationToken.ThrowIfCancellationRequested();
         await users.UpdateSecurityStampAsync(user);
         return Map(await users.UpdateAsync(user));
+    }
+    public async Task<AccountIdentityResult> ChangePasswordAsync(
+        AppUser user, string currentPassword, string newPassword, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Map(await users.ChangePasswordAsync(user, currentPassword, newPassword));
     }
     public async Task SaveChangesAsync(CancellationToken cancellationToken) => await db.SaveChangesAsync(cancellationToken);
     private static AccountIdentityResult Map(IdentityResult result) =>

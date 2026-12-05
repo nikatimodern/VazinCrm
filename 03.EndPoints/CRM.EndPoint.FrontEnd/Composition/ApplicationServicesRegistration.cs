@@ -17,6 +17,7 @@ using CRM.Core.ApplicationServices.Accounts.Commands.CheckOtpTimer;
 using CRM.Core.ApplicationServices.Accounts.Commands.ResetAccountPassword;
 using CRM.Core.ApplicationServices.Accounts.Queries.GetCurrentAccount;
 using CRM.Core.ApplicationServices.Accounts.Commands.UpdateAccountProfile;
+using CRM.Core.ApplicationServices.Accounts.Commands.ChangeAccountPassword;
 using CRM.Core.ApplicationServices.Accounts.Queries.GetAccountUsers;
 using CRM.Core.ApplicationServices.Accounts.Commands.LogoutAccount;
 using CRM.Core.ApplicationServices.Accounts.Commands.HandleAccountAccessDenied;
@@ -126,6 +127,7 @@ public static class ApplicationServicesRegistration
         services.AddScoped<ICommandHandler<ResetAccountPasswordCommand, AccountOutcome>, ResetAccountPasswordCommandHandler>();
         services.AddScoped<IQueryHandler<GetCurrentAccountQuery, GetCurrentAccountResult>, GetCurrentAccountQueryHandler>();
         services.AddScoped<ICommandHandler<UpdateAccountProfileCommand, bool>, UpdateAccountProfileCommandHandler>();
+        services.AddScoped<ICommandHandler<ChangeAccountPasswordCommand, AccountOutcome>, ChangeAccountPasswordCommandHandler>();
         services.AddScoped<IQueryHandler<GetAccountUsersQuery, List<AccountUserOption>>, GetAccountUsersQueryHandler>();
         services.AddScoped<ICommandHandler<LogoutAccountCommand, AccountRedirect>, LogoutAccountCommandHandler>();
         services.AddScoped<ICommandHandler<HandleAccountAccessDeniedCommand, bool>, HandleAccountAccessDeniedCommandHandler>();

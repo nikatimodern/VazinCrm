@@ -6,6 +6,82 @@ let typeSubmitFactor;
 
 let supplyData = [];
 
+let factorIssueBalance = null;
+let factorIssueBalanceRequest = 0;
+
+const resetFactorIssueBalance = () => {
+    factorIssueBalanceRequest++;
+    factorIssueBalance = null;
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (section) section.hidden = true;
+    setFactorIssueBalanceLoading(false);
+};
+
+const setFactorIssueBalanceLoading = isLoading => {
+    const button = document.getElementById("factorIssueBalanceRefresh");
+    if (!button) return;
+    button.disabled = isLoading;
+    button.setAttribute("aria-busy", String(isLoading));
+    button.querySelector("i")?.classList.toggle("fa-spin", isLoading);
+};
+
+const renderFactorIssueBalance = () => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || section.hidden || !factorIssueBalance) return;
+    const format = value => value.toLocaleString("fa-IR");
+    const { totalPayments, customerBalance } = factorIssueBalance;
+    const projectedBalance = customerBalance + (Number(factor.paymentAmount) || 0);
+    document.getElementById("factorIssueTotalPayments").textContent = format(totalPayments);
+    const renderBalance = (id, value) => {
+        const element = document.getElementById(id);
+        const status = value > 0 ? "بدهکار" : value < 0 ? "بستانکار" : "تسویه";
+        element.textContent = `${format(Math.abs(value))} ${status}`;
+        element.classList.toggle("text-danger", value > 0);
+        element.classList.toggle("text-success", value < 0);
+    };
+    renderBalance("factorIssueCurrentBalance", customerBalance);
+    renderBalance("factorIssueProjectedBalance", projectedBalance);
+};
+
+const loadFactorIssueBalance = async pfId => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || !pfId) return;
+    const requestId = ++factorIssueBalanceRequest;
+    setFactorIssueBalanceLoading(true);
+    factorIssueBalance = null;
+    section.hidden = false;
+    for (const id of ["factorIssueTotalPayments", "factorIssueCurrentBalance", "factorIssueProjectedBalance"]) {
+        const element = document.getElementById(id);
+        element.textContent = "—";
+        element.classList.remove("text-danger", "text-success");
+    }
+    const message = document.getElementById("factorIssueBalanceMessage");
+    message.textContent = "در حال دریافت اطلاعات مالی...";
+    const data = await sendApiRequest({
+        url: "/Factor/GetFactorIssueCustomerBalance",
+        params: { pfId },
+        showLoading: false,
+        showError: false
+    }).catch(() => null);
+    if (requestId !== factorIssueBalanceRequest) return;
+    setFactorIssueBalanceLoading(false);
+    if (!data || !Number.isFinite(data.totalPayments) || !Number.isFinite(data.customerBalance)) {
+        message.textContent = "اطلاعات مالی مشتری دریافت نشد.";
+        return;
+    }
+    factorIssueBalance = data;
+    message.textContent = "";
+    renderFactorIssueBalance();
+};
+
+const refreshFactorIssueBalance = async () => {
+    const section = document.getElementById("factorIssueCustomerBalance");
+    if (!section || section.hidden || !factor.pfactorID || factor.id || factor.parentReturnedId) return;
+    if (document.getElementById("factorIssueBalanceRefresh")?.disabled) return;
+    await calculateFactorTotals();
+    await loadFactorIssueBalance(factor.pfactorID);
+};
+
 document.addEventListener("change", async (e) => {
     if (e.target.matches("#Factor input[type='radio'][name='f_official']")) {
         const currencyTypeElm = document.querySelector("#FHeadFormId select[name='currencyType']");
@@ -25,6 +101,7 @@ document.addEventListener("input", (e) => {
 });
 
 const AddFactor = async (pfId, type = 1) => {
+    resetFactorIssueBalance();
     if (!await isAllowedToAddFactor(pfId)) return;
     
     typeSubmitFactor = type;
@@ -111,10 +188,12 @@ const AddFactor = async (pfId, type = 1) => {
     
     ModalToggle("Factor", "show");
     FLshowLoading(false);
+    await loadFactorIssueBalance(pfId);
 };
 
 
 const upFactor = async (id, type = 1) => {
+    resetFactorIssueBalance();
     typeSubmitFactor = type;
     currentFactorContext.passType = type;
     
@@ -159,6 +238,7 @@ const upFactor = async (id, type = 1) => {
 
 
 const returnFactor = async (fid, type = 1) => {
+    resetFactorIssueBalance();
     typeSubmitFactor = type;
     currentFactorContext.passType = type;
     
@@ -385,6 +465,7 @@ const calculateFactorTotals = (updateItemsFromDiscount = false) => {
             paymentAmountId: "f_paymentAmount",
             updateItemsFromDiscount,
         });
+        renderFactorIssueBalance();
         resolve(true);
     });
 };
@@ -619,6 +700,7 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
 
 
 const cancelFactor = () => {
+    resetFactorIssueBalance();
     const modalFactor = document.getElementById("Factor");
     const modalItemFactor = document.getElementById("ItemFactorModal");
     
@@ -678,12 +760,13 @@ let currentFactorContext = {
     customerId: null,
 };
 
-const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showLoading = true, customerId = null } = {}) => {
+const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showLoading = true, customerId = null, openExternalMatch = false } = {}) => {
     if (passType === 4) {
         return await showModalDealFactors(currentDealDocumentData);
     }
     
-    currentFactorContext = { id, serialNumber, passType, customerId };
+    const context = { id, serialNumber, passType, customerId };
+    currentFactorContext = context;
     
     updateFactorUI(element, passType, serialNumber);
     
@@ -705,25 +788,54 @@ const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showL
         showLoading,
         data: model,
         successMsg: null,
-        onSuccess: (res) => renderFactorPartial(res.data, passType),
+        onSuccess: (res) => {
+            if (currentFactorContext !== context) return;
+            renderFactorPartial(res.data, passType);
+            if (openExternalMatch && passType === 0)
+                openMatchedExternalFactor(res.data, model.fModel.serVal);
+        },
     });
 };
 
 
-const refreshFactorPartial = async (showLoading = true) => {
-    await GetFactorPartial({ ...currentFactorContext, showLoading });
+const refreshFactorPartial = async (showLoading = true, openExternalMatch = false) => {
+    if (currentFactorContext.combined) {
+        return await loadCombinedPreFactorInvoices(currentFactorContext, showLoading, openExternalMatch === true);
+    }
+    await GetFactorPartial({ ...currentFactorContext, showLoading, openExternalMatch: openExternalMatch === true });
 };
+
+function openMatchedExternalFactor(data, search) {
+    if (!data?.autoOpenFactorId || !search ||
+        document.getElementById("f_searchId")?.value.trim() !== search) return;
+
+    const modal = document.getElementById("externalSoftwareFactorsModal");
+    if (!modal || modal.classList.contains("show")) return;
+
+    const button = Array.from(document.querySelectorAll("#fAcceptedList [data-factor-transfer-id]"))
+        .find(item => item.dataset.factorTransferId.toLowerCase() === String(data.autoOpenFactorId).toLowerCase());
+    if (button && !button.disabled) button.click();
+}
 
 
 const updateFactorUI = (element, passType, serialNumber) => {
-    if (!element) return;
+    document.querySelectorAll("#cartableWorkspace .pf-accepted-card__invoice-selected-label").forEach(label => label.classList.add("d-none"));
+    document.querySelectorAll("#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed=\"true\"]")
+        .forEach(button => button.setAttribute("aria-pressed", "false"));
+    if (!element) {
+        if (passType === 0 && !serialNumber)
+            document.getElementById("HideFactorPartialId")?.classList.add("d-none");
+        return;
+    }
     
     document.querySelector(".SelectedPf")?.classList.remove("SelectedPf");
     element.closest(".InfoDataItem_Prefactor")?.classList.add("SelectedPf");
     
     if (passType === 0) {
         document.getElementById("f_all").checked = true;
-        document.getElementById("HideFactorPartialId").classList.remove("d-none");
+        const chip = document.getElementById("HideFactorPartialId");
+        document.getElementById("SelectedFactorPrefactorSerial").textContent = serialNumber ?? "";
+        chip.classList.toggle("d-none", !serialNumber);
         document.getElementById("f_searchId").value = "";
     } else {
         toggleFactorTitle(serialNumber);
@@ -765,6 +877,7 @@ const showSepidarFactors = async (pfSerialNumber, element, passType) => { // Pas
     if (passType === 4) {
         return await showModalDealFactors(currentDealDocumentData, pfSerialNumber);
     }
+    currentFactorContext = { serialNumber: pfSerialNumber, passType };
     updateFactorUI(element, passType, pfSerialNumber);
     
     await sendApiRequest({
@@ -814,6 +927,7 @@ const updateFactorFinancial = async (sepidarId) => {
 
 const hideSelectedFactor = async () => {
     document.getElementById("HideFactorPartialId").classList.add("d-none");
+    document.getElementById("SelectedFactorPrefactorSerial").textContent = "";
     document.querySelector(".SelectedPf")?.classList.remove("SelectedPf");
     
     await GetFactorPartial();
@@ -917,5 +1031,53 @@ async function openSalesFactorAllocationWorkspace(button, id) {
         button.innerHTML = label;
         button.disabled = false;
         button.removeAttribute("aria-busy");
+    }
+}
+
+
+// Display both invoice sources in the existing Cartable factor column.
+async function showPreFactorInvoices(button) {
+    if (button.disabled) return;
+    const { pfId, pfSerial } = button.dataset;
+    updateFactorUI(button, 0, pfSerial);
+    currentFactorContext = {
+        id: pfId, serialNumber: pfSerial, passType: 0, customerId: null,
+        combined: true
+    };
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    try {
+        await loadCombinedPreFactorInvoices(currentFactorContext);
+    } finally {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+    }
+}
+
+let combinedInvoiceRequest = 0;
+
+async function loadCombinedPreFactorInvoices(context, showLoading = true, openExternalMatch = false) {
+    const wrapper = document.getElementById("fAcceptedList");
+    if (!wrapper) return;
+    const request = ++combinedInvoiceRequest;
+    const search = document.getElementById("f_searchId")?.value.trim() ?? "";
+    const response = await sendApiRequest({
+        url: "/Cartable/FactorPartial", method: "POST", showLoading,
+        data: { passType: 0, includeExternal: true, fModel: {
+            EntityId: context.id, serVal: search,
+            _type: Number(document.querySelector("input[name='f_type']:checked")?.value ?? 0),
+            filt: varList2?.filterVar || null
+        } },
+        successMsg: null, returnFullResponse: true
+    });
+    if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected) {
+        renderFactorPartial(response.data, 0);
+        const selectedButton = Array.from(document.querySelectorAll("#PfAcceptedList .pf-accepted-card__view-factors-btn"))
+            .find(button => button.dataset.pfId === context.id);
+        if (selectedButton) {
+            selectedButton.setAttribute("aria-pressed", "true");
+            selectedButton.closest(".pf-accepted-card__workflow")?.querySelector(".pf-accepted-card__invoice-selected-label")?.classList.remove("d-none");
+        }
+        if (openExternalMatch) openMatchedExternalFactor(response.data, search);
     }
 }

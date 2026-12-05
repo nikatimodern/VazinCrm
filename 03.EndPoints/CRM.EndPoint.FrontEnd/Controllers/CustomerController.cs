@@ -51,6 +51,7 @@ public sealed class CustomerController(ICqrsDispatcher requests) : Controller
     {
         var user = await requests.QueryAsync(new GetCustomersPageQuery(), cancellationToken);
         ViewBag.SubTitle = " فرم ثبت مشتری"; ViewBag.Head = "Customer";
+        ViewBag.DirectoryRoleType = roleType;
         ViewBag.DirectoryTitle = roleType == 1 ? "مشتریان" : roleType == 2 ? "تأمین‌کنندگان" : "اشخاص";
         ViewBag.DirectorySubtitle = roleType == 1 ? "فهرست مشتریان" : roleType == 2 ? "فهرست تأمین‌کنندگان" : "مشتریان و تأمین‌کنندگان";
         return View(user);

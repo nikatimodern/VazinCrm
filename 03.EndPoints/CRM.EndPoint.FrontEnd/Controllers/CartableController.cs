@@ -189,7 +189,7 @@ public class CartableController(ICqrsDispatcher dispatcher) : Controller
     [HttpGet, Authorize(Roles = "مدیر ارشد , مدیر فروش")]
     public async Task<IActionResult> GetPreFactorSalesAdmin(string serVal, int type, CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCartableSalesHtmlQuery(serVal, type), ct));
     [HttpPost]
-    public async Task<IActionResult> FactorPartial([FromBody] FactorVModel model, CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(model.FModel.ToApplicationFilter(), model.CustomerId, model.PassType), ct));
+    public async Task<IActionResult> FactorPartial([FromBody] FactorVModel model, CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(model.FModel.ToApplicationFilter(), model.CustomerId, model.PassType, model.IncludeExternal), ct));
     [HttpGet]
     public async Task<IActionResult> GetAllFactorsPartialModal(Guid id, int type, CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCartableModalFactorsHtmlQuery(id, type), ct));
 }

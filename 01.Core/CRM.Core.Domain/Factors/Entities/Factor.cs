@@ -76,6 +76,7 @@ namespace CRM.Core.Domain.Factors.Entities {
 
         [NotMapped] public bool Financial { get; set; } = false;
         [NotMapped] public bool HasExternalFinancialMapping { get; set; }
+        [NotMapped] public int ExternalTransferCount { get; set; }
 
         //public bool? Accepted { get; set; } = false;
 

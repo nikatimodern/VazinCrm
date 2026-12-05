@@ -10,6 +10,7 @@ public sealed record AccountIdentityResult(bool Succeeded, List<AccountIdentityE
 public interface IAccountUserRepository
 {
     Task<AppUser?> FindByIdAsync(string? id, CancellationToken cancellationToken);
+    Task<string?> GetSecurityStampAsync(string userId, CancellationToken cancellationToken);
     Task<AppUser?> FindByNameAsync(string name, CancellationToken cancellationToken);
     Task<List<AppUser>> FindByPhoneAsync(string phone, CancellationToken cancellationToken);
     Task<List<AppUser>> FindByUserNameAsync(string name, CancellationToken cancellationToken);
@@ -19,6 +20,7 @@ public interface IAccountUserRepository
     Task<AccountIdentityResult> CreateAsync(AppUser user, CancellationToken cancellationToken);
     Task AddToRoleAsync(AppUser user, string role, CancellationToken cancellationToken);
     Task<AccountIdentityResult> ResetPasswordAsync(AppUser user, string password, CancellationToken cancellationToken);
+    Task<AccountIdentityResult> ChangePasswordAsync(AppUser user, string currentPassword, string newPassword, CancellationToken cancellationToken);
     Task<AccountIdentityResult> UpdateLockoutAsync(AppUser user, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

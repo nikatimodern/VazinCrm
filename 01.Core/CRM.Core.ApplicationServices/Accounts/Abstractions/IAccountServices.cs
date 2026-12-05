@@ -17,8 +17,9 @@ public interface IAccountAuthentication
     Task<AccountSignInResult> CheckPasswordAsync(AppUser user, string password, CancellationToken cancellationToken);
     Task SignInAsync(AppUser user, DateTimeOffset expiresAt, CancellationToken cancellationToken);
     Task SignOutAsync(CancellationToken cancellationToken);
+    Task RevokeSessionsAsync(AppUser user);
 }
-public enum AccountAuditAction { Login, Logout, Created, PasswordReset }
+public enum AccountAuditAction { Login, Logout, Created, PasswordReset, PasswordChanged }
 public interface IAccountAudit { Task WriteAsync(AppUser user, AccountAuditAction action, string? details, CancellationToken cancellationToken); }
 public interface IAccountOtpDelivery { Task SendAsync(string mobile, string code, bool forgot, CancellationToken cancellationToken); }
 public interface IAccountImages { AccountImageResult Save(AccountUpload upload, string userId, string? oldUrl); }

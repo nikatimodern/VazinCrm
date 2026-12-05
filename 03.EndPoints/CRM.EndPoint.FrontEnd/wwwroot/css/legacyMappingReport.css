@@ -4,7 +4,7 @@
     --map-soft:#E7F3F0;
     --map-purple:#5811B4;
     --map-purple-soft:#F3EDFC;
-    --map-danger:#C2185B;
+    --map-danger:#A41350;
     --map-danger-soft:#FCE8F0;
     --map-border:#DDE1E8;
     --map-muted:#545961;
@@ -256,7 +256,7 @@
 .lmr-manual-modal .lmr-manual-help { margin:8px 0 3px;color:#545961;font-size:11px;line-height:1.85; }
 .lmr-manual-modal .lmr-manual-feedback { padding:6px 9px;border-radius:6px;color:#004944;font-size:12px; }
 .lmr-manual-modal .lmr-manual-feedback:empty { display:none; }
-.lmr-manual-modal .lmr-manual-feedback.lmr-error { color:#c2185b;background:#fce8f0; }
+.lmr-manual-modal .lmr-manual-feedback.lmr-error { color:#A41350;background:#fce8f0; }
 .lmr-manual-modal .modal-footer .lmr-btn { min-height:32px; }
 @media(max-width:580px) {
     .lmr-manual-modal .modal-dialog { margin:7px; }

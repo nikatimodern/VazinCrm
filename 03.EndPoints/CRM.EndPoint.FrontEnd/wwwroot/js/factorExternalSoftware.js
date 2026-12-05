@@ -13,6 +13,8 @@ async function showFactorExternalSoftwaresModal(factorId, serialNumber) {
     externalFactorHistory = { factorId, serialNumber };
     const modal = document.getElementById("externalSoftwareFactorsModal");
     if (!modal) return;
+    const search = modal.querySelector("#factorHistorySearch");
+    if (search) { search.value = ""; search.oninput = filterFactorHistory; }
     getFactorFinancialHistory().show({
         title: `مدیریت ارسال فاکتور ${serialNumber}`,
         loadingText: "در حال دریافت سوابق ثبت...",
@@ -26,9 +28,25 @@ async function loadFactorExternalSoftwares(factorId) {
         params: { factorId },
         showLoading: false,
         onSuccess: result => {
-            if (externalFactorHistory.factorId === factorId)
-                renderExternalSoftwareFactors(result.data ?? []);
+            if (externalFactorHistory.factorId === factorId) {
+                const items = result.data ?? [];
+                renderExternalSoftwareFactors(items);
+                updateFactorTransferCount(factorId, items);
+            }
         },
+    });
+}
+
+function updateFactorTransferCount(factorId, items) {
+    const count = new Set(items.map(item => item.mappingId).filter(Boolean)).size;
+    document.querySelectorAll("[data-factor-transfer-id]").forEach(button => {
+        if (button.dataset.factorTransferId !== factorId) return;
+        const badge = button.querySelector(".factor-transfer-count");
+        if (!badge) return;
+        badge.textContent = count;
+        badge.classList.toggle("d-none", count === 0);
+        button.setAttribute("aria-label", `ارتباط مالی، ${count} انتقال`);
+        button.dataset.titleRight = `ارتباط مالی (${count})`;
     });
 }
 
@@ -51,6 +69,7 @@ function renderExternalSoftwareFactors(items = []) {
             fields: [
                 ["شماره فاکتور", item.externalFactorNumber],
                 ["مشتری", item.customerName],
+                ["مبلغ", item.netPrice == null ? null : Number(item.netPrice).toLocaleString("fa-IR") + " ریال"],
             ],
             registration: { date: item.creationDate, by: item.registeredBy },
             view: !item.isMissing && item.viewUrl
@@ -70,6 +89,23 @@ function renderExternalSoftwareFactors(items = []) {
                 }) : null,
         }),
     });
+    filterFactorHistory();
+}
+
+function filterFactorHistory() {
+    const input = document.getElementById("factorHistorySearch");
+    const list = document.getElementById("externalSoftwareFactors");
+    if (!input || !list) return;
+    const normalize = value => value.trim().toLowerCase().replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776)).replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/ي/g, "ی").replace(/ك/g, "ک");
+    const query = normalize(input.value);
+    const cards = [...list.querySelectorAll(":scope > .external-pf-card")];
+    list.querySelector("[data-factor-history-empty]")?.remove();
+    for (const card of cards) card.hidden = !normalize(card.textContent).includes(query);
+    if (cards.length && cards.every(card => card.hidden)) {
+        const empty = ExternalFinancialHistory.element("div", "external-pf-empty", "نتیجه‌ای یافت نشد.");
+        empty.dataset.factorHistoryEmpty = "";
+        list.append(empty);
+    }
 }
 
 function factorDestinationOperations(history, key, requiresSynchronization) {

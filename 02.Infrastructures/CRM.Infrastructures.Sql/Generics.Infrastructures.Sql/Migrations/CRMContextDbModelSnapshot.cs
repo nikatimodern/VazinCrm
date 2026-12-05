@@ -49,6 +49,9 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                     b.Property<bool>("CustomerCanChooseInvoiceType")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("EnforceExternalFactorApproval")
+                        .HasColumnType("bit");
+
                     b.Property<bool?>("FactorTowStep")
                         .HasColumnType("bit");
 

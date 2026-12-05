@@ -1,10 +1,18 @@
 @model AppUser
+@inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.IdentityOptions> IdentityOptions
 @{
     if (Model == null || User.Identity is not { IsAuthenticated: true }) return;
 
     var profileSrc = string.IsNullOrEmpty(Model?.PersonImageUrl)
         ? Url?.Content("~/Img/User.png")
         : Url?.Content(Model.PersonImageUrl);
+    var passwordMinLength = Math.Max(IdentityOptions.Value.Password.RequiredLength,
+        CRM.EndPoint.FrontEnd.Services.CustomValidator.CustomPasswordValidator.MinimumLength);
+    var passwordFields = new[] {
+        (Name: "currentPassword", Label: "رمز عبور فعلی", Autocomplete: "current-password"),
+        (Name: "newPassword", Label: "رمز عبور جدید", Autocomplete: "new-password"),
+        (Name: "confirmPassword", Label: "تکرار رمز عبور جدید", Autocomplete: "new-password")
+    };
 }
 
 <!-- Modal UserSetting -->
@@ -73,6 +81,14 @@
                         </div>
                     </div>
 
+                    <div class="mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="openProfilePasswordModal"
+                                aria-haspopup="dialog" aria-controls="profilePasswordModal">
+                            <i class="fas fa-lock me-1" aria-hidden="true"></i>
+                            تغییر رمز عبور
+                        </button>
+                    </div>
+
                     <div class="profile-actions">
                         <a class="buttonCancel2 profile-logout-btn" asp-controller="Account" asp-action="Logout">
                             خروج از سیستم
@@ -86,6 +102,51 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
+
+<div class="modal fade" id="profilePasswordModal" tabindex="-1" aria-labelledby="profilePasswordModalTitle">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form id="profilePasswordForm" asp-controller="Account" asp-action="ChangePassword"
+              method="post" asp-antiforgery="true" class="modal-content profile-modal" novalidate>
+            <div class="modal-header profile-modal-header">
+                <div>
+                    <span class="profile-modal-subtitle">حساب کاربری</span>
+                    <h1 class="modal-title" id="profilePasswordModalTitle">تغییر رمز عبور</h1>
+                </div>
+                <button type="button" data-bs-theme="dark" class="btn-close opacity-100"
+                        data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+            @foreach (var field in passwordFields)
+            {
+                var inputId = $"profile-{field.Name}";
+                <div class="mb-2">
+                    <label class="form-label mb-1 small" for="@inputId">@field.Label</label>
+                    <div class="input-group input-group-sm">
+                        <input class="form-control bootstrap-only" type="password" dir="ltr"
+                               id="@inputId" name="@field.Name" autocomplete="@field.Autocomplete"
+                               aria-describedby="profilePasswordError" required
+                               minlength="@(field.Name == "newPassword" ? passwordMinLength : null)"
+                               spellcheck="false" autocapitalize="none">
+                        <button type="button" class="btn btn-outline-secondary crm-mobile-density-exempt"
+                                id="@($"{inputId}-toggle")" aria-controls="@inputId"
+                                aria-label="@($"نمایش {field.Label}")" aria-pressed="false"
+                                data-password-toggle>
+                            <i class="fas fa-eye openEye-icon d-none" aria-hidden="true"></i>
+                            <i class="fas fa-eye-slash closedEye-icon" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+            }
+            <p id="profilePasswordError" class="small text-danger-emphasis mb-2"
+               role="alert" hidden></p>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                <button type="submit" class="buttonGreen3 rounded-2">ثبت رمز عبور جدید</button>
+            </div>
+        </form>
     </div>
 </div>
 
