@@ -57,6 +57,17 @@ Baseline: 48 entities and 285 permission keys. The baseline has 235 literal refe
 | WarehouseTransaction | Create, Delete, Edit, View |  |
 | WarehouseVoucher | Approve, Create, Delete, Deliver, Edit, View |  |
 
+## Pending catalog additions
+
+The inventory tracks 49 entities in total: the 48 registered baseline entities above and one pending addition below. Pending entities and proposed permission keys are excluded from registered permission counts and operational acceptance until implemented, registered, and verified.
+
+| Entity | Domain model | Status | Permission design |
+|---|---|---|---|
+| Attachment | `CRM.Core.Domain.Attachments.Entities.Attachment` | Pending implementation and registration (entity 49) | Evaluate independent View, Create and Delete permissions, with exact parent-record authorization and parent entity/type conditions through the shared rule infrastructure. Confirm keys and operations during implementation; no implicit grant from parent Edit. |
+
+- Inventory every attachment type, parent relationship, shared upload/read/delete route, embedded attachment editor and private file delivery path. Preserve existing record Scope, explicit denials, and business constraints. Do not equate the ability to manage attachments with the ability to edit the parent document.
+- Follow `crm-access-control` and the mandatory entity acceptance workflow in `AGENTS.md`. Keep the registered baseline counts unchanged until registration is complete; update the inventory and checkpoint with verified results.
+
 ## Focused review in this increment
 
 - Deal: overdue list, counters, detail and follow-up use the shared record policy. The creator filter is shown only when SQL finds an authorized overdue deal created by another user. Status change retains the normal Deal.View prerequisite. Deal board, financial approval controls and suspended assignment use batched record capabilities.
