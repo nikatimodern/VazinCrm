@@ -3,6 +3,7 @@
 @model List<CRM.EndPoint.FrontEnd.Models.PreFactors.PreFactorSalesAdminViewModel>
 @{
     Layout = null;
+    var canOpenAttachments = !await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted) && await DocumentAccess.HasViewAsync("Attachment", Context.RequestAborted);
     var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
         Model.Select(vm => vm.PreFactor).Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
 }
@@ -58,9 +59,11 @@
                             <i class="mp fa fa-user"></i>
                         </span></button>
                     }
-                    <button type="button" class="flex-center" aria-label="پیوست ها" style="color:var(--DarkColor)" data-title-right="پیوست ها" onclick="AttachDoc('@pf.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
+                    @if (canOpenAttachments) {
+                    <button type="button" data-document-permission="Attachment.View" class="flex-center" aria-label="پیوست ها" style="color:var(--DarkColor)" data-title-right="پیوست ها" onclick="AttachDoc('@pf.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                         <i class="mp fa fa-paperclip"></i>
                     </span></button>
+                    }
                     @if (canChange) {
                         <button type="button" data-document-permission="PreFactor.ChangeStatus" class="flex-center" aria-label="بستن پیش فاکتور" style="color:var(--DarkColor)" data-title-right="بستن پیش فاکتور" onclick="ShowModalExpireDescription('@pf.Id','@string.Format("{0:n0}", pf.PaymentAmount)','@pf.SerialNumber','@pf.Customer @pf.AgentName',3 )"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                             <i class="mp fa fa-times" style="font-size: 18px;"></i>

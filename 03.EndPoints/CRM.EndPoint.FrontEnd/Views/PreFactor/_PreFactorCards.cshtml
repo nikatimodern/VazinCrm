@@ -28,6 +28,7 @@
         }
         var visibleCustomers = await DocumentAccess.AllowedIdsAsync("Customer", "View",
             rows.Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), ct);
+        var canOpenAttachments = await DocumentAccess.HasViewAsync("Attachment", ct);
         var canViewStatements = await DocumentAccess.HasViewAsync("Accountancy", ct);
         var canViewAllStatements = canViewStatements && await DocumentAccess.HasAsync("Accountancy", "View", ct);
         var canAddStatements = await DocumentAccess.HasAnyAsync("Accountancy", "Create", ct);
@@ -107,7 +108,7 @@
                                  model="item"
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["AcceptedCard"] = true, ["PreFactorActions"] = actions, ["DealClosed"] = isDealClosed,
                                              ["CanViewOrders"] = canViewOrders, ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
-                                             ["ExternalCustomer"] = externalCustomer,
+                                             ["ExternalCustomer"] = externalCustomer, ["CanOpenAttachments"] = canOpenAttachments,
                                              ["CanViewCustomer"] = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value) }' />
                     </div>
                         <div class="pf-accepted-card__workflow" aria-label="عملیات پیش‌فاکتور">

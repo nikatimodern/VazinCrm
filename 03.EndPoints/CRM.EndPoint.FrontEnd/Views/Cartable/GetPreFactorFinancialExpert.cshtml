@@ -3,6 +3,7 @@
 @model List<CRM.EndPoint.FrontEnd.Models.PreFactors.PreFactorFinancialExpertVModel>
 @{
     Layout = null;
+    var canOpenAttachments = !await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted) && await DocumentAccess.HasViewAsync("Attachment", Context.RequestAborted);
     var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
         Model.Select(vm => vm.PreFactor).Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
 }
@@ -79,9 +80,11 @@
                             <i class="mp fa fa-user"></i>
                         </span></button>
                     }
-                    <button type="button" class="flex-center" style="color:var(--DarkColor); border:none;background-color:transparent" aria-label="پیوست ها" data-title-right="پیوست ها" onclick="AttachDoc('@preFactor.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
+                    @if (canOpenAttachments) {
+                    <button type="button" data-document-permission="Attachment.View" class="flex-center" style="color:var(--DarkColor); border:none;background-color:transparent" aria-label="پیوست ها" data-title-right="پیوست ها" onclick="AttachDoc('@preFactor.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                         <i class="mp fa fa-paperclip"></i>
                     </span></button>
+                    }
             </div></div>
             @if (!string.IsNullOrEmpty(preFactor.CommentText)) {
                 <div class="pf-accepted-card__description"><span>توضیحات: </span><span style="white-space:pre-line">@Html.Raw(preFactor.CommentText)</span></div>

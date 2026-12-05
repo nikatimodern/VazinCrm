@@ -996,29 +996,8 @@ async function acceptAcc(id, accepted, pfId) {
 
 const HandAccepting = async (id, type) => {
     if (window.AccessLive && !window.AccessLive.can("PreFactor", "approveCustomerManual")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
-    if (setting.attAcceptHanding === true) {
-        if (await checkPreFactorAttachment(id)) {
-            await acceptPreFactorManual(id, type);
-        } else {
-            Swal.fire({
-                icon: "error",
-                title: "خطا در تایید",
-                text: "تایید انجام نشد فایل تایید باید ضمیمه شود",
-                confirmButtonText: "باشه",
-            });
-        }
-    } else {
-        await acceptPreFactorManual(id);
-    }
-};
-
-const checkPreFactorAttachment = async (id) => {
-    const data = await sendApiRequest({
-        url: "/Factor/GetAttachment",
-        params: { id, type: 2 },
-    });
-    
-    return data?.length > 0;
+    // The approval command checks the attachment requirement on the server without granting file visibility.
+    await acceptPreFactorManual(id, type);
 };
 
 const acceptPreFactorManual = async (id, type) => {
@@ -1044,23 +1023,64 @@ const acceptPreFactorManual = async (id, type) => {
 
 window.AcceptedAttachment = [];
 let attachPfId;
+let attachmentEditorRevision = 0;
 const AttachDoc = async (id) => {
+    const revision = ++attachmentEditorRevision;
+    const host = document.getElementById("acceptedAttachmentEditorHost");
+    if (!host) return;
+    host.replaceChildren();
     attachPfId = id;
-    ModalToggle("Attachments", "show");
-    
+    window.AcceptedAttachment = [];
     await sendApiRequest({
-        url: "/Factor/GetAttachment",
-        params: { id, type: 2 },
+        url: "/Factor/GetAcceptedPreFactorAttachmentEditor",
+        params: { id },
         onSuccess: (res) => {
-            window.AcceptedAttachment = res.data;
-            FileUpReload("AcAtID");
+            if (revision !== attachmentEditorRevision) return;
+            const data = res.data;
+            const deletable = new Set((data.deletableIds || []).map(x => String(x).toLowerCase()));
+            window.AcceptedAttachment = (data.attachments || []).map(file => ({
+                ...file, canDelete: deletable.has(String(file.id).toLowerCase())
+            }));
+            const uploader = document.createElement("div");
+            uploader.className = "container-uploader";
+            if (data.canCreate) {
+                const input = document.createElement("input");
+                input.type = "file";
+                input.id = "AcAtID";
+                input.className = "uploadBtn";
+                input.multiple = true;
+                input.setAttribute("data-varList", "AcceptedAttachment");
+                input.setAttribute("data-showList", "imageDisplayAcAt");
+                input.setAttribute("data-managed-attachment-editor", "true");
+                input.accept = ".jpg,.jpeg,.png,.gif,.webp,.jfif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar,.7z,.bmp,.tif,.tiff";
+                const label = document.createElement("label");
+                label.htmlFor = input.id;
+                label.innerHTML = '<i class="fa fa-upload"></i><span>درج فایل</span>';
+                uploader.append(input, label);
+            }
+            const preview = document.createElement("div");
+            preview.id = "imageDisplayAcAt";
+            preview.className = "image-display";
+            uploader.append(preview);
+            host.append(uploader);
+            if (data.canCreate || deletable.size > 0) {
+                const submit = document.createElement("button");
+                submit.type = "button";
+                submit.className = "buttonGreen3 mt-2";
+                submit.textContent = "ثبت";
+                submit.addEventListener("click", SubmitAcAttach);
+                host.append(submit);
+            }
+            initializeUploadInputs(host);
+            renderManagedAttachmentPreview(window.AcceptedAttachment, preview);
+            ModalToggle("Attachments", "show");
         },
     });
 };
 
 const SubmitAcAttach = async () => {
-    const model = { listAttach: window.AcceptedAttachment, id: attachPfId };
-    
+    const changes = window.AcceptedAttachment.filter(file => !file.id || file.isDeleted);
+    const model = { listAttach: changes, id: attachPfId };
     await sendApiRequest({
         url: "/Factor/AddAcPrefacAttachment",
         method: "POST",
@@ -1070,10 +1090,10 @@ const SubmitAcAttach = async () => {
 };
 
 const cancelAttachment = () => {
+    attachmentEditorRevision++;
     ModalToggle("Attachments", "hide");
     window.AcceptedAttachment = [];
-    document.getElementById("imageDisplayAcAt").innerHTML = "";
-    document.getElementById("AcAtID").value = "";
+    document.getElementById("acceptedAttachmentEditorHost")?.replaceChildren();
 };
 
 

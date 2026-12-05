@@ -1458,6 +1458,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
                 if (pf.Pftype != (int)PreFactorEnum.در_انتظار_تایید_مشتری)
                     return Conflict("پیش‌فاکتور در مرحله تایید مشتری نیست.");
+                if (set.AttAcceptHanding && !await db.Attachments.AnyAsync(file => !file.IsDeleted &&
+                    file.EntityId == id && file._AttachType == _AttachType.AcceptedCusPreFactor, AccessCt))
+                    return Conflict("تایید انجام نشد؛ فایل تایید باید ضمیمه شود.");
 
                 (pf, var cus) = await AcceptCustomerPreFactor(pf, set.SmallOffice);
                 pf.UserModify = user.FullName;
@@ -1691,35 +1694,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpGet]
         public async Task<IActionResult> GetAttachment(Guid id, int? type = null)
         {
-            if (documentAccess.IsEnforced("PreFactor") && await db.PreFactors.AsNoTracking().AnyAsync(p => p.Id == id, AccessCt) &&
-                !await CanPf("View", id)) return Forbid();
-            if (documentAccess.IsEnforced("Factor") && await db.Factors.AsNoTracking().AnyAsync(f => f.Id == id, AccessCt) &&
-                !await CanF("View", id)) return Forbid();
-            // This endpoint is shared by invoices, payments and supplier invoices.
-            // Include deleted parents when identifying the document type.
-            if (documentAccess.IsEnforced("PreFactor") && await db.PreFactors.IgnoreQueryFilters().AnyAsync(p => p.Id == id, AccessCt) && !await CanPf("View", id)) return Forbid();
-            if (documentAccess.IsEnforced("Factor") && await db.Factors.IgnoreQueryFilters().AnyAsync(f => f.Id == id, AccessCt) && !await CanF("View", id)) return Forbid();
-            if (documentAccess.IsEnforced("SupplyFactor") && await db.SupplyFactors.IgnoreQueryFilters().AnyAsync(f => f.Id == id, AccessCt) && !await documentAccess.CanAsync("SupplyFactor", "View", id, AccessCt)) return Forbid();
-            if (documentAccess.IsEnforced("Accountancy") && await db.Accountancies.IgnoreQueryFilters().AnyAsync(a => a.Id == id, AccessCt) && !await documentAccess.CanAsync("Accountancy", "View", id, AccessCt)) return Forbid();
-            if (documentAccess.IsEnforced("OrderHead") && await db.OrderHeads.IgnoreQueryFilters().AnyAsync(h => h.Id == id, AccessCt) && !await documentAccess.CanAsync("OrderHead", "View", id, AccessCt)) return Forbid();
-            if (documentAccess.IsEnforced("Payment") && await db.Payments.IgnoreQueryFilters().AnyAsync(p => p.Id == id, AccessCt) && !await documentAccess.CanAsync("Payment", "View", id, AccessCt)) return Forbid();
-            if (documentAccess.IsEnforced("Transfer") && await db.Transfers.IgnoreQueryFilters().AnyAsync(x => x.Id == id, AccessCt) && !await documentAccess.CanAsync("Transfer", "View", id, AccessCt)) return Forbid();
-            if (documentAccess.IsEnforced("Cash") && await db.Cashes.IgnoreQueryFilters().AnyAsync(x => x.Id == id, AccessCt) && !await documentAccess.CanAsync("Cash", "View", id, AccessCt)) return Forbid();
-            if (await db.Attachments.AnyAsync(a => a.EntityId == id && a._AttachType == _AttachType.Chat, AccessCt) &&
-                !await documentAccess.CanChatAsync(id, AccessCt)) return Forbid();
-            if (await db.Attachments.AnyAsync(a => a.EntityId == id && a._AttachType == _AttachType.ContractAttach, AccessCt) &&
-                (!await documentAccess.CanAsync("Contract", "View", id, AccessCt))) return Forbid();
-            if (documentAccess.IsEnforced("RequestAmount") && await db.RequestAmounts.IgnoreQueryFilters().AnyAsync(x => x.Id == id, AccessCt) &&
-                !await documentAccess.CanAsync("RequestAmount", "View", id, AccessCt)) return Forbid();
-            var query = db.Attachments.Where(f => f.EntityId == id);
-
-            if (type.HasValue)
-            {
-                query = query.Where(f => f._AttachType == (_AttachType)type.Value);
-            }
-
-            var attachments = await query.ToListAsync();
-            return Ok(attachments);
+            if (id == Guid.Empty || (type.HasValue && !System.Enum.IsDefined(typeof(_AttachType), type.Value)))
+                return BadRequest();
+            if (!await documentAccess.HasViewAsync("Attachment", AccessCt)) return Forbid();
+            var query = db.Attachments.AsNoTracking().Where(file => file.EntityId == id && !file.IsDeleted);
+            if (type.HasValue) query = query.Where(file => file._AttachType == (_AttachType)type.Value);
+            return Ok(await (await documentAccess.ApplyAsync(query, "View", AccessCt)).ToListAsync(AccessCt));
         }
 
 
@@ -1732,10 +1712,10 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var accountancies = await (await documentAccess.ApplyAsync(db.Accountancies.Where(f => f.pfid == id), "View", AccessCt)).ToListAsync(AccessCt);
 
                 var accIdsList = accountancies.Select(g => g.Id);
-                var attachments = await db.Attachments.Where(f =>
-                        (f.EntityId == id && (f._AttachType == _AttachType.UploadCustomerPf || f._AttachType == _AttachType.UploadSalesExpertPf))
-                        || accIdsList.Contains((Guid)f.EntityId) && f._AttachType == _AttachType.DocPayPreFactor)
-                    .ToListAsync();
+                var attachmentQuery = db.Attachments.AsNoTracking().Where(f => !f.IsDeleted &&
+                        ((f.EntityId == id && (f._AttachType == _AttachType.UploadCustomerPf || f._AttachType == _AttachType.UploadSalesExpertPf))
+                        || accIdsList.Contains((Guid)f.EntityId) && f._AttachType == _AttachType.DocPayPreFactor));
+                var attachments = await (await documentAccess.ApplyAsync(attachmentQuery, "View", AccessCt)).ToListAsync(AccessCt);
 
                 var accCredits = accountancies.Where(f => f.PayType == PayTypeEnum.اعتباری);
                 var model = new { attachments, accCredits };
@@ -2075,49 +2055,84 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         }
 
         [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> GetAcceptedPreFactorAttachmentEditor(Guid id)
+        {
+            if (await documentAccess.IsExternalCustomerAsync(AccessCt) ||
+                !await CanPf("View", id) || !await documentAccess.HasViewAsync("Attachment", AccessCt)) return Forbid();
+            var user = await userManager.GetUserAsync(User);
+            if (user == null) return Forbid();
+            var proposal = new Attachment { EntityId = id, _AttachType = _AttachType.AcceptedCusPreFactor, UserCreatorID = user.Id };
+            var canCreate = await documentAccess.CanCreateAsync(proposal, AccessCt);
+            var query = db.Attachments.AsNoTracking().Where(file => !file.IsDeleted &&
+                file.EntityId == id && file._AttachType == _AttachType.AcceptedCusPreFactor);
+            var rows = await (await documentAccess.ApplyAsync(query, "View", AccessCt)).ToListAsync(AccessCt);
+            var deletable = await documentAccess.AllowedIdsAsync("Attachment", "Delete", rows.Select(file => file.Id), AccessCt);
+            if (!canCreate && rows.Count == 0 &&
+                !await documentAccess.CanAccessProposedAsync(proposal, "View", AccessCt)) return Forbid();
+            return Ok(new { canCreate, attachments = rows, deletableIds = deletable });
+        }
+
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> AddAcPrefacAttachment([FromBody] AttachmentModel model)
         {
-            if (model == null) return BadRequest();
-            if (!await CanPf("Edit", model.Id)) return Forbid();
+            if (model == null || model.Id == Guid.Empty || model.ListAttach == null ||
+                model.ListAttach.Any(file => file == null)) return BadRequest();
+            if (await documentAccess.IsExternalCustomerAsync(AccessCt) || !await CanPf("View", model.Id))
+                return Forbid();
             try
             {
-                var user = await userManager.GetUserAsync(HttpContext.User);
-                var pf = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == model.Id);
-                if (pf != null)
-                {
-                    foreach (var item in model.ListAttach)
-                    {
-                        if (item.Id == Guid.Empty)
-                        {
-                            item.Id = Guid.NewGuid();
-                            item.Filename = pf.SerialNumber + "_AcPfactor_" +
-                                            dtService.GetDateTimeMilisecondsPersian().Replace("/", "").Replace("/", "").Replace(":", "")
-                                                .Replace(":", "").Replace(":", "").Replace(" ", "") + "_" + Guid.NewGuid().ToString().Substring(0, 4);
-                            item.EntityId = model.Id;
-                            item.Url = fileSaver.SaveAcceptedPreFactorImg(item.File, item.Filename, item.fileExten);
-                            item.File = null;
-                            item.CreateDate = DateTime.Now;
-                            item.CreateDateTxt = dtService.GetDatePersian();
-                            item._AttachType = _AttachType.AcceptedCusPreFactor;
-                            item._AttachTypeTxt = nameof(_AttachType.AcceptedCusPreFactor);
-                            item.AttachDate = DateTime.Now;
-                            item.AttachDateTxt = dtService.GetDateTimePersian();
-                            item.UserCreatorID = user.Id;
-                            item.UserCreator = user.FullName;
-                            db.Attachments.Add(item);
-                            await _logSystemService.LogChange(item, null, LogActionEnum.ثبت, user, null,
-                                $"پیوست تایید برای پیش‌فاکتور {pf.SerialNumber}");
-                        } else if (item.IsDeleted)
-                        {
-                            await _logSystemService.LogChange(item, null, LogActionEnum.حذف, user, null,
-                                $"پیوست تایید برای پیش‌فاکتور {pf.SerialNumber}");
-                            db.Attachments.Update(item);
-                        }
-                    }
-                }
+                var user = await userManager.GetUserAsync(User);
+                if (user == null) return Forbid();
+                var pf = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == model.Id && !f.IsDeleted, AccessCt);
+                if (pf == null) return NotFound();
 
-                await db.SaveChangesAsync();
+                var submitted = model.ListAttach.Where(file => file.Id == Guid.Empty && !file.IsDeleted).ToArray();
+                var deleteIds = model.ListAttach.Where(file => file.Id != Guid.Empty && file.IsDeleted)
+                    .Select(file => file.Id).Distinct().ToArray();
+                if (submitted.Length == 0 && deleteIds.Length == 0) return Ok();
+
+                // Authorize every mutation before performing any file or database write.
+                var proposal = new Attachment { EntityId = model.Id, _AttachType = _AttachType.AcceptedCusPreFactor,
+                    UserCreatorID = user.Id };
+                if (submitted.Length != 0 && !await documentAccess.CanCreateAsync(proposal, AccessCt)) return Forbid();
+                var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    { "jpg", "jpeg", "png", "gif", "webp", "jfif", "pdf", "doc", "docx", "xls", "xlsx", "txt", "zip", "rar", "7z", "bmp", "tif", "tiff" };
+                if (submitted.Any(file => file.File == null || file.File.Length == 0 || file.File.Length > 20 * 1024 * 1024 ||
+                    string.IsNullOrWhiteSpace(file.fileExten) || !extensions.Contains(file.fileExten))) return BadRequest("نوع یا حجم فایل مجاز نیست.");
+                var toDelete = await db.Attachments.Where(file => !file.IsDeleted && file.EntityId == model.Id &&
+                    file._AttachType == _AttachType.AcceptedCusPreFactor && deleteIds.Contains(file.Id)).ToListAsync(AccessCt);
+                if (toDelete.Count != deleteIds.Length) return Forbid();
+                var allowed = await documentAccess.AllowedIdsAsync("Attachment", "Delete", deleteIds, AccessCt);
+                if (deleteIds.Any(id => !allowed.Contains(id))) return Forbid();
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
+
+                foreach (var input in submitted)
+                {
+                    var item = new Attachment
+                    {
+                        Id = Guid.NewGuid(), EntityId = model.Id, _AttachType = _AttachType.AcceptedCusPreFactor,
+                        _AttachTypeTxt = nameof(_AttachType.AcceptedCusPreFactor), UserCreatorID = user.Id, UserCreator = user.FullName,
+                        Filename = $"Accepted_AcPfactor_{Guid.NewGuid():N}",
+                        OriginalFilename = System.IO.Path.GetFileName((input.Filename ?? "").Replace('\\', '/')),
+                        FileSize = input.File.LongLength, fileExten = input.fileExten.ToLowerInvariant(),
+                        CreateDate = DateTime.Now, CreateDateTxt = dtService.GetDatePersian(),
+                        AttachDate = DateTime.Now, AttachDateTxt = dtService.GetDateTimePersian()
+                    };
+                    item.Url = fileSaver.SaveAcceptedPreFactorImg(input.File, item.Filename, item.fileExten);
+                    db.Attachments.Add(item);
+                    await _logSystemService.LogChange(item, null, LogActionEnum.ثبت, user, null,
+                        $"پیوست تایید برای پیش‌فاکتور {pf.SerialNumber}");
+                }
+                foreach (var item in toDelete)
+                {
+                    await _logSystemService.LogChange(item, null, LogActionEnum.حذف, user, null,
+                        $"پیوست تایید برای پیش‌فاکتور {pf.SerialNumber}");
+                    item.IsDeleted = true;
+                }
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
+                await db.SaveChangesAsync(AccessCt);
                 return Ok();
             }
             catch (Exception)

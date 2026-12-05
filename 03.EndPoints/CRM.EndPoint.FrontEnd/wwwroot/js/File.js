@@ -126,6 +126,11 @@ const ShowPreview = (indexEle) => {
     const ListAttach = window[listName] || [];
     
     const previewContainer = document.getElementById(divPre);
+    if (!previewContainer) return;
+    if (item.hasAttribute("data-managed-attachment-editor")) {
+        renderManagedAttachmentPreview(ListAttach, previewContainer);
+        return;
+    }
     previewContainer.classList.add("previewContainer");
     previewContainer.innerHTML = "";
     ListAttach.forEach((fileItem, key) => {
@@ -145,6 +150,31 @@ const ShowPreview = (indexEle) => {
         }
     });
 };
+
+
+// An independently authorized editor can allow upload and deletion separately.
+function renderManagedAttachmentPreview(list, preview) {
+    preview.classList.add("previewContainer");
+    preview.replaceChildren();
+    list.forEach((file, index) => {
+        if (file.isDeleted) return;
+        const box = createImageBox(file);
+        if (!file.id || file.canDelete === true) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "deleteBtn";
+            remove.setAttribute("aria-label", "حذف پیوست");
+            remove.innerHTML = '<svg style="width:16px" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 0 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 0 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/></svg>';
+            remove.addEventListener("click", () => {
+                if (file.id) file.isDeleted = true;
+                else list.splice(index, 1);
+                renderManagedAttachmentPreview(list, preview);
+            });
+            box.prepend(remove);
+        }
+        preview.append(box);
+    });
+}
 
 
 /**

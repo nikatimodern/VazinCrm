@@ -4,6 +4,7 @@
 @model CRM.EndPoint.FrontEnd.Models.Cartable.TaminViewModel
 @{
     Layout = null;
+    var canOpenAttachments = !await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted) && await DocumentAccess.HasViewAsync("Attachment", Context.RequestAborted);
     var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
         Model.PreFactors.Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
 }
@@ -135,9 +136,11 @@
                         </span></button>
                         }
 
-                        <button type="button" class="flex-center" style="color:var(--DarkColor); border:none;background-color:transparent" aria-label="پیوست ها" data-title-right="پیوست ها" onclick="AttachDoc('@item.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
+                        @if (canOpenAttachments) {
+                        <button type="button" data-document-permission="Attachment.View" class="flex-center" style="color:var(--DarkColor); border:none;background-color:transparent" aria-label="پیوست ها" data-title-right="پیوست ها" onclick="AttachDoc('@item.Id')"><span class="pf-accepted-card__action-icon" aria-hidden="true">
                         <i class="mp fa fa-paperclip"></i>
                     </span></button>
+                        }
 
                     </div>
                 </div>
