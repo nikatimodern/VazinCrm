@@ -173,10 +173,8 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
     public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct)
     {
         var baseQuery = await access.ApplyAsync(db.Accountancies.AsNoTracking().Include(x => x.Deal).Include(x => x.AccountancyTransfer).ForPreFactor().OrderByDescending(x => x.CreateDate), "View", ct);
-        baseQuery = await access.ApplyAsync(baseQuery, "Approve", ct);
-        if ((int)cartable == 7)
-            baseQuery = baseQuery.OnlyFinancial();
-        else if (cartable == CartableEnum.کارشناس_تامین)
+        // Listing is governed by View; approval permissions apply to individual actions.
+        if (cartable == CartableEnum.کارشناس_تامین)
             baseQuery = baseQuery.OnlyTamin();
 
         if (payType.HasValue)
