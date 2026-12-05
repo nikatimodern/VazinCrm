@@ -9,6 +9,12 @@
     var approvalIds = canOperate
         ? await DocumentAccess.AllowedIdsAsync("Accountancy", "Approve", Model.Items.Select(item => item.Id), Context.RequestAborted)
         : null;
+    var editableIds = canOperate
+        ? await DocumentAccess.AllowedIdsAsync("Accountancy", "Edit", Model.Items.Select(item => item.Id), Context.RequestAborted)
+        : null;
+    var deletableIds = canOperate
+        ? await DocumentAccess.AllowedIdsAsync("Accountancy", "Delete", Model.Items.Select(item => item.Id), Context.RequestAborted)
+        : null;
     var fromCartableFinancial = Model.PassType is 55 or 56;
     var canAccessDepositFinancial = !Model.ReadOnly && !Model.IsCustomer &&
         await DocumentAccess.CanOpenDepositFinancialAsync(Context.RequestAborted);
@@ -42,9 +48,9 @@
                 }
             }
             var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
-            var canDelete = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
+            var canDelete = deletableIds?.Contains(item.Id) == true;
             var canSend = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
-            var canEdit = canOperate && await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
+            var canEdit = editableIds?.Contains(item.Id) == true;
             var canUndoSettle = canOperate && await DocumentAccess.AllowsRowAsync(item, "Settle", Context.RequestAborted);
             var canUndoTransfer = canOperate && await DocumentAccess.AllowsRowAsync(item, "Transfer", Context.RequestAborted);
             var canVosol = canUndoSettle && item.Status == AccStatusEnum.تایید_شده &&
@@ -105,7 +111,7 @@
                                     }
 
                                     if (canEdit) {
-                                    <button class="inline-flex-center" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="ShowEditModalInvoice('@item.Id')">
+                                    <button data-document-permission="Accountancy.Edit" class="inline-flex-center" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="ShowEditModalInvoice('@item.Id')">
                                         <i class="fa fa-pencil"></i>
                                     </button>
                                     }

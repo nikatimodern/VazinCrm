@@ -5,6 +5,8 @@ using System.Linq;
 using System.Linq.Expressions;
 using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.Accountancies.Entities;
+using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.Carizos.Entities;
 using CRM.Core.Domain.Carizos.Enum;
 using CRM.Core.Domain.Warehouses.Enums;
@@ -226,6 +228,15 @@ internal sealed class PermissionRuleCatalog
                     : row => known.Contains(row._AttachType) && !selected.Contains(row._AttachType);
             });
         const string dealStatus = "related-deal-financial-status";
+        const string accountancyStatus = "accountancy-status";
+        catalog.RegisterEnumField<Accountancy, AccStatusEnum>(accountancyStatus, row => row.Status, "وضعیت صورتحساب");
+        foreach (var action in new[] { "Edit", "Delete" })
+            catalog.Add(new(new("Accountancy", action), [], [],
+                [new(PermissionConditionTarget.Record,
+                    [new(accountancyStatus, nameof(AccStatusEnum.ثبت_اولیه), PermissionConditionOperator.Equal)]),
+                 new(PermissionConditionTarget.Record,
+                    [new(accountancyStatus, nameof(AccStatusEnum.رد_شده), PermissionConditionOperator.Equal)])]));
+
         catalog.RegisterEnumField<Deal, DealFinancialStausEnum>("deal-financial-status",
             row => row.FinancialStatus, "وضعیت مالی سفارش");
         catalog.RegisterEnumField<Customer, RoleTypeEnum>("customer-category",

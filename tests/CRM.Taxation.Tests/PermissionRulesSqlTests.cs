@@ -859,6 +859,60 @@ public sealed partial class TaxationSqlTests
             [new Attachment { Id = otherFile.Id, IsDeleted = true }], "Fixture actor", Ct));
     }
 
+    [TaxationSqlFact]
+    public async Task AccountancyEditDeleteShareDefaultWorkflowConditionsAndIndependentGrants()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var overrideActor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, overrideActor);
+        var entity = new AccessEntity { Key = "Accountancy", DbContextName = "Fixture", ModelFullName = nameof(Accountancy) };
+        foreach (var action in new[] { "View", "Edit", "Delete" })
+        {
+            var permission = new AccessPermission { AccessEntity = entity, Key = action, SupportsScope = true };
+            users.AccessUserPermissions.Add(new() { UserId = actor.Id, AccessPermission = permission, IsAllowed = true, Scope = AccessScopes.All });
+            if (action != "Delete")
+                users.AccessUserPermissions.Add(new() { UserId = overrideActor.Id, AccessPermission = permission, IsAllowed = true,
+                    Scope = action == "Edit" ? AccessScopes.Own : AccessScopes.All,
+                    ConditionSettings = action == "Edit"
+                        ? PermissionAssignmentStorage.Write(new(PermissionConditionMode.None)) : null });
+        }
+        await users.SaveChangesAsync(Ct);
+
+        var initial = new Accountancy { Id = Guid.NewGuid(), Status = AccStatusEnum.ثبت_اولیه, UserCreatorID = actor.Id };
+        var rejected = new Accountancy { Id = Guid.NewGuid(), Status = AccStatusEnum.رد_شده, UserCreatorID = actor.Id };
+        var pending = new Accountancy { Id = Guid.NewGuid(), Status = AccStatusEnum.در_دست_تایید, UserCreatorID = overrideActor.Id };
+        var approved = new Accountancy { Id = Guid.NewGuid(), Status = AccStatusEnum.تایید_شده, UserCreatorID = actor.Id };
+        var settled = new Accountancy { Id = Guid.NewGuid(), Status = AccStatusEnum.ثبت_اولیه, Vosoled = true };
+        var first = new Accountancy { Id = Guid.NewGuid(), Status = AccStatusEnum.ثبت_اولیه, FirstAcc = true };
+        var closedDeal = new Deal { Id = Guid.NewGuid(), FinancialStatus = DealFinancialStausEnum.تایید_شده };
+        var closed = new Accountancy { Id = Guid.NewGuid(), Status = AccStatusEnum.ثبت_اولیه, Deal = closedDeal, UserCreatorID = actor.Id };
+        db.AddRange(initial, rejected, pending, approved, settled, first, closed);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        DocumentAccessService Access(AppUser user)
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new RuleSubject(user.Id), scopes, db, new SalesDocumentAccess(scopes));
+        }
+        var access = Access(actor);
+        Guid[] ids = [initial.Id, rejected.Id, pending.Id, approved.Id, settled.Id, first.Id, closed.Id];
+        foreach (var action in new[] { "Edit", "Delete" })
+        {
+            Assert.True((await access.AllowedIdsAsync("Accountancy", action, ids, Ct)).SetEquals([initial.Id, rejected.Id]));
+            Assert.False(await access.CanAsync("Accountancy", action, pending.Id, Ct));
+            Assert.False(await access.CanAsync("Accountancy", action, closed.Id, Ct));
+        }
+        var ownOverride = Access(overrideActor);
+        Assert.True(await ownOverride.CanAsync("Accountancy", "Edit", pending.Id, Ct));
+        Assert.False(await ownOverride.CanAsync("Accountancy", "Edit", initial.Id, Ct));
+        Assert.False(await ownOverride.CanAsync("Accountancy", "Delete", pending.Id, Ct));
+    }
+
     private sealed record RuleSubject(string UserId) : IAccessSubject
     {
         public bool IsAuthenticated => true;
