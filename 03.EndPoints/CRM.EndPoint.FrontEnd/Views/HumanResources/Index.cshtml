@@ -107,7 +107,15 @@
             <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h2 id="hrEmployeeDossierTitle" class="modal-title hr-heading mb-0"><i class="fa fa-user" aria-hidden="true"></i> پرونده و قراردادها: @selected.FirstName @selected.LastName</h2>
+                        @{
+                            var defaultPhoto = Url.Content("~/Img/User.png");
+                            var photo = string.IsNullOrWhiteSpace(selected.PersonImageUrl)
+                                ? defaultPhoto : Url.Content(selected.PersonImageUrl);
+                        }
+                        <div class="d-flex align-items-center gap-2">
+                            <img class="hr-dossier-avatar" src="@photo" data-hr-avatar-fallback="@defaultPhoto" alt="" width="44" height="44" />
+                            <h2 id="hrEmployeeDossierTitle" class="modal-title hr-heading mb-0">پرونده و قراردادها: @selected.FirstName @selected.LastName</h2>
+                        </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
                     </div>
                     <div class="modal-body">
