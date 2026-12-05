@@ -23,10 +23,23 @@
         <section>
             @if (Model.Factors?.Count > 0) {
                 <partial name="~/Views/Factor/_FactorCards.cshtml" model="Model" />
-            } else {
+            } else if (passType != 4 || !Model.ExternalGroups.Any(g => !g.Unavailable && g.Invoices.Count > 0)) {
                 <div class="text-center py-2">فاکتوری برای نمایش وجود ندارد.</div>
             }
         </section>
+        @if (passType == 4) {
+            var visibleParentIds = (Model.Factors ?? Array.Empty<Factor>()).Select(row => row.Id).ToHashSet();
+            foreach (var group in Model.ExternalGroups.Where(g => !g.Unavailable)) {
+                var standalone = group.Invoices.Where(inv => group.ParentIds == null ||
+                    !group.ParentIds.TryGetValue(inv.InvoiceId, out var ids) || !ids.Any(visibleParentIds.Contains)).ToList();
+                if (standalone.Count > 0) {
+                    <section>
+                        <partial name="~/Views/Customer/GetSepidarFactors.cshtml" model="standalone"
+                                 view-data='new ViewDataDictionary(ViewData) { ["ExternalSoftwareId"] = group.SoftwareId, ["ExternalSoftwareTitle"] = group.Title }' />
+                    </section>
+                }
+            }
+        }
         @foreach (var group in Model.ExternalGroups.Where(g => g.Unavailable)) {
             <section><div class="text-center py-2">جستجو در @group.Title انجام نشد.</div></section>
         }

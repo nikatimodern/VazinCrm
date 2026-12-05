@@ -50,7 +50,7 @@
             var hideAddInvoiceBtns = isInvalid || isDealClosed || !canAddStatements;
             var canCreateOrder = !isDealClosed && canAddOrders;
             var currency = item.CurrencyTypeTxt ?? "ريال";
-            var showCombinedFactors = (factorVisible || externalVisible) && !isDealView && !isCustomerProfile;
+            var showCombinedFactors = (factorVisible || externalVisible) && !isCustomerProfile;
             var showFactors = !showCombinedFactors && ((factorVisible && Model._Setting?.CrmFactors == true)
                 || (externalVisible && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null));
 
@@ -217,9 +217,11 @@
                                 </button>
                             }
                             @if (showCombinedFactors) {
-                                <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
+                                @if (!isDealView) {
+                                    <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
+                                }
                                 <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn"
-                                        aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber"
+                                        aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber" data-pf-pass-type="@passType"
                                         disabled="@(item.CountFactor == 0 && !externalVisible)" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>
                                     مشاهده فاکتورها

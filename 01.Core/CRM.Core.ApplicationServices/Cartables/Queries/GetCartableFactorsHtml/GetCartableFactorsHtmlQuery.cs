@@ -18,7 +18,9 @@ public sealed class GetCartableFactorsHtmlQueryHandler(ICqrsDispatcher dispatche
 {
     public async Task<object> HandleAsync(GetCartableFactorsHtmlQuery request, CancellationToken ct)
     {
-        var includeExternal = request.PassType == 0 && (!string.IsNullOrWhiteSpace(request.Filter?.Search) || (request.IncludeExternal && !string.IsNullOrWhiteSpace(request.Filter?.EntityId)));
+        var selectedPreFactor = request.IncludeExternal && Guid.TryParse(request.Filter?.EntityId, out var selectedId) && selectedId != Guid.Empty;
+        var includeExternal = (request.PassType == 0 && !string.IsNullOrWhiteSpace(request.Filter?.Search)) ||
+            ((request.PassType is 0 or 4) && selectedPreFactor);
         var data = await dispatcher.QueryAsync(new GetCartableFactorsQuery(request.Filter, request.CustomerId, includeExternal), ct);
         return await presentation.FactorsAsync(data, request.PassType, ct);
     }

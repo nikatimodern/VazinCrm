@@ -806,6 +806,8 @@ const GetFactorPartial = async ({ id, element, serialNumber, passType = 0, showL
 
 
 const refreshFactorPartial = async (showLoading = true, openExternalMatch = false) => {
+    if (modalPreFactorInvoiceContext && document.getElementById("FactorsModal")?.classList.contains("show"))
+        return await loadDealPreFactorInvoices(modalPreFactorInvoiceContext, showLoading);
     if (currentFactorContext.combined) {
         return await loadCombinedPreFactorInvoices(currentFactorContext, showLoading, openExternalMatch === true);
     }
@@ -956,6 +958,8 @@ const hideFact = async () => {
 };
 
 const getAllFactorsModal = async (id, type, pfSerialNumber) => {
+    modalPreFactorInvoiceContext = null;
+    modalPreFactorInvoiceRevision++;
     if (!id) return;
     let loaded = false;
     
@@ -1045,9 +1049,52 @@ async function openSalesFactorAllocationWorkspace(button, id) {
 
 
 // Display both invoice sources in the existing Cartable factor column.
+let modalPreFactorInvoiceContext = null;
+let modalPreFactorInvoiceRevision = 0;
+
+async function loadDealPreFactorInvoices(context, showLoading = true) {
+    const wrapper = document.getElementById("factorsBodyModal");
+    if (!wrapper || !context?.id) return false;
+    const request = ++modalPreFactorInvoiceRevision;
+    const response = await sendApiRequest({
+        url: "/Cartable/GetPreFactorInvoicesModal",
+        params: { id: context.id },
+        showLoading,
+        returnFullResponse: true
+    });
+    if (!response || request !== modalPreFactorInvoiceRevision ||
+        modalPreFactorInvoiceContext !== context || !wrapper.isConnected) return false;
+    wrapper.innerHTML = response.data.html;
+    wrapper.style.background = "#f9fafb";
+    return true;
+}
+
 async function showPreFactorInvoices(button) {
     if (button.disabled) return;
-    const { pfId, pfSerial } = button.dataset;
+    const { pfId, pfSerial, pfPassType } = button.dataset;
+    if (pfPassType === "4") {
+        const modal = document.getElementById("FactorsModal");
+        if (!modal) return;
+        const context = { id: pfId, serialNumber: pfSerial };
+        modalPreFactorInvoiceContext = context;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        try {
+            if (await loadDealPreFactorInvoices(context)) {
+                const title = modal.querySelector(".modal-title");
+                title.textContent = "فاکتورهای مرتبط";
+                title.style.backgroundColor = "#00302d";
+                document.getElementById("factorsTitleModal").textContent = "فاکتورهای پیش‌فاکتور " + pfSerial;
+                ModalToggle("FactorsModal", "show");
+            }
+        } finally {
+            if (button.isConnected) {
+                button.disabled = false;
+                button.removeAttribute("aria-busy");
+            }
+        }
+        return;
+    }
     updateFactorUI(button, 0, pfSerial);
     currentFactorContext = {
         id: pfId, serialNumber: pfSerial, passType: 0, customerId: null,

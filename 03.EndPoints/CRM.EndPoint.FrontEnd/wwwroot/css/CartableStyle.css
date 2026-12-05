@@ -2110,7 +2110,7 @@
     width: 100%;
     min-width: 0;
 }
-#cartableWorkspace .cartable-combined-invoices > section {
+:is(#cartableWorkspace, #FactorsModal) .cartable-combined-invoices > section {
     width: 100%;
     min-width: 0;
 }
@@ -2235,7 +2235,7 @@
 }
 
 /* Compact workflow actions use the card theme in every selection state. */
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
     display: inline-flex;
     flex: 0 0 auto;
     width: auto !important;
@@ -2246,20 +2246,20 @@
     border-color: var(--pf-operation-accent);
     color: #fff;
 }
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:disabled {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:disabled {
     background: transparent;
     color: var(--pf-operation-accent);
     border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
     box-shadow: none;
 }
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__invoice-selected-label {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__invoice-selected-label {
     order: -1;
     margin-inline-end: auto;
     color: var(--pf-operation-accent);
     font: 12px/1.5 IRANSansMedium;
 }
 @media (max-width: 767px) {
-    #cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
+    :is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn {
         min-height: 23px;
         padding: 1px 5px !important;
         font-size: 11px !important;
@@ -2267,7 +2267,7 @@
 }
 
 /* Shared outline-only counter for statement and invoice actions. */
-#cartableWorkspace .pf-accepted-card__workflow .pf-accepted-card__view-factors-count {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow .pf-accepted-card__view-factors-count {
     display: inline-grid;
     place-items: center;
     flex-shrink: 0;
@@ -2284,7 +2284,7 @@
     font: 500 12px/1 IRANSansMedium;
 }
 
-#cartableWorkspace .pf-accepted-card__counter-value {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__counter-value {
     display: block;
     line-height: 1;
     margin: 0;
@@ -2301,17 +2301,17 @@
 }
 
 /* Empty statements remain actionable so users can register their first payment. */
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty {
     background: transparent;
     color: var(--pf-operation-accent);
     border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
 }
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty:hover:not(:disabled) {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty:hover:not(:disabled) {
     background: color-mix(in srgb, var(--pf-operation-accent) 8%, transparent);
     border-color: var(--pf-operation-accent);
 }
 
-#cartableWorkspace .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:disabled {
+:is(#cartableWorkspace, #dealPreFactorsModal) .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:disabled {
     background: transparent;
     color: var(--pf-operation-accent);
     border-color: color-mix(in srgb, var(--pf-card-accent) 40%, var(--pf-border));
@@ -2320,5 +2320,5 @@
     opacity: .65;
 }
 
-#cartableWorkspace .factor-card-children { margin-inline-start:7%; padding-inline-start:10px; border-inline-start:2px solid #A3B8B3; display:grid; gap:5px; min-width:0; }
-#cartableWorkspace .factor-card-children .pf-accepted-card { min-width:0; }
+:is(#cartableWorkspace, #FactorsModal) .factor-card-children { margin-inline-start:7%; padding-inline-start:10px; border-inline-start:2px solid #A3B8B3; display:grid; gap:5px; min-width:0; }
+:is(#cartableWorkspace, #FactorsModal) .factor-card-children .pf-accepted-card { min-width:0; }

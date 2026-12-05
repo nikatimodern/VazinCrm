@@ -182,7 +182,9 @@ const getInvoicesFromDeal = async (dealId) => {
 const refreshDealPreFactors = async () => await getPreFactorFromDeal(currentDealDocumentData?.id);
 const refreshDealFactors = async () => {
     const dealId = currentDealDocumentData?.id;
-    const loaded = await getAllFactorsModal(dealId, 4);
+    const loaded = modalPreFactorInvoiceContext && document.getElementById("FactorsModal")?.classList.contains("show")
+        ? await loadDealPreFactorInvoices(modalPreFactorInvoiceContext)
+        : await getAllFactorsModal(dealId, 4);
     if (dealId) document.dispatchEvent(new CustomEvent("crm:deal-factors-changed", { detail: { dealId } }));
     return loaded;
 };
