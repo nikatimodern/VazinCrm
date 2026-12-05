@@ -41,5 +41,5 @@ public sealed class AccountancyEffects(Service service, TaskServices tasks, IHub
     }
 
     public Task RefreshTasksAsync(CancellationToken ct) => hub.Clients.All.SendAsync("RefreshTasks", ct);
-    public Task NotifyPendingAsync(CancellationToken ct) => hub.Clients.Groups("کارشناس مالی", "مدیر تامین", "کارشناس تامین", "مدیر ارشد").SendAsync("countOfPendingCartable", ct);
+    public Task NotifyPendingAsync(CancellationToken ct) => hub.Clients.All.SendAsync("countOfPendingCartable", ct);
 }

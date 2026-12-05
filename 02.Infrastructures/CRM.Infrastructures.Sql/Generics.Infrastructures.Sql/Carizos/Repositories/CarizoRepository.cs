@@ -119,9 +119,9 @@ public sealed class CarizoRepository(CRMContextDb db, IDocumentReadAccess access
     {
         var roots = await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted && t.Id == id), "View", ct);
         var root = await roots.Select(t => new { t.Id, t.ShareTaskId }).FirstOrDefaultAsync(ct);
-        var group = root?.ShareTaskId is Guid share && share != Guid.Empty ? share : id;
+        if (root == null) return new(Guid.Empty, []);
+        var group = root.ShareTaskId is Guid share && share != Guid.Empty ? share : id;
         var query = (await WithVisibleParticipantsAsync(await access.ApplyAsync(db.Carizos.AsNoTracking().Where(t => !t.IsDeleted), "View", ct), userId, ct)).Where(t => t.Id == id || t.Id == group || t.ShareTaskId == group);
-        if (!access.IsEnforced("Carizo")) query = query.Where(t => t.AssignUserId == userId);
         var tasks = await query.ToListAsync(ct);
         return new(group, tasks);
     }

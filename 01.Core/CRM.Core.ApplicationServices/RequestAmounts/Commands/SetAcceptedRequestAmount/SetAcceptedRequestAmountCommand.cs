@@ -41,7 +41,7 @@ public sealed class SetAcceptedRequestAmountCommandHandler(IRequestAmountReposit
             item.AcceptedAmountPercent = model.AcceptedAmountPercent;
             await audit.LogAsync(oldItem, item, LogActionEnum.تایید_و_تغییر_وضعیت, user, ct);
             await repository.SaveAsync(ct);
-            await effects.NotifyAsync(["مدیر عامل", "مدیر ارشد"], ct);
+            await effects.NotifyAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)

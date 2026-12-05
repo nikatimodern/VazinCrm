@@ -33,7 +33,7 @@ public sealed class ChangeStatusRequestAmountCommandHandler(IRequestAmountReposi
                 return new(404, "رکوردی یافت نشد!");
             await workflow.ChangeRequestAmountStatus(item, status, user, ct);
             await repository.SaveAsync(ct);
-            await effects.NotifyAsync(["مدیر عامل", "مدیر ارشد", "کارشناس مالی"], ct);
+            await effects.NotifyAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)

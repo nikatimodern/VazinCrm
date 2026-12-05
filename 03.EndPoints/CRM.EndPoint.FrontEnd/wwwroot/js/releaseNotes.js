@@ -8,6 +8,7 @@
     const historySearch = modal.querySelector("[data-rn-history-search]");
     const historyFilters = [...modal.querySelectorAll("[data-rn-history-type]")];
     const historyEmpty = modal.querySelector("[data-rn-history-empty]");
+    const canReadPublished = () => historyButton && window.AccessLive?.can("ReleaseNote", "ReadPublished") !== false;
     let ids = [], preview = false, busy = false, restoreFocus = null;
     let historyType = "all", historyRequest = null;
     const types = { 1: "قابلیت جدید", 2: "بهبود", 3: "رفع اشکال" };
@@ -103,13 +104,13 @@
         if (notes.length) render(notes, content);
         else content.replaceChildren(element("p", "هنوز تغییری برای نمایش وجود ندارد.", "rn-empty"));
         error.hidden = true;
-        ack.hidden = isPreview;
-        historyButton.hidden = isHistory;
-        historyTools.hidden = !isHistory;
-        historyEmpty.hidden = true;
+        if (ack) ack.hidden = isPreview;
+        if (historyButton) historyButton.hidden = isHistory;
+        if (historyTools) historyTools.hidden = !isHistory;
+        if (historyEmpty) historyEmpty.hidden = true;
         modal.classList.toggle("rn-history", isHistory);
         modal.classList.toggle("rn-preview", isPreview && !isHistory);
-        historySearch.value = "";
+        if (historySearch) historySearch.value = "";
         historyType = "all";
         historyFilters.forEach(button => {
             const active = button.dataset.rnHistoryType === "all";
@@ -130,13 +131,13 @@
     modal.addEventListener("hidden.bs.modal", () => {
         ids = [];
         content.replaceChildren();
-        historyTools.hidden = true;
-        historyEmpty.hidden = true;
+        if (historyTools) historyTools.hidden = true;
+        if (historyEmpty) historyEmpty.hidden = true;
         modal.classList.remove("rn-history", "rn-preview");
         restoreFocus?.isConnected && restoreFocus.focus();
     });
-    ack.addEventListener("click", async () => {
-        if (preview || busy || !ids.length) return;
+    ack?.addEventListener("click", async () => {
+        if (!canReadPublished() || preview || busy || !ids.length) return;
         busy = true; ack.disabled = true; error.hidden = true;
         try {
             const result = await sendApiRequest({ url:"/ReleaseNotes/Acknowledge", method:"POST", data:{ ids },
@@ -176,7 +177,7 @@
     }
 
     async function showHistory() {
-        if (historyRequest || busy) return;
+        if (!canReadPublished() || historyRequest || busy) return;
         const openModal = document.querySelector(".modal.show");
         if (openModal && openModal !== modal) return;
         const controller = new AbortController();
@@ -190,7 +191,7 @@
             const notes = await sendApiRequest({
                 url: "/ReleaseNotes/HistoryData", showLoading: false, showError: false, signal: controller.signal
             });
-            if (controller.signal.aborted) return;
+            if (controller.signal.aborted || !canReadPublished()) return;
             if (Array.isArray(notes)) {
                 syncMenuVersion(notes);
                 show(notes, true, "تغییرات نسخه‌ها", true);
@@ -206,9 +207,9 @@
             }
         }
     }
-    historyButton.addEventListener("click", showHistory);
-    historySearch.addEventListener("input", filterHistory);
-    historyTools.addEventListener("click", event => {
+    historyButton?.addEventListener("click", showHistory);
+    historySearch?.addEventListener("input", filterHistory);
+    historyTools?.addEventListener("click", event => {
         const button = event.target.closest("[data-rn-history-type]");
         if (!button || !historyTools.contains(button)) return;
         historyType = button.dataset.rnHistoryType;
@@ -225,7 +226,7 @@
     const key = "release-notes:" + modal.dataset.user + ":" + (modal.dataset.session || "existing-login");
     const readChecked = () => { try { return sessionStorage.getItem(key) === "checked"; } catch { return false; } };
     const markChecked = () => { try { sessionStorage.setItem(key, "checked"); } catch { /* ذخیره محلی ممکن است غیرفعال باشد. */ } };
-    if (!modal.dataset.user || readChecked()) return;
+    if (!canReadPublished() || !modal.dataset.user || readChecked()) return;
     let lastInteraction = Date.now(), requested = false, pending = null;
     const onInteraction = () => { lastInteraction = Date.now(); };
     document.addEventListener("pointerdown", onInteraction, { passive:true });
@@ -235,6 +236,7 @@
         !(typeof activeApiLoadingCount !== "undefined" && activeApiLoadingCount > 0) &&
         !document.activeElement?.matches("input,textarea,select,[contenteditable='true']");
     const timer = setInterval(async () => {
+        if (!canReadPublished()) { stop(); return; }
         if (!idle()) return;
         if (!requested) {
             requested = true;
@@ -246,7 +248,7 @@
             }
             if (!pending.length) { markChecked(); stop(); return; }
         }
-        if (pending && idle() && show(pending)) { markChecked(); stop(); }
+        if (canReadPublished() && pending && idle() && show(pending)) { markChecked(); stop(); }
     }, 1000);
     function stop() { clearInterval(timer); document.removeEventListener("pointerdown", onInteraction); document.removeEventListener("keydown", onInteraction); }
     window.addEventListener("pagehide", () => { stop(); if (typeof scrollCleanup === "function") scrollCleanup(); }, { once:true });

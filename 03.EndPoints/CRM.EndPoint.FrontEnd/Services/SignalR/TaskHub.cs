@@ -2,8 +2,6 @@
 using Microsoft.AspNetCore.Authorization;
 using System.Collections.Concurrent;
 using System;
-using System.Linq;
-using System.Security.Claims;
 using System.Threading.Tasks;
 
 namespace CRM.EndPoint.FrontEnd.Services.SignalR
@@ -20,23 +18,6 @@ namespace CRM.EndPoint.FrontEnd.Services.SignalR
             if (string.IsNullOrEmpty(userId)) { Context.Abort(); return; }
             _connections[userId] = Context.ConnectionId; // ذخیره
 
-
-            var roles = Context.User?
-                .Claims
-                .Where(c => c.Type == ClaimTypes.Role)
-                .Select(c => c.Value)
-                .Distinct()
-                .ToList();
-
-            if (roles != null)
-            {
-                foreach (var role in roles)
-                {
-                    // هر Role = یک Group
-                    await Groups.AddToGroupAsync(Context.ConnectionId, role);
-                }
-            }
-
             await base.OnConnectedAsync();
         }
 
@@ -46,21 +27,6 @@ namespace CRM.EndPoint.FrontEnd.Services.SignalR
             if (!string.IsNullOrEmpty(userId))
                 ((System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<string, string>>)_connections)
                     .Remove(new(userId, Context.ConnectionId));
-
-            var roles = Context.User?
-                .Claims
-                .Where(c => c.Type == ClaimTypes.Role)
-                .Select(c => c.Value)
-                .Distinct()
-                .ToList();
-
-            if (roles != null)
-            {
-                foreach (var role in roles)
-                {
-                    await Groups.RemoveFromGroupAsync(Context.ConnectionId, role);
-                }
-            }
 
             await base.OnDisconnectedAsync(exception);
         }

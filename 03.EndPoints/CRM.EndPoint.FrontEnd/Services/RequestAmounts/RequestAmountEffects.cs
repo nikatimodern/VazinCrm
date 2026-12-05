@@ -16,7 +16,7 @@ public sealed class RequestAmountEffects(FileSaver files, IHubContext<TaskHub> h
 {
     public IList<Attachment> SaveAttachments(IList<Attachment> attachments) => files.SaveAttachments(attachments, _AttachType.Payment);
     public int ParseNumber(string value) => TextService.convertToInt(value ?? "");
-    public Task NotifyAsync(string[] roles, CancellationToken ct) => hub.Clients.Groups(roles).SendAsync("countOfPendingCartable", ct);
+    public Task NotifyAsync(CancellationToken ct) => hub.Clients.All.SendAsync("countOfPendingCartable", ct);
     public async Task<object> RenderAsync(RequestAmountList data, CancellationToken ct) => new
     {
         count = data.Data.Count,

@@ -73,7 +73,7 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
             }
 
             await repository.SaveAsync(ct);
-            await effects.NotifyAsync(["مدیر ارشد", "کارشناس مالی"], ct);
+            await effects.NotifyAsync(ct);
         }
         catch (Exception e)
         {

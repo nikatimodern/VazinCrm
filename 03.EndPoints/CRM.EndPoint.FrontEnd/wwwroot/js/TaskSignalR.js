@@ -125,9 +125,11 @@ connection.on("notifSystem", (text, link) => {
 
 ////////// Count Cartable ////////////
 
-connection.on("countOfPendingCartable", (countObj) => {
-    refreshCounterCartable();
-    //setCountEnvelope(countObj);
+let cartableRefreshTimer;
+connection.on("countOfPendingCartable", () => {
+    if (window.AccessLive?.can("Cartable", "View") === false || !document.getElementById("CountEnvelopeId")) return;
+    clearTimeout(cartableRefreshTimer);
+    cartableRefreshTimer = setTimeout(() => refreshCounterCartable(), 200);
 });
 
 ////////// ShowReport ////////////

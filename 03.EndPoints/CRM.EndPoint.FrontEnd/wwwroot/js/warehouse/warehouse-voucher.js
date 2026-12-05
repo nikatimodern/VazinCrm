@@ -45,7 +45,7 @@ async function refreshWarehouseVouchers() {
 
 let warehouseProductListData = [];
 async function showWarehouseVoucherModal(filterIds) {
-    if (window.AccessLive?.can("WarehouseVoucher", "create") === false) return;
+    if (!warehouseVoucherModal || window.AccessLive?.can("WarehouseVoucher", "create") === false) return;
     await sendApiRequest({
         method: "POST",
         url: "/Warehouse/GetWarehouseProductByFilteredIds",
@@ -63,7 +63,7 @@ async function showWarehouseVoucherModal(filterIds) {
 
 
 async function editWarehouseVoucher(id) {
-    if (window.AccessLive?.can("WarehouseVoucher", "edit") === false) return;
+    if (!warehouseVoucherModal || window.AccessLive?.can("WarehouseVoucher", "edit") === false) return;
     await sendApiRequest({
         url: "/Warehouse/GetWarehouseVoucher",
         params: { id },

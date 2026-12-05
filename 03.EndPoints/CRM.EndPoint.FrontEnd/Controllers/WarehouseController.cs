@@ -254,13 +254,17 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
     public async Task<IActionResult> GetWarehouseProductByFilteredIds([FromBody] GetAllBySelectedVModel model)
     {
         if (model?.FilterIds == null) return BadRequest();
-        if (!await access.HasViewAsync("WarehouseProduct", Ct)) return Forbid();
-        foreach (var id in model.FilterIds.Distinct())
-            if (!await Can("WarehouseProduct", "View", id)) return Forbid();
+        if (!await access.HasCapabilityAsync("WarehouseVoucher", "Create", Ct)) return Forbid();
+        var ids = model.FilterIds.Distinct().ToArray();
+        if (ids.Length == 0) return BadRequest();
+        var products = await access.ApplyAsync(db.WarehouseProducts.AsNoTracking().Where(product => ids.Contains(product.Id)), "View", Ct);
+        var destinations = await products.GroupBy(product => product.WarehouseId)
+            .Select(group => new { WarehouseId = group.Key, Count = group.Count() }).ToListAsync(Ct);
+        if (destinations.Count != 1 || destinations[0].Count != ids.Length ||
+            !await access.CanCreateAsync(ProposedVoucher(destinations[0].WarehouseId, ids), Ct)) return Forbid();
         try
         {
-            var data = await (await access.ApplyAsync(db.WarehouseProducts.AsNoTracking(), "View", Ct))
-                .Where(f => model.FilterIds.Contains(f.Id))
+            var data = await products
                 .Select(f => new {
                     WarehouseProductId = f.Id,
                     f.ProductDescription,
@@ -363,12 +367,14 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
                 })
                 .ToListAsync();
 
+            var candidate = data.FirstOrDefault(row => row.Stock > 0);
+            var canIssue = candidate != null && await access.CanCreateAsync(ProposedVoucher(warehouseId, [candidate.Id]), Ct);
             var permissions = new {
                 canEdit = await access.CanWarehouseScopeAsync("WarehouseProduct", "Edit", warehouseId, Ct),
                 canDelete = await access.CanWarehouseScopeAsync("WarehouseProduct", "Delete", warehouseId, Ct),
                 canHistory = await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", warehouseId, Ct),
                 canReceive = await Has("WarehouseTransaction", "Create") && await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", warehouseId, Ct),
-                canIssue = await Has("WarehouseVoucher", "Create") && await access.CanWarehouseScopeAsync("WarehouseVoucher", "View", warehouseId, Ct)
+                canIssue
             };
             return Json(new { draw, recordsTotal, recordsFiltered = recordsTotal, data = CapabilityRows.Attach(data, _ => permissions), capabilities = permissions });
         }
@@ -965,70 +971,61 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         return View(voucher);
     }
 
+    private WarehouseVoucher ProposedVoucher(Guid warehouseId, IEnumerable<Guid> productIds) => new()
+    {
+        WarehouseId = warehouseId,
+        UserCreatorID = userManager.GetUserId(User),
+        Status = WarehouseVoucherStatusEnum.در_انتظار_تایید_تامین,
+        WarehouseProductVouchers = productIds.Select(id => new WarehouseProductVoucher { WarehouseProductId = id }).ToList()
+    };
+
     [HttpPost]
     public async Task<IActionResult> AddWarehouseVoucher([FromBody] WarehouseVoucher model)
     {
         if (model == null) return BadRequest();
-        if (!await Has("WarehouseVoucher", "Create")) return Forbid();
-        if (access.IsEnforced("WarehouseVoucher") && model.Id != Guid.Empty) return BadRequest();
-        if (model == null) return BadRequest();
-        if (await IsManualWriteBlockedAsync(model.WarehouseId,
-                model.WarehouseProductVouchers?.Select(p => p.WarehouseProductId).Distinct().ToArray() ?? []))
-            return BadRequest(SystemWarehouseMessage);
-
-        if (model?.WarehouseProductVouchers == null || model.WarehouseProductVouchers.Count == 0)
+        if (!await access.HasCapabilityAsync("WarehouseVoucher", "Create", Ct)) return Forbid();
+        if (model.Id != Guid.Empty) return BadRequest();
+        if (model.WarehouseProductVouchers == null || model.WarehouseProductVouchers.Count == 0)
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
-
-        if (model.WarehouseProductVouchers.Any(x => x.Weight <= 0))
+        if (model.WarehouseProductVouchers.Any(product => product.Weight <= 0))
             return BadRequest("مقدار باید بیشتر از صفر باشد.");
 
-        var user = await userManager.GetUserAsync(HttpContext.User);
+        var weights = model.WarehouseProductVouchers.ToLookup(product => product.WarehouseProductId, product => product.Weight);
+        if (weights.Count != model.WarehouseProductVouchers.Count)
+            return BadRequest("کالای تکراری در حواله مجاز نیست.");
 
-        var productIds = model.WarehouseProductVouchers
-            .Select(x => x.WarehouseProductId)
-            .Distinct()
-            .ToList();
-
-        var warehouseProducts = (await db.WarehouseProducts.Where(x => productIds.Contains(x.Id)).ToListAsync()).ToDictionary(x => x.Id);
-
-        if (warehouseProducts.Count != productIds.Count)
-            return NotFound("محصول مورد نظر یافت نشد.");
-
-        var warehouseIds = warehouseProducts.Values.Select(x => x.WarehouseId).Distinct().ToList();
-        if (warehouseIds.Count != 1)
-            return BadRequest("محصولات حواله باید متعلق به یک انبار باشند.");
-
-        var warehouseId = warehouseIds[0];
-        if (access.IsEnforced("WarehouseVoucher"))
-        {
-            if (model.WarehouseId != Guid.Empty && model.WarehouseId != warehouseId) return BadRequest();
-            if (!await CanVoucherProducts(warehouseId, productIds) || !await access.CanWarehouseScopeAsync("WarehouseVoucher", "View", warehouseId, Ct)) return Forbid();
-            if (model.WarehouseProductVouchers.Count != productIds.Count) return BadRequest("کالای تکراری در حواله مجاز نیست.");
-            model = new WarehouseVoucher {
-                WarehouseId = warehouseId,
-                WarehouseProductVouchers = model.WarehouseProductVouchers.Select(p => new WarehouseProductVoucher { WarehouseProductId = p.WarehouseProductId, Weight = p.Weight }).ToList()
-            };
-        }
-        if (!(await Has("Warehouse", "ManageSystem")) && warehouseId == SupplyAllocationRules.CirculationId)
-            return BadRequest("خروج انبار گردشی از طریق تخصیص فاکتور تامین ثبت می‌شود.");
-
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        var user = await userManager.GetUserAsync(User);
+        if (user == null) return Forbid();
+        var ids = weights.Select(group => group.Key).ToArray();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
         try
         {
-            foreach (var item in model.WarehouseProductVouchers)
-            {
-                if (!warehouseProducts.TryGetValue(item.WarehouseProductId, out var warehouseProduct))
-                    return NotFound("محصول مورد نظر یافت نشد.");
+            var productsQuery = await access.ApplyAsync(db.WarehouseProducts.AsNoTracking().Where(product => ids.Contains(product.Id)), "View", Ct);
+            var products = await productsQuery.ToListAsync(Ct);
+            if (products.Count != ids.Length) return Forbid();
 
-                await ValidateStock(warehouseProduct, item.Weight);
-            }
+            var warehouses = products.Select(product => product.WarehouseId).Distinct().ToArray();
+            if (warehouses.Length != 1)
+                return BadRequest("محصولات حواله باید متعلق به یک انبار باشند.");
 
-            model.WarehouseId = warehouseId;
+            var warehouseId = warehouses[0];
+            if (model.WarehouseId != Guid.Empty && model.WarehouseId != warehouseId) return BadRequest();
+
+            model = ProposedVoucher(warehouseId, ids);
             model.UserCreator = user.FullName;
-            model.UserCreatorID = user.Id;
-            model.Status = WarehouseVoucherStatusEnum.در_انتظار_تایید_تامین;
+            foreach (var item in model.WarehouseProductVouchers) item.Weight = weights[item.WarehouseProductId].Single();
+            if (!await access.CanCreateAsync(model, Ct)) return Forbid();
 
-            db.WarehouseVouchers.AddRange(model);
+            if (await IsManualWriteBlockedAsync(warehouseId, ids))
+                return BadRequest(SystemWarehouseMessage);
+            if (warehouseId == SupplyAllocationRules.CirculationId && !await Has("Warehouse", "ManageSystem"))
+                return BadRequest("خروج انبار گردشی از طریق تخصیص فاکتور تامین ثبت می‌شود.");
+
+            foreach (var product in products) await ValidateStock(product, weights[product.Id].Single());
+
+            if (!await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
+
+            db.WarehouseVouchers.Add(model);
             await db.SaveChangesAsync();
             await logSystemService.LogChange(model, null, LogActionEnum.ثبت, user);
 

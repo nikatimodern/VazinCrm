@@ -278,6 +278,7 @@ public sealed partial class AccessHistoryService
             p.Description = item.Description;
             p.IsActive = item.IsActive;
             p.SupportsScope = item.SupportsScope;
+            p.GrantToAllAccounts = item.GrantToAllAccounts;
             p.RuleSettings = item.RuleSettings;
         }
         await db.SaveChangesAsync(ct);

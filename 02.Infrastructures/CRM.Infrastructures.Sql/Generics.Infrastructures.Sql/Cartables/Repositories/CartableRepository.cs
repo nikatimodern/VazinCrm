@@ -175,17 +175,14 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct)
     {
         var groups = new List<CartableExternalInvoiceGroup>();
+        if (!await access.HasAsync("Factor", "ViewExternal", ct)) return groups;
         var softwares = await db.ExternalSoftwares.AsNoTracking()
             .Where(s => s.SoftwareType == SoftwareTypeEnum.حسابداری)
             .OrderBy(s => s.Title)
             .Select(s => new { s.Id, s.Title })
             .ToListAsync(ct);
 
-        if (!await access.HasAsync("Factor", "ViewExternal", ct)) return groups;
-
-        // External viewing is a single permission. Mappings are used only to resolve
-        // optional ERP-specific filters, not as a prerequisite for viewing an invoice.
-        var local = db.Factors.AsNoTracking();
+        var local = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
         if (filter.HasFilter) local = local.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.SelerId);
         local = filter.Type switch
         {
@@ -199,13 +196,19 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         {
             if (!Guid.TryParse(filter.EntityId, out var pfId)) return groups;
             local = local.Where(f => f.PfactorID == pfId);
-            quotationNumber = await db.PreFactors.AsNoTracking().Where(p => p.Id == pfId)
-                .Select(p => (int?)p.SerialNumber).FirstOrDefaultAsync(ct);
+            var quotations = await access.PreFactorsAsync(db.PreFactors.AsNoTracking().Where(p => p.Id == pfId), "View", ct);
+            quotationNumber = await quotations.Select(p => (int?)p.SerialNumber).FirstOrDefaultAsync(ct);
+            if (!quotationNumber.HasValue) return groups;
         }
         else if (customerId.HasValue) local = local.Where(f => f.CustomerId == customerId);
         var localIds = local.Select(f => f.Id);
         var localMatches = ApplyExternalCustomerSearch(local, filter.Search, searchNumber).Select(f => f.Id);
         var requestedCustomer = customerId ?? (filter.HasFilter && filter.FilterCustomer ? filter.CustomerId : null);
+        if (requestedCustomer is Guid requestedId)
+        {
+            var customers = await access.ApplyAsync(db.Customers.AsNoTracking().Where(customer => customer.Id == requestedId), "View", ct);
+            if (!await customers.AnyAsync(ct)) return groups;
+        }
         var filterOwner = filter.HasFilter && filter.FilterUser;
         var sourceSpecific = filterOwner || filter.Type == 3;
 

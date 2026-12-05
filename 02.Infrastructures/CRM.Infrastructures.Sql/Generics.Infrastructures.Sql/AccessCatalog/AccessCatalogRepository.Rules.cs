@@ -16,14 +16,14 @@ namespace CRM.Infrastructures.Sql.AccessCatalog;
 
 public sealed partial class AccessCatalogRepository
 {
-    private sealed record RuleRow(Guid Id, string Entity, string Action, bool Active, string? Settings)
+    private sealed record RuleRow(Guid Id, string Entity, string Action, bool Active, string? Settings, bool GrantToAllAccounts)
     {
         public PermissionKey Key => new(Entity, Action);
     }
 
     private Task<RuleRow[]> ReadRuleRowsAsync(CancellationToken ct) => db.AccessPermissions.AsNoTracking().OrderBy(row => row.Id)
         .Select(row => new RuleRow(row.Id, row.AccessEntity.Key, row.Key,
-            row.IsActive && row.AccessEntity.IsActive, row.RuleSettings)).ToArrayAsync(ct);
+            row.IsActive && row.AccessEntity.IsActive, row.RuleSettings, row.GrantToAllAccounts)).ToArrayAsync(ct);
 
     private static string RuleRevision(RuleRow[] rows) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(rows)));
 
@@ -127,7 +127,9 @@ public sealed partial class AccessCatalogRepository
         var roles = db.AccessRolePermissions.AsNoTracking().Where(grant => ids.Contains(grant.AccessPermissionId));
         var users = db.AccessUserPermissions.AsNoTracking().Where(grant => ids.Contains(grant.AccessPermissionId) && grant.IsAllowed);
         var members = from role in roles join membership in db.UserRoles on role.RoleId equals membership.RoleId select membership.UserId;
-        var recipients = await members.Union(users.Select(grant => grant.UserId)).ToArrayAsync(ct);
+        var recipients = rows.Any(row => row.Active && row.GrantToAllAccounts && affected.Contains(row.Key))
+            ? await db.Users.AsNoTracking().Select(user => user.Id).ToArrayAsync(ct)
+            : await members.Union(users.Select(grant => grant.UserId)).ToArrayAsync(ct);
         return (new(recipients.Length, await roles.CountAsync(ct), await users.CountAsync(ct),
             affected.Select(key => key.ToString()).Order(StringComparer.Ordinal).ToArray()), recipients);
     }

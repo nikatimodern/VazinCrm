@@ -60,8 +60,7 @@ public class MenuService(
                     await access.HasAsync("Accountancy", "View", default);
             catalogViews["/Sms/Index"] = await access.HasAsync("SentSms", "View", default) || await access.HasAsync("ReceivedSms", "View", default);
             catalogViews["/Cartable/Index"] = (await access.GetCartableAccessAsync(default)).CanOpen;
-            // Published release history has its own audience filter; this is not the administration grant.
-            catalogViews["#releaseNotes"] = true;
+            catalogViews["#releaseNotes"] = await releaseNoteAccess.CanReadPublishedAsync(default);
         }
         var menus = MenuAccessFilter.Filter(definitions.BuildMenus(user, []), [], catalogViews);
         await SetReleaseVersionAsync(menus);

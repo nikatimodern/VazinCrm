@@ -215,7 +215,10 @@ class AccessPermissionAssignments {
             if (user.scope && !user.viewScope && !this.data.fullKey.endsWith(".View") && this.data.fullKey !== "Factor.ViewExternal")
                 scope.append(this.el("small", "مجوز دارد؛ مشاهدهٔ این بخش را ندارد.", "ac-assignment-warning"));
             source.append(this.el("strong", user.isAllowed === null ? "ارث‌بری از نقش‌ها" : user.isAllowed ? "اجازهٔ شخصی؛ جایگزین نقش‌ها" : "منع شخصی؛ مسدودکنندهٔ نقش‌ها"));
-            source.append(this.el("small", user.sources.length ? "نقش‌ها: " + user.sources.join("، ") : "هیچ نقشی این مجوز را نمی‌دهد."));
+            if (this.data.grantToAllAccounts) source.append(this.el("small", "مجوز پایه برای همهٔ حساب‌ها"));
+            if (user.sources.length || !this.data.grantToAllAccounts) {
+                source.append(this.el("small", user.sources.length ? "نقش‌ها: " + user.sources.join("، ") : "هیچ نقشی این مجوز را نمی‌دهد."));
+            }
             if (user.isAllowed && user.selectedUsers.length) source.append(this.el("small", "کاربران محدوده: " + user.selectedUsers.map(person => person.name || person.userName).join("، ")));
             if (user.canManage && this.editor) action.append(this.editButton("user", user.id, "تنظیم مجوز"));
             else action.textContent = user.canManage ? "فقط مشاهده" : "حساب محافظت‌شده";

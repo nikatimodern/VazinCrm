@@ -34,6 +34,7 @@ public sealed class AccessPermissionConfiguration : IEntityTypeConfiguration<Acc
         permission.Property(x => x.Title).IsRequired().HasMaxLength(150);
         permission.Property(x => x.Description).HasMaxLength(1000);
         permission.Property(x => x.SupportsScope).HasDefaultValue(false);
+        permission.Property(x => x.GrantToAllAccounts).HasDefaultValue(false);
         permission.Property(x => x.RuleSettings).HasMaxLength(PermissionRuleStorage.MaxLength);
         permission.HasIndex(x => new { x.AccessEntityId, x.Key }).IsUnique();
     }

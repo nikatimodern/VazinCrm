@@ -28,6 +28,8 @@ public sealed partial class AccessCatalogRepository(UserContextDb db, UserManage
         var permissions = db.AccessPermissions.AsNoTracking().AsQueryable();
         if (permissionId.HasValue) permissions = permissions.Where(p => p.Id == permissionId.Value);
         else if (entityId.HasValue) permissions = permissions.Where(p => p.AccessEntityId == entityId.Value);
+        if (await permissions.AnyAsync(p => p.GrantToAllAccounts, ct))
+            return await db.Users.AsNoTracking().Select(user => user.Id).ToArrayAsync(ct);
         var ids = permissions.Select(p => p.Id);
         var roleUsers = from grant in db.AccessRolePermissions.AsNoTracking()
             join member in db.UserRoles.AsNoTracking() on grant.RoleId equals member.RoleId

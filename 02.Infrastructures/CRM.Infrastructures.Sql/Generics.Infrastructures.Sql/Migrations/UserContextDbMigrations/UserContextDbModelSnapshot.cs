@@ -63,6 +63,7 @@ namespace CRM.Infrastructures.Sql.Migrations.UserContextDbMigrations
                     b.Property<string>("Description").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
                     b.Property<bool>("IsActive").HasColumnType("bit");
                     b.Property<bool>("SupportsScope").HasColumnType("bit").HasDefaultValue(false);
+                    b.Property<bool>("GrantToAllAccounts").HasColumnType("bit").HasDefaultValue(false);
                     b.Property<string>("RuleSettings").HasMaxLength(4000).HasColumnType("nvarchar(4000)");
                     b.Property<string>("Key").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
                     b.Property<string>("Title").IsRequired().HasMaxLength(150).HasColumnType("nvarchar(150)");

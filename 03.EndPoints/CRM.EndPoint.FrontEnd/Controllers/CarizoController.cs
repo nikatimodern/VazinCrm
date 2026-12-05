@@ -46,7 +46,7 @@ public class CarizoController(ICqrsDispatcher dispatcher, DocumentAccessPolicy a
     public async Task<IActionResult> GetTaskCards(Guid id, int systematic = 0, int loc = 1, CancellationToken ct = default)
     {
         if (loc == 2 && !await DashboardAccess.CanAsync(access, User, "ViewTasks", ct)) return Forbid();
-        if (!await access.HasViewAsync("Carizo", ct)) return Forbid();
+        if (!await access.CanAsync("Carizo", "View", id, ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetTaskCardsQuery(id, systematic, loc), ct));
     }
     [HttpGet]

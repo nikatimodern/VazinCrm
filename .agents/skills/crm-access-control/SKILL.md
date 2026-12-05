@@ -32,6 +32,7 @@ Read the access catalog section of the repository AGENTS.md. Follow its registra
 - Assignment conditions live on the existing role and personal grant rows. A null configuration inherits the effective permission defaults. Save Custom as nonempty validated groups, or None to skip optional defaults. Permission defaults and added dependencies live on the owning permission. Overlay them in the request snapshot, retain mandatory rules, and verify the whole active graph before saving or restoring. Validate keys, targets, operators and values against the same typed descriptors used by the metadata editor and runtime. Never store executable code or accept an arbitrary property path.
 - Use the exact record evaluator for record conditions. Scope-only callers may consume only branches already proven by subject and Scope checks without a record condition. Audit and migrate them before registering a new record binding on an affected operation. Missing or unknown field values cannot satisfy a configurable comparison.
 - A verified external customer relationship narrows an effective catalog grant to linked records. It never replaces a missing grant or an explicit deny.
+- For create operations, evaluate a canonical proposed record before insertion. Register the proposal's Scope binding with the existing record policy. Reuse typed conditions, assignment composition, related record policies and dependency validation. Build protected fields on the server and recheck write authority near persistence.
 
 ## Freshness and mutations
 
@@ -41,6 +42,7 @@ Read the access catalog section of the repository AGENTS.md. Follow its registra
 
 - Persist grant-editor and bulk-edit before/after history in the same User-database transaction as the grant and owner selections. Include conditions in revisions and history restores. Publish targeted refresh notifications after commit.
 - For sensitive notifications and automated assignments, use `AllowedRecipientsAsync` with every source record. A role can nominate candidates. It cannot grant disclosure. Keep persisted task content subject to the source checks at read time.
+- For list invalidation, send no record identifiers or content. Reload from the authorized endpoint so revocation removes stale rows. Keep publication audiences separate from the catalog permission that permits reading published content.
 - Avoid logging permission payloads, identifiers, private data or SQL parameter values in performance diagnostics.
 
 ## Verify

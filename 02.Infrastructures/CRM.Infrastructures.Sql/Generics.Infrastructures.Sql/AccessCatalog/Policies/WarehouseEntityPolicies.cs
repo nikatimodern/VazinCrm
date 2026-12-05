@@ -13,9 +13,13 @@ namespace CRM.Infrastructures.Sql.AccessCatalog.Policies;
 
 internal sealed class WarehouseRecordPolicy<T>(AccessPolicyContext context,
     Func<IQueryable<T>, string, CancellationToken, Task<IQueryable<T>>> filter,
-    IReadOnlyList<PermissionKey>? relatedViews = null)
+    IReadOnlyList<PermissionKey>? relatedViews = null,
+    Func<T, string, CancellationToken, Task<bool>>? proposedScope = null)
     : RelatedEntityPolicy<T>(context) where T : BaseEntity
 {
+    internal override Task<bool> AllowsProposedScopeAsync(T row, string action, CancellationToken ct) =>
+        proposedScope?.Invoke(row, action, ct) ?? Task.FromResult(false);
+
     public override IReadOnlyList<PermissionKey> RelatedViews => relatedViews ?? [];
     protected override Task<IQueryable<T>> ApplyActionAsync(IQueryable<T> query, string action, CancellationToken ct) => filter(query, action, ct);
 }
@@ -90,6 +94,16 @@ internal sealed class WarehouseEntityPolicies(AccessPolicyContext context, Entit
         return query.Where(row => products.Any(product => product.Id == row.WarehouseProductId) &&
             (!row.WarehouseVoucherId.HasValue || vouchers.Any(voucher => voucher.Id == row.WarehouseVoucherId.Value)));
     }
+    public async Task<bool> ProposedVoucherAsync(WarehouseVoucher row, string action, CancellationToken ct)
+    {
+        var warehouses = (await ScopedWarehousesAsync(nameof(WarehouseVoucher), action, ct))
+            .Where(warehouse => warehouse.Id == row.WarehouseId);
+        var ids = row.WarehouseProductVouchers.Select(product => product.WarehouseProductId).Distinct().ToArray();
+        if (ids.Length == 0) return false;
+        var products = await VisibleProductsAsync(warehouses, ct);
+        return await products.CountAsync(product => ids.Contains(product.Id), ct) == ids.Length;
+    }
+
     public async Task<IQueryable<WarehouseVoucher>> VouchersAsync(IQueryable<WarehouseVoucher> query, string action, CancellationToken ct)
     {
         var warehouses = await ScopedWarehousesAsync("WarehouseVoucher", action, ct);

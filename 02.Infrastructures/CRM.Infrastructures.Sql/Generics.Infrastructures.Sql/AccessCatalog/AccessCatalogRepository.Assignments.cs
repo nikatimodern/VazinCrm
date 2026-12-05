@@ -20,7 +20,7 @@ public sealed partial class AccessCatalogRepository
     private static string GrantRevision(AccessPermission permission, string type, string target, bool? allowed, byte scope,
         IEnumerable<string> selected, string? conditions) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
-            permission.Id, permission.IsActive, EntityActive = permission.AccessEntity.IsActive, permission.SupportsScope,
+            permission.Id, permission.IsActive, EntityActive = permission.AccessEntity.IsActive, permission.SupportsScope, permission.GrantToAllAccounts,
             type, target, allowed, scope, conditions, selected = selected.OrderBy(id => id, StringComparer.Ordinal).ToArray()
         })));
 
@@ -60,8 +60,9 @@ public sealed partial class AccessCatalogRepository
         {
             if (p == null || !p.IsActive || !permission.AccessEntity.IsActive) return AccessScopes.None;
             var custom = customByUser[userId].SingleOrDefault(g => g.AccessPermissionId == p.Id);
-            return AccessGrantRules.Resolve(permission.AccessEntity.Key, p.SupportsScope,
-                rolesByUser[userId].SelectMany(id => grantsByRole[id]).Where(g => g.AccessPermissionId == p.Id).Select(g => g.Scope), custom?.IsAllowed, custom?.Scope ?? 0);
+            var scopes = rolesByUser[userId].SelectMany(id => grantsByRole[id]).Where(g => g.AccessPermissionId == p.Id).Select(g => g.Scope);
+            if (p.GrantToAllAccounts) scopes = scopes.Append(AccessScopes.All);
+            return AccessGrantRules.Resolve(permission.AccessEntity.Key, p.SupportsScope, scopes, custom?.IsAllowed, custom?.Scope ?? 0);
         }
         var roleRows = roles.OrderBy(r => r.Name).Select(role => {
             var grant = grantsByRole[role.Id].SingleOrDefault(g => g.AccessPermissionId == permissionId);
@@ -105,7 +106,8 @@ public sealed partial class AccessCatalogRepository
             permission.SupportsScope && AccessScopes.SupportsSelectedOwners(permission.AccessEntity.Key), summary, roleRows,
             filtered.Skip((page - 1) * 25).Take(25).ToArray(), filtered.Length, page, totalPages,
             catalog.ConditionTypes(key), (permission.RuleSettings == null ? catalog :
-                catalog.WithSettings(new Dictionary<PermissionKey, string> { [key] = permission.RuleSettings })).Find(key)?.DefaultGroups);
+                catalog.WithSettings(new Dictionary<PermissionKey, string> { [key] = permission.RuleSettings })).Find(key)?.DefaultGroups,
+            permission.GrantToAllAccounts);
     }
 
     public async Task<PermissionGrantWriteResult> SavePermissionGrantAsync(PermissionGrantDraft draft, CancellationToken ct)

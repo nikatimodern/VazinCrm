@@ -94,6 +94,16 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
     public Task<IQueryable<T>> ApplyAsync<T>(IQueryable<T> query, string action, CancellationToken ct) where T : BaseEntity =>
         access.ApplyAsync<T>(query, action, ct);
 
+    public Task<IReadOnlySet<(string UserId, Guid RecordId)>> AllowedRecipientRecordsAsync(string entity,
+        IEnumerable<(string UserId, Guid RecordId)> candidates, CancellationToken ct) =>
+        access.AllowedRecipientRecordsAsync(entity, candidates, ct);
+
+    public Task<bool> CanRecipientViewProposedAsync<T>(string userId, T row, CancellationToken ct) where T : BaseEntity =>
+        access.CanRecipientViewProposedAsync(userId, row, ct);
+
+    public Task<bool> CanCreateAsync<T>(T proposed, CancellationToken ct) where T : BaseEntity =>
+        access.CanCreateAsync(proposed, ct);
+
     public Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity =>
         access.AllowsRowAsync<T>(row, action, ct);
 

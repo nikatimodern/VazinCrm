@@ -74,7 +74,7 @@ public sealed class AccessScopeService(UserContextDb users) : IAccessScopeServic
 
         var permissions = await users.AccessPermissions.AsNoTracking()
             .Where(p => p.IsActive && p.AccessEntity.IsActive)
-            .Select(p => new { p.Id, Entity = p.AccessEntity.Key, p.Key, p.SupportsScope, p.RuleSettings }).ToListAsync(ct);
+            .Select(p => new { p.Id, Entity = p.AccessEntity.Key, p.Key, p.SupportsScope, p.RuleSettings, p.GrantToAllAccounts }).ToListAsync(ct);
         var storedRules = permissions.Where(p => p.RuleSettings != null)
             .ToDictionary(p => new PermissionKey(p.Entity, p.Key), p => p.RuleSettings!);
         var catalog = PermissionRuleCatalog.BuiltIn.WithSettings(storedRules);
@@ -127,8 +127,11 @@ public sealed class AccessScopeService(UserContextDb users) : IAccessScopeServic
                 personal.TryGetValue(permission.Id, out var custom);
                 var personalAssignment = custom == null ? null : new PersonalPermissionAssignment(custom.IsAllowed,
                     PermissionAssignmentStorage.Read(custom.Scope, custom.ConditionSettings));
+                var accountGrants = grants[permission.Id];
+                if (permission.GrantToAllAccounts)
+                    accountGrants = accountGrants.Append(new(AccessScopes.All, PermissionConditionMode.InheritDefault));
                 var assignments = PermissionAssignmentRules.Resolve(permission.Entity, permission.SupportsScope,
-                    grants[permission.Id], personalAssignment).ToArray();
+                    accountGrants, personalAssignment).ToArray();
                 var defaults = catalog.Find(permissionKey)?.DefaultGroups;
                 var blocksRawScope = catalog.BlocksRawScope(permissionKey);
                 if (blocksRawScope || assignments.Length > 0 && defaults is { Count: > 0 } ||

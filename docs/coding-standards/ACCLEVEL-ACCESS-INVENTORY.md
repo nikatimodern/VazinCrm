@@ -4,7 +4,7 @@ Source: the consolidated registration script, supplementary registration and spl
 A source reference is a navigation aid. A missing literal can be handled through a shared or dynamic call and requires manual tracing.
 No entity is marked fully accepted from this scan. Source references do not establish authorization, runtime behavior, active grants, or rollout status.
 
-Entities: 48. Distinct permission keys: 285. Literal reference candidates: 235.
+Baseline: 48 entities and 285 permission keys. The baseline has 235 literal reference candidates and 50 keys requiring a dynamic trace. `ReleaseNote.ReadPublished` adds one key, for 286 total. Full operational acceptance has been recorded for 0/48 entities and 0/285 baseline permission keys. The focused evidence below covers individual paths.
 
 | Entity | Permission keys with a literal reference candidate | Permission keys requiring a dynamic/manual trace |
 |---|---|---|
@@ -44,7 +44,7 @@ Entities: 48. Distinct permission keys: 285. Literal reference candidates: 235.
 | QualityControl | Create, Delete, Edit, ManageContactHistory, SetContactStatus, View |  |
 | QualityControlQuestion | View | Create, Delete, Edit |
 | ReceivedSms | Sync, View |  |
-| ReleaseNote | Archive, Create, Delete, Edit, Publish, View |  |
+| ReleaseNote | Archive, Create, Delete, Edit, Publish, View, ReadPublished (follow-up) |  |
 | Report | Create, Delete, Edit, Export, View |  |
 | RequestAmount | Approve, ChangeStatus, Create, Delete, Edit, Pay, View | ChangeDocType |
 | SentSms | Sync, View |  |
@@ -63,7 +63,7 @@ Entities: 48. Distinct permission keys: 285. Literal reference candidates: 235.
 - QualityControl: the factor query intersects the registered Factor, Deal and Customer record policies before projections. Its existing QC reader restriction still applies.
 - Customer: list, search, phonebook, options, related records and counts use the registered record policy. The directory uses batched action checks. Record-level deletion is checked together with the affected pre-factors and invoices in the command transaction.
 - Carizo: action capabilities and participant lists use the registered record policy. Shared status changes require authorization for every affected task. Updating a participant's own progress in a separately assigned task continues to require the exact task grant and verified membership of the parent task.
-- ReleaseNote: publication audience filtering really controls which readers see a note, including SelectedRoles. Administrative permissions go through the catalog and read-only users do not receive the draft editor. Keep the approved publication contract until a distinct published-read grant and provisioning for existing/future users are agreed.
+- ReleaseNote: `ReadPublished` is required for public history, unseen releases and acknowledgement. The authenticated baseline grant preserves existing audiences. `SelectedRoles` is a publication filter and explicit denial wins. Administration keeps its independent permissions.
 - ASetting: the permission inspector manages saved defaults and dependencies under ManageAccess. The writer validates the graph and current authority within the history transaction and publishes refreshes after commit.
 - Warehouse, WarehouseProduct, WarehouseVoucher and WarehouseTransaction: destination checks use exact warehouse visibility and evaluate eligible owner/scope branches. SQL for persisted products, transactions and vouchers uses the central policy for related records. Proposed child fields and the full stock workflow require separate acceptance.
 - Dashboard: owner-filtered widgets evaluate compatible configured branches and general dependencies. The authenticated MVC dashboard report endpoint used 11 SELECTs across 25, 150 and 500 rows, including Razor rendering. Target-environment timings remain unverified.
@@ -73,7 +73,7 @@ Entities: 48. Distinct permission keys: 285. Literal reference candidates: 235.
 
 ## Role audit disposition
 
-The broadened role audit returned 58 candidate lines, covering the original 48 plus three role-claim reads and seven SignalR audience sites. Some lines match more than one category. The static passes found no `IsInRole`, `Authorize` with `Roles`, or `RequireRole` checks in the application and controllers. Review indirect calls and runtime grants independently.
+The current role audit returned 49 candidate lines after removing seven role-addressed refresh sites and two role-claim reads in the Hub. Some lines match more than one category. The static passes found no `IsInRole`, `Authorize` with `Roles`, or `RequireRole` checks in the application and controllers. Review indirect calls and runtime grants independently.
 
 | Location | Role use |
 | --- | --- |
@@ -81,19 +81,32 @@ The broadened role audit returned 58 candidate lines, covering the original 48 p
 | Current actor and account queries, `Layout.js` | Carry user membership data. The resolved legacy layout role list has no matching consumer in the inspected frontend sources. |
 | Customer expert selection, related pre-factor query and Chat expert picker | Business candidate and destination selection for independently authorized actions. |
 | Factor notifications, push background service and Carizo automated tasks | Role-based audience or assignee nomination. Factor notifications and role-targeted push delivery apply recipient source permissions. Additional background paths still require acceptance. |
-| Release Note administration and publication repository | Manage audience metadata and restrict published-note visibility by the saved audience. SelectedRoles is an active publication restriction pending the separately agreed transition. |
-| TaskHub role groups and `countOfPendingCartable` callers | Broadcast refresh signals without counts or record data. The count request has its own central authorization. Retained existing notification audience behavior. |
+| Release Note administration and publication repository | Manage audience metadata and filter notes among readers with effective published-read permission. |
+| `AccessLiveController` | Synchronizes role claims with stored roles after an authorization update. The catalog evaluates grants on the server. |
+| `countOfPendingCartable` and `TaskChanged` | Payload-free invalidation; the receiving browser requests counts or records through authorized endpoints. These no longer use role groups. |
 
 ## Traced dynamic permission families
 
 - Accountancy: the eight deposit/return approval variants resolve through `AccountancyApprovalAccessRules` and `AccountancyEntityPolicy`. `UseWallet` uses `AccountancyController.CanAcc`. This trace does not validate all financial transitions or Sepidar operations.
+- Accountancy external maintenance resolves `EditExternal` or `DeleteExternal` in `AccountancyAccessRules.DestinationMaintenanceAction`. Both the MVC and the maintenance-service resolution enforce the resulting action. Separately, the synchronization endpoints use the synchronization action from the same access rules. These require the Sepidar sandbox scenarios before acceptance.
 - Dashboard: all eight previously unmatched widget keys are used through `DashboardController.Can`, `DashboardEntityPolicy` and the Dashboard key list. Widget data has a separate source policy. Full endpoint and Razor verification remains open.
 - Customer.AssignSelf and RequestAmount.ChangeDocType have application handlers and exact mutation checks. Customer.Create/Delete and Deal.Create use controller helpers with fixed catalog entity keys. BaseDescription.Edit/Delete use the controller's full catalog attributes. Record-level and presentation acceptance is still required for these individual actions.
 - Agent and Contact have registered record policies, including Customer parent enforcement. Independent CRUD entry points were not confirmed. Company Create/Delete and unused-looking management actions on lookup entities still need disposition through the actual management workflows and tenant grant inventory.
+- `Company.addCompany` requires `Company.Edit` and updates only the one persisted company. It cannot satisfy Company.Create/Delete. `CheckController.AddCheckbook` requires Create and rejects a persisted ID, so it is not evidence for Checkbook.Edit. ProductGroup and QualityControlQuestion listing actions use View; the matching create/edit/delete workflows still need confirmation. Do not invent CRUD actions or remove stored grants from this trace alone.
+
+## Follow-up verification
+
+| Entity and keys | Evidence | Still open |
+|---|---|---|
+| Carizo.View | LocalDB and a real MVC/SignalR loopback fixture verify that a denied shared ID cannot be used to resolve a sibling. The payload-free event leads to an authorized list with the revoked task removed. Reminder and assignment delivery use the exact task grant. | Two-client acceptance in the complete browser workspace and post-commit push transport. |
+| CallRecording.View | Incoming-call authorization uses the registered Scope and rule bindings for the proposed record. | Live Asterisk delivery and recording playback under grant and revocation. |
+| WarehouseVoucher.Create, Approve, Deliver | LocalDB and real MVC verify custom status, linked warehouse, mixed-warehouse product denial, a forged warehouse, same-cookie revocation, and one stock movement from concurrent delivery. The persisted check uses the same assignment and conditions. | Browser controls and production-equivalent warehouse rules on the restored target dataset. Other Warehouse pre-insert operations remain open. |
+| ReleaseNote.ReadPublished | LocalDB seed/replay and explicit denial, eight authenticated MVC checks, Chrome coverage of public and admin controls. | Restored target tenant grants and production-equivalent authentication lifecycle. |
+| Factor.ViewExternal, Factor.View, PreFactor.View, Customer.View | The real Cartable repository and a synthetic local invoice view verified the authorized CRM parent, independent external search with the denied parent omitted, and denial of both CRM filters. | Sepidar sandbox integration, tenant-specific mappings and partial-failure recovery. |
 
 ## Outstanding acceptance
 
 - Match declared permissions to each real handler and indirect read path, test direct requests and verify absence of denied HTML.
-- Trace the local CRM identifiers used to build `CartableRepository.GetExternalInvoiceGroupsAsync` filters and `ParentIds` under the standalone Factor.ViewExternal contract. Verify exact local-record decisions for related links without changing the existing standalone Sepidar read entitlement.
+- The Cartable external invoice path applies exact Factor View to local mappings and exact Customer/PreFactor View to CRM-derived filters. Verify direct external queries, local-link omission and both authorized Sepidar contexts on integration data.
 - Verify deployed Identity registrations, current effective customer grants, authenticated browser flows, large-list SQL performance and Sepidar behavior in authorized environments.
-- Resolve the remaining owner-only consumers before treating all record rules as end-to-end enforced. Trace remaining `WarehouseController` pre-insert decisions, background readers and related workspaces. Pre-insert conditions on child fields require a proposed-record contract when there is no persisted record to evaluate. No catalog-wide merge acceptance has been recorded.
+- The WarehouseVoucher Create route, product selection and frontend issue controls use the proposed-record evaluator. Trace other Warehouse and non-Warehouse pre-insert owner-only paths, remaining background readers and related workspaces. No catalog-wide acceptance has been recorded.

@@ -283,6 +283,7 @@ INSERT INTO @Permissions VALUES
 (N'Agent',N'Edit',N'ویرایش',N'ویرایش',1),
 (N'Agent',N'Delete',N'حذف',N'حذف',1),
 (N'ReleaseNote',N'View',N'مشاهده',N'مشاهده',0),
+(N'ReleaseNote',N'ReadPublished',N'مشاهده نسخه‌های منتشرشده',N'مشاهده نسخه‌های منتشرشده در محدوده مخاطب انتشار',0),
 (N'ReleaseNote',N'Create',N'ایجاد',N'ایجاد',0),
 (N'ReleaseNote',N'Edit',N'ویرایش',N'ویرایش',0),
 (N'ReleaseNote',N'Delete',N'حذف',N'حذف',0),

@@ -40,10 +40,14 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<bool> AllowsPreFactorAsync(PreFactor row, string action, CancellationToken ct);
     Task<bool> AllowsFactorAsync(Factor row, string action, CancellationToken ct);
     Task<bool> CanWarehouseScopeAsync(string entity, string action, Guid warehouseId, CancellationToken ct);
+    Task<bool> CanCreateAsync<T>(T proposed, CancellationToken ct) where T : BaseEntity => Task.FromResult(false);
     Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity;
     Task<IReadOnlySet<Guid>> AllowedIdsAsync(string entity, string action, IEnumerable<Guid> ids, CancellationToken ct);
     Task<IReadOnlySet<Guid>> AllowedMaterializedIdsAsync<T>(IReadOnlyList<T> rows, string action, CancellationToken ct) where T : BaseEntity;
     Task<IReadOnlySet<string>> AllowedRecipientsAsync(IEnumerable<string> candidates, IReadOnlyList<RecordAccessTarget> sources, CancellationToken ct);
+    Task<IReadOnlySet<(string UserId, Guid RecordId)>> AllowedRecipientRecordsAsync(string entity,
+        IEnumerable<(string UserId, Guid RecordId)> candidates, CancellationToken ct);
+    Task<bool> CanRecipientViewProposedAsync<T>(string userId, T row, CancellationToken ct) where T : BaseEntity;
     Task<bool> IsWriteAuthorityCurrentAsync(CancellationToken ct);
     Task<bool> CanAsync(string entity, string action, Guid id, CancellationToken ct);
     Task<bool> CanOpenPreFactorExpertEditorAsync(CancellationToken ct);

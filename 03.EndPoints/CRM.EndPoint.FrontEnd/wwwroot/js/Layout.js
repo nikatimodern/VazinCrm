@@ -148,18 +148,26 @@ function toggleMenu() {
     menuToggleCleanup = cancel;
 }
 
-connection.on("TaskChanged", id => {
-    if (document.getElementById("allCarizoContainer") || document.getElementById("todayTaskDashId")) {
-        refreshTaskCards(id);
+async function refreshVisibleTaskLists() {
+    if (!canCarizoAction("View")) return;
+    const systematic = typeof systematicTask === "undefined" ? 0 : systematicTask;
+    const reads = [getRemind()];
+    if (document.getElementById("allCarizoContainer")) {
+        const finished = Number(document.getElementById("finishedTaskId")?.dataset.taskColumn ?? 2);
+        reads.push(getAllTask(0, systematic), getAllTask(1, systematic), getAllTask(finished, systematic));
     }
-});
+    if (document.getElementById("todayTaskDashId")) reads.push(getAllTask(1, systematic, 2));
+    await Promise.allSettled(reads);
+}
 
-connection.on("RefreshTasks", async () => {
-    if (typeof systematicTask !== "undefined") {
-        await Promise.all([getAllTask(0, systematicTask), getAllTask(1, systematicTask), getAllTask(1, systematicTask, 2), getAllTask(Number(document.getElementById("finishedTaskId")?.dataset.taskColumn ?? 2), systematicTask)]);
-    }
-    await getRemind();
-});
+let taskRefreshTimer;
+function scheduleTaskRefresh() {
+    clearTimeout(taskRefreshTimer);
+    taskRefreshTimer = setTimeout(refreshVisibleTaskLists, 150);
+}
+connection.on("TaskChanged", scheduleTaskRefresh);
+connection.on("RefreshTasks", scheduleTaskRefresh);
+window.addEventListener("pagehide", () => clearTimeout(taskRefreshTimer));
 
 
 const notifDropdown = Dropdown.setup({
@@ -2936,8 +2944,12 @@ async function refreshTaskCards(id) {
         const locations = [...new Set(targets.map(target => target.loc))];
         const updates = await Promise.all(locations.map(loc => sendApiRequest({
             url: "/Carizo/GetTaskCards", params: { id, systematic, loc },
-            signal: request.signal, showLoading: false,
+            signal: request.signal, showLoading: false, showError: false,
         })));
+        if (!request.signal.aborted && updates.some(update => !update || update.groupId === "00000000-0000-0000-0000-000000000000")) {
+            scheduleTaskRefresh();
+            return;
+        }
         await Promise.allSettled([...carizoListReads.values()]);
         if (carizoCardReads.get(id) !== request || request.signal.aborted || systematic !== (typeof systematicTask === "undefined" ? 0 : systematicTask)) return;
         locations.forEach((loc, index) => {

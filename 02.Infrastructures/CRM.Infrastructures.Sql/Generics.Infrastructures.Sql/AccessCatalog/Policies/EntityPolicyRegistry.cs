@@ -93,7 +93,7 @@ internal sealed class EntityPolicyRegistry
         Register(new ContactEntityPolicy(context, this));
         Register(new ReportEntityPolicy(context, this));
         Register(new CarizoEntityPolicy(context, this));
-        Register(new ExpressionEntityPolicy<CallRecording>(context, CallRecordingAccessRules.For, queryRows: true));
+        Register(new ExpressionEntityPolicy<CallRecording>(context, CallRecordingAccessRules.For, queryRows: true, allowProposedScope: true));
 
         Warehouses = new WarehouseEntityPolicies(context, this);
         Register(new WarehouseRecordPolicy<Warehouse>(context, Warehouses.WarehousesAsync), warehouse: true);
@@ -101,12 +101,13 @@ internal sealed class EntityPolicyRegistry
         Register(new WarehouseRecordPolicy<WarehouseTransaction>(context, Warehouses.TransactionsAsync,
             [new("Warehouse", "View"), new("WarehouseProduct", "View"), new("WarehouseVoucher", "View")]), warehouse: true);
         Register(new WarehouseRecordPolicy<WarehouseVoucher>(context, Warehouses.VouchersAsync,
-            [new("Warehouse", "View"), new("WarehouseProduct", "View")]), warehouse: true);
+            [new("Warehouse", "View"), new("WarehouseProduct", "View")], Warehouses.ProposedVoucherAsync), warehouse: true);
 
         foreach (var entity in new[] { "ASetting", "Company", "BaseItem", "BaseDescription", "Product", "ProductGroup",
-            "ProductAmount", "QualityControl", "QualityControlQuestion", "ReleaseNote", "LogSystem", "SystemWarning",
+            "ProductAmount", "QualityControl", "QualityControlQuestion", "LogSystem", "SystemWarning",
             "ExternalSoftware", "ExternalMapping", "SentSms", "ReceivedSms", "Chat", "Email" })
             entities.Add(entity, new CatalogOnlyPolicy(context, entity));
+        entities.Add("ReleaseNote", new CatalogOnlyPolicy(context, "ReleaseNote", "ReadPublished"));
         entities.Add("Dashboard", new DashboardEntityPolicy(context, this));
     }
     private void Register<T>(EntityAccessPolicy<T> policy, bool warehouse = false, bool excel = false) where T : BaseEntity
@@ -366,6 +367,58 @@ internal sealed class EntityPolicyRegistry
         }
         return query;
     }
+    public Task<bool> AllowsProposedAsync<T>(T proposed, string action, CancellationToken ct) where T : BaseEntity =>
+        proposed.Id == Guid.Empty && records.TryGetValue(typeof(T), out var policy)
+            ? AllowsProposedAsync((EntityAccessPolicy<T>)policy, proposed, action, [], ct)
+            : Task.FromResult(false);
+
+    private async Task<bool> AllowsProposedAsync<T>(EntityAccessPolicy<T> policy, T proposed, string action,
+        HashSet<PermissionKey> path, CancellationToken ct) where T : BaseEntity
+    {
+        var key = new PermissionKey(policy.Entity, action);
+        if (!path.Add(key)) return false;
+        try
+        {
+            if (!await PrerequisitesAsync(key.Entity, action, ct)) return false;
+            if (policy.RequiresRecordView(action) && !await AllowsProposedAsync(policy, proposed, "View", path, ct))
+                return false;
+            var rule = rules.Find(key);
+            if (rule != null)
+            {
+                foreach (var mandatory in rule.MandatoryConditions.Where(condition => !rules.IsSubjectCondition(condition)))
+                    if (!rules.BindCondition<T>(mandatory).Compile()(proposed)) return false;
+                foreach (var dependency in rule.Dependencies.Where(dependency => dependency.Kind == PermissionDependencyKind.Record))
+                {
+                    if (dependency.Link == null)
+                    {
+                        if (!await AllowsProposedAsync(policy, proposed, dependency.Target.Action, path, ct)) return false;
+                        continue;
+                    }
+                    var linkedId = rules.RecordLink<T>(dependency.Link).Compile()(proposed);
+                    if (linkedId is not Guid id || !await CanAsync(dependency.Target.Entity, dependency.Target.Action, id, ct))
+                        return false;
+                }
+            }
+
+            var snapshot = await SnapshotAsync(ct);
+            var assignments = snapshot.AssignmentBranches(key.ToString()) ??
+                [new(snapshot.Scope(key.ToString()), PermissionConditionMode.InheritDefault)];
+            foreach (var (scope, groups) in EligibleAssignments(key, snapshot, policy, assignments))
+            {
+                if (scope == AccessScopes.None) continue;
+                var recordGroups = groups.Where(group => group.Target == PermissionConditionTarget.Record).ToArray();
+                var condition = PermissionAssignmentRules.Compose<T>(
+                    [new(scope, PermissionConditionMode.InheritDefault)], recordGroups,
+                    _ => _ => true, (_, value) => rules.BindCondition<T>(value));
+                if (!condition.Filter.Compile()(proposed)) continue;
+                var projected = (EntityAccessPolicy<T>)Project(snapshot, key, scope).entities[key.Entity];
+                if (await projected.AllowsProposedScopeAsync(proposed, action, ct)) return true;
+            }
+            return false;
+        }
+        finally { path.Remove(key); }
+    }
+
     public Task<IReadOnlySet<Guid>> AllowedIdsAsync(string entity, string action, IEnumerable<Guid> ids, CancellationToken ct) =>
         !string.IsNullOrWhiteSpace(entity) && !string.IsNullOrWhiteSpace(action) && entities.TryGetValue(entity, out var policy)
             ? policy.AllowedIdsAsync(action, ids, ct)

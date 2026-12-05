@@ -105,6 +105,7 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
             }
             if (_model.EntityType == "Deal" && !access.IsEnforced("Carizo"))
                 await repository.TouchDealAsync(_model.EntityId, DateTime.Now, dates.PersianNow(), ct);
+            var notifications = new List<Carizo>();
             var _GenModel = await TaskModelPreparation.PrepareAsync(_model, _user, repository, dates, ct);
             if (_model.Id == Guid.Empty)
             {
@@ -133,8 +134,7 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
                             CModel.UserCreator = model2.UserCreator;
                             CModel.UserCreatorID = model2.UserCreatorID;
                             list.Add(CModel);
-                            await effects.NotifyAsync(CModel.AssignUserId, $"فعالیت <b>{CModel.Title}</b> توسط <b>{_user.FullName}</b> برای شما ثبت شد", ct);
-                            effects.Push(CModel.AssignUserId, "کاریزوی جدید", $"یک فعالیت جدید توسط {_user.FirstName} در کاریزوی شما ثبت شد.", "carizo-assign" + model2.Id);
+                            notifications.Add(CModel);
                         }
 
                         foreach (var task in list)
@@ -163,7 +163,6 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
                                     var dTask = await repository.GetAssignedAsync(_GenModel.Id, item.UserId.ToString(), ct);
                                     dTask.IsDeleted = true;
                                     repository.Remove(dTask);
-                                    await effects.NotifyAsync(item.UserId.ToString(), $"کار <b>{dTask.Title}</b> توسط <b>{_user.FullName}</b> حذف شد", ct);
                                 }
                                 else if (item.Id == Guid.Empty)
                                 {
@@ -175,8 +174,7 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
                                     CModel.UserCreator = model2.UserCreator;
                                     CModel.UserCreatorID = model2.UserCreatorID;
                                     repository.Add(CModel);
-                                    await effects.NotifyAsync(CModel.AssignUserId, $"کار <b>{CModel.Title}</b> توسط <b>{_user.FullName}</b> برای شما ثبت شد", ct);
-                                    effects.Push(CModel.AssignUserId, "کاریزوی جدید", $"یک فعالیت جدید توسط {_user.FirstName} در کاریزوی شما ثبت شد.", "carizo-assign" + model2.Id);
+                                    notifications.Add(CModel);
                                 }
                                 else
                                 {
@@ -191,8 +189,7 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
                                     CModel.UserCreatorID = model2.UserCreatorID;
                                     CModel.TaskStatus = dTask.TaskStatus;
                                     repository.Add(CModel);
-                                    await effects.NotifyAsync(item.UserId.ToString(), $"کار <b>{CModel.Title}</b> توسط <b>{_user.FullName}</b> تغییر کرد", ct);
-                                    effects.Push(CModel.AssignUserId, "تغییر کاربان", $"فعالیت {CModel.Title} توسط {_user.FullName} تغییر کرد", "carizo-assign" + model2.Id);
+                                    notifications.Add(CModel);
                                 }
                             }
 
@@ -215,6 +212,7 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
             }
 
             await repository.SaveAsync(ct);
+            await effects.NotifyAssignmentsAsync(notifications, ct);
             await effects.RefreshAsync(ct, _model.Id);
             return new
             {

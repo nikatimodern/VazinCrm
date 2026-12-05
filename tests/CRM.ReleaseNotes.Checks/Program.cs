@@ -26,6 +26,10 @@ var allowedActions = new HashSet<string>();
 var permissions = Stub<IDocumentReadAccess>.Create((method, args) => method == "HasAsync" && args?[0] is "ReleaseNote" && args[1] is string action
     ? Task.FromResult(allowedActions.Contains(action)) : throw new NotSupportedException(method));
 var access = new ReleaseNoteAccess(new CurrentActor(users,context), permissions);
+Check(!await access.CanReadPublishedAsync(default), "Publication audience is independent of permission");
+try { await access.ReaderAsync(default); throw new Exception("Reader accepted without published grant"); }
+catch (UnauthorizedAccessException) { }
+allowedActions.Add("ReadPublished");
 var reader = await access.ReaderAsync(default);
 Check(reader.IsCustomer && !reader.IsInternal, "Customer-only audience");
 roles = new List<string> { AppRoles.Customer, AppRoles.SalesExpert };
@@ -46,6 +50,9 @@ Check(denied, "Legacy admin role does not grant catalog access");
 roles = new List<string> { AppRoles.SalesExpert };
 allowedActions.UnionWith(["View", "Create", "Edit"]);
 await access.DemandAdminAsync(default);
+allowedActions.Remove("ReadPublished");
+Check(!await access.CanReadPublishedAsync(default), "Administration grant does not imply published read");
+allowedActions.Add("ReadPublished");
 var adminUsers = Stub<IAdminUserRepository>.Create((method,args) => method == "GetRolesAsync" ? Task.FromResult(new List<AdminRole> { new("1",AppRoles.Admin) }) : throw new NotSupportedException(method));
 ReleaseNote? saved = null; Guid[]? acknowledged = null;
 var repository = Stub<IReleaseNoteRepository>.Create((method,args) => method switch {

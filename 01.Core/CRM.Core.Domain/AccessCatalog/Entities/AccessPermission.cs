@@ -14,6 +14,7 @@ public sealed class AccessPermission
     public bool IsActive { get; set; } = true;
     // Own/All is optional, enabled only when the module has a reviewed ownership rule.
     public bool SupportsScope { get; set; }
+    public bool GrantToAllAccounts { get; set; }
     public string? RuleSettings { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

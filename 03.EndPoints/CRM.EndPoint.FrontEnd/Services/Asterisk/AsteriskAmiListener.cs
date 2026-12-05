@@ -164,23 +164,17 @@ public class AsteriskAmiListener : BackgroundService {
             var userDest = await GetUsers(dest);
             if (userDest == null) return;
 
-            var srcText = await GetSrcText(srcIsInternal, number);
-
             if (dest.StartsWith("1"))
             {
                 var notificationId = !string.IsNullOrEmpty(destUid) ? destUid : uniqueId;
-                {
-                    using var scope = _serviceScopeFactory.CreateScope();
-                    var access = scope.ServiceProvider.GetRequiredService<IAccessScopeService>();
-                    var owners = await access.GetDocumentOwnerAccessAsync(userDest.Id, "CallRecording.View", CancellationToken.None);
-                    if ((owners.AllowedOwnerIds != null && !owners.AllowedOwnerIds.Contains(userDest.Id)) ||
-                        owners.ExcludedOwnerIds.Contains(userDest.Id)) return;
-                    // Do not resolve the CRM customer name across a separate Customer scope.
-                    srcText = number;
-                }
+                using var scope = _serviceScopeFactory.CreateScope();
+                var access = scope.ServiceProvider.GetRequiredService<IDocumentAccess>();
+                var proposed = new CallRecording { DestinationUserId = userDest.Id, DestinationNumber = dest, CallerNumber = number };
+                if (!await access.CanRecipientViewProposedAsync(userDest.Id, proposed, CancellationToken.None)) return;
+
                 _callNotificationRecipients[notificationId] = userDest.Id;
                 await _hubContext.Clients.User(userDest.Id)
-                    .SendAsync("IncomingCall", srcText, number, dest, notificationId, srcIsInternal);
+                    .SendAsync("IncomingCall", number, number, dest, notificationId, srcIsInternal);
             }
         }
         catch (Exception ex)
@@ -384,21 +378,6 @@ public class AsteriskAmiListener : BackgroundService {
 
     private static bool IsInternal(string n) => !string.IsNullOrWhiteSpace(n) && n.Length <= 3;
 
-    private async Task<string> GetSrcText(bool isInternal, string src)
-    {
-        string srcText;
-        if (isInternal)
-        {
-            var srcUser = await GetUsers(src);
-            srcText = srcUser == null ? src : $"{srcUser.FullName} ({src})";
-        } else
-        {
-            srcText = GetCallerText(src);
-        }
-
-        return srcText;
-    }
-
     private async Task<AppUser> GetUsers(string num)
     {
         var users = await GetUsersCacheAsync();
@@ -493,18 +472,6 @@ public class AsteriskAmiListener : BackgroundService {
 
         return _cusCache.TryGetValue(key, out var cus) ? cus : null;
     }
-
-    private string GetCallerText(string num)
-    {
-        if (string.IsNullOrEmpty(num)) return num;
-
-        var cus = GetCallerCustomer(num);
-
-        return cus != null
-            ? $"{cus.CompanyName} {cus.AgentName} ({num})"
-            : num;
-    }
-
 
     private static IEnumerable<Dictionary<string, string>> ParseAmiResponse(string chunk)
     {

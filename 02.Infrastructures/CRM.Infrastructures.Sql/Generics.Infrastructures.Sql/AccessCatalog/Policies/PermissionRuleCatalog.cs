@@ -215,6 +215,8 @@ internal sealed class PermissionRuleCatalog
         catalog.RegisterRecordLink<Deal, Customer>("customer", row => row.CustomerId);
         catalog.RegisterEnumField<Warehouse, WarehouseType>("warehouse-type", row => row.WarehouseType, "نوع انبار");
         catalog.RegisterRecordLink<WarehouseProduct, Warehouse>("warehouse", row => row.WarehouseId);
+        catalog.RegisterEnumField<WarehouseVoucher, CRM.Core.Domain.Warehouses.Enums.WarehouseVoucherStatusEnum>(
+            "warehouse-voucher-status", row => row.Status, "وضعیت حواله");
         catalog.RegisterRecordLink<WarehouseVoucher, Warehouse>("warehouse", row => row.WarehouseId);
         catalog.RegisterRecordLink<WarehouseTransaction, WarehouseProduct>("product", row => row.WarehouseProductId);
         catalog.RegisterEnumField<PreFactor, DealFinancialStausEnum>(dealStatus,

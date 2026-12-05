@@ -166,7 +166,8 @@ public class ChatController : Controller {
 
             var updateUserId = mainChat.FromUserId == fromUser.Id ? mainChat.ToUserId : mainChat.FromUserId;
             await db.SaveChangesAsync();
-            await hub.Clients.User(updateUserId).SendAsync("UpdateChat", mainChat.Id);
+            if (await CanReceiveChatAsync(updateUserId))
+                await hub.Clients.User(updateUserId).SendAsync("UpdateChat", mainChat.Id);
         }
 
 
@@ -361,7 +362,8 @@ public class ChatController : Controller {
         if (mainChat != null)
         {
             var updateUserId = mainChat.FromUserId == fromUser?.Id ? mainChat.ToUserId : mainChat.FromUserId;
-            await hub.Clients.User(updateUserId).SendAsync("UpdateChat", mainChat.Id);
+            if (await CanReceiveChatAsync(updateUserId))
+                await hub.Clients.User(updateUserId).SendAsync("UpdateChat", mainChat.Id);
         }
 
         await transaction.CommitAsync();

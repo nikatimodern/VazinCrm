@@ -185,7 +185,7 @@ namespace CRM.EndPoint.FrontEnd.Services.SetInterval {
                 using var scope = serviceScopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<CRMContextDb>();
                 var hub = scope.ServiceProvider.GetRequiredService<IHubContext<TaskHub>>();
-                var accessScopes = scope.ServiceProvider.GetRequiredService<IAccessScopeService>();
+                var access = scope.ServiceProvider.GetRequiredService<IDocumentAccess>();
                 var due = await db.Carizos.AsNoTracking().Where(task => !task.IsDeleted &&
                     !task.TaskStatus && task.Remind == true && task.DateMiladi.HasValue &&
                     task.DateMiladi.Value <= DateTime.Now && task.RemindDismiss == false &&
@@ -193,13 +193,12 @@ namespace CRM.EndPoint.FrontEnd.Services.SetInterval {
                     .Select(task => new { task.Id, task.AssignUserId, DueAt = task.DateMiladi!.Value }).ToListAsync();
                 var current = due.Select(task => (task.Id, task.AssignUserId, task.DueAt)).ToHashSet();
                 deliveredReminders.IntersectWith(current);
-                var pending = current.Where(task => !deliveredReminders.Contains(task)).GroupBy(task => task.AssignUserId).ToArray();
-                await accessScopes.PreloadAsync(pending.Select(group => group.Key), CancellationToken.None);
-                foreach (var group in pending)
+                var pending = current.Where(task => !deliveredReminders.Contains(task)).ToArray();
+                var visible = await access.AllowedRecipientRecordsAsync("Carizo",
+                    pending.Select(task => (task.AssignUserId, task.Id)), CancellationToken.None);
+                foreach (var group in pending.Where(task => visible.Contains((task.AssignUserId, task.Id)))
+                    .GroupBy(task => task.AssignUserId))
                 {
-                    var owners = await accessScopes.GetDocumentOwnerAccessAsync(group.Key, "Carizo.View", CancellationToken.None);
-                    if (!owners.Allows(group.Key)) continue;
-                    // No task details are sent; endpoints recheck the recipient's record access.
                     await hub.Clients.User(group.Key).SendAsync("RefreshTasks");
                     deliveredReminders.UnionWith(group);
                 }

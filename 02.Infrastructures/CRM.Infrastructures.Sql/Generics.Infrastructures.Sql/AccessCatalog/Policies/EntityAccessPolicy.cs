@@ -58,9 +58,10 @@ internal abstract class CatalogEntityPolicy(AccessPolicyContext context, string 
 }
 
 /// <summary>Catalog-only modules have exact grants but no implicit record-ownership rule.</summary>
-internal sealed class CatalogOnlyPolicy(AccessPolicyContext context, string entity)
+internal sealed class CatalogOnlyPolicy(AccessPolicyContext context, string entity, string? independentAction = null)
     : CatalogEntityPolicy(context, entity)
 {
+    public override bool RequiresView(string action) => action != independentAction && base.RequiresView(action);
     public override Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct) =>
         Context.OwnersAsync(Key(action), async () =>
         {
@@ -106,6 +107,8 @@ internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntit
 
     internal Task<IQueryable<T>> ScopeQueryAsync(IQueryable<T> query, string action, CancellationToken ct, bool includeView = true) =>
         includeView ? ApplyGrantAsync(query, action, ct) : ApplyActionAsync(query, action, ct);
+
+    internal virtual Task<bool> AllowsProposedScopeAsync(T row, string action, CancellationToken ct) => Task.FromResult(false);
 
     internal IQueryable<T> ScopeRecords => Records;
     internal virtual bool RequiresRecordView(string action) => RequiresView(action);
@@ -168,10 +171,12 @@ internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntit
 }
 
 internal sealed class ExpressionEntityPolicy<T>(AccessPolicyContext context,
-    Func<DealOwnerAccess, string, Expression<Func<T, bool>>> filter, bool queryRows = false)
+    Func<DealOwnerAccess, string, Expression<Func<T, bool>>> filter, bool queryRows = false, bool allowProposedScope = false)
     : EntityAccessPolicy<T>(context) where T : BaseEntity
 {
     protected override bool QueryMaterializedRows => queryRows;
+    internal override async Task<bool> AllowsProposedScopeAsync(T row, string action, CancellationToken ct) =>
+        allowProposedScope && (await RuleAsync(action, ct)).Allows(row);
     protected override async Task<Expression<Func<T, bool>>> FilterAsync(string action, CancellationToken ct) =>
         filter(await OwnersAsync(action, ct), action);
 }

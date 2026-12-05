@@ -34,7 +34,7 @@ public sealed partial class AccessHistoryService : IAccessHistoryService
     private sealed record EntityState(Guid Id, string Key, string Title, string? Description,
         string DbContextName, string ModelFullName, bool IsActive);
     private sealed record PermissionState(Guid Id, Guid AccessEntityId, string Key, string Title,
-        string? Description, bool IsActive, bool SupportsScope = false, string? RuleSettings = null);
+        string? Description, bool IsActive, bool SupportsScope = false, string? RuleSettings = null, bool GrantToAllAccounts = false);
     private sealed record RolePermissionState(string RoleId, Guid PermissionId, byte Scope = AccessScopes.All, string? ConditionSettings = null);
     private sealed record UserRoleState(string UserId, string RoleId);
     private sealed record UserOverrideState(string UserId, Guid PermissionId, bool IsAllowed, byte Scope = AccessScopes.All,
@@ -73,7 +73,7 @@ public sealed partial class AccessHistoryService : IAccessHistoryService
                 x.DbContextName, x.ModelFullName, x.IsActive)).ToListAsync(ct);
         var permissions = await db.AccessPermissions.AsNoTracking()
             .Select(x => new PermissionState(x.Id, x.AccessEntityId, x.Key, x.Title,
-                x.Description, x.IsActive, x.SupportsScope, x.RuleSettings)).ToListAsync(ct);
+                x.Description, x.IsActive, x.SupportsScope, x.RuleSettings, x.GrantToAllAccounts)).ToListAsync(ct);
         var rolePermissions = await db.AccessRolePermissions.AsNoTracking()
             .Select(x => new RolePermissionState(x.RoleId, x.AccessPermissionId, x.Scope, x.ConditionSettings)).ToListAsync(ct);
         var userRoles = await db.UserRoles.AsNoTracking()

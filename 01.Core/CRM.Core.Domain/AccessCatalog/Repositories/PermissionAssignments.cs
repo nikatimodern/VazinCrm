@@ -15,7 +15,7 @@ public sealed record PermissionAssignments(Guid Id, string Title, string FullKey
     bool SupportsSelectedUsers, PermissionAssignmentSummary Summary, IReadOnlyList<PermissionRoleAssignment> Roles,
     IReadOnlyList<PermissionUserAssignment> Users, int Total, int Page, int TotalPages,
     IReadOnlyList<PermissionConditionType>? ConditionTypes = null,
-    IReadOnlyList<PermissionConditionGroup>? DefaultGroups = null);
+    IReadOnlyList<PermissionConditionGroup>? DefaultGroups = null, bool GrantToAllAccounts = false);
 public sealed record PermissionGrantDraft(Guid PermissionId, string TargetType, string TargetId, string ExpectedRevision,
     bool? IsAllowed, byte Scope, string[]? SelectedUserIds, PermissionAssignmentConditions? Conditions = null);
 public sealed record PermissionGrantWriteResult(bool Success, bool Conflict = false, bool NotFound = false, string? Error = null, bool Forbidden = false);

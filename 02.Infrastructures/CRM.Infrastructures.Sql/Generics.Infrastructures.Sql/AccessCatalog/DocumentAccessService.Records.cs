@@ -34,7 +34,7 @@ public sealed partial class DocumentAccessService
         await scopes.PreloadAsync(ids, ct);
         foreach (var id in ids)
         {
-            var recipient = new EntityPolicyRegistry(new AccessPolicyContext(new Recipient(id), scopes, db), salesDocuments);
+            var recipient = RecipientPolicies(id);
             var canRead = true;
             foreach (var source in sources)
             {
@@ -47,10 +47,35 @@ public sealed partial class DocumentAccessService
         }
         return allowed;
     }
+    public async Task<IReadOnlySet<(string UserId, Guid RecordId)>> AllowedRecipientRecordsAsync(string entity,
+        IEnumerable<(string UserId, Guid RecordId)> candidates, CancellationToken ct)
+    {
+        var groups = candidates.Where(target => !string.IsNullOrWhiteSpace(target.UserId) && target.RecordId != Guid.Empty)
+            .GroupBy(target => target.UserId, StringComparer.Ordinal).ToArray();
+        await scopes.PreloadAsync(groups.Select(group => group.Key), ct);
+        var allowed = new HashSet<(string UserId, Guid RecordId)>();
+        foreach (var group in groups)
+        {
+            var visible = await RecipientPolicies(group.Key).AllowedIdsAsync(entity, "View", group.Select(item => item.RecordId), ct);
+            foreach (var id in visible) allowed.Add((group.Key, id));
+        }
+
+        return allowed;
+    }
+
+    public Task<bool> CanRecipientViewProposedAsync<T>(string userId, T row, CancellationToken ct) where T : BaseEntity =>
+        !string.IsNullOrWhiteSpace(userId) ? RecipientPolicies(userId).AllowsProposedAsync(row, "View", ct) : Task.FromResult(false);
+
+    private EntityPolicyRegistry RecipientPolicies(string userId) =>
+        new(new AccessPolicyContext(new Recipient(userId), scopes, db), salesDocuments);
+
     private sealed record Recipient(string UserId) : IAccessSubject
     {
         public bool IsAuthenticated => true;
     }
+
+    public Task<bool> CanCreateAsync<T>(T proposed, CancellationToken ct) where T : BaseEntity =>
+        policies.AllowsProposedAsync(proposed, "Create", ct);
 
     public async Task<bool> IsWriteAuthorityCurrentAsync(CancellationToken ct)
     {
