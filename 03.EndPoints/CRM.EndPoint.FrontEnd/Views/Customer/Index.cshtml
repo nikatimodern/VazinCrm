@@ -1,10 +1,14 @@
 @model AppUser
+@{
+    int directoryRoleType = ViewBag.DirectoryRoleType is int roleType ? roleType : -1;
+    bool isScopedDirectory = directoryRoleType is 1 or 2;
+}
 
 @section Styles {
     <link rel="stylesheet" href="~/css/customerIndex.css?release=7.5.6" asp-append-version="true" />
 }
 
-<div class="customer-directory">
+<div class="customer-directory" data-role-type="@directoryRoleType">
     <div class="w-100">
         <header class="customer-directory__header">
             <div class="customer-directory__title">
@@ -15,7 +19,7 @@
                 <div id="AddCustBtnID">
                     <button type="button" class="customer-directory__new" onclick="showFormCustomer()" id="btnNew">
                         <i class="fa fa-plus" aria-hidden="true"></i>
-                        ثبت جدید
+                        @(directoryRoleType == 1 ? "ثبت مشتری" : directoryRoleType == 2 ? "ثبت تأمین‌کننده" : "ثبت جدید")
                     </button>
                     <button type="button" class="customer-directory__cancel" onclick="hideFormCustomer()" id="btnCancel" style="display:none">انصراف</button>
                 </div>
@@ -31,7 +35,7 @@
                 </div>
             </div>
             <div id="roleTypeRadios" class="customer-directory__filters">
-                @if (User.IsAdmin() || User.IsSalesAdmin() || User.IsTamin() || User.IsFinancial()) {
+                @if (!isScopedDirectory && (User.IsAdmin() || User.IsSalesAdmin() || User.IsTamin() || User.IsFinancial())) {
                     <div class="customer-filter-group">
                         <span>نقش:</span>
                         <ul class="filter-switch filter-switch-sm">

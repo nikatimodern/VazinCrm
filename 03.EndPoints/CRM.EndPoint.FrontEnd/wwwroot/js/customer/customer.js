@@ -10,6 +10,7 @@ let flagStep3 = false;
 const SearchInp = document.getElementById("SearchInp");
 const LoadingCustomer = document.getElementById("LoadingCusPartId");
 const ShowAllBtn = document.getElementById("btnShowAllId");
+const directoryRoleType = Number(document.querySelector(".customer-directory")?.dataset.roleType ?? -1);
 
 (function initFiltersFromUrl() {
     const { juridicalType = -1, roleType = -1, search = "" } = getUrlParams();
@@ -38,8 +39,8 @@ document.addEventListener("DOMContentLoaded", () => {
     initChangeRadio("roleTypeChange", (e) => {
         const rType = Number(e.target.value);
         setUrlParams({ roleType: rType !== -1 ? rType : null });
-        window.erpMenu?.highlight();
-        getAllCustomers();
+        // Render the corresponding directory on the server when its scope changes.
+        window.location.reload();
     });
     
     initChangeRadio("juridicalChange", (e) => {
@@ -83,7 +84,8 @@ async function readCustomerCards({ search = null, skip = 0, take = getCountOfCus
     container.setAttribute("aria-busy", "true");
     LoadingCustomer.hidden = false;
     ShowAllBtn.style.display = "none";
-    const { juridicalType = -1, roleType = -1 } = getUrlParams();
+    const { juridicalType = -1 } = getUrlParams();
+    const roleType = directoryRoleType;
     let succeeded = false;
     function showError() {
         if (customerListRequest !== request || request.signal.aborted || container.querySelector(".customer-load-error")) return;
@@ -174,6 +176,9 @@ const showFormCustomer = () => {
     document.getElementById("CuParId").style.display = "none";
     document.getElementById("formAddCustom").style.display = "";
     document.getElementById("customerToolbar").hidden = true;
+    const defaultRole = directoryRoleType === 2 ? 2 : 1;
+    const roleRadio = document.querySelector(`#Step1 input[name="roleType"][value="${defaultRole}"]`);
+    if (roleRadio) roleRadio.checked = true;
     gotoStep(1);
 };
 
