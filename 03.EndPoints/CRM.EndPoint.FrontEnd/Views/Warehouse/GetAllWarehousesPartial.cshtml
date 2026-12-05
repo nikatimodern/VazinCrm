@@ -25,6 +25,13 @@
             }
             <span class="clickable-card__badge">@item.WarehouseProductsCount محصول ثبت شده</span>
 
+            <div class="d-flex align-items-center mt-2">
+                <button type="button" class="buttonGreen0 d-inline-flex align-items-center gap-1 px-2 py-1" data-document-permission="Warehouse.View">
+                    <svg aria-hidden="true" style="width: 16px; height: 16px" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.644C3.423 7.51 7.36 4.5 12 4.5s8.577 3.01 9.964 7.178c.07.209.07.435 0 .644C20.577 16.49 16.64 19.5 12 19.5s-8.577-3.01-9.964-7.178Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
+                    مشاهده
+                </button>
+            </div>
+
             @if (isManager && warehouse.CanManage((manageSystem)) && (canEdit || canDelete)) {
                 <div class="position-absolute" style="bottom: 4px;right: auto;left: 4px">
                     <div class="d-flex align-items-center gap-2 align-self-end" style="position:relative">
