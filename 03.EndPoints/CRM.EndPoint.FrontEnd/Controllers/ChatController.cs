@@ -283,36 +283,31 @@ public class ChatController : Controller {
 
             if (model.Attachments?.Any() == true)
             {
-                // New messages may upload new files only, never mutate existing attachment IDs.
-                var uploads = new List<Attachment>();
-                foreach (var a in model.Attachments)
+                // Persist canonical message parents in this transaction before authorizing files.
+                if (model.Attachments.Any(file => file == null || file.Id != Guid.Empty || file.IsDeleted)) return BadRequest();
+                foreach (var input in model.Attachments)
                 {
-                    if (a == null || a.Id != Guid.Empty || a.IsDeleted) return BadRequest();
-                    var extension = a.fileExten?.TrimStart('.').ToLowerInvariant();
-                    if (string.IsNullOrWhiteSpace(extension) || !AllowedAttachmentExtensions.Contains(extension) ||
-                        a.File == null || a.File.Length == 0 || a.File.LongLength > 20L * 1024 * 1024) return BadRequest("نوع یا حجم فایل مجاز نیست.");
-                    uploads.Add(new Attachment { Filename = Path.GetFileName(a.Filename ?? "file"), fileExten = extension, File = a.File });
+                    var message = new Chat {
+                        Id = Guid.NewGuid(), UserCreatorID = fromUser.Id, UserCreator = fromUser.FullName,
+                        MainChatId = mainChatId, Text = text
+                    };
+                    db.Chats.Add(message);
+                    chats.Add(message);
                 }
-                var attachments = fileSaver.SaveAttachments(uploads, _AttachType.Chat);
-
-                foreach (var att in attachments ?? [])
+                await db.SaveChangesAsync(HttpContext.RequestAborted);
+                var prepared = new List<Attachment>();
+                var index = 0;
+                foreach (var input in model.Attachments)
                 {
-                    var chatId = Guid.NewGuid();
-
-                    chats.Add(new Chat {
-                        Id = chatId,
-                        UserCreatorID = fromUser.Id,
-                        UserCreator = fromUser.FullName,
-                        MainChatId = mainChatId,
-                        Text = text,
-                        FileAddress = att.Url
-                    });
-
-                    att.EntityId = chatId;
-                    att.UserCreator = fromUser.FullName;
-                    att.UserCreatorID = fromUser.Id;
+                    var changes = await access.PrepareAttachmentChangesAsync(chats[index++].Id, _AttachType.Chat,
+                        new[] { input }, fromUser.FullName, HttpContext.RequestAborted);
+                    if (changes == null || changes.Count != 1) return Forbid();
+                    prepared.Add(changes[0]);
                 }
-
+                if (!await access.IsWriteAuthorityCurrentAsync(HttpContext.RequestAborted)) return Forbid();
+                var attachments = fileSaver.SaveAttachments(prepared, _AttachType.Chat, removeFile: false);
+                for (var i = 0; i < attachments.Count; i++)
+                    chats[i].FileAddress = attachments[i].Url;
                 db.Attachments.AddRange(attachments);
             } else
             {
@@ -324,7 +319,7 @@ public class ChatController : Controller {
                 });
             }
 
-            db.Chats.AddRange(chats);
+            if (model.Attachments?.Any() != true) db.Chats.AddRange(chats);
 
 
             if (mainChat != null)
@@ -333,6 +328,7 @@ public class ChatController : Controller {
                 mainChat.ModifyDateTxt = dtService.GetDateTimePersian();
             }
 
+            if (!await access.IsWriteAuthorityCurrentAsync(HttpContext.RequestAborted)) return Forbid();
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
             await SendChatNotification(mainChat, fromUser, text);
@@ -418,24 +414,24 @@ public class ChatController : Controller {
             if (item.UserCreatorID != user.Id || !await db.MainChats.AnyAsync(c => c.Id == item.MainChatId &&
                 (c.FromUserId == user.Id || c.ToUserId == user.Id))) return Forbid();
 
+            var attached = await db.Attachments.Where(f => !f.IsDeleted && f._AttachType == _AttachType.Chat && f.EntityId == item.Id)
+                .ToListAsync(HttpContext.RequestAborted);
+            var allowedFiles = await access.AllowedIdsAsync("Attachment", "Delete", attached.Select(f => f.Id), HttpContext.RequestAborted);
+            if (attached.Any(f => !allowedFiles.Contains(f.Id)) ||
+                !await access.IsWriteAuthorityCurrentAsync(HttpContext.RequestAborted)) return Forbid();
             item.IsDeleted = true;
             item.ModifyDate = DateTime.Now;
             item.ModifyDateTxt = dtService.GetDateTimePersian();
             item.UserModify = user.FullName;
             item.UserModifyID = user.Id;
 
-            if (item.FileAddress != null)
+            foreach (var att in attached)
             {
-                var att = await db.Attachments.FirstOrDefaultAsync(f => !f.IsDeleted && f._AttachType == _AttachType.Chat && f.EntityId == item.Id);
-                if (att != null)
-                {
-                    // Retain the physical file for recovery; private delivery checks its deleted flag.
-                    att.IsDeleted = true;
-                    att.ModifyDate = DateTime.Now;
-                    att.ModifyDateTxt = dtService.GetDateTimePersian();
-                    att.UserModify = user.FullName;
-                    att.UserModifyID = user.Id;
-                }
+                att.IsDeleted = true;
+                att.ModifyDate = DateTime.Now;
+                att.ModifyDateTxt = dtService.GetDateTimePersian();
+                att.UserModify = user.FullName;
+                att.UserModifyID = user.Id;
             }
 
             await db.SaveChangesAsync();

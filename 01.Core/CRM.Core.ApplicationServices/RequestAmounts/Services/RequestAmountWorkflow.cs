@@ -1,3 +1,5 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.Attachments.Enum;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
 using CRM.Core.Domain.LogSystems.Entities;
@@ -14,7 +16,7 @@ using CRM.Core.ApplicationServices.RequestAmounts.Services;
 using CRM.Core.ApplicationServices.RequestAmounts.Dtos;
 
 namespace CRM.Core.ApplicationServices.RequestAmounts.Services;
-public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, IApplicationDates dates, IApplicationAudit audit, IRequestAmountEffects effects)
+public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, IApplicationDates dates, IApplicationAudit audit, IRequestAmountEffects effects, IDocumentAccess access)
 {
     public async Task ChangeRequestAmountStatus(RequestAmount requestAmount, RequestStatusEnum newStatus, AppUser user, CancellationToken ct)
     {
@@ -141,10 +143,10 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
         }
     }
 
-    public async Task AddOrUpdatePayment(Payment model, AppUser user, bool isNewPayment, CancellationToken ct)
+    public async Task<bool> AddOrUpdatePayment(Payment model, AppUser user, bool isNewPayment, CancellationToken ct)
     {
         if (model == null)
-            return;
+            return false;
         try
         {
             model.PaymentDate = dates.ParsePersian(model.PaymentDateTxt);
@@ -168,14 +170,12 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
                 await audit.LogAsync(oldModel, model, LogActionEnum.ویرایش, user, ct);
             }
 
-            var attachList = effects.SaveAttachments(model.Attachments ?? []);
-            foreach (var att in attachList ?? [])
-            {
-                att?.EntityId = model.Id;
-            }
-
-            repository.SaveAttachments(attachList ?? []);
             await repository.SaveAsync(ct);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Payment, model.Attachments, user.FullName, ct);
+            if (changes == null) return false;
+            repository.SaveAttachments(effects.SaveAttachments(changes));
+            await repository.SaveAsync(ct);
+            return await access.IsWriteAuthorityCurrentAsync(ct);
         }
         catch (Exception e)
         {

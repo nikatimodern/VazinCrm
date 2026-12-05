@@ -35,7 +35,11 @@ public sealed class AddPaymentByRequestAmountCommandHandler(IRequestAmountReposi
                 return new(400, validation.Message);
             }
             var isNewPayment = model.Id == Guid.Empty;
-            await workflow.AddOrUpdatePayment(model, user, isNewPayment, ct);
+            if (!await workflow.AddOrUpdatePayment(model, user, isNewPayment, ct))
+            {
+                await repository.RollbackAsync(CancellationToken.None);
+                return new(403);
+            }
             await workflow.SyncRequestAmountsPaymentState(model, user, isNewPayment, ct);
             await repository.CommitAsync(ct);
             return new(200);

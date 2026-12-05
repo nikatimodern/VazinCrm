@@ -1739,8 +1739,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!Enum.IsDefined(typeof(PayTypeEnum), model.PayType))
                 return BadRequest("روش پرداخت نامعتبر است.");
             if (!await CanWriteAccountancyAsync(model)) return Forbid();
-            if (documentAccess.IsEnforced("Accountancy") && ListAtt != null)
-                if (!await documentAccess.OwnsAttachmentsAsync(model.Id, ListAtt?.Select(file => file.Id) ?? [], AccessCt)) return Forbid();
             if (!await CanReadInvoiceReferenceAsync(model.pfid, model.fid)) return Forbid();
             var sourceId = model.Id != Guid.Empty ? model.Id : model.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
@@ -1778,40 +1776,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var accountancyID = await regAccountancy(model, user);
 
 
-                // فایل ها ذخیره میشود
-                foreach (var item in ListAtt)
-                {
-                    if (item.IsDeleted)
-                    {
-                        fileSaver.DeleteFile(item.Url);
-                    } else
-                    {
-                        if (item.Id == Guid.Empty)
-                        {
-                            item.Filename = fileN +
-                                            dtService.GetDateTimeMilisecondsPersian().Replace("/", "").Replace("/", "").Replace(":", "")
-                                                .Replace(":", "").Replace(":", "").Replace(" ", "") + "_" + Guid.NewGuid().ToString().Substring(0, 4);
-                            item.EntityId = accountancyID;
-                            item.Url = fileSaver.SaveAcceptedPreFactorImg(item.File, item.Filename, item.fileExten);
-                            item.File = null;
-                            item.CreateDate = DateTime.Now;
-                            item.CreateDateTxt = dtService.GetDateTimePersian();
-                            item._AttachType = model.InvoiceType == InvoiceTypeEnum.پیش_فاکتور
-                                ? _AttachType.DocPayPreFactor
-                                : _AttachType.DocPayFactor;
-                            item._AttachTypeTxt = model.InvoiceType == InvoiceTypeEnum.پیش_فاکتور
-                                ? _AttachType.DocPayPreFactor.ToString()
-                                : _AttachType.DocPayFactor.ToString();
-                            item.AttachDate = DateTime.Now;
-                            item.AttachDateTxt = dtService.GetDateTimePersian();
-                            item.UserCreatorID = user.Id;
-                            item.UserCreator = user.FullName;
-                        }
-                    }
-                }
-
-                db.Attachments.UpdateRange(ListAtt);
-
+                if (!accountancyID.HasValue) return BadRequest();
+                await db.SaveChangesAsync(ct);
+                var attachType = model.InvoiceType == InvoiceTypeEnum.پیش_فاکتور ? _AttachType.DocPayPreFactor : _AttachType.DocPayFactor;
+                var changes = await documentAccess.PrepareAttachmentChangesAsync(accountancyID.Value, attachType, ListAtt, user.FullName, ct);
+                if (changes == null) return Forbid();
+                SavePreparedFinancialAttachments(changes, fileN);
 
                 cus.ModifyDate = DateTime.Now;
                 cus.ModifyDateTxt = dtService.GetDateTimePersian();
@@ -1822,6 +1792,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
 
                 //await UpdatefAmount(model.FactorId);
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(ct)) return Forbid();
                 await transAction.CommitAsync();
                 return Ok(new { status = "200", error = "", data = "" });
             }
@@ -1880,8 +1851,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!Enum.IsDefined(typeof(PayTypeEnum), model.AccData.PayType))
                 return BadRequest("روش پرداخت نامعتبر است.");
             if (!await CanWriteAccountancyAsync(model.AccData)) return Forbid();
-            if (documentAccess.IsEnforced("Accountancy") && model.ListAttach != null)
-                if (!await documentAccess.OwnsAttachmentsAsync(model.AccData.Id, model.ListAttach?.Select(file => file.Id) ?? [], AccessCt)) return Forbid();
             if (!await CanReadInvoiceReferenceAsync(model.AccData.pfid, model.AccData.fid)) return Forbid();
             var sourceId = model.AccData.Id != Guid.Empty ? model.AccData.Id : model.AccData.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
@@ -1960,53 +1929,47 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     throw new Exception("خطا: صورتحساب ثبت نشد");
                 }
 
-                // فایل ها ذخیره میشود
-                foreach (var item in model.ListAttach ?? [])
-                {
-                    if (item.IsDeleted)
-                    {
-                        db.Attachments.Update(item);
-                        fileSaver.DeleteFile(item.Url);
-                    } else
-                    {
-                        if (item.Id == Guid.Empty)
-                        {
-                            item.Id = Guid.NewGuid();
-                            item.Filename = fileN +
-                                            dtService.GetDateTimeMilisecondsPersian().Replace("/", "").Replace(":", "")
-                                                .Replace(" ", "") + "_" + Guid.NewGuid().ToString().Substring(0, 4);
-                            item.EntityId = accountancyId;
-                            item.Url = fileSaver.SaveAcceptedPreFactorImg(item.File, item.Filename, item.fileExten);
-                            item.File = null;
-                            item.CreateDate = DateTime.Now;
-                            item.CreateDateTxt = dtService.GetDateTimePersian();
-                            item._AttachType = acc.InvoiceType == InvoiceTypeEnum.پیش_فاکتور
-                                ? _AttachType.DocPayPreFactor
-                                : _AttachType.DocPayFactor;
-                            item._AttachTypeTxt = acc.InvoiceType == InvoiceTypeEnum.پیش_فاکتور
-                                ? nameof(_AttachType.DocPayPreFactor)
-                                : nameof(_AttachType.DocPayFactor);
-                            item.AttachDate = DateTime.Now;
-                            item.AttachDateTxt = dtService.GetDateTimePersian();
-                            item.UserCreatorID = user.Id;
-                            item.UserCreator = user.FullName;
+                await db.SaveChangesAsync(ct);
+                var attachType = acc.InvoiceType == InvoiceTypeEnum.پیش_فاکتور ? _AttachType.DocPayPreFactor : _AttachType.DocPayFactor;
+                var inputs = model.ListAttach ?? [];
+                if (inputs.Any(file => file == null)) return BadRequest();
 
-                            db.Attachments.Add(item);
-                        } else if (item._AttachType == _AttachType.UploadCustomerPf || item._AttachType == _AttachType.UploadSalesExpertPf)
-                        {
-                            item.EntityId = accountancyId;
-                            item.ModifyDate = DateTime.Now;
-                            item.File = null;
-                            item.ModifyDateTxt = dtService.GetDateTimePersian();
-                            item._AttachType = _AttachType.DocPayPreFactor;
-                            item._AttachTypeTxt = nameof(_AttachType.DocPayPreFactor);
-                            item.UserModifyID = user.Id;
-                            item.UserModify = user.FullName;
-                            db.Attachments.Update(item);
-                        }
+                // Existing receipts remain unchanged unless explicitly deleted. A pending
+                // pre-factor receipt may be moved only with source Delete and destination Create.
+                var referencedIds = inputs.Where(file => file.Id != Guid.Empty).Select(file => file.Id).Distinct().ToArray();
+                var referenced = await db.Attachments.Where(file => !file.IsDeleted && referencedIds.Contains(file.Id)).ToListAsync(ct);
+                if (referenced.Count != referencedIds.Length) return Forbid();
+                var moving = referenced.Where(file => file.EntityId != accountancyId).ToArray();
+                if (moving.Length != 0)
+                {
+                    if (attachType != _AttachType.DocPayPreFactor || !acc.pfid.HasValue ||
+                        moving.Any(file => file.EntityId != acc.pfid ||
+                            file._AttachType is not (_AttachType.UploadCustomerPf or _AttachType.UploadSalesExpertPf) ||
+                            inputs.Any(input => input.Id == file.Id && input.IsDeleted))) return Forbid();
+                    var allowed = await documentAccess.AllowedIdsAsync("Attachment", "Delete", moving.Select(file => file.Id), ct);
+                    if (moving.Any(file => !allowed.Contains(file.Id))) return Forbid();
+                    foreach (var file in moving)
+                    {
+                        var proposal = new Attachment { EntityId = accountancyId, _AttachType = attachType, UserCreatorID = file.UserCreatorID };
+                        if (!await documentAccess.CanCreateAsync(proposal, ct)) return Forbid();
                     }
                 }
-
+                var movingIds = moving.Select(file => file.Id).ToHashSet();
+                if (referenced.Any(file => !movingIds.Contains(file.Id) && file._AttachType != attachType)) return Forbid();
+                var changes = await documentAccess.PrepareAttachmentChangesAsync(accountancyId.Value, attachType,
+                    inputs.Where(file => !movingIds.Contains(file.Id)), user.FullName, ct);
+                if (changes == null) return Forbid();
+                SavePreparedFinancialAttachments(changes, fileN);
+                foreach (var file in moving)
+                {
+                    file.EntityId = accountancyId;
+                    file._AttachType = attachType;
+                    file._AttachTypeTxt = attachType.ToString();
+                    file.ModifyDate = DateTime.Now;
+                    file.ModifyDateTxt = dtService.GetDateTimePersian();
+                    file.UserModifyID = user.Id;
+                    file.UserModify = user.FullName;
+                }
 
                 if (cus != null)
                 {
@@ -2021,8 +1984,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 }
 
                 await crmSaveCahngeAsync.SaveChange();
-
-
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(ct)) return Forbid();
                 await transAction.CommitAsync();
                 return Ok();
             }
@@ -2141,6 +2103,32 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
+
+        private void SavePreparedFinancialAttachments(IList<Attachment> changes, string filenamePrefix)
+        {
+            foreach (var file in changes)
+            {
+                if (file.Id == Guid.Empty)
+                {
+                    file.OriginalFilename = file.Filename;
+                    // Prefix is from an existing document, not the submitted attachment.
+                    var safePrefix = string.Concat((filenamePrefix ?? "").Where(ch => char.IsLetterOrDigit(ch) || ch == '_'));
+                    file.Filename = safePrefix + Guid.NewGuid().ToString("N");
+                    file.Url = fileSaver.CreateFileAtt1(file.File, file.Filename, file.fileExten, "AcceptedPreFactorImg");
+                    file.File = null;
+                    file.CreateDate = DateTime.Now;
+                    file.CreateDateTxt = dtService.GetDatePersian();
+                    file.AttachDate = DateTime.Now;
+                    file.AttachDateTxt = dtService.GetDateTimePersian();
+                    db.Attachments.Add(file);
+                }
+                else
+                {
+                    file.ModifyDateTxt = dtService.GetDateTimePersian();
+                    db.Attachments.Update(file);
+                }
+            }
+        }
 
         [Authorize]
         private async Task<Guid?> regAccountancy(Accountancy model, AppUser user)
@@ -3625,59 +3613,27 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost] // وقتی در تنظیمات "تایید مالی" فعال است
         public async Task<IActionResult> UploadAttachmentInvoice(List<Attachment> list, Guid pFactorId, int type) // 5:توسط مشتری / 6:توسط کارشناس
         {
-            if (documentAccess.IsEnforced("PreFactor"))
-            {
-                if (type != 5 && type != 6) return BadRequest();
-                if (type == 6 && !await CanPf("Edit", pFactorId)) return Forbid();
-                if (type == 5 && (!await CanPf("View", pFactorId) || await IsEmployeeSessionAsync())) return Forbid();
-                if (list == null) return BadRequest();
-                var existingIds = list.Where(x => x.Id != Guid.Empty).Select(x => x.Id).ToArray();
-                if (await db.Attachments.AsNoTracking().AnyAsync(x => existingIds.Contains(x.Id) && x.EntityId != pFactorId, AccessCt))
-                    return Forbid();
-            }
+            if (type is not (5 or 6) || list == null) return BadRequest();
+            if (!await CanPf("View", pFactorId)) return Forbid();
+            var employee = await IsEmployeeSessionAsync();
+            if ((type == 5 && employee) || (type == 6 && !employee)) return Forbid();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
                 var pf = await db.PreFactors.Where(f => f.Id == pFactorId).FirstOrDefaultAsync();
                 if (pf == null) return NotFound("پیش فاکتور یافت نشد");
 
+                if (user == null || pf.IsDeleted) return Forbid();
+                var changes = await documentAccess.PrepareAttachmentChangesAsync(pFactorId, (_AttachType)type, list, user.FullName, AccessCt);
+                if (changes == null) return Forbid();
                 var fileNameTag = type == 5 ? "_AcPfactorByCustomer_" : "_AcPfactorBySalesExpert_";
+                var hasNewFiles = changes.Any(file => file.Id == Guid.Empty);
+                SavePreparedFinancialAttachments(changes, pf.SerialNumber + fileNameTag);
+                foreach (var file in changes)
+                    await _logSystemService.LogChange(file, null, file.IsDeleted ? LogActionEnum.حذف : LogActionEnum.ثبت, user, null,
+                        "پیوست ضمیمه پیش پرداخت از طرف " + (type == 5 ? "مشتری" : "کارشناس"));
 
-                foreach (var item in list)
-                {
-                    if (item.Id == Guid.Empty)
-                    {
-                        item.Id = Guid.NewGuid();
-                        item.Filename = pf.SerialNumber + fileNameTag +
-                                        dtService.GetDateTimeMilisecondsPersian().Replace(":", "").Replace("/", "").Replace(" ", "") +
-                                        "_" + Guid.NewGuid().ToString().Substring(0, 4);
-
-                        item.EntityId = pFactorId;
-                        item.Url = fileSaver.SaveAcceptedPreFactorImg(item.File, item.Filename, item.fileExten);
-                        item._AttachType = (_AttachType)type;
-                        item._AttachTypeTxt = ((_AttachType)type).ToString();
-                        item.AttachDate = DateTime.Now;
-                        item.AttachDateTxt = dtService.GetDateTimePersian();
-                        item.UserCreatorID = user?.Id;
-                        item.UserCreator = user?.FullName;
-                        db.Attachments.Add(item);
-                        await _logSystemService.LogChange(item, null, LogActionEnum.ثبت, user, null,
-                            "پیوست ضمیمه پیش پرداخت از طرف " + (type == 5 ? "مشتری" : "کارشناس"));
-
-                        await NotifyPreFactorAsync(pf, null, "کارشناس مالی", "notifActionRequired",
-                            $"<b>واریزی</b> برای پیش‌فاکتور <b>{pf.SerialNumber}</b> توسط <b>{(type == 5 ? "مشتری" : pf.UserCreator)}</b> پیوست شد و جهت ثبت در کارتابل شما قرار گرفت",
-                            "/Cartable/Index?tab=TFinancialExpertId"
-                        );
-                    } else if (item.IsDeleted)
-                    {
-                        await _logSystemService.LogChange(item, null, LogActionEnum.حذف, user, null,
-                            "پیوست ضمیمه پیش پرداخت از طرف " + (type == 5 ? "مشتری" : "کارشناس"));
-                        db.Attachments.Update(item);
-                    }
-                }
-
-
-                if (pf.Pftype > (int)PreFactorEnum.در_انتظار_تایید_مالی &&
+                if (hasNewFiles && pf.Pftype > (int)PreFactorEnum.در_انتظار_تایید_مالی &&
                     pf.Pftype <= (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد)
                 {
                     pf.PrePftype = pf.Pftype;
@@ -3686,7 +3642,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     pf.PftypeTxt = Service.GetTypeTxtPfactor(pf.Pftype);
                 }
 
-                await db.SaveChangesAsync();
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
+                await db.SaveChangesAsync(AccessCt);
+                if (hasNewFiles)
+                    await NotifyPreFactorAsync(pf, null, "کارشناس مالی", "notifActionRequired",
+                        $"<b>واریزی</b> برای پیش‌فاکتور <b>{pf.SerialNumber}</b> پیوست شد و جهت ثبت در کارتابل شما قرار گرفت",
+                        "/Cartable/Index?tab=TFinancialExpertId");
 
                 if (pf.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی)
                 {

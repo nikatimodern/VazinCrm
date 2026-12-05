@@ -4,6 +4,7 @@
 @{
     var mainChat = Model.MainChat;
     var canCreate = await Access.HasAsync("Chat", "Create", Context.RequestAborted);
+    var canAttach = canCreate && await Access.HasCapabilityAsync("Attachment", "Create", Context.RequestAborted);
     var canEdit = await Access.HasAsync("Chat", "Edit", Context.RequestAborted);
     var canDelete = await Access.HasAsync("Chat", "Delete", Context.RequestAborted);
     string currentDate = null;
@@ -113,10 +114,12 @@
             <div id="chatAttachPreview"></div>
             <div class="position-relative">
                 <textarea id="chatInput" class="form-control" placeholder="پیام..."></textarea>
-                <input type="file" id="chatAttachInput" onchange="handleChatAttach(this)" disabled="@(!canCreate)" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.gif,.webp,.jfif,.zip,.rar,.7z,.sql,.csv">
+                @if (canAttach) {
+                <input type="file" id="chatAttachInput" onchange="handleChatAttach(this)" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.gif,.webp,.jfif,.zip,.rar,.7z,.sql,.csv">
                 <label for="chatAttachInput" class="chat-attach-btn">
                     <i style="font-size: 16px" class="mp fa fa-paperclip"></i>
                 </label>
+                }
                 <button id="chatSendBtn" onclick="sendChat()">
                     <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="m9 12.75 3 3m0 0 3-3m-3 3v-7.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                 </button>

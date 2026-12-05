@@ -271,7 +271,8 @@ async function handleChatAttach(input) {
 }
 
 function removeChatAttach() {
-    document.getElementById("chatAttachInput").value = "";
+    const input = document.getElementById("chatAttachInput");
+    if (input) input.value = "";
     
     const preview = document.getElementById("chatAttachPreview");
     

@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace CRM.EndPoint.FrontEnd.Services.RequestAmounts;
 public sealed class RequestAmountEffects(FileSaver files, IHubContext<TaskHub> hub, IViewRenderService views) : IRequestAmountEffects
 {
-    public IList<Attachment> SaveAttachments(IList<Attachment> attachments) => files.SaveAttachments(attachments, _AttachType.Payment);
+    public IList<Attachment> SaveAttachments(IList<Attachment> attachments) => files.SaveAttachments(attachments, _AttachType.Payment, removeFile: false);
     public int ParseNumber(string value) => TextService.convertToInt(value ?? "");
     public Task NotifyAsync(CancellationToken ct) => hub.Clients.All.SendAsync("countOfPendingCartable", ct);
     public async Task<object> RenderAsync(RequestAmountList data, CancellationToken ct) => new

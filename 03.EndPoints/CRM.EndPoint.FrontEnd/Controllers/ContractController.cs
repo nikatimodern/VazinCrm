@@ -96,6 +96,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var user = await userManager.GetUserAsync(User);
             if (user == null) return Unauthorized();
 
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             try
             {
                 var create = model.Id == Guid.Empty;
@@ -105,13 +106,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 {
                     Id = Guid.NewGuid(), UserCreatorID = user.Id, UserCreator = user.FullName
                 };
-                var storedAttachments = await db.Attachments.Where(a => a.EntityId == target.Id &&
-                    a._AttachType == _AttachType.ContractAttach && !a.IsDeleted).ToListAsync(ct);
-                var submitted = model.Attachments ?? Array.Empty<CRM.Core.Domain.Attachments.Entities.Attachment>();
-                if (submitted.Any(a => a == null || (a.Id != Guid.Empty && !storedAttachments.Any(x => x.Id == a.Id))) ||
-                    submitted.Where(a => a.Id != Guid.Empty).GroupBy(a => a.Id).Any(g => g.Count() > 1))
-                    return BadRequest();
-
                 target.CTitle = model.CTitle;
                 target.Employer = model.Employer;
                 target.Contractor = model.Contractor;
@@ -125,35 +119,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 target.ModifyDate = DateTime.Now;
                 target.ModifyDateTxt = dtService.GetDateTimePersian();
 
-                foreach (var attachment in submitted.Where(a => a.Id != Guid.Empty && a.IsDeleted))
-                {
-                    var stored = storedAttachments.Single(a => a.Id == attachment.Id);
-                    stored.IsDeleted = true;
-                    stored.UserModifyID = user.Id;
-                    stored.UserModify = user.FullName;
-                    stored.ModifyDate = DateTime.Now;
-                    stored.ModifyDateTxt = target.ModifyDateTxt;
-                }
-                var uploads = new List<Attachment>();
-                foreach (var upload in submitted.Where(a => a.Id == Guid.Empty && !a.IsDeleted))
-                {
-                    var extension = upload.fileExten?.TrimStart('.').ToLowerInvariant();
-                    if (string.IsNullOrWhiteSpace(extension) || !AllowedContractExtensions.Contains(extension) ||
-                        upload.File == null || upload.File.Length == 0 || upload.File.LongLength > 20L * 1024 * 1024)
-                        return BadRequest("نوع یا حجم فایل قرارداد مجاز نیست.");
-                    uploads.Add(new Attachment
-                    {
-                        EntityId = target.Id,
-                        Filename = Path.GetFileName(upload.Filename ?? "file"),
-                        fileExten = extension,
-                        File = upload.File,
-                        UserCreatorID = user.Id, UserCreator = user.FullName,
-                        UserModifyID = user.Id, UserModify = user.FullName
-                    });
-                }
-                db.Attachments.AddRange(fileSaver.SaveAttachments(uploads, _AttachType.ContractAttach));
                 if (create) db.Contracts.Add(target);
                 await db.SaveChangesAsync(ct);
+                var changes = await access.PrepareAttachmentChangesAsync(target.Id, _AttachType.ContractAttach, model.Attachments, user.FullName, ct);
+                if (changes == null) return Forbid();
+                db.Attachments.UpdateRange(fileSaver.SaveAttachments(changes, _AttachType.ContractAttach, removeFile: false));
+                if (!await access.IsWriteAuthorityCurrentAsync(ct)) return Forbid();
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
                 return Ok(new { Status = true, Result = new { } });
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
