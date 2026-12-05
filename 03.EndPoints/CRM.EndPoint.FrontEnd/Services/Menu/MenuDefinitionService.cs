@@ -546,6 +546,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "واحدهای سازمانی",
                         Url = "/HumanResources/Departments",
+                        IconHtml = MenuIcons.HrDepartments,
                         DisplayOrder = 2
                     },
                     new MenuItem {
@@ -553,6 +554,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "سمت‌های شغلی",
                         Url = "/HumanResources/Positions",
+                        IconHtml = MenuIcons.HrPositions,
                         DisplayOrder = 3
                     },
                     new MenuItem {
@@ -560,6 +562,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "چارت سازمانی",
                         Url = "/HumanResources/OrganizationChart",
+                        IconHtml = MenuIcons.HrOrganizationChart,
                         DisplayOrder = 4
                     },
                     new MenuItem {
@@ -567,6 +570,7 @@ public sealed class MenuDefinitionService(IWebHostEnvironment environment, IConf
                         DisplayType = MenuDisplayType.Link,
                         Title = "تنظیمات منابع انسانی",
                         Url = "/HumanResources/Settings",
+                        IconHtml = MenuIcons.Settings,
                         DisplayOrder = 5
                     }
                 ]

@@ -56,6 +56,16 @@ internal static class MenuIcons
         """<span class="menu-icon-frame" aria-hidden="true"><svg class="menu-icon" data-menu-icon="menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" /></svg></span>""";
 
 
+
+    public const string HrDepartments =
+        """<span class="menu-icon-frame" aria-hidden="true"><svg class="menu-icon" data-menu-icon="building-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M6 12H4a2 2 0 0 0-2 2v8h20v-8a2 2 0 0 0-2-2h-2M10 6h4m-4 4h4m-4 4h4m-4 8v-4h4v4"/></svg></span>""";
+
+    public const string HrPositions =
+        """<span class="menu-icon-frame" aria-hidden="true"><svg class="menu-icon" data-menu-icon="briefcase-business" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12a18 18 0 0 0 20 0M12 12v2"/></svg></span>""";
+
+    public const string HrOrganizationChart =
+        """<span class="menu-icon-frame" aria-hidden="true"><svg class="menu-icon" data-menu-icon="network" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg></span>""";
+
     public const string SettingsModalVersions = """<i class="fa fa-list-alt" aria-hidden="true"></i>""";
     public const string SettingsModalUsers = """<i class="fa fa-user"></i>""";
     public const string SettingsModalCompany = """<i class="fa fa-building"></i>""";
