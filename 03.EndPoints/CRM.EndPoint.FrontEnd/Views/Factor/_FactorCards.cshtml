@@ -30,7 +30,7 @@
         await DocumentAccess.AllowsFactorAsync(item, "DeleteExternal", Context.RequestAborted));
     var canReturn = !isReadOnly && (canEdit && await DocumentAccess.HasAsync("Factor", "Create", Context.RequestAborted));
     var canViewCustomer = item.CustomerId.HasValue && visibleCustomerIds.Contains(item.CustomerId.Value);
-    var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", Context.RequestAborted);
+    var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "View", Context.RequestAborted);
     var canViewPreFactor = visiblePreFactorIds.Contains(item.PfactorID);
     var isReturnFactor = item.ParentReturnedId != null;
     <article class="pf-accepted-card @(isReturnFactor || item.Returned ? "factor-card--returned" : "")">

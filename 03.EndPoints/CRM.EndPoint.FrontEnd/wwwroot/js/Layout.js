@@ -3565,11 +3565,14 @@ function createDomLogSystem(data) {
         `;
         li.querySelector(".logSystem-time").textContent = (item.changeTimeTxt || "").split(" ").join(" | ");
         const description = li.querySelector("[data-log-description]");
-        // Preserve the existing bold labels, but never render arbitrary log HTML.
-        for (const part of (item.description || "").split(/(<b>[\s\S]*?<\/b>)/gi)) {
-            if (/^<b>[\s\S]*<\/b>$/i.test(part)) {
+        // Allow only the existing bold label markup, including its known text-dark class.
+        // Never insert log descriptions or their attributes as HTML.
+        for (const part of (item.description || "").split(/(<b(?:\s+class\s*=\s*(?:"text-dark"|'text-dark'))?\s*>[\s\S]*?<\/b>)/gi)) {
+            const match = part.match(/^<b(\s+class\s*=\s*(?:"text-dark"|'text-dark'))?\s*>([\s\S]*?)<\/b>$/i);
+            if (match) {
                 const bold = document.createElement("b");
-                bold.textContent = part.slice(3, -4);
+                if (match[1]) bold.classList.add("text-dark");
+                bold.textContent = match[2];
                 description.append(bold);
             } else description.append(document.createTextNode(part));
         }

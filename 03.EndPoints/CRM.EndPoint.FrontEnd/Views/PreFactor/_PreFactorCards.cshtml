@@ -34,7 +34,7 @@
         var canAddStatements = await DocumentAccess.HasAnyAsync("Accountancy", "Create", ct);
         var canAddOrders = await DocumentAccess.HasAnyAsync("OrderHead", "Create", ct);
         var canViewOrders = await DocumentAccess.HasViewAsync("OrderHead", ct);
-        var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "ViewDetails", ct);
+        var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "View", ct);
         var canCreateFactor = await DocumentAccess.HasAsync("Factor", "Create", ct);
         var factorVisible = await DocumentAccess.HasViewAsync("Factor", ct);
         var externalVisible = await DocumentAccess.CanViewExternalInvoicesAsync(ct);
