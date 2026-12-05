@@ -97,9 +97,11 @@ internal sealed class EntityPolicyRegistry
 
         Warehouses = new WarehouseEntityPolicies(context, this);
         Register(new WarehouseRecordPolicy<Warehouse>(context, Warehouses.WarehousesAsync), warehouse: true);
-        Register(new WarehouseRecordPolicy<WarehouseProduct>(context, Warehouses.ProductsAsync, [new("Warehouse", "View")]), warehouse: true);
+        Register(new WarehouseRecordPolicy<WarehouseProduct>(context, Warehouses.ProductsAsync,
+            [new("Warehouse", "View")], Warehouses.ProposedProductAsync), warehouse: true);
         Register(new WarehouseRecordPolicy<WarehouseTransaction>(context, Warehouses.TransactionsAsync,
-            [new("Warehouse", "View"), new("WarehouseProduct", "View"), new("WarehouseVoucher", "View")]), warehouse: true);
+            [new("Warehouse", "View"), new("WarehouseProduct", "View"), new("WarehouseVoucher", "View")],
+            Warehouses.ProposedTransactionAsync), warehouse: true);
         Register(new WarehouseRecordPolicy<WarehouseVoucher>(context, Warehouses.VouchersAsync,
             [new("Warehouse", "View"), new("WarehouseProduct", "View")], Warehouses.ProposedVoucherAsync), warehouse: true);
 

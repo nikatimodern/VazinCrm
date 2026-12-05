@@ -85,14 +85,26 @@ The current role audit returned 49 candidate lines after removing seven role-add
 | `AccessLiveController` | Synchronizes role claims with stored roles after an authorization update. The catalog evaluates grants on the server. |
 | `countOfPendingCartable` and `TaskChanged` | Payload-free invalidation; the receiving browser requests counts or records through authorized endpoints. These no longer use role groups. |
 
-## Traced dynamic permission families
+## Disposition of the 50 trace candidates
 
-- Accountancy: the eight deposit/return approval variants resolve through `AccountancyApprovalAccessRules` and `AccountancyEntityPolicy`. `UseWallet` uses `AccountancyController.CanAcc`. This trace does not validate all financial transitions or Sepidar operations.
-- Accountancy external maintenance resolves `EditExternal` or `DeleteExternal` in `AccountancyAccessRules.DestinationMaintenanceAction`. Both the MVC and the maintenance-service resolution enforce the resulting action. Separately, the synchronization endpoints use the synchronization action from the same access rules. These require the Sepidar sandbox scenarios before acceptance.
-- Dashboard: all eight previously unmatched widget keys are used through `DashboardController.Can`, `DashboardEntityPolicy` and the Dashboard key list. Widget data has a separate source policy. Full endpoint and Razor verification remains open.
-- Customer.AssignSelf and RequestAmount.ChangeDocType have application handlers and exact mutation checks. Customer.Create/Delete and Deal.Create use controller helpers with fixed catalog entity keys. BaseDescription.Edit/Delete use the controller's full catalog attributes. Record-level and presentation acceptance is still required for these individual actions.
-- Agent and Contact have registered record policies, including Customer parent enforcement. Independent CRUD entry points were not confirmed. Company Create/Delete and unused-looking management actions on lookup entities still need disposition through the actual management workflows and tenant grant inventory.
-- `Company.addCompany` requires `Company.Edit` and updates only the one persisted company. It cannot satisfy Company.Create/Delete. `CheckController.AddCheckbook` requires Create and rejects a persisted ID, so it is not evidence for Checkbook.Edit. ProductGroup and QualityControlQuestion listing actions use View; the matching create/edit/delete workflows still need confirmation. Do not invent CRUD actions or remove stored grants from this trace alone.
+The keys in this section are the original manual-trace column. Twenty-five reach implemented operations. The other twenty-five have no matching product operation in the traced entry points, commands, repositories, and UI. Existing grants and catalog entries are preserved.
+
+| Entity | Keys | Operation or supporting evidence |
+|---|---|---|
+| Accountancy | ApproveDepositBarter, ApproveDepositCash, ApproveDepositCheque, ApproveDepositCredit, ApproveReturnBarter, ApproveReturnCash, ApproveReturnCheque, ApproveReturnCredit | `AcceptAccountancy` resolves the exact kind and payment method. The shared approval filter now evaluates each exact permission branch with configured conditions and dependencies, including in the batch used by Razor. |
+| Accountancy | DeleteExternal, EditExternal, SynchronizeExternal, UseWallet | `DepositFinancialController` applies the exact maintenance or synchronization action. Wallet Razor batches UseWallet decisions and checks the destination before exposing the action. The antiforgery-protected POST and its command check the source permission and destination access. |
+| Customer | AssignSelf, Create, Delete | Create checks the proposed customer. AssignSelf preserves the full-View prerequisite and checks the exact customer. Delete checks the target and affected documents. |
+| Dashboard | ViewBankBalance, ViewLogDetails, ViewLogs, ViewOrders, ViewPayables, ViewReceivables, ViewReportCount, ViewSalesDetails | The controller's widget dispatcher checks each dynamic key. Data reads apply the relevant source policies. |
+| Deal | Create | `AddDeal` authorizes the server-stamped deal and its linked customer before persistence. |
+| RequestAmount | ChangeDocType | The command applies the exact record policy before changing the document type. |
+| Agent, Contact | Create, Delete, Edit, View (each) | The registered policies describe relationships. Agent View is a dependency of Contact policy, but no standalone screens or endpoints use these records. Customer name and contact fields belong to the separate Customer operation. |
+| BaseCenterCash | Create, Delete, Edit | Cash workflows select existing centers and write the center reference on Cash. |
+| BaseItem | Delete, Edit | The item action creates a new row and generates its ID. Lookup endpoints read existing rows. |
+| CashGroup | Edit | The group workflow creates, approves, rejects, or exports. Approval and rejection have separate keys and do not implement general editing. |
+| Checkbook | Edit | The create route rejects an existing ID. Deletion and check-level editing have their own permissions. |
+| Company | Create, Delete | The misleadingly named `addCompany` edits the existing company and rejects a mismatched ID. |
+| Product | Delete, Edit | Product creation is distinct from editing or deleting a WarehouseProduct. No matching catalog-product mutation was found. |
+| ProductGroup, QualityControlQuestion | Create, Delete, Edit (each) | Application callers read group and question definitions. No matching management mutations were found. |
 
 ## Follow-up verification
 
@@ -109,4 +121,4 @@ The current role audit returned 49 candidate lines after removing seven role-add
 - Match declared permissions to each real handler and indirect read path, test direct requests and verify absence of denied HTML.
 - The Cartable external invoice path applies exact Factor View to local mappings and exact Customer/PreFactor View to CRM-derived filters. Verify direct external queries, local-link omission and both authorized Sepidar contexts on integration data.
 - Verify deployed Identity registrations, current effective customer grants, authenticated browser flows, large-list SQL performance and Sepidar behavior in authorized environments.
-- The WarehouseVoucher Create route, product selection and frontend issue controls use the proposed-record evaluator. Trace other Warehouse and non-Warehouse pre-insert owner-only paths, remaining background readers and related workspaces. No catalog-wide acceptance has been recorded.
+- Voucher creation, manual stock receipts, stock movements from delivery, new warehouse products, and the identified Carizo, Customer and Deal creation paths now use proposed-record authorization. Broader workspace and background behavior remains part of simulation. No catalog-wide acceptance has been recorded.

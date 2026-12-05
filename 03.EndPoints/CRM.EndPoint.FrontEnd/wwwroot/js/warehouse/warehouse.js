@@ -72,7 +72,18 @@ function canManuallyManageWarehouse() {
 }
 
 function setWarehouseManualActions(allowed) {
-    document.getElementById("warehouseProductBtn")?.classList.toggle("d-none", !(allowed && warehouseRights.canReceive && warehouseCan("WarehouseProduct", "create")));
+    const createProductButton = document.getElementById("warehouseProductBtn");
+    if (allowed && warehouseRights.canCreateProduct && warehouseCan("WarehouseProduct", "create") &&
+        warehouseCan("WarehouseTransaction", "create")) {
+        if (!createProductButton) {
+            document.querySelector("[data-warehouse-back]")?.insertAdjacentHTML("beforebegin", `<button type="button" id="warehouseProductBtn" class="buttonGreen0" onclick="showWarehouseTransactionModal(1)">
+ثبت محصول جدید
+<svg style="width: 18px" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" /></svg>
+</button>`);
+        }
+    } else {
+        createProductButton?.remove();
+    }
     const issueButton = document.getElementById("groupSelectWarehouseProductBtn");
     if (allowed && warehouseRights.canIssue && warehouseCan("WarehouseVoucher", "create")) {
         if (!issueButton) {
@@ -250,7 +261,8 @@ const openWarehouseTransactionModal = async (type) => {
 };
 
 const showWarehouseTransactionModal = async (type, data) => {
-    if (!warehouseRights.canReceive || !warehouseCan("WarehouseTransaction", "create") || (!data && !warehouseCan("WarehouseProduct", "create"))) return;
+    if (!warehouseCan("WarehouseTransaction", "create") ||
+        (data ? !warehouseRights.canReceive : !warehouseRights.canCreateProduct || !warehouseCan("WarehouseProduct", "create"))) return;
     warehouseTransactionsData.transactionType = type;
     await openWarehouseTransactionModal(type);
     if (data) {

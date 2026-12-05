@@ -11,6 +11,9 @@ using CRM.Core.Domain.Customers.Entities;
 using CRM.Core.Domain.Customers.Enum;
 using CRM.Core.Domain.Customers.Repositories;
 using CRM.Core.Domain.Carizos.Entities;
+using CRM.Core.Domain.Carizos.Enum;
+using CRM.Core.Domain.Accountancies.Entities;
+using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.CallRecordings.Entities;
 using CRM.Infrastructures.Sql.Carizos.Repositories;
 using CRM.Infrastructures.Sql.Deals.Repositories;
@@ -67,7 +70,20 @@ public sealed partial class TaxationSqlTests
                 RuleSettings = PermissionRuleStorage.Write(new(null, [new(new("Warehouse", "View"), PermissionDependencyKind.Record, "warehouse")]))
             }
         };
-        users.AccessUserPermissions.Add(create);
+        users.AccessUserPermissions.AddRange(create,
+            new() { UserId = actor.Id, IsAllowed = true, AccessPermission = new() { AccessEntity = product, Key = "Create" } },
+            new()
+            {
+                UserId = actor.Id, IsAllowed = true,
+                ConditionSettings = PermissionAssignmentStorage.Write(new(PermissionConditionMode.Custom,
+                    [new(PermissionConditionTarget.Record,
+                        [new("warehouse-transaction-type", nameof(WarehouseTransactionTypeEnum.ورود), PermissionConditionOperator.Equal)])])),
+                AccessPermission = new()
+                {
+                    AccessEntity = transaction, Key = "Create",
+                    RuleSettings = PermissionRuleStorage.Write(new(null, [new(new("WarehouseProduct", "View"), PermissionDependencyKind.Record, "product")]))
+                }
+            });
         await users.SaveChangesAsync(Ct);
         var available = new Warehouse { Title = "Available", WarehouseType = WarehouseType.انبار_گردشی };
         var restricted = new Warehouse { Title = "Restricted", WarehouseType = WarehouseType.انبار_ضایعات };
@@ -99,6 +115,22 @@ public sealed partial class TaxationSqlTests
         db.Add(stored);
         await db.SaveChangesAsync(Ct);
         Assert.True(await access.CanAsync("WarehouseVoucher", "Create", stored.Id, Ct));
+
+        Assert.True(await access.CanCreateAsync(new WarehouseProduct { WarehouseId = available.Id }, Ct));
+        Assert.False(await access.CanCreateAsync(new WarehouseProduct { WarehouseId = restricted.Id }, Ct));
+        var incoming = new WarehouseTransaction { WarehouseProductId = visibleProduct.Id, TransactionType = WarehouseTransactionTypeEnum.ورود };
+        Assert.True(await access.CanCreateAsync(incoming, Ct));
+        incoming.WarehouseVoucherId = stored.Id;
+        Assert.True(await access.CanCreateAsync(incoming, Ct));
+        incoming.WarehouseVoucherId = Guid.NewGuid();
+        Assert.False(await access.CanCreateAsync(incoming, Ct));
+        incoming.WarehouseVoucherId = null;
+        incoming.TransactionType = WarehouseTransactionTypeEnum.خروج;
+        Assert.False(await access.CanCreateAsync(incoming, Ct));
+        incoming.TransactionType = WarehouseTransactionTypeEnum.ورود;
+        incoming.WarehouseProductId = hiddenProduct.Id;
+        Assert.False(await access.CanCreateAsync(incoming, Ct));
+
         proposed.Status = WarehouseVoucherStatusEnum.تحویل_شده;
         Assert.False(await access.CanCreateAsync(proposed, Ct));
         proposed.Status = WarehouseVoucherStatusEnum.در_انتظار_تایید_تامین;
@@ -106,6 +138,54 @@ public sealed partial class TaxationSqlTests
         Assert.False(await access.CanCreateAsync(proposed, Ct));
         proposed.WarehouseId = restricted.Id;
         Assert.False(await access.CanCreateAsync(proposed, Ct));
+    }
+
+    [TaxationSqlFact]
+    public async Task PaymentApprovalUsesTheExactPermissionWithItsConfiguredDependency()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var payment = new AccessEntity { Key = "Accountancy", DbContextName = "Fixture", ModelFullName = nameof(Accountancy) };
+        var customer = new AccessEntity { Key = "Customer", DbContextName = "Fixture", ModelFullName = nameof(Customer) };
+        var prerequisite = new AccessUserPermission
+        {
+            UserId = actor.Id, IsAllowed = false,
+            AccessPermission = new() { AccessEntity = customer, Key = "View", SupportsScope = true }
+        };
+        users.Add(actor);
+        users.AccessUserPermissions.AddRange(prerequisite,
+            new() { UserId = actor.Id, IsAllowed = true, AccessPermission = new() { AccessEntity = payment, Key = "View" } },
+            new()
+            {
+                UserId = actor.Id, IsAllowed = true, AccessPermission = new()
+                {
+                    AccessEntity = payment, Key = "ApproveDepositCash", SupportsScope = true,
+                    RuleSettings = PermissionRuleStorage.Write(new(null, [new(new("Customer", "View"), PermissionDependencyKind.AnyScope)]))
+                }
+            });
+        await users.SaveChangesAsync(Ct);
+        var cash = new Accountancy { AccType = AcEnum.واریزی, PayType = PayTypeEnum.نقدی };
+        var cheque = new Accountancy { AccType = AcEnum.واریزی, PayType = PayTypeEnum.چکی };
+        db.AddRange(cash, cheque);
+        await db.SaveChangesAsync(Ct);
+
+        DocumentAccessService Access()
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
+        }
+
+        Assert.False(await Access().CanAsync("Accountancy", "Approve", cash.Id, Ct));
+        prerequisite.IsAllowed = true;
+        await users.SaveChangesAsync(Ct);
+        var access = Access();
+        Assert.True(await access.CanAsync("Accountancy", "ApproveDepositCash", cash.Id, Ct));
+        Assert.True(await access.AllowsRowAsync(cash, "Approve", Ct));
+        Assert.Equal(cash.Id, Assert.Single(await access.AllowedIdsAsync("Accountancy", "Approve", [cash.Id, cheque.Id], Ct)));
     }
 
     [TaxationSqlFact]
@@ -398,6 +478,15 @@ public sealed partial class TaxationSqlTests
         Assert.Empty(shared.Tasks);
         Assert.Contains((await Repository().GetCardChangesAsync(sibling.Id, employee.Id, Ct)).Tasks, task => task.Id == sibling.Id);
 
+        var assign = new AccessUserPermission
+        {
+            UserId = employee.Id, IsAllowed = true, Scope = AccessScopes.Own,
+            ConditionSettings = PermissionAssignmentStorage.Write(new(PermissionConditionMode.Custom,
+                [new(PermissionConditionTarget.Record,
+                    [new("carizo-task-type", nameof(TaskTypeEnum.تکی), PermissionConditionOperator.Equal)])])),
+            AccessPermission = new() { AccessEntity = entity, Key = "Assign", SupportsScope = true }
+        };
+        users.AccessUserPermissions.Add(assign);
         var recordingEntity = new AccessEntity { Key = "CallRecording", DbContextName = "Fixture", ModelFullName = nameof(CallRecording) };
         users.AccessUserPermissions.Add(new()
         {
@@ -407,6 +496,15 @@ public sealed partial class TaxationSqlTests
         await users.SaveChangesAsync(Ct);
         var scopes = new AccessScopeService(users);
         var access = new DocumentAccessService(new RuleSubject(employee.Id), scopes, db, new SalesDocumentAccess(scopes));
+        var proposedTask = new Carizo { UserCreatorID = employee.Id, AssignUserId = employee.Id, TaskType = TaskTypeEnum.تکی };
+        Assert.True(await access.CanAccessProposedAsync(proposedTask, "Assign", Ct));
+        proposedTask.TaskType = Enum.GetValues<TaskTypeEnum>().First(type => type != TaskTypeEnum.تکی);
+        Assert.False(await access.CanAccessProposedAsync(proposedTask, "Assign", Ct));
+        proposedTask.TaskType = TaskTypeEnum.تکی;
+        proposedTask.EntityType = "Deal";
+        proposedTask.EntityId = Guid.NewGuid();
+        Assert.False(await access.CanAccessProposedAsync(proposedTask, "Assign", Ct));
+
         var permitted = await access.AllowedRecipientRecordsAsync("Carizo", [(employee.Id, rootId), (employee.Id, sibling.Id)], Ct);
         Assert.Equal((employee.Id, sibling.Id), Assert.Single(permitted));
         Assert.True(await access.CanRecipientViewProposedAsync(employee.Id, new CallRecording { DestinationUserId = employee.Id }, Ct));

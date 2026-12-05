@@ -18,6 +18,15 @@ public sealed class CustomerAccess(
 
     public Task<bool> HasAsync(string permission, CancellationToken ct) => documents.HasAsync("Customer", permission, ct);
 
+    public Task<bool> HasCapabilityAsync(string permission, CancellationToken ct) =>
+        documents.HasCapabilityAsync("Customer", permission, ct);
+
+    public Task<bool> CanCreateAsync(Customer customer, CancellationToken ct) =>
+        documents.CanCreateAsync(customer, ct);
+
+    public Task<bool> IsWriteAuthorityCurrentAsync(CancellationToken ct) =>
+        documents.IsWriteAuthorityCurrentAsync(ct);
+
     public Task<bool> CanAccessAsync(CustomerIdentity identity, string permission, Guid customerId, CancellationToken ct) =>
         documents.CanCustomerAsync(customerId, permission, ct);
 

@@ -17,17 +17,19 @@ public sealed class CreateCustomerCommandHandler(ICustomerRepository repository,
     public async Task<CustomerMutationResult> HandleAsync(CreateCustomerCommand request, CancellationToken ct)
     {
         var identity = await access.GetAsync(ct);
-        if (access.ScopeEnforced && !await access.HasAsync("Create", ct)) return new(403);
+        if (!await access.HasCapabilityAsync("Create", ct)) return new(403);
         await repository.BeginWriteAsync(ct);
         var settings = await repository.GetSettingsAsync(ct);
         var model = request.Model;
-        if (model.Id == Guid.Empty) model.Id = Guid.NewGuid();
+        model.Id = Guid.Empty;
         model.UserCreator = identity.User.FullName; model.UserCreatorID = identity.User.Id;
         model.RoleTypeTxt = model.RoleType.ToString().Replace("_", " ");
         if (settings?.SmallOffice == true) model.Accepted = true;
         model.NormalizedCompanyName = effects.Normalize(model.CompanyName); model.NormalizedAgentName = effects.Normalize(model.AgentName);
         model.UserCustomers = null; model.PreFactors = null; model.Accountancies = null; model.Deals = null;
         model.Contracts = null; model.Contacts = null; model.orderHeads = null;
+        if (!await access.CanCreateAsync(model, ct) || !await access.IsWriteAuthorityCurrentAsync(ct)) return new(403);
+        model.Id = Guid.NewGuid();
         await repository.AddAsync(model, Guid.Parse(identity.User.Id), ct);
         await effects.AuditAsync(model, null, LogActionEnum.ثبت, identity.User, ct);
         await repository.SaveChangesAsync(ct);

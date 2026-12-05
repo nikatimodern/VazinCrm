@@ -369,11 +369,16 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
 
             var candidate = data.FirstOrDefault(row => row.Stock > 0);
             var canIssue = candidate != null && await access.CanCreateAsync(ProposedVoucher(warehouseId, [candidate.Id]), Ct);
+            var canReceive = await access.HasCapabilityAsync("WarehouseTransaction", "Create", Ct) &&
+                await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", warehouseId, Ct);
+            var canCreateProduct = canReceive && await Has("Product", "View") &&
+                await access.CanCreateAsync(new WarehouseProduct { WarehouseId = warehouseId, UserCreatorID = userManager.GetUserId(User) }, Ct);
             var permissions = new {
                 canEdit = await access.CanWarehouseScopeAsync("WarehouseProduct", "Edit", warehouseId, Ct),
                 canDelete = await access.CanWarehouseScopeAsync("WarehouseProduct", "Delete", warehouseId, Ct),
                 canHistory = await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", warehouseId, Ct),
-                canReceive = await Has("WarehouseTransaction", "Create") && await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", warehouseId, Ct),
+                canReceive,
+                canCreateProduct,
                 canIssue
             };
             return Json(new { draw, recordsTotal, recordsFiltered = recordsTotal, data = CapabilityRows.Attach(data, _ => permissions), capabilities = permissions });
@@ -577,7 +582,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         return Json(new { draw, recordsTotal, recordsFiltered = recordsTotal, data = CapabilityRows.Attach(data, row => permissions.GetValueOrDefault(row.Id)) });
     }
 
-    private async Task AddTransaction(WarehouseTransactionVModel model, AppUser user)
+    private async Task<bool> AddTransaction(WarehouseTransactionVModel model, AppUser user)
     {
         if (await IsManualWriteBlockedAsync(model.WarehouseId,
                 model.WarehouseProductId.HasValue ? [model.WarehouseProductId.Value] : [], model.WarehouseVoucherId))
@@ -587,11 +592,9 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             throw new ArgumentException("مقدار باید بیشتر از صفر باشد.");
 
         var warehouseProduct = await GetOrCreateWarehouseProduct(model, user);
+        if (warehouseProduct == null) return false;
         if (!(await Has("Warehouse", "ManageSystem")) && warehouseProduct.WarehouseId == SupplyAllocationRules.CirculationId)
             throw new InvalidOperationException("گردش این انبار به‌صورت خودکار از فاکتور تامین ثبت می‌شود.");
-
-        if (access.IsEnforced("WarehouseTransaction") && model.TransactionType == WarehouseTransactionTypeEnum.خروج && !model.WarehouseVoucherId.HasValue)
-            await ValidateStock(warehouseProduct, model.Weight);
 
         var warehouseTransaction = new WarehouseTransaction {
             WarehouseProductId = warehouseProduct.Id,
@@ -602,21 +605,21 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             UserCreatorID = user.Id
         };
 
-        db.WarehouseTransactions.Add(warehouseTransaction);
+        if (!await access.CanCreateAsync(warehouseTransaction, Ct)) return false;
+        if (model.TransactionType == WarehouseTransactionTypeEnum.خروج && !model.WarehouseVoucherId.HasValue)
+            await ValidateStock(warehouseProduct, model.Weight);
 
+        db.WarehouseTransactions.Add(warehouseTransaction);
         await logSystemService.LogChange(warehouseTransaction, null, LogActionEnum.ثبت, user);
+        return true;
     }
 
     private async Task<WarehouseProduct> GetOrCreateWarehouseProduct(WarehouseTransactionVModel model, AppUser user)
     {
         if (model.WarehouseProductId.HasValue)
         {
-            var warehouseProduct = await db.WarehouseProducts.FirstOrDefaultAsync(x => x.Id == model.WarehouseProductId.Value);
-
-            if (warehouseProduct == null)
-                throw new KeyNotFoundException("محصول مورد نظر یافت نشد.");
-
-            return warehouseProduct;
+            return await db.WarehouseProducts.AsNoTracking().FirstOrDefaultAsync(
+                product => product.Id == model.WarehouseProductId.Value && product.WarehouseId == model.WarehouseId, Ct);
         }
 
         if (access.IsEnforced("Product"))
@@ -647,9 +650,12 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             UserCreatorID = user.Id
         };
 
-        db.WarehouseProducts.Add(newWarehouseProduct);
+        if (!await access.CanCreateAsync(newWarehouseProduct, Ct)) return null;
 
+        db.WarehouseProducts.Add(newWarehouseProduct);
         await logSystemService.LogChange(newWarehouseProduct, null, LogActionEnum.ثبت, user);
+        // Keep the new product inside the stock transaction so the movement can check its real linked record.
+        await db.SaveChangesAsync(Ct);
 
         return newWarehouseProduct;
     }
@@ -669,33 +675,23 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
     [HttpPost]
     public async Task<IActionResult> AddWarehouseTransaction([FromBody] WarehouseTransactionVModel model)
     {
-        if (model == null) return BadRequest();
-        if (!await Has("WarehouseTransaction", "Create") || !await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", model.WarehouseId, Ct)) return Forbid();
-        if (!model.WarehouseProductId.HasValue && !await Has("Product", "View")) return Forbid();
-        if (access.IsEnforced("WarehouseTransaction"))
-        {
-            if (model.Id != Guid.Empty || model.WarehouseVoucherId.HasValue || !Enum.IsDefined(model.TransactionType)) return BadRequest();
-            if (model.WarehouseProductId.HasValue)
-            {
-                if (!await CanVoucherProducts(model.WarehouseId, [model.WarehouseProductId.Value])) return Forbid();
-            }
-            else if (!await Has("WarehouseProduct", "Create") || !await access.CanWarehouseScopeAsync("WarehouseProduct", "View", model.WarehouseId, Ct) || model.TransactionType != WarehouseTransactionTypeEnum.ورود) return Forbid();
-        }
-        if (model == null) return BadRequest();
-        if (await IsManualWriteBlockedAsync(model.WarehouseId,
-                model.WarehouseProductId.HasValue ? [model.WarehouseProductId.Value] : [],
-                model.WarehouseVoucherId))
-            return BadRequest(SystemWarehouseMessage);
+        if (model == null || model.Id != Guid.Empty || model.WarehouseVoucherId.HasValue ||
+            !Enum.IsDefined(model.TransactionType)) return BadRequest();
 
-        if (model == null) return BadRequest();
+        if (!await access.HasCapabilityAsync("WarehouseTransaction", "Create", Ct)) return Forbid();
+        if (!model.WarehouseProductId.HasValue &&
+            (model.TransactionType != WarehouseTransactionTypeEnum.ورود ||
+             !await Has("Product", "View") ||
+             !await access.HasCapabilityAsync("WarehouseProduct", "Create", Ct))) return Forbid();
 
-        var user = await userManager.GetUserAsync(HttpContext.User);
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        var user = await userManager.GetUserAsync(User);
+        if (user == null) return Forbid();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
         try
         {
-            await AddTransaction(model, user);
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
+            if (!await AddTransaction(model, user) || !await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
+            await db.SaveChangesAsync(Ct);
+            await transaction.CommitAsync(Ct);
             return Ok();
         }
         catch (ArgumentException ex)
@@ -1184,8 +1180,8 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
         if (!await SqlTransactionLock.TryAcquireAsync(db, $"WarehouseVoucher:{id:D}", Ct))
             return Conflict("عملیات دیگری روی این حواله در حال انجام است.");
-        if (!await CanVoucherAction(id, "Deliver")) return Forbid();
-        if (!await Has("WarehouseTransaction", "Create")) return Forbid();
+        if (!await CanVoucherAction(id, "Deliver") ||
+            !await access.HasCapabilityAsync("WarehouseTransaction", "Create", Ct)) return Forbid();
         if (await IsManualWriteBlockedAsync(voucherId: id))
             return BadRequest(SystemWarehouseMessage);
 
@@ -1195,9 +1191,9 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (voucher is null) return NotFound();
-        if (!await access.CanWarehouseScopeAsync("WarehouseTransaction", "View", voucher.WarehouseId, Ct)) return Forbid();
 
-        var user = await userManager.GetUserAsync(HttpContext.User);
+        var user = await userManager.GetUserAsync(User);
+        if (user == null) return Forbid();
 
         if (voucher.Status != WarehouseVoucherStatusEnum.در_انتظار_تحویل)
         {
@@ -1209,14 +1205,6 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             if (access.IsEnforced("WarehouseVoucher"))
                 foreach (var item in voucher.WarehouseProductVouchers)
                     await ValidateStock(item.WarehouseProduct, item.Weight, voucher.Id);
-            if (!await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
-            voucher.Status = WarehouseVoucherStatusEnum.تحویل_شده;
-
-            voucher.UserModify = user.FullName;
-            voucher.UserModifyID = user.Id;
-            voucher.ModifyDate = DateTime.Now;
-            voucher.ModifyDateTxt = BaseServices.GetDateTimePersian();
-
             foreach (var productVoucher in voucher.WarehouseProductVouchers ?? [])
             {
                 var transactionModel = new WarehouseTransactionVModel {
@@ -1227,8 +1215,16 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
                     TransactionType = WarehouseTransactionTypeEnum.خروج
                 };
 
-                await AddTransaction(transactionModel, user);
+                if (!await AddTransaction(transactionModel, user)) return Forbid();
             }
+
+            if (!await access.IsWriteAuthorityCurrentAsync(Ct)) return Forbid();
+            voucher.Status = WarehouseVoucherStatusEnum.تحویل_شده;
+
+            voucher.UserModify = user.FullName;
+            voucher.UserModifyID = user.Id;
+            voucher.ModifyDate = DateTime.Now;
+            voucher.ModifyDateTxt = BaseServices.GetDateTimePersian();
 
             var oldVoucher = (WarehouseVoucher)db.Entry(voucher).OriginalValues.ToObject();
             await logSystemService.LogChange(oldVoucher, voucher, LogActionEnum.تغییر_وضعیت, user);

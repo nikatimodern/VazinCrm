@@ -81,7 +81,7 @@ public class DealController : Controller {
     {
         if (!await documentAccess.HasViewAsync("Deal", ct)) return Forbid();
 
-        ViewBag.CanCreateDeal = await HasPermissionAsync("Create", ct);
+        ViewBag.CanCreateDeal = await documentAccess.HasCapabilityAsync("Deal", "Create", ct);
         ViewBag.DealPermissionsEnforced = Enforce;
         return View();
     }
@@ -304,7 +304,7 @@ public class DealController : Controller {
                     failed = CapabilityRows.Attach(failed, row => permissionMap.GetValueOrDefault(row.Id.ToString()))
                 },
                 isAdmin = assignable.Count != 0,
-                capabilities = new { canCreate = await HasPermissionAsync("Create", HttpContext.RequestAborted) }
+                capabilities = new { canCreate = await documentAccess.HasCapabilityAsync("Deal", "Create", HttpContext.RequestAborted) }
             });
         }
         catch (Exception)
@@ -409,7 +409,7 @@ public class DealController : Controller {
             {
                 if (model.Id == Guid.Empty)
                 {
-                    if (!await HasPermissionAsync("Create", ct)) return Forbid();
+                    if (!await documentAccess.HasCapabilityAsync("Deal", "Create", ct)) return Forbid();
                 }
                 else
                 {
@@ -520,6 +520,7 @@ public class DealController : Controller {
             {
                 model.UserCreator = user.FullName;
                 model.UserCreatorID = user.Id;
+                if (!await documentAccess.CanCreateAsync(model, ct) || !await documentAccess.IsWriteAuthorityCurrentAsync(ct)) return Forbid();
 
                 db.Deals.Add(model);
                 await db.SaveChangesAsync();

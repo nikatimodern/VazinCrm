@@ -157,7 +157,7 @@ const CheckWallet = async () => {
 const getAndShowWalletModal = async () => {
     await sendApiRequest({
         url: "/Accountancy/GetWalletPartialIfAny",
-        params: { cusId: customerId },
+        params: { cusId: customerId, pfId: pfactorID },
         onSuccess: (res) => {
             document.getElementById("WalletContentId").innerHTML = res.data;
             initWalletPartial();
@@ -169,9 +169,14 @@ const getAndShowWalletModal = async () => {
 
 const addInvoiceWalletToPf = async (id) => {
     if (window.AccessLive?.can("Accountancy", "useWallet") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
+    const token = document.querySelector('#WalletContentId input[name="__RequestVerificationToken"]')?.value;
+    if (!token) return;
     await sendApiRequest({
+        method: "POST",
         url: "/Accountancy/AddInvoiceWalletToPf",
         params: { id, pfId: pfactorID },
+        headers: { RequestVerificationToken: token },
+        successMsg: null,
         onSuccess: async () => {
             await refreshInvoiceSuccess();
             ModalToggle("#WalletListModalId", "hide");

@@ -94,6 +94,24 @@ internal sealed class WarehouseEntityPolicies(AccessPolicyContext context, Entit
         return query.Where(row => products.Any(product => product.Id == row.WarehouseProductId) &&
             (!row.WarehouseVoucherId.HasValue || vouchers.Any(voucher => voucher.Id == row.WarehouseVoucherId.Value)));
     }
+    public async Task<bool> ProposedProductAsync(WarehouseProduct row, string action, CancellationToken ct) =>
+        await (await ScopedWarehousesAsync(nameof(WarehouseProduct), action, ct)).AnyAsync(warehouse => warehouse.Id == row.WarehouseId, ct);
+
+    public async Task<bool> ProposedTransactionAsync(WarehouseTransaction row, string action, CancellationToken ct)
+    {
+        var warehouses = await ScopedWarehousesAsync(nameof(WarehouseTransaction), action, ct);
+        var products = (await VisibleProductsAsync(warehouses, ct)).Where(product => product.Id == row.WarehouseProductId);
+        if (row.WarehouseVoucherId is Guid voucherId)
+        {
+            var vouchers = await policies.ApplyRelatedAsync(
+                context.Database.WarehouseVouchers.AsNoTracking().Where(voucher => voucher.Id == voucherId), "View", ct);
+            products = products.Where(product => vouchers.Any(voucher => voucher.WarehouseId == product.WarehouseId &&
+                voucher.WarehouseProductVouchers.Any(item => item.WarehouseProductId == product.Id)));
+        }
+
+        return await products.AnyAsync(ct);
+    }
+
     public async Task<bool> ProposedVoucherAsync(WarehouseVoucher row, string action, CancellationToken ct)
     {
         var warehouses = (await ScopedWarehousesAsync(nameof(WarehouseVoucher), action, ct))

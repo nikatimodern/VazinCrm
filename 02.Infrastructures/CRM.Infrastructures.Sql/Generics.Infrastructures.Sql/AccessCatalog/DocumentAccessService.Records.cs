@@ -75,7 +75,10 @@ public sealed partial class DocumentAccessService
     }
 
     public Task<bool> CanCreateAsync<T>(T proposed, CancellationToken ct) where T : BaseEntity =>
-        policies.AllowsProposedAsync(proposed, "Create", ct);
+        CanAccessProposedAsync(proposed, "Create", ct);
+
+    public Task<bool> CanAccessProposedAsync<T>(T proposed, string action, CancellationToken ct) where T : BaseEntity =>
+        policies.AllowsProposedAsync(proposed, action, ct);
 
     public async Task<bool> IsWriteAuthorityCurrentAsync(CancellationToken ct)
     {

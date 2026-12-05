@@ -1,9 +1,16 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @using CRM.Core.Domain.Accountancies.Entities;
 @using CRM.Core.Domain.Accountancies.Enum
 
 @model IList<Accountancy>
 
 @if (Model.Any()) {
+    var usableWallets = ViewData["CanChooseWalletDestination"] is true
+        ? await DocumentAccess.AllowedIdsAsync("Accountancy", "UseWallet", Model.Select(item => item.Id), Context.RequestAborted)
+        : null;
+    if (usableWallets is { Count: > 0 }) {
+        @Html.AntiForgeryToken()
+    }
     <table id="allWalletTable" class="paymentTable table table-striped table-bordered table-hover no-footer nowrap">
         <thead>
         <tr>
@@ -37,7 +44,9 @@
                 <td>
                     <span class="d-inline-flex flex-column align-items-center justify-content-center gap-2">
                         <button class="buttonGray" onclick="showPayment('@item.Id')">مشاهده</button>
-                        <button class="buttonBlue2" onclick="addInvoiceWalletToPf('@item.Id')">افزودن</button>
+                        @if (usableWallets?.Contains(item.Id) == true) {
+                            <button type="button" class="buttonBlue2" onclick="addInvoiceWalletToPf('@item.Id')">افزودن</button>
+                        }
                     </span>
                 </td>
                 <td>

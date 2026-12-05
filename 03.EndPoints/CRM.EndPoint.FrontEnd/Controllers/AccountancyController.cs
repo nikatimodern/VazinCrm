@@ -166,9 +166,10 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         return Ok((await dispatcher.QueryAsync(new GetCustomerWalletQuery(cusId), ct)).Count > 0);
     }
     [HttpGet]
-    public async Task<IActionResult> GetWalletPartialIfAny(Guid cusId, CancellationToken ct)
+    public async Task<IActionResult> GetWalletPartialIfAny(Guid cusId, CancellationToken ct, Guid? pfId = null)
     {
         if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();
+        ViewData["CanChooseWalletDestination"] = pfId is Guid id && await access.CanAsync("PreFactor", "View", id, ct);
         return PartialView("GetAllWalletPartial", await dispatcher.QueryAsync(new GetCustomerWalletQuery(cusId), ct));
     }
     public async Task<IActionResult> GetAllAccount(CancellationToken ct)
@@ -216,7 +217,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         if (!await CanAcc("Delete", id, ct)) return Forbid();
         return Map(await dispatcher.CommandAsync(new DelAccountancyCommand(id), ct));
     }
-    [HttpGet]
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AddInvoiceWalletToPf(Guid id, Guid pfId, CancellationToken ct)
     {
         if (!await CanAcc("UseWallet", id, ct)) return Forbid();

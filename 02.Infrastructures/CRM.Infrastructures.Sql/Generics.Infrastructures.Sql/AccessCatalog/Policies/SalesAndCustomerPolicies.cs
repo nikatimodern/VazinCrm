@@ -16,6 +16,19 @@ namespace CRM.Infrastructures.Sql.AccessCatalog.Policies;
 internal sealed class CustomerEntityPolicy(AccessPolicyContext context) : EntityAccessPolicy<Customer>(context)
 {
     protected override bool QueryMaterializedRows => true;
+    internal override async Task<bool> AllowsProposedScopeAsync(Customer row, string action, CancellationToken ct)
+    {
+        if (!Guid.TryParse(Context.UserId, out var owner) || !string.Equals(row.UserCreatorID, Context.UserId, StringComparison.Ordinal))
+            return false;
+        var snapshot = await Context.Scopes.GetSnapshotAsync(Context.UserId, ct);
+        if (snapshot.IsCustomer && !snapshot.IsEmployee) return false;
+
+        // Creation links the new customer to the acting user in the same transaction.
+        var owners = await Context.CustomerOwnersAsync(Key(action), ct);
+        return (owners.AllowedOwnerIds == null || owners.AllowedOwnerIds.Contains(owner)) &&
+            !owners.ExcludedOwnerIds.Contains(owner);
+    }
+
     protected override IQueryable<Customer> Records => Context.Database.Customers.IgnoreQueryFilters().AsNoTracking();
     public override Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct) =>
         Context.OwnersAsync(Key(action), async () =>
@@ -54,6 +67,10 @@ internal sealed class DealEntityPolicy(AccessPolicyContext context) : EntityAcce
 {
     protected override bool QueryMaterializedRows => true;
     public override bool RequiresView(string action) => action is not ("View" or "ViewOverdue" or "ManageFollowUp");
+
+    internal override async Task<bool> AllowsProposedScopeAsync(Deal row, string action, CancellationToken ct) =>
+        (await OwnersAsync(action, ct)).Allows(row.UserCreatorID) &&
+        (row.CustomerId is not Guid customer || await Registry.CanAsync("Customer", "View", customer, ct));
     public override Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct) =>
         Context.OwnersAsync(Key(action), () => Context.Scopes.GetDealOwnerAccessAsync(Context.UserId, Key(action), ct));
     protected override async Task<IQueryable<Deal>> ApplyActionAsync(IQueryable<Deal> query, string action, CancellationToken ct)

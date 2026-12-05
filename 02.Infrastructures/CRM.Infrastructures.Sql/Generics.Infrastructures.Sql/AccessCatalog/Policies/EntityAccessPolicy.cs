@@ -78,7 +78,7 @@ internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntit
     protected virtual IQueryable<T> Records => Context.Database.Set<T>().AsNoTracking();
     protected virtual bool QueryMaterializedRows => false;
 
-    internal EntityPolicyRegistry Registry { private get; set; } = null!;
+    internal EntityPolicyRegistry Registry { get; set; } = null!;
     public Type RecordType => typeof(T);
     public virtual IReadOnlyList<PermissionKey> RelatedViews => [];
 
@@ -160,7 +160,7 @@ internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntit
         return allowed;
     }
 
-    private async Task<bool> NeedsRecordQueryAsync(string action, CancellationToken ct) => QueryMaterializedRows ||
+    protected virtual async Task<bool> NeedsRecordQueryAsync(string action, CancellationToken ct) => QueryMaterializedRows ||
         await Registry.HasRecordRulesAsync(Entity, action, ct) || await Registry.HasAssignmentsAsync(Entity, action, ct);
 
     protected virtual async Task<bool> AllowsGrantAsync(T row, string action, CancellationToken ct)

@@ -5,6 +5,9 @@ using System.Linq;
 using System.Linq.Expressions;
 using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.Carizos.Entities;
+using CRM.Core.Domain.Carizos.Enum;
+using CRM.Core.Domain.Warehouses.Enums;
 using CRM.Core.Domain.Deals.Enums;
 using CRM.Core.Domain.Deals.Entities;
 using CRM.Core.Domain.Customers.Entities;
@@ -215,10 +218,15 @@ internal sealed class PermissionRuleCatalog
         catalog.RegisterRecordLink<Deal, Customer>("customer", row => row.CustomerId);
         catalog.RegisterEnumField<Warehouse, WarehouseType>("warehouse-type", row => row.WarehouseType, "نوع انبار");
         catalog.RegisterRecordLink<WarehouseProduct, Warehouse>("warehouse", row => row.WarehouseId);
-        catalog.RegisterEnumField<WarehouseVoucher, CRM.Core.Domain.Warehouses.Enums.WarehouseVoucherStatusEnum>(
+        catalog.RegisterEnumField<Carizo, TaskTypeEnum>(
+            "carizo-task-type", row => row.TaskType, "نوع فعالیت");
+        catalog.RegisterEnumField<WarehouseVoucher, WarehouseVoucherStatusEnum>(
             "warehouse-voucher-status", row => row.Status, "وضعیت حواله");
         catalog.RegisterRecordLink<WarehouseVoucher, Warehouse>("warehouse", row => row.WarehouseId);
+        catalog.RegisterEnumField<WarehouseTransaction, WarehouseTransactionTypeEnum>(
+            "warehouse-transaction-type", row => row.TransactionType, "نوع گردش انبار");
         catalog.RegisterRecordLink<WarehouseTransaction, WarehouseProduct>("product", row => row.WarehouseProductId);
+        catalog.RegisterRecordLink<WarehouseTransaction, WarehouseVoucher>("voucher", row => row.WarehouseVoucherId);
         catalog.RegisterEnumField<PreFactor, DealFinancialStausEnum>(dealStatus,
             row => row.Deal == null ? null : row.Deal.FinancialStatus, "وضعیت مالی معاملهٔ مرتبط");
         const string reassignmentOpen = "expert-reassignment-open";

@@ -104,6 +104,9 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
     public Task<bool> CanCreateAsync<T>(T proposed, CancellationToken ct) where T : BaseEntity =>
         access.CanCreateAsync(proposed, ct);
 
+    public Task<bool> CanAccessProposedAsync<T>(T proposed, string action, CancellationToken ct) where T : BaseEntity =>
+        access.CanAccessProposedAsync(proposed, action, ct);
+
     public Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity =>
         access.AllowsRowAsync<T>(row, action, ct);
 

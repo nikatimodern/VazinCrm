@@ -63,7 +63,7 @@ public sealed class CustomerController(
     public async Task<IActionResult> Index(int roleType = -1, CancellationToken cancellationToken = default)
     {
         if (!await documentAccess.HasViewAsync("Customer", cancellationToken)) return Forbid();
-        ViewBag.AllowCreate = !Enforce || await HasPermissionAsync("Create", cancellationToken);
+        ViewBag.AllowCreate = !Enforce || await documentAccess.HasCapabilityAsync("Customer", "Create", cancellationToken);
         ViewBag.AllowEdit = !Enforce || await documentAccess.HasCapabilityAsync("Customer", "Edit", cancellationToken);
         ViewBag.ScopeEnforced = Enforce;
         var user = await requests.QueryAsync(new GetCustomersPageQuery(), cancellationToken);
@@ -145,7 +145,7 @@ public sealed class CustomerController(
     {
         // Self-assignment is a separate privileged operation; without unrestricted
         // View it would become a route around Own/SelectedUsers ownership.
-        if (!await HasPermissionAsync("AssignSelf", cancellationToken) ||
+        if (!await documentAccess.HasCapabilityAsync("Customer", "AssignSelf", cancellationToken) ||
             (Enforce && !await HasPermissionAsync("View", cancellationToken)) ||
             !await CanAccessAsync("View", id, cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new AddCustomerToCurrentUserCommand(id), cancellationToken), cancellationToken);
@@ -155,7 +155,7 @@ public sealed class CustomerController(
     {
         if (model is null) return BadRequest();
         if (!await documentAccess.HasViewAsync("Customer", cancellationToken) ||
-            (Enforce && !await HasPermissionAsync("Create", cancellationToken) &&
+            (Enforce && !await documentAccess.HasCapabilityAsync("Customer", "Create", cancellationToken) &&
                         !await documentAccess.HasCapabilityAsync("Customer", "Edit", cancellationToken)))
             return Forbid();
         var exists = await requests.QueryAsync(new CheckCustomerRegistrationQuery(model), cancellationToken);
@@ -166,7 +166,7 @@ public sealed class CustomerController(
     {
         if (model == null) return BadRequest();
         if (!await documentAccess.HasViewAsync("Customer", cancellationToken) ||
-            (Enforce && !await HasPermissionAsync("Create", cancellationToken) &&
+            (Enforce && !await documentAccess.HasCapabilityAsync("Customer", "Create", cancellationToken) &&
                         !await documentAccess.HasCapabilityAsync("Customer", "Edit", cancellationToken))) return Forbid();
         var data = await requests.QueryAsync(new FindDuplicateCustomersQuery(model), cancellationToken);
         return data.Count == 0 ? Ok(null) : PartialView("DuplicatePartial", data);
@@ -182,7 +182,7 @@ public sealed class CustomerController(
     public async Task<IActionResult> AddCustomer([FromBody] Customer model, CancellationToken cancellationToken)
     {
         if (model is null) return BadRequest();
-        if (!await HasPermissionAsync("Create", cancellationToken)) return Forbid();
+        if (!await documentAccess.HasCapabilityAsync("Customer", "Create", cancellationToken)) return Forbid();
         return await Mutation(requests.CommandAsync(new CreateCustomerCommand(model), cancellationToken), cancellationToken);
     }
     [Authorize, HttpPost]

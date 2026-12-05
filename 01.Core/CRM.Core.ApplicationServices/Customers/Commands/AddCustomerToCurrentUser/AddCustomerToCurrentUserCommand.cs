@@ -19,10 +19,12 @@ public sealed class AddCustomerToCurrentUserCommandHandler(ICustomerRepository r
         var identity = await access.GetAsync(ct);
         // Claimed persons must already be visible without any owner filter;
         // otherwise self-claim would bypass Own/SelectedUsers.
-        if (!await access.CanAccessAllAsync(identity, "AssignSelf", ct) ||
+        if (!await access.HasCapabilityAsync("AssignSelf", ct) ||
             !await access.CanAccessAllAsync(identity, "View", ct)) return new(403);
         var customer = await repository.GetAsync(request.Id, false, false, ct);
         if (customer == null) return new(404);
+        if (!await access.CanAccessAsync(identity, "AssignSelf", request.Id, ct) ||
+            !await access.IsWriteAuthorityCurrentAsync(ct)) return new(403);
         var userId = Guid.Parse(identity.User.Id);
         if (await repository.HasAssignmentAsync(request.Id, userId, ct)) return new(200, 0);
         customer.Accepted = false;

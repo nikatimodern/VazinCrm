@@ -9,7 +9,7 @@
     var approveIds = await DocumentAccess.AllowedIdsAsync("WarehouseVoucher", "Approve", ids, Context.RequestAborted);
     var deliverIds = await DocumentAccess.AllowedIdsAsync("WarehouseVoucher", "Deliver", ids, Context.RequestAborted);
     var manageSystem = await DocumentAccess.HasAsync("Warehouse", "ManageSystem", Context.RequestAborted);
-    var createTransaction = await DocumentAccess.HasAsync("WarehouseTransaction", "Create", Context.RequestAborted);
+    var createTransaction = await DocumentAccess.HasCapabilityAsync("WarehouseTransaction", "Create", Context.RequestAborted);
 
     <div class="voucher-grid">
         @foreach (var voucher in Model ?? []) {

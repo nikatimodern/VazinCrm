@@ -69,6 +69,15 @@ internal sealed class CarizoEntityPolicy(AccessPolicyContext context, EntityPoli
 {
     public override IReadOnlyList<PermissionKey> RelatedViews { get; } =
         [new("Deal", "View"), new("Report", "View"), new("Accountancy", "View"), new("Customer", "View"), new("PreFactor", "View")];
+
+    internal override async Task<bool> AllowsProposedScopeAsync(Carizo row, string action, CancellationToken ct)
+    {
+        if (row.EntityId is Guid id &&
+            (row.EntityType is not ("Deal" or "Report") || !await policies.CanAsync(row.EntityType, "View", id, ct)))
+            return false;
+        return CarizoAccessRules.For(action, await OwnersAsync(action, ct), await OwnersAsync("Assign", ct)).Compile()(row);
+    }
+
     protected override async Task<IQueryable<Carizo>> ApplyActionAsync(IQueryable<Carizo> query, string action, CancellationToken ct)
     {
         var owners = await OwnersAsync(action, ct);

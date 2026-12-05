@@ -5,6 +5,10 @@
 @model CRM.EndPoint.FrontEnd.Models.Accountancy.PaymentPartialVModel
 
 @if (Model.Items.Any()) {
+    var canOperate = !Model.ReadOnly && !Model.IsCustomer;
+    var approvalIds = canOperate
+        ? await DocumentAccess.AllowedIdsAsync("Accountancy", "Approve", Model.Items.Select(item => item.Id), Context.RequestAborted)
+        : null;
     var fromCartableFinancial = Model.PassType is 55 or 56;
     var canAccessDepositFinancial = !Model.ReadOnly && !Model.IsCustomer &&
         await DocumentAccess.CanOpenDepositFinancialAsync(Context.RequestAborted);
@@ -38,7 +42,6 @@
                 }
             }
             var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
-            var canOperate = !Model.ReadOnly && !Model.IsCustomer;
             var canDelete = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
             var canSend = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
             var canEdit = canOperate && await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
@@ -48,7 +51,7 @@
                            (item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) && !item.Vosoled;
             var canTransfer = canUndoTransfer && item.Status == AccStatusEnum.تایید_شده &&
                               item.PayType == PayTypeEnum.چکی && item.AccountancyTransfer == null && !item.Vosoled;
-            var canApproveOrReject = canOperate && await DocumentAccess.AllowsRowAsync(item, "Approve", Context.RequestAborted);
+            var canApproveOrReject = approvalIds?.Contains(item.Id) == true;
             var canManage = canOperate && !isDealClosed && (canEdit || canSend || canDelete);
             var canViewActions = canOperate && (canEdit || canDelete || canVosol || canTransfer || canApproveOrReject || canTransferDepositFinancial);
 

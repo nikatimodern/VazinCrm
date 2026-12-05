@@ -13,7 +13,7 @@ using CRM.Core.ApplicationServices.Carizos.Services;
 namespace CRM.Core.ApplicationServices.Carizos.Commands.SaveTask;
 public sealed record SaveTaskInputError(string Message);
 public sealed record SaveTaskCommand(Carizo Task) : ICommand<object>;
-public sealed class SaveTaskCommandHandler(ICarizoRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, ICarizoEffects effects, IDocumentAccess access, IAccessScopeService scopes) : ICommandHandler<SaveTaskCommand, object>
+public sealed class SaveTaskCommandHandler(ICarizoRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, ICarizoEffects effects, IDocumentAccess access) : ICommandHandler<SaveTaskCommand, object>
 {
     public async Task<object> HandleAsync(SaveTaskCommand request, CancellationToken ct)
     {
@@ -26,10 +26,7 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
             {
                 if (_model.Id == Guid.Empty)
                 {
-                    if (!await access.HasAsync("Carizo", "Create", ct))
-                        return 403;
-                    if ((_model.TaskUsers?.Count > 0 || _model.TaskType != TaskTypeEnum.تکی) &&
-                        !(await scopes.GetDocumentOwnerAccessAsync(_user.Id, "Carizo.Assign", ct)).Allows(_user.Id)) return 403;
+                    if (!await access.HasCapabilityAsync("Carizo", "Create", ct)) return 403;
                     if (_model.Description?.Contains('<') == true) return new SaveTaskInputError("توضیحات کاربر باید متن ساده باشد؛ استفاده از HTML مجاز نیست.");
                     if (!Enum.IsDefined(_model.TaskType)) return 400;
                     if (_model.TaskUsers?.Any(u => u.Id != Guid.Empty || u.IsDeleted) == true) return 400;
@@ -109,6 +106,11 @@ public sealed class SaveTaskCommandHandler(ICarizoRepository repository, Current
             var _GenModel = await TaskModelPreparation.PrepareAsync(_model, _user, repository, dates, ct);
             if (_model.Id == Guid.Empty)
             {
+                if (!await access.CanCreateAsync(_GenModel, ct) ||
+                    ((_model.TaskUsers?.Count > 0 || _model.TaskType != TaskTypeEnum.تکی) &&
+                     !await access.CanAccessProposedAsync(_GenModel, "Assign", ct)) ||
+                    !await access.IsWriteAuthorityCurrentAsync(ct)) return 403;
+
                 _model.Id = Guid.NewGuid();
                 switch (_model.TaskType)
                 {
