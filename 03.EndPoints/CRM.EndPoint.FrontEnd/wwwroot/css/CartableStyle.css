@@ -2333,3 +2333,37 @@
 
 :is(#cartableWorkspace, #FactorsModal) .factor-card-children { margin-inline-start:7%; padding-inline-start:10px; border-inline-start:2px solid #A3B8B3; display:grid; gap:5px; min-width:0; }
 :is(#cartableWorkspace, #FactorsModal) .factor-card-children .pf-accepted-card { min-width:0; }
+
+
+/* Shared pre-factor operation bar. Keep text actions below the information and
+   progress, with the existing icon rail and per-action permission checks intact. */
+.pf-accepted-card__content.InfoDataItem_Prefactor > .pf-card-operation-bar {
+    grid-area: workflow;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin: 0;
+}
+.pf-accepted-card__content.InfoDataItem_Prefactor > .pf-card-operation-bar:has(button, select) {
+    border: 1px solid var(--pf-border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    background: var(--pf-card-background);
+}
+.pf-accepted-card__content.InfoDataItem_Prefactor > .pf-card-operation-bar:not(:has(button, select, .pf-accepted-card__workflow-status, .pf-accepted-card__invoice-selected-label)) {
+    display: none;
+}
+.pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) {
+    grid-template-areas: "facts" "body" "progress" "actions" "workflow" "description";
+}
+.pf-accepted-card__content.InfoDataItem_Prefactor.pf-finance-card:has(> .pf-card-operation-bar:has(button, select)) {
+    grid-template-areas: "facts" "body" "actions" "workflow" "description";
+}
+@container accepted-prefactor (min-width: 992px) {
+    .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) {
+        grid-template-areas: "facts actions" "body actions" "progress actions" "workflow workflow" "description description";
+    }
+    .pf-accepted-card__content.InfoDataItem_Prefactor.pf-finance-card:has(> .pf-card-operation-bar:has(button, select)) {
+        grid-template-areas: "facts actions" "body actions" "workflow workflow" "description description";
+    }
+}

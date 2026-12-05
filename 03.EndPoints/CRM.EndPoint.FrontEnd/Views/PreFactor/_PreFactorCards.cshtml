@@ -111,7 +111,7 @@
                                              ["ExternalCustomer"] = externalCustomer, ["CanOpenAttachments"] = canOpenAttachments,
                                              ["CanViewCustomer"] = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value) }' />
                     </div>
-                        <div class="pf-accepted-card__workflow" aria-label="عملیات پیش‌فاکتور">
+                        <div class="pf-accepted-card__workflow pf-card-operation-bar" aria-label="عملیات پیش‌فاکتور">
                             @if (isDealView || isCustomerProfile) {
                                 if (isCustomerProfile || !isInvalid) {
                                     <span class="pf-accepted-card__workflow-status">@item.PftypeTxt</span>
