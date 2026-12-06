@@ -75,9 +75,9 @@ public partial class SepidarService
                 throw new InvalidOperationException($"مقدار یا مبلغ ردیف {rows.Count + 1} معتبر نیست.");
 
             var price = line.TotalAmount + line.Discount - line.TaxAmount;
-            var net = price - line.Discount + line.TaxAmount;
+            var net = line.TotalAmount;
             if (!FitsPurchaseDecimal(price) || !FitsPurchaseDecimal(net)
-                || line.Discount > price || net != line.TotalAmount
+                || line.Discount > price
                 || !InvoiceAmounts.MatchesGross(line.WeightCount, line.UnitAmount, price))
                 throw new InvalidOperationException($"جمع ردیف {rows.Count + 1} با مبلغ فاکتور تأمین تطبیق ندارد.");
 

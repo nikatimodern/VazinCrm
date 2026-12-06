@@ -163,7 +163,7 @@ public sealed partial class PreFactorDestinationRepository
         }
         if (state.SourceRows.Count == 0)
             blockers.Add("پیش‌فاکتور ERP قلم فعالی برای همگام‌سازی ندارد.");
-        if (state.SourceRows.FirstOrDefault(row => SourceValues(row).Quantity <= 0) is { } invalid)
+        if (state.SourceRows.FirstOrDefault(row => SourceValues(row).Quantity <= 0 || decimal.Round(SourceValues(row).Quantity, 4) != SourceValues(row).Quantity) is { } invalid)
             blockers.Add($"تعداد قلم «{invalid.Product}» برای ثبت در سپیدار معتبر نیست.");
         if (state.Quote.CurrencyRef != 1 || state.Quote.Rate != 1 || state.Quote.Addition.GetValueOrDefault() != 0 ||
             state.Quote.Duty.GetValueOrDefault() != 0 || state.Quote.AdditionFactor_VatEffective.GetValueOrDefault() != 0 ||

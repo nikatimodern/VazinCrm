@@ -1625,8 +1625,8 @@ public partial class SepidarService(SepidarContextDbBase sepidarContext) {
             if (mappedItem.ItemRef <= 0)
                 throw new InvalidOperationException($"کالای مقصد برای ردیف {index + 1} معتبر نیست.");
 
-            if (!decimal.TryParse(item.WeightCount, NumberStyles.Number, CultureInfo.InvariantCulture, out var weight) || weight <= 0m)
-                throw new InvalidOperationException($"تعداد کالا در ردیف {index + 1} باید بیشتر از صفر باشد.");
+            if (!decimal.TryParse(item.WeightCount, NumberStyles.Number, CultureInfo.InvariantCulture, out var weight) || weight <= 0m || !FitsPurchaseDecimal(weight))
+                throw new InvalidOperationException($"تعداد کالا در ردیف {index + 1} باید مثبت و در محدوده چهار رقم اعشار سپیدار باشد.");
 
 
             quotationItems.Add(QuotationExportValues.CreateItem(firstItemId + index, quotationId, index + 1,

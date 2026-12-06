@@ -866,7 +866,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         if (model?.WarehouseProductVouchers == null || model.WarehouseProductVouchers.Count == 0)
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
 
-        if (model.WarehouseProductVouchers.Any(x => x.Weight <= 0))
+        if (model.WarehouseProductVouchers.Any(x => !SupplyAllocationRules.IsValidWeight(x.Weight)))
             return BadRequest("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
 
         var user = await userManager.GetUserAsync(HttpContext.User);
@@ -939,7 +939,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         if (model.WarehouseProductVouchers == null || model.WarehouseProductVouchers.Count == 0)
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
 
-        if (model.WarehouseProductVouchers.Any(x => x.Weight <= 0))
+        if (model.WarehouseProductVouchers.Any(x => !SupplyAllocationRules.IsValidWeight(x.Weight)))
             return BadRequest("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
 
         var user = await userManager.GetUserAsync(HttpContext.User);

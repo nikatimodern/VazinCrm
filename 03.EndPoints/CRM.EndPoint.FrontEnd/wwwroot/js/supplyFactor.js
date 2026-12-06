@@ -852,7 +852,7 @@ function sfAllocationForm(item, allocation = null) {
         <input type="hidden" name="factorItemId" value="${escape(target)}" data-warehouse-id="${escape(allocation?.warehouseId)}" data-source-warehouse-product-id="${escape(allocation?.sourceWarehouseProductId)}" data-sales-weight="${allocation && (!allocation.warehouseId || sfAllocationIsSales()) ? sfAllocationSalesCapacity(allocation) : 0}"/>
       </div>
       <div class="sf-field"><label for="sfWeight-${suffix}">مقدار / وزن</label>
-        <input id="sfWeight-${suffix}" class="sf-input" name="weight" type="number" min="0.0001" step="0.0001" value="${allocation?.weight ?? ""}" inputmode="decimal" required aria-describedby="sfLimit-${suffix}"/>
+        <input id="sfWeight-${suffix}" class="sf-input" name="weight" type="number" min="0" step="0.0001" value="${allocation?.weight ?? ""}" inputmode="decimal" required aria-describedby="sfLimit-${suffix}"/>
         <span id="sfLimit-${suffix}" class="sf-limit-note"></span>
       </div>
       <div class="sf-form-actions"><button type="submit" class="sf-button sf-button-primary">${sfAllocationIcon("check")}${allocation ? "ذخیره ویرایش" : "ثبت تخصیص"}</button>${allocation ? "<button type=\"button\" class=\"sf-button sf-button-quiet sf-allocation-cancel-edit\">انصراف</button>" : ""}</div>
