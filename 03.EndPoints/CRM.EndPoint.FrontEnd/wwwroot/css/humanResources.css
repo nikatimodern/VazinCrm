@@ -575,7 +575,33 @@
     #hrEmployeeWorkspace .hr-directory-search-group { flex-basis:100%; }
     #hrEmployeeWorkspace .hr-directory-search-group .hr-search-box { flex:1 1 180px; }
 }
-#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar .hr-action { min-height:34px; white-space:nowrap; }
+/* Compact directory controls: use the lower end of the form density
+   standard, with the established native RTL select and primary action. */
+#hrEmployeeWorkspace .hr-directory-toolbar .hr-directory-control {
+    display:flex; align-items:center; gap:5px; min-width:0;
+}
+#hrEmployeeWorkspace .hr-directory-control > label {
+    margin:0; font:500 13px/1.5 IRANSansMedium,IRANSans,sans-serif;
+}
+#hrEmployeeWorkspace .hr-directory-control > .hr-sort {
+    box-sizing:border-box; width:auto; min-width:0;
+    min-height:34px; height:auto;
+    padding-block:6px; padding-inline:8px 24px;
+    background-position:left 7px center; background-size:12px 10px;
+    font:400 13px/1.5 IRANSans,sans-serif;
+}
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar .hr-directory-add {
+    min-height:34px; height:auto; padding:5px 8px; margin-block:0;
+    gap:4px; font-size:13px; line-height:1.5; white-space:nowrap;
+}
+@media (max-width:767px) {
+    #hrEmployeeWorkspace .hr-directory-control > .hr-sort {
+        min-height:40px; padding-block:6px; padding-inline:10px 26px;
+    }
+    #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar .hr-directory-add {
+        min-height:23px; padding:1px 5px; font-size:11px; margin-block:0;
+    }
+}
 #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll { min-width:0; min-height:0; }
 #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll:focus-visible { outline:2px solid var(--hr-action); outline-offset:-2px; }
 @media (min-width:992px) and (min-height:600px) {

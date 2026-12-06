@@ -78,16 +78,16 @@
                 @await Html.PartialAsync("_Statistics", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrStatisticsMode"] = "result" })
             }
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <label for="hrPageSize" class="small text-nowrap">تعداد در صفحه</label>
+            <div class="hr-directory-control">
+                <label for="hrPageSize" class="text-nowrap">تعداد در صفحه</label>
                 <select data-hr-native-select id="hrPageSize" name="pageSize" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)" onchange="this.form.requestSubmit()">
                     @foreach (var size in new[] { 10, 20, 25, 50, 100 }) {
                         <option value="@size" selected="@(Model.PageSize == size)">@size</option>
                     }
                 </select>
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <label for="hrSort" class="small text-nowrap">مرتب‌سازی بر اساس</label>
+            <div class="hr-directory-control">
+                <label for="hrSort" class="text-nowrap">مرتب‌سازی بر اساس</label>
                 <select data-hr-native-select id="hrSort" name="sort" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)"
                         onchange="this.form.requestSubmit()">
                     <option value="@EmployeeDirectorySort.PersonnelCode" selected="@(Model.Sort == EmployeeDirectorySort.PersonnelCode)">کد پرسنلی</option>
