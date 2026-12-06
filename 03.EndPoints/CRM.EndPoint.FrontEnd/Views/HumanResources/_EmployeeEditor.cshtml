@@ -30,9 +30,8 @@
                         <img class="hr-employee-avatar" src="@photo" data-hr-avatar-fallback="@defaultPhoto" alt="" width="44" height="44" />
                     }
                     <div class="hr-record-heading-content">
-                        <h2 class="modal-title hr-heading mb-0" id="@($"{modalId}_title")"><i class="fa fa-user" aria-hidden="true"></i> @title</h2>
                         @if (profile != null) {
-                            <strong class="hr-record-name"><bdi>@profile.FirstName @profile.LastName</bdi></strong>
+                            <h2 class="modal-title hr-record-name mb-0" id="@($"{modalId}_title")"><bdi>@profile.FirstName @profile.LastName</bdi></h2>
                             <div class="hr-record-meta">
                                 <span>کد پرسنلی: <strong><bdi>@profile.PersonnelCode</bdi></strong></span>
                                 <span><i class="fa @(profile.HasAccount ? "fa-user-check" : "fa-user-minus")" aria-hidden="true"></i>
@@ -40,6 +39,7 @@
                                 </span>
                             </div>
                         } else {
+                            <h2 class="modal-title hr-heading mb-0" id="@($"{modalId}_title")"><i class="fa fa-user" aria-hidden="true"></i> @title</h2>
                             <small class="text-muted">کد پرسنلی پس از ذخیره به‌صورت خودکار تعیین می‌شود.</small>
                         }
                     </div>
