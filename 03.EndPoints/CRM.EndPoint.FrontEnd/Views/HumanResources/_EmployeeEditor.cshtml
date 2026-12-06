@@ -57,9 +57,9 @@
                     </nav>
             }
             <div class="modal-body">
-                <div class="@(isEdit ? "tab-content" : null)">
-                <section id="@(isEdit ? "hrPersonalPane" : "hrCreatePersonalPane")" role="@(isEdit ? "tabpanel" : null)" aria-labelledby="@(isEdit ? "hrPersonalTab" : null)"
-                         class="@(isEdit ? (Context.Request.Query["editor"].ToString() is "employment" or "career" or "organization" ? "tab-pane fade" : "tab-pane fade show active") : null)">
+                <div class="@(isEdit ? "tab-content hr-profile-content" : null)">
+                <div id="@(isEdit ? "hrPersonalPane" : "hrCreatePersonalPane")" role="@(isEdit ? "tabpanel" : null)" aria-labelledby="@(isEdit ? "hrPersonalTab" : null)"
+                         class="@(isEdit ? (Context.Request.Query["editor"].ToString() is "employment" or "career" or "organization" ? "tab-pane fade hr-profile-pane" : "tab-pane fade hr-profile-pane show active") : null)">
                 <form asp-controller="HumanResources" asp-action="SaveEmployee" asp-route-sort="@Model.Sort" method="post" enctype="multipart/form-data" data-hr-employee-form>
                 <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
                 @if (!canSave) {
@@ -71,8 +71,7 @@
                 }
                 @if (canSave) {
                 <fieldset>
-                    <h3 class="hr-group-title"><i class="fa fa-id-card" aria-hidden="true"></i> مشخصات فردی و هویتی</h3>
-                    <div class="hr-fields">
+                    <div class="hr-fields hr-personal-fields">
                         <div>
                             <label for="@($"{modalId}_FirstName")">نام</label>
                             <input id="@($"{modalId}_FirstName")" name="FirstName" class="form-control" maxlength="100" value="@(profile?.FirstName)" />
@@ -106,9 +105,7 @@
                             </div>
                             <small id="@($"{modalId}_BirthDateError")" class="text-danger hr-birth-date-error" role="status" hidden></small>
                         </div>
-                    </div>
-                    <h3 class="hr-group-title"><i class="fa fa-phone" aria-hidden="true"></i> اطلاعات تماس</h3>
-                    <div class="hr-fields">
+
                         <div>
                             <label for="@($"{modalId}_Mobile")">شماره همراه</label>
                             <input id="@($"{modalId}_Mobile")" name="Mobile" class="form-control" type="tel" maxlength="24" value="@(details?.Mobile)" dir="ltr" />
@@ -127,9 +124,7 @@
                             <input type="hidden" name="Latitude" value="@(details?.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
                             <input type="hidden" name="Longitude" value="@(details?.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
                         </div>
-                    </div>
-                    <h3 class="hr-group-title"><i class="fa fa-address-book" aria-hidden="true"></i> تماس اضطراری</h3>
-                    <div class="hr-fields">
+
                         <div>
                             <label for="@($"{modalId}_EmergencyContactName")">نام شخص تماس اضطراری</label>
                             <input id="@($"{modalId}_EmergencyContactName")" name="EmergencyContactName" class="form-control" type="text" maxlength="150" value="@(details?.EmergencyContactName)" />
@@ -138,15 +133,13 @@
                             <label for="@($"{modalId}_EmergencyContactPhone")">تلفن تماس اضطراری</label>
                             <input id="@($"{modalId}_EmergencyContactPhone")" name="EmergencyContactPhone" class="form-control" type="tel" maxlength="24" value="@(details?.EmergencyContactPhone)" dir="ltr" />
                         </div>
-                    </div>
-                    <h3 class="hr-group-title"><i class="fa fa-graduation-cap" aria-hidden="true"></i> اطلاعات و مدارک تحصیلی</h3>
-                    <div class="hr-fields hr-education-fields">
+
                         <div>
                             <label for="@($"{modalId}_Education")">مدرک / رشته تحصیلی</label>
                             <input id="@($"{modalId}_Education")" name="Education" class="form-control" maxlength="100" value="@(details?.Education)" />
                         </div>
                         @if (isEdit ? Model.CanEditEducationDocument : Model.CanUploadEducationOnCreate) {
-                            <div>
+                            <div class="hr-field-wide">
                                 <label for="@($"{modalId}_EducationDocument")">پیوست مدرک تحصیلی (اختیاری)</label>
                                 <div class="container-uploader hr-education-uploader">
                                     <input id="@($"{modalId}_EducationDocument")" name="EducationDocument" type="file"
@@ -182,27 +175,20 @@
                     @if (!isEdit) { <p class="small text-muted mt-2 mb-0">پس از ذخیره پرونده می‌توانید اطلاعات استخدامی و سازمانی را تکمیل کنید.</p> }
                 </fieldset>
                 } else if (profile != null) {
-                    <h3 class="hr-group-title"><i class="fa fa-id-card" aria-hidden="true"></i> مشخصات فردی و هویتی</h3>
-                    <dl class="hr-fields hr-display-fields mb-0">
+                    <dl class="hr-fields hr-display-fields hr-personal-fields mb-0">
                         <div><dt>نام پدر</dt><dd>@DisplayValue(details?.FatherName)</dd></div>
                         <div><dt>کد ملی</dt><dd><bdi>@DisplayValue(details?.NationalCode)</bdi></dd></div>
                         <div><dt>شماره شناسنامه</dt><dd><bdi>@DisplayValue(details?.BirthCertificateNumber)</bdi></dd></div>
                         <div><dt>تاریخ تولد</dt><dd><bdi>@DisplayValue(PersianDate(details?.BirthDate))</bdi></dd></div>
-                    </dl>
-                    <h3 class="hr-group-title"><i class="fa fa-phone" aria-hidden="true"></i> اطلاعات تماس</h3>
-                    <dl class="hr-fields hr-display-fields mb-0">
+
                         <div><dt>شماره همراه</dt><dd><bdi>@DisplayValue(details?.Mobile)</bdi></dd></div>
                         <div><dt>تلفن ثابت</dt><dd><bdi>@DisplayValue(details?.Telephone)</bdi></dd></div>
                         <div><dt>ایمیل</dt><dd><bdi>@DisplayValue(details?.Email)</bdi></dd></div>
                         <div class="hr-field-wide"><dt>نشانی محل سکونت</dt><dd>@DisplayValue(details?.Address)</dd></div>
-                    </dl>
-                    <h3 class="hr-group-title"><i class="fa fa-address-book" aria-hidden="true"></i> تماس اضطراری</h3>
-                    <dl class="hr-fields hr-display-fields mb-0">
+
                         <div><dt>نام شخص تماس اضطراری</dt><dd>@DisplayValue(details?.EmergencyContactName)</dd></div>
                         <div><dt>تلفن تماس اضطراری</dt><dd><bdi>@DisplayValue(details?.EmergencyContactPhone)</bdi></dd></div>
-                    </dl>
-                    <h3 class="hr-group-title"><i class="fa fa-graduation-cap" aria-hidden="true"></i> اطلاعات و مدارک تحصیلی</h3>
-                    <dl class="hr-fields hr-display-fields mb-0">
+
                         <div><dt>مدرک / رشته تحصیلی</dt><dd>@DisplayValue(details?.Education)</dd></div>
                     </dl>
                     @if (Model.CanViewEducationDocument && profile.HasEducationDocument) {
@@ -213,7 +199,7 @@
                     <div class="hr-profile-actions"><button type="reset" class="hr-action">پاک کردن تغییرات</button><button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره اطلاعات فردی</button></div>
                 }
                 </form>
-                </section>
+                </div>
                 @if (isEdit) {
                     @await Html.PartialAsync("_EmployeeCareerTabs", Model)
                 }

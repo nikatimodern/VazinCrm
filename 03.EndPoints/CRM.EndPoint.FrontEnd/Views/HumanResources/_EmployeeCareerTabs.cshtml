@@ -27,7 +27,8 @@
         : latest.EndDate.HasValue ? new[] { (HrCareerOperation.Rehire, "همکاری مجدد") }
         : new[] { (HrCareerOperation.ChangeType, "تغییر نوع همکاری"), (HrCareerOperation.End, "قطع همکاری") };
 }
-<section id="hrEmploymentPane" role="tabpanel" aria-labelledby="hrEmploymentTab" class="tab-pane fade @(employmentActive ? "show active" : null)">
+<div id="hrEmploymentPane" role="tabpanel" aria-labelledby="hrEmploymentTab" class="tab-pane fade hr-profile-pane @(employmentActive ? "show active" : null)">
+    <div class="hr-career-summary">
     <h3 class="hr-group-title"><i class="fa fa-briefcase" aria-hidden="true"></i> وضعیت استخدامی فعلی</h3>
     <dl class="hr-fields hr-display-fields hr-career-current mb-0">
         <div><dt>وضعیت اشتغال</dt><dd class="@(current != null ? "text-success" : state?.PreviouslyEmployed == true ? "text-danger" : "text-muted")">@(current != null ? "شاغل" : state?.PreviouslyEmployed == true ? "قطع همکاری" : "نامشخص")</dd></div>
@@ -40,8 +41,9 @@
     @if (latest != null && latest.StartDate > day) {
         <p class="small text-muted mb-2">یک دوره همکاری با تاریخ مؤثر آینده ثبت شده است. عملیات بر اساس آخرین دوره ثبت‌شده کنترل می‌شود.</p>
     }
+    </div>
     @if (Model.CanEdit && state != null) {
-        <p class="small text-muted mb-1">تغییرات استخدامی جداگانه ذخیره می‌شوند و با تاریخ مؤثر در سوابق ثبت خواهند شد.</p>
+        <p class="small text-muted mt-2 mb-1">تغییرات با تاریخ مؤثر در سوابق ثبت می‌شوند.</p>
         @foreach (var (operation, title) in actions) {
             var id = $"hrEmployment_{(int)operation}";
             var ending = operation == HrCareerOperation.End;
@@ -87,8 +89,9 @@
             </details>
         }
     }
-</section>
-<section id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade @(organizationActive ? "show active" : null)">
+</div>
+<div id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade hr-profile-pane @(organizationActive ? "show active" : null)">
+    <div class="hr-career-summary">
     <h3 class="hr-group-title"><i class="fa fa-sitemap" aria-hidden="true"></i> انتساب سازمانی فعلی</h3>
     <dl class="hr-fields hr-display-fields hr-career-current mb-0">
         <div><dt>واحد سازمانی</dt><dd>@Value(assignment?.Department)</dd></div>
@@ -99,10 +102,12 @@
     @if (latestAssignment != null && latestAssignment.EffectiveFrom > day) {
         <p class="small text-muted">انتساب دیگری با تاریخ مؤثر @FormatDate(latestAssignment.EffectiveFrom) ثبت شده است.</p>
     }
+    </div>
     @if (Model.CanEdit && state != null && Model.Organization != null) {
         @if (latestAssignment?.ManagerRestricted == true) {
             <p class="hr-notice">مدیر مستقیم انتساب موجود خارج از محدوده دسترسی است؛ امکان تغییر انتساب در این فرم وجود ندارد.</p>
         } else {
+            <div class="hr-career-panel">
             <h3 class="hr-group-title">@(latestAssignment == null ? "ثبت انتساب سازمانی" : "تغییر انتساب سازمانی")</h3>
             <form asp-action="SaveCareerChange" method="post" data-hr-career-form data-hr-career-tab="organization">
                 <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
@@ -150,6 +155,7 @@
                     <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره انتساب سازمانی</button>
                 </div>
             </form>
+            </div>
         }
     }
-</section>
+</div>

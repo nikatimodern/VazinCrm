@@ -388,11 +388,9 @@
     border-color:var(--hr-border); box-shadow:inset 0 -2px 0 var(--hr-action);
 }
 #hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab:focus-visible { outline:2px solid var(--hr-action); outline-offset:1px; }
-#hrEmployeeWorkspace .hr-employee-modal .hr-education-fields { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
 @media (max-width:575px) {
     #hrEmployeeWorkspace .hr-profile-tabs { margin-inline:8px; gap:2px; }
     #hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab { flex-direction:column; gap:3px; padding:4px 2px; font-size:11px; }
-    #hrEmployeeWorkspace .hr-employee-modal .hr-education-fields { grid-template-columns:minmax(0,1fr); }
 }
 #hrEmployeeWorkspace .hr-profile-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-block-start:10px; }
 #hrEmployeeWorkspace .hr-career-panel { border:1px solid var(--hr-border); border-radius:7px; padding:9px; margin-block:8px; }
@@ -400,3 +398,20 @@
 #hrEmployeeWorkspace .hr-career-panel form { margin-block-start:9px; }
 #hrEmployeeWorkspace .hr-career-current { padding:8px 0; }
 #hrEmployeeWorkspace [data-hr-type-custom][hidden] { display:none; }
+
+/* Keep HR tab panes independent of shared section and tab layout rules. */
+#hrEmployeeWorkspace .hr-profile-content { display:block; min-width:0; width:100%; }
+#hrEmployeeWorkspace .hr-profile-content > .hr-profile-pane { display:none; width:100%; min-width:0; }
+#hrEmployeeWorkspace .hr-profile-content > .hr-profile-pane.active { display:block; }
+#hrEmployeeWorkspace .hr-profile-pane > :is(form, .hr-career-summary, .hr-career-panel) { width:100%; min-width:0; }
+#hrEmployeeWorkspace .hr-personal-fields { align-items:start; row-gap:8px; }
+#hrEmployeeWorkspace .hr-personal-fields > div { min-width:0; }
+#hrEmployeeWorkspace .hr-personal-fields > .hr-field-wide { grid-column:1 / -1; }
+#hrEmployeeWorkspace .hr-personal-fields .hr-education-uploader label { min-height:42px; padding:6px 10px; }
+#hrEmployeeWorkspace .hr-personal-fields .hr-education-file-list:empty { padding:0; }
+#hrEmployeeWorkspace .hr-career-summary { border:1px solid var(--hr-border); border-radius:7px; padding:8px 10px; }
+#hrEmployeeWorkspace .hr-career-summary .hr-group-title { margin-block-start:0; }
+#hrEmployeeWorkspace .hr-career-panel > form { display:block; min-width:0; width:100%; }
+#hrEmployeeWorkspace .hr-career-panel .hr-fields > div { min-width:0; }
+#hrEmployeeWorkspace .hr-career-panel .hr-field-wide { grid-column:1 / -1; }
+#hrEmployeeWorkspace .hr-career-current { gap:8px 12px; }
