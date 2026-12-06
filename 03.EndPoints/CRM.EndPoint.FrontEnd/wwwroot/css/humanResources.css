@@ -302,7 +302,7 @@
 #hrEmployeeWorkspace .hr-catalog-empty > i { font-size:22px; color:var(--hr-primary); margin-block-end:3px; }
 #hrEmployeeWorkspace .hr-catalog-empty strong { color:var(--hr-primary); font-size:13px; }
 #hrEmployeeWorkspace .hr-catalog-table tbody tr:hover:has(.hr-catalog-empty) > * { background:transparent; }
-#hrEmployeeWorkspace .hr-catalog-code-note { display:flex; align-items:center; gap:6px; color:var(--hr-muted); background:var(--color-background,#F0F1F7); border-radius:6px; padding:6px 8px; font-size:12px; }
+#hrEmployeeWorkspace .hr-catalog-code-note { display:flex; align-items:center; gap:6px; color:var(--hr-muted); font-size:12px; }
 #hrEmployeeWorkspace #hrCatalogEditor label { display:block; }
 #hrEmployeeWorkspace #hrCatalogEditor .form-control { text-align:start; }
 #hrEmployeeWorkspace .hr-settings-panel { max-width:620px; border:1px solid var(--hr-border); border-radius:8px; padding:10px; }
@@ -336,3 +336,19 @@
     #hrEmployeeWorkspace .hr-directory-paging { justify-content:center; }
     #hrEmployeeWorkspace .hr-page-link { min-width:28px; min-height:28px; }
 }
+
+/* Display-only HR values must not resemble editable form controls. */
+#hrEmployeeWorkspace .hr-record-heading {
+    display:flex; align-items:center; gap:9px; min-width:0;
+}
+#hrEmployeeWorkspace .hr-record-heading-content { min-width:0; display:flex; flex-direction:column; gap:2px; }
+#hrEmployeeWorkspace .hr-record-name { color:var(--hr-primary); font-size:14px; overflow-wrap:anywhere; }
+#hrEmployeeWorkspace .hr-record-meta {
+    display:flex; flex-wrap:wrap; gap:2px 12px; color:var(--hr-muted); font-size:11px; line-height:1.6;
+}
+#hrEmployeeWorkspace .hr-record-meta strong,
+#hrEmployeeWorkspace .hr-catalog-code-note strong { color:var(--hr-primary); font-weight:700; overflow-wrap:anywhere; }
+#hrEmployeeWorkspace .hr-display-fields dt { color:var(--hr-muted); font-size:12px; font-weight:400; margin-block-end:3px; }
+#hrEmployeeWorkspace .hr-display-fields dd { margin:0; font-size:13px; font-weight:700; overflow-wrap:anywhere; }
+#hrEmployeeWorkspace .hr-display-fields[hidden],
+#hrEmployeeWorkspace #hrContractEndEditor[hidden] { display:none; }

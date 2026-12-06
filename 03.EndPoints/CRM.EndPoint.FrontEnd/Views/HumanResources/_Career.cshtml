@@ -29,7 +29,11 @@
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="hr-heading modal-title mb-0" id="hrCareerTitle">@(editing ? "ثبت تغییر شغلی" : "سوابق شغلی") · @Model.Selected.FirstName @Model.Selected.LastName</h2>
+                <div class="hr-record-heading-content">
+                    <h2 class="hr-heading modal-title mb-0" id="hrCareerTitle">@(editing ? "ثبت تغییر شغلی" : "سوابق شغلی")</h2>
+                    <strong class="hr-record-name"><bdi>@Model.Selected.FirstName @Model.Selected.LastName</bdi></strong>
+                    <div class="hr-record-meta"><span>کد پرسنلی: <strong><bdi>@Model.Selected.PersonnelCode</bdi></strong></span></div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">

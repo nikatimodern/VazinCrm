@@ -79,7 +79,7 @@
     async function saveForm(event, form, contract = false) {
         event.preventDefault();
         const submitButton = form.querySelector('button[type="submit"]');
-        if (submitButton.disabled) return;
+        if (!submitButton || submitButton.disabled) return;
         const data = new FormData(form);
         const feedback = form.querySelector("[data-hr-save-feedback]");
         feedback.hidden = true;
@@ -142,8 +142,8 @@
             fields.namedItem("Id").value = data.itemId || "";
             const codeDisplay = form.querySelector("[data-hr-code-display]");
             codeDisplay.textContent = data.itemId
-                ? `کد: ${data.code || "—"}`
-                : "کد پس از ثبت به‌صورت خودکار تعیین می‌شود.";
+                ? (data.code || "—")
+                : "پس از ثبت به‌صورت خودکار تعیین می‌شود.";
             fields.namedItem("Name").value = data.name || "";
             const related = fields.namedItem("RelatedId");
             if (fields.namedItem("Kind").value === "Department") {
@@ -325,6 +325,8 @@
     const submit = modal.querySelector("#hrContractSubmit");
     const dateError = modal.querySelector("#hrContractDateError");
     const endRequired = modal.querySelector("#hrContractEndRequired");
+    const endEditor = modal.querySelector("#hrContractEndEditor");
+    const endDisplay = modal.querySelector("#hrContractEndDisplay");
     const dateInputs = [...modal.querySelectorAll("input.sdate")];
     const field = name => form.elements.namedItem(name);
     const startInput = field("StartDateText");
@@ -378,6 +380,8 @@
         endInput.required = !endInput.disabled;
         endRequired.hidden = !endInput.required;
         endPickerButton.disabled = endInput.disabled;
+        endEditor.hidden = !fixed;
+        endDisplay.hidden = fixed;
         if (!fixed) endInput.value = "";
     }
 
@@ -462,6 +466,7 @@
             : operation === 4 ? "قرارداد " + number + " پس از تأیید مستقیماً قابل ویرایش نیست."
             : operation === 5 ? "پیش‌نویس " + number + " لغو می‌شود و در سوابق باقی می‌ماند."
             : operation === 6 ? "قرارداد " + number + " با ثبت تاریخ مؤثر و دلیل فسخ تعیین تکلیف می‌شود." : "";
+        note.hidden = !note.textContent;
         updateEndDate();
     });
     form.addEventListener("submit", event => {

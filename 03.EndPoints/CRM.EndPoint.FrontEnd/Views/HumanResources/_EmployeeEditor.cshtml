@@ -1,6 +1,8 @@
 @model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
 @using System.Globalization
 @functions {
+    private static string DisplayValue(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+
     private static string PersianDate(DateOnly? date)
     {
         if (!date.HasValue) return "";
@@ -21,7 +23,27 @@
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" asp-controller="HumanResources" asp-action="SaveEmployee" asp-route-sort="@Model.Sort" method="post" enctype="multipart/form-data" data-hr-employee-form>
             <div class="modal-header">
-                <h2 class="modal-title hr-heading mb-0" id="@($"{modalId}_title")"><i class="fa fa-user" aria-hidden="true"></i> @title</h2>
+                <div class="hr-record-heading">
+                    @if (profile != null) {
+                        var defaultPhoto = Url.Content("~/Img/User.png");
+                        var photo = string.IsNullOrWhiteSpace(profile.PersonImageUrl) ? defaultPhoto : Url.Content(profile.PersonImageUrl);
+                        <img class="hr-employee-avatar" src="@photo" data-hr-avatar-fallback="@defaultPhoto" alt="" width="44" height="44" />
+                    }
+                    <div class="hr-record-heading-content">
+                        <h2 class="modal-title hr-heading mb-0" id="@($"{modalId}_title")"><i class="fa fa-user" aria-hidden="true"></i> @title</h2>
+                        @if (profile != null) {
+                            <strong class="hr-record-name"><bdi>@profile.FirstName @profile.LastName</bdi></strong>
+                            <div class="hr-record-meta">
+                                <span>کد پرسنلی: <strong><bdi>@profile.PersonnelCode</bdi></strong></span>
+                                <span><i class="fa @(profile.HasAccount ? "fa-user-check" : "fa-user-minus")" aria-hidden="true"></i>
+                                    حساب کاربری ERP: <strong>@(profile.HasAccount ? (string.IsNullOrWhiteSpace(profile.AccountDisplayName) ? "متصل؛ نام حساب در دسترس نیست" : profile.AccountDisplayName) : "بدون حساب کاربری")</strong>
+                                </span>
+                            </div>
+                        } else {
+                            <small class="text-muted">کد پرسنلی پس از ذخیره به‌صورت خودکار تعیین می‌شود.</small>
+                        }
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
@@ -41,13 +63,10 @@
                     <input type="hidden" name="Id" value="@profile.Id" />
                     <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(profile.RowVersion)" />
                 }
-                <fieldset disabled="@(!canSave)">
+                @if (canSave) {
+                <fieldset>
                     <h3 class="hr-group-title"><i class="fa fa-id-card" aria-hidden="true"></i> مشخصات فردی و هویتی</h3>
                     <div class="hr-fields">
-                        <div>
-                            <label for="@($"{modalId}_PersonnelCode")">کد پرسنلی</label>
-                            <input id="@($"{modalId}_PersonnelCode")" class="form-control" value="@(profile?.PersonnelCode ?? "پس از ذخیره تولید می‌شود")" readonly />
-                        </div>
                         <div>
                             <label for="@($"{modalId}_FirstName")">نام</label>
                             <input id="@($"{modalId}_FirstName")" name="FirstName" class="form-control" maxlength="100" value="@(profile?.FirstName)" />
@@ -138,17 +157,8 @@
                             <input id="@($"{modalId}_EmergencyContactPhone")" name="EmergencyContactPhone" class="form-control" type="tel" maxlength="24" value="@(details?.EmergencyContactPhone)" dir="ltr" />
                         </div>
                     </div>
-                    <h3 class="hr-group-title"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری ERP</h3>
-                    @if (isEdit) {
-                        <div class="hr-fields">
-                            <div>
-                                <label for="@($"{modalId}_LinkedAccount")">حساب کاربری مرتبط</label>
-                                <input id="@($"{modalId}_LinkedAccount")" class="form-control" readonly
-                                       value="@(profile?.HasAccount == true ? (string.IsNullOrWhiteSpace(profile.AccountDisplayName) ? "متصل؛ نام حساب در دسترس نیست" : profile.AccountDisplayName) : "بدون حساب کاربری")" />
-                            </div>
-                        </div>
-                        <small class="text-muted">ارتباط حساب کاربری در این فرم صرفاً قابل مشاهده است.</small>
-                    } else {
+                    @if (!isEdit) {
+                        <h3 class="hr-group-title"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری ERP</h3>
                         <label for="@($"{modalId}_AppUserId")">انتخاب کاربر موجود (اختیاری)</label>
                         <select id="@($"{modalId}_AppUserId")" name="AppUserId" class="form-select">
                             <option value="">بدون حساب کاربری</option>
@@ -160,10 +170,34 @@
                     }
                     <p class="small text-muted mt-2 mb-0">سوابق استخدام، سمت، واحد سازمانی و قراردادها جداگانه در پرونده پرسنلی ثبت خواهند شد.</p>
                 </fieldset>
+                } else if (profile != null) {
+                    <h3 class="hr-group-title"><i class="fa fa-id-card" aria-hidden="true"></i> مشخصات فردی و هویتی</h3>
+                    <dl class="hr-fields hr-display-fields mb-0">
+                        <div><dt>نام پدر</dt><dd>@DisplayValue(details?.FatherName)</dd></div>
+                        <div><dt>کد ملی</dt><dd><bdi>@DisplayValue(details?.NationalCode)</bdi></dd></div>
+                        <div><dt>شماره شناسنامه</dt><dd><bdi>@DisplayValue(details?.BirthCertificateNumber)</bdi></dd></div>
+                        <div><dt>تاریخ تولد</dt><dd><bdi>@DisplayValue(PersianDate(details?.BirthDate))</bdi></dd></div>
+                        <div><dt>مدرک / رشته تحصیلی</dt><dd>@DisplayValue(details?.Education)</dd></div>
+                    </dl>
+                    <h3 class="hr-group-title"><i class="fa fa-phone" aria-hidden="true"></i> اطلاعات تماس</h3>
+                    <dl class="hr-fields hr-display-fields mb-0">
+                        <div><dt>شماره همراه</dt><dd><bdi>@DisplayValue(details?.Mobile)</bdi></dd></div>
+                        <div><dt>تلفن ثابت</dt><dd><bdi>@DisplayValue(details?.Telephone)</bdi></dd></div>
+                        <div><dt>ایمیل</dt><dd><bdi>@DisplayValue(details?.Email)</bdi></dd></div>
+                        <div class="hr-field-wide"><dt>نشانی محل سکونت</dt><dd>@DisplayValue(details?.Address)</dd></div>
+                    </dl>
+                    <h3 class="hr-group-title"><i class="fa fa-address-book" aria-hidden="true"></i> تماس اضطراری</h3>
+                    <dl class="hr-fields hr-display-fields mb-0">
+                        <div><dt>نام شخص تماس اضطراری</dt><dd>@DisplayValue(details?.EmergencyContactName)</dd></div>
+                        <div><dt>تلفن تماس اضطراری</dt><dd><bdi>@DisplayValue(details?.EmergencyContactPhone)</bdi></dd></div>
+                    </dl>
+                }
             </div>
             <div class="modal-footer">
                 <button type="button" class="hr-action" data-bs-dismiss="modal">بستن</button>
-                <button type="submit" class="hr-action hr-primary" disabled="@(!canSave)"><i class="fa fa-save" aria-hidden="true"></i> ذخیره</button>
+                @if (canSave) {
+                    <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره</button>
+                }
             </div>
         </form>
     </div>
