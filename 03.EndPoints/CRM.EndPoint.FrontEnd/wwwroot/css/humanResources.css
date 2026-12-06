@@ -161,7 +161,7 @@
     display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; text-align:end; gap:0 4px;
 }
 #hrEmployeeWorkspace .hr-statistics-title .hr-heading {
-    font-size:12px; line-height:1.25; color:var(--hr-muted); margin:0;
+    font:700 12px/1.25 IRANSansBold,IRANSans,sans-serif; color:var(--hr-stat-accent); margin:0;
 }
 #hrEmployeeWorkspace .hr-statistics-icon {
     grid-column:1; grid-row:1; align-self:center;
