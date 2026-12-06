@@ -1026,7 +1026,7 @@ document.addEventListener("click", async event => {
             const answer = await Swal.fire({
                 target: document.getElementById("sendFactorToExternalSoftwareModal"),
                 title: "مغایرت تاریخ فاکتور",
-                text: `تاریخ ERP: ${mismatch.erpDate || "نامشخص"} | تاریخ مقصد: ${mismatch.externalDate}؛ تاریخ ERP تغییر کند؟`,
+                text: `فاکتور با تاریخ ${mismatch.externalDate} در نرم‌افزار مالی ثبت شد؛ آیا تاریخ ERP نیز به همین تاریخ تغییر کند؟`,
                 icon: "question",
                 showCancelButton: true,
                 confirmButtonText: "بله",
