@@ -568,36 +568,61 @@
     const searchInput = root.querySelector("#hrSearch");
     const searchForm = searchInput?.form;
     const searchClear = root.querySelector(".hr-search-clear");
-    if (searchForm && searchInput && searchClear) {
-        let hadSearchText = searchInput.value.trim().length > 0;
-        function updateSearchState() {
-            const hasSearchText = searchInput.value.trim().length > 0;
-            const cleared = hadSearchText && !hasSearchText;
-            hadSearchText = hasSearchText;
-            searchClear.hidden = !searchInput.value;
-            if (cleared) {
-                searchInput.value = "";
-                searchClear.hidden = true;
-                searchForm.requestSubmit();
-            }
+    if (searchForm && searchInput && searchClear && !searchInput.disabled) {
+        const searchDelay = 2000;
+        let submittedSearch = searchInput.value.trim();
+        let searchTimer;
+        let composing = false;
+
+        // The shared debounce helper has no cancel operation. Own this timer
+        // so manual submits, IME composition and page disposal can cancel it.
+        function cancelSearch() {
+            clearTimeout(searchTimer);
+            searchTimer = undefined;
         }
-        searchInput.addEventListener("input", event => {
-            if (!event.isComposing) updateSearchState();
+
+        function scheduleSearch() {
+            cancelSearch();
+            searchClear.hidden = !searchInput.value;
+            if (composing || searchInput.value.trim() === submittedSearch) return;
+            searchTimer = setTimeout(() => {
+                searchTimer = undefined;
+                if (pageSignal.aborted || !searchForm.isConnected || composing ||
+                    searchInput.value.trim() === submittedSearch) return;
+                searchInput.value = searchInput.value.trim();
+                searchForm.requestSubmit();
+            }, searchDelay);
+        }
+
+        searchForm.addEventListener("submit", () => {
+            cancelSearch();
+            submittedSearch = searchInput.value.trim();
         }, { signal: pageSignal });
-        searchInput.addEventListener("compositionend", updateSearchState, { signal: pageSignal });
-        searchInput.addEventListener("search", updateSearchState, { signal: pageSignal });
+        pageSignal.addEventListener("abort", cancelSearch, { once: true });
+        searchInput.addEventListener("compositionstart", () => {
+            composing = true;
+            cancelSearch();
+        }, { signal: pageSignal });
+        searchInput.addEventListener("compositionend", () => {
+            composing = false;
+            scheduleSearch();
+        }, { signal: pageSignal });
+        searchInput.addEventListener("input", event => {
+            if (!event.isComposing) scheduleSearch();
+        }, { signal: pageSignal });
+        searchInput.addEventListener("search", scheduleSearch, { signal: pageSignal });
         searchInput.addEventListener("keydown", event => {
-            if (event.key !== "Enter" || event.isComposing || event.repeat) return;
+            if (event.key !== "Enter" || event.isComposing || composing || event.repeat) return;
             event.preventDefault();
+            cancelSearch();
             searchForm.requestSubmit();
         }, { signal: pageSignal });
         searchClear.addEventListener("click", () => {
-            const wasNonEmpty = searchInput.value.length > 0;
-            const willAutoSubmit = hadSearchText;
+            cancelSearch();
             searchInput.value = "";
+            searchClear.hidden = true;
             searchInput.focus();
-            updateSearchState();
-            if (wasNonEmpty && !willAutoSubmit) searchForm.requestSubmit();
+            if (submittedSearch !== "") searchForm.requestSubmit();
         }, { signal: pageSignal });
     }
 
