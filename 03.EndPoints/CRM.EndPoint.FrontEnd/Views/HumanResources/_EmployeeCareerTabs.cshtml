@@ -117,6 +117,7 @@
     </div>
 </div>
 <div id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade hr-profile-pane @(organizationActive ? "show active" : null)">
+    <div class="hr-assignment-content">
     @if (!canEditAssignment) {
     <div class="hr-career-summary">
     <h3 class="hr-group-title"><i class="fa fa-sitemap" aria-hidden="true"></i> انتساب سازمانی فعلی</h3>
@@ -131,8 +132,8 @@
             <p class="hr-notice mt-2">مدیر مستقیم انتساب موجود خارج از محدوده دسترسی است؛ امکان تغییر انتساب در این فرم وجود ندارد.</p>
         }
     }
-    @if (scheduledAssignment) {
-        <p class="hr-notice mb-2">انتساب آینده با تاریخ مؤثر @FormatDate(latestAssignment.EffectiveFrom) ثبت شده است.@(canEditAssignment ? " مقادیر فرم مربوط به آخرین انتساب ثبت‌شده هستند؛ تغییر بعدی باید بعد از این تاریخ باشد." : "")</p>
+    @if (scheduledAssignment && !canEditAssignment) {
+        <p class="hr-notice hr-assignment-notice">انتساب آینده با تاریخ مؤثر <bdi>@FormatDate(latestAssignment.EffectiveFrom)</bdi> ثبت شده است.</p>
     }
     @if (canEditAssignment) {
             <form class="hr-assignment-form" asp-action="SaveCareerChange" method="post" data-hr-career-form data-hr-career-tab="organization">
@@ -177,7 +178,7 @@
                         </select>
                     </div>
                     <div>
-                        <label for="hrAssignmentDate">@(formAssignment == null ? "تاریخ مؤثر انتساب" : "تاریخ مؤثر تغییر جدید")</label>
+                        <label for="hrAssignmentDate">@(formAssignment == null ? "تاریخ مؤثر انتساب" : "تاریخ مؤثر تغییر")</label>
                         <div class="hr-personnel-birth-date">
                             <input id="hrAssignmentDate" name="EffectiveDateText" class="form-control sdate hr-personnel-birth-date-input" dir="ltr" inputmode="numeric" maxlength="10" placeholder="----/--/--" required data-datepicker-change />
                             <button type="button" class="hr-contract-date-button crm-mobile-density-exempt" data-hr-date-picker="hrAssignmentDate" aria-label="انتخاب تاریخ مؤثر"><i class="fa fa-calendar-alt" aria-hidden="true"></i></button>
@@ -188,10 +189,14 @@
                 @if (formAssignment != null) {
                     <p class="small text-muted mb-0 mt-2">تاریخ مؤثر انتساب ثبت‌شده: <bdi>@FormatDate(formAssignment.EffectiveFrom)</bdi></p>
                 }
+                @if (scheduledAssignment) {
+                    <p class="hr-notice hr-assignment-notice">انتساب آینده با تاریخ مؤثر <bdi>@FormatDate(latestAssignment.EffectiveFrom)</bdi> ثبت شده است. مقادیر فرم مربوط به آخرین انتساب ثبت‌شده هستند؛ تغییر بعدی باید بعد از این تاریخ باشد.</p>
+                }
                 <div class="hr-profile-actions">
                     <button type="reset" class="hr-action">پاک کردن تغییرات</button>
                     <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره انتساب سازمانی</button>
                 </div>
             </form>
     }
+    </div>
 </div>

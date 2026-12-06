@@ -467,11 +467,22 @@
 #hrEmployeeWorkspace .hr-career-panel .hr-field-wide { grid-column:1 / -1; }
 #hrEmployeeWorkspace .hr-career-current { gap:8px 12px; }
 
-/* Full-width organization editor: one row of editable fields on desktop. */
+/* The shared tab style uses flex for active panes. Keep the organization
+   editor and conditional notices inside one full-width vertical content root. */
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-content {
+    display:block; flex:1 1 100%; width:100%; min-width:0;
+}
 #hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-form { display:block; width:100%; min-width:0; }
-#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields { grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; }
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; gap:8px 12px;
+}
 #hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields > div { min-width:0; }
-#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields :is(.form-control,.form-select) { width:100%; min-width:0; }
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields :is(.form-control,.form-select,.ts-wrapper) { width:100%; min-width:0; }
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-notice {
+    width:100%; margin:8px 0 0; padding:6px 9px;
+    font-size:12px; line-height:1.75; overflow-wrap:anywhere;
+    background:var(--hr-light);
+}
 @media (max-width:767px) {
     #hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
