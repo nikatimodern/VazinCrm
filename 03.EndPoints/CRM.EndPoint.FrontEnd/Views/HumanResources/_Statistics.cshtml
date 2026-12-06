@@ -9,13 +9,13 @@
         [HrDirectoryFilter.MissingOrganization] = "فاقد واحد یا سمت سازمانی", [HrDirectoryFilter.AssignedOrganization] = "دارای انتساب سازمانی"
     };
     var groups = new[] {
-        (Title: "وضعیت پرسنل", Icon: "fa-users", Summary: HrDirectoryFilter.All,
+        (Title: "وضعیت پرسنل", Summary: HrDirectoryFilter.All,
             Filters: new[] { HrDirectoryFilter.Employed, HrDirectoryFilter.Ended, HrDirectoryFilter.UnknownEmployment },
             IsOrganization: false),
-        (Title: "وضعیت قراردادها", Icon: "fa-file-contract", Summary: HrDirectoryFilter.MissingContract,
+        (Title: "وضعیت قراردادها", Summary: HrDirectoryFilter.MissingContract,
             Filters: new[] { HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired, HrDirectoryFilter.Expiring },
             IsOrganization: false),
-        (Title: "وضعیت سازمانی", Icon: "fa-sitemap", Summary: HrDirectoryFilter.MissingOrganization,
+        (Title: "وضعیت سازمانی", Summary: HrDirectoryFilter.MissingOrganization,
             Filters: new[] { HrDirectoryFilter.AssignedOrganization, HrDirectoryFilter.MissingOrganization },
             IsOrganization: true)
     };
@@ -51,13 +51,24 @@
                 var summaryUrl = summaryEnabled ? FilterUrl(group.Summary) : null;
                 var style = group.IsOrganization ? "hr-statistics-organization" : group.Summary == HrDirectoryFilter.MissingContract ? "hr-statistics-warning" : "hr-statistics-employment";
                 <article class="hr-statistics-card @style @(active ? "hr-selected" : null)">
-                    <div class="hr-statistics-banner">
-                        <div class="hr-statistics-banner-content">
+                    <span class="hr-statistics-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            @if (group.IsOrganization) {
+                                <rect x="9" y="2" width="6" height="5" rx="1" />
+                                <rect x="2" y="17" width="5" height="5" rx="1" />
+                                <rect x="9.5" y="17" width="5" height="5" rx="1" />
+                                <rect x="17" y="17" width="5" height="5" rx="1" />
+                                <path d="M12 7v10M4.5 17v-5h15v5" />
+                            } else if (group.Summary == HrDirectoryFilter.MissingContract) {
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h6" />
+                            } else {
+                                <path d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003a6.625 6.625 0 0 0-.787-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                            }
+                        </svg>
+                    </span>
+                    <div class="hr-statistics-content">
                             <div class="hr-statistics-title">
                                 <h3 class="hr-heading mb-0">@group.Title</h3>
-                                @if (group.IsOrganization) {
-                                    <a class="hr-statistics-chart" asp-action="OrganizationChart" title="مشاهده چارت سازمانی" aria-label="مشاهده چارت سازمانی"><i class="fa fa-sitemap" aria-hidden="true"></i> <span>چارت</span></a>
-                                }
                             </div>
                             <a class="hr-statistics-total @(summarySelected ? "hr-stat-row-selected" : null)" href="@summaryUrl"
                                aria-current="@(summarySelected ? "true" : null)" aria-disabled="@(!summaryEnabled ? "true" : null)"
@@ -69,10 +80,7 @@
                                     @if (summarySelected) { <i class="fa fa-check" aria-hidden="true"></i> }
                                 </span>
                             </a>
-                        </div>
-                        <span class="hr-statistics-icon" aria-hidden="true"><i class="fa @group.Icon"></i></span>
-                    </div>
-                    <div class="hr-statistics-breakdown">
+                        <div class="hr-statistics-breakdown">
                         @foreach (var option in group.Filters) {
                             var count = Model.Statistics[option];
                             var selected = Model.Filter == option;
@@ -84,6 +92,10 @@
                                 <strong class="hr-statistics-row-count @tone">@count @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }</strong>
                                 <span class="hr-statistics-label">@labels[option]</span>
                             </a>
+                        }
+                        </div>
+                        @if (group.IsOrganization) {
+                            <a class="hr-statistics-chart" asp-action="OrganizationChart" title="مشاهده چارت سازمانی"><span>چارت سازمانی</span><i class="fa fa-arrow-left" aria-hidden="true"></i></a>
                         }
                     </div>
                 </article>
