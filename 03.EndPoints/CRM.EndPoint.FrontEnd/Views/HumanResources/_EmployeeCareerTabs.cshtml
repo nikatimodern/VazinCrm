@@ -21,6 +21,10 @@
     var editor = Context.Request.Query["editor"].ToString();
     var employmentActive = editor is "employment" or "career";
     var organizationActive = editor == "organization";
+    var canEditAssignment = Model.CanEdit && state != null && Model.Organization != null &&
+        latestAssignment?.ManagerRestricted != true && assignment?.ManagerRestricted != true;
+    var scheduledAssignment = latestAssignment != null && latestAssignment.EffectiveFrom > day;
+    var formAssignment = scheduledAssignment ? latestAssignment : assignment ?? latestAssignment;
     var types = new[] { "تمام‌وقت", "پاره‌وقت", "ساعتی", "پروژه‌ای", "کارآموزی" }
         .Concat(Model.EmploymentTypes).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
     var actions = latest == null ? new[] { (HrCareerOperation.Start, "شروع همکاری") }
@@ -70,7 +74,7 @@
                                 <select id="@($"{id}_Type")" name="EmploymentType" class="form-select" data-hr-type-select required>
                                     <option value="">انتخاب کنید</option>
                                     @foreach (var type in types) {
-                                        <option value="@type">@type</option>
+                                        <option value="@type" selected="@(operation == HrCareerOperation.ChangeType && latest?.Type == type)">@type</option>
                                     }
                                     <option value="__new__">تعریف نوع جدید…</option>
                                 </select>
@@ -91,6 +95,7 @@
     }
 </div>
 <div id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade hr-profile-pane @(organizationActive ? "show active" : null)">
+    @if (!canEditAssignment) {
     <div class="hr-career-summary">
     <h3 class="hr-group-title"><i class="fa fa-sitemap" aria-hidden="true"></i> انتساب سازمانی فعلی</h3>
     <dl class="hr-fields hr-display-fields hr-career-current mb-0">
@@ -99,27 +104,29 @@
         <div><dt>مدیر مستقیم</dt><dd>@(assignment?.ManagerRestricted == true ? "خارج از محدوده دسترسی" : Value(assignment?.Manager))</dd></div>
         <div><dt>تاریخ مؤثر انتساب</dt><dd><bdi>@FormatDate(assignment?.EffectiveFrom)</bdi></dd></div>
     </dl>
-    @if (latestAssignment != null && latestAssignment.EffectiveFrom > day) {
-        <p class="small text-muted">انتساب دیگری با تاریخ مؤثر @FormatDate(latestAssignment.EffectiveFrom) ثبت شده است.</p>
-    }
     </div>
-    @if (Model.CanEdit && state != null && Model.Organization != null) {
-        @if (latestAssignment?.ManagerRestricted == true) {
-            <p class="hr-notice">مدیر مستقیم انتساب موجود خارج از محدوده دسترسی است؛ امکان تغییر انتساب در این فرم وجود ندارد.</p>
-        } else {
-            <div class="hr-career-panel">
-            <h3 class="hr-group-title">@(latestAssignment == null ? "ثبت انتساب سازمانی" : "تغییر انتساب سازمانی")</h3>
-            <form asp-action="SaveCareerChange" method="post" data-hr-career-form data-hr-career-tab="organization">
+        @if (Model.CanEdit && (latestAssignment?.ManagerRestricted == true || assignment?.ManagerRestricted == true)) {
+            <p class="hr-notice mt-2">مدیر مستقیم انتساب موجود خارج از محدوده دسترسی است؛ امکان تغییر انتساب در این فرم وجود ندارد.</p>
+        }
+    }
+    @if (scheduledAssignment) {
+        <p class="hr-notice mb-2">انتساب آینده با تاریخ مؤثر @FormatDate(latestAssignment.EffectiveFrom) ثبت شده است.@(canEditAssignment ? " مقادیر فرم مربوط به آخرین انتساب ثبت‌شده هستند؛ تغییر بعدی باید بعد از این تاریخ باشد." : "")</p>
+    }
+    @if (canEditAssignment) {
+            <form class="hr-assignment-form" asp-action="SaveCareerChange" method="post" data-hr-career-form data-hr-career-tab="organization">
                 <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
                 <input type="hidden" name="Operation" value="@((int)HrCareerOperation.Assign)" />
                 <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
-                <div class="hr-fields">
+                <div class="hr-fields hr-assignment-fields">
                     <div>
                         <label for="hrAssignmentDepartment">واحد سازمانی</label>
                         <select id="hrAssignmentDepartment" name="DepartmentId" class="form-select" required>
                             <option value="">انتخاب کنید</option>
+                            @if (formAssignment != null && !Model.Organization.Departments.Any(x => x.Enabled && x.Id == formAssignment.DepartmentId)) {
+                                <option value="@formAssignment.DepartmentId" selected disabled>@formAssignment.Department (غیرفعال؛ انتخاب مجدد لازم است)</option>
+                            }
                             @foreach (var unit in Model.Organization.Departments.Where(x => x.Enabled)) {
-                                <option value="@unit.Id" selected="@(latestAssignment?.DepartmentId == unit.Id)">@unit.Name (@unit.Code)</option>
+                                <option value="@unit.Id" selected="@(formAssignment?.DepartmentId == unit.Id)">@unit.Name (@unit.Code)</option>
                             }
                         </select>
                     </div>
@@ -127,8 +134,11 @@
                         <label for="hrAssignmentPosition">سمت شغلی</label>
                         <select id="hrAssignmentPosition" name="PositionId" class="form-select" required>
                             <option value="">انتخاب کنید</option>
+                            @if (formAssignment != null && !Model.Organization.Positions.Any(x => x.Enabled && x.Id == formAssignment.PositionId)) {
+                                <option value="@formAssignment.PositionId" selected disabled>@formAssignment.Position (غیرفعال؛ انتخاب مجدد لازم است)</option>
+                            }
                             @foreach (var position in Model.Organization.Positions.Where(x => x.Enabled)) {
-                                <option value="@position.Id" selected="@(latestAssignment?.PositionId == position.Id)">@position.Name (@position.Code)</option>
+                                <option value="@position.Id" selected="@(formAssignment?.PositionId == position.Id)">@position.Name (@position.Code)</option>
                             }
                         </select>
                     </div>
@@ -136,13 +146,16 @@
                         <label for="hrAssignmentManager">مدیر مستقیم</label>
                         <select id="hrAssignmentManager" name="ManagerId" class="form-select">
                             <option value="">بدون مدیر مستقیم</option>
+                            @if (formAssignment?.ManagerId is Guid managerId && !Model.Managers.Any(x => x.Id == managerId && x.Id != Model.Selected.Id)) {
+                                <option value="@managerId" selected disabled>@(formAssignment.Manager ?? "مدیر قبلی") (در دسترس نیست؛ انتخاب مجدد لازم است)</option>
+                            }
                             @foreach (var manager in Model.Managers.Where(x => x.Id != Model.Selected.Id)) {
-                                <option value="@manager.Id" selected="@(latestAssignment?.ManagerId == manager.Id)">@manager.Name (@manager.Code)</option>
+                                <option value="@manager.Id" selected="@(formAssignment?.ManagerId == manager.Id)">@manager.Name (@manager.Code)</option>
                             }
                         </select>
                     </div>
                     <div>
-                        <label for="hrAssignmentDate">تاریخ مؤثر انتساب</label>
+                        <label for="hrAssignmentDate">@(formAssignment == null ? "تاریخ مؤثر انتساب" : "تاریخ مؤثر تغییر جدید")</label>
                         <div class="hr-personnel-birth-date">
                             <input id="hrAssignmentDate" name="EffectiveDateText" class="form-control sdate hr-personnel-birth-date-input" dir="ltr" inputmode="numeric" maxlength="10" placeholder="----/--/--" required data-datepicker-change />
                             <button type="button" class="hr-contract-date-button crm-mobile-density-exempt" data-hr-date-picker="hrAssignmentDate" aria-label="انتخاب تاریخ مؤثر"><i class="fa fa-calendar-alt" aria-hidden="true"></i></button>
@@ -150,12 +163,13 @@
                         <small class="text-danger hr-birth-date-error" role="status" hidden></small>
                     </div>
                 </div>
+                @if (formAssignment != null) {
+                    <p class="small text-muted mb-0 mt-2">تاریخ مؤثر انتساب ثبت‌شده: <bdi>@FormatDate(formAssignment.EffectiveFrom)</bdi></p>
+                }
                 <div class="hr-profile-actions">
                     <button type="reset" class="hr-action">پاک کردن تغییرات</button>
                     <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره انتساب سازمانی</button>
                 </div>
             </form>
-            </div>
-        }
     }
 </div>

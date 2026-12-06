@@ -415,3 +415,15 @@
 #hrEmployeeWorkspace .hr-career-panel .hr-fields > div { min-width:0; }
 #hrEmployeeWorkspace .hr-career-panel .hr-field-wide { grid-column:1 / -1; }
 #hrEmployeeWorkspace .hr-career-current { gap:8px 12px; }
+
+/* Full-width organization editor: one row of editable fields on desktop. */
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-form { display:block; width:100%; min-width:0; }
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields { grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; }
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields > div { min-width:0; }
+#hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields :is(.form-control,.form-select) { width:100%; min-width:0; }
+@media (max-width:767px) {
+    #hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:420px) {
+    #hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields { grid-template-columns:minmax(0,1fr); }
+}
