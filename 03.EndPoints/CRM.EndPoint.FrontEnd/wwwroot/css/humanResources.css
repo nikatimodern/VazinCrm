@@ -122,15 +122,15 @@
     #hrEmployeeWorkspace .hr-personnel-details { gap: 3px 6px; }
 }
 /* Compact, collapsible personnel statistics; every enabled metric is a filter. */
-#hrEmployeeWorkspace .hr-statistics-panel { margin-block-end:5px; }
+#hrEmployeeWorkspace .hr-statistics-panel { margin-block-end:4px; }
 #hrEmployeeWorkspace .hr-statistics-grid {
-    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
 }
 #hrEmployeeWorkspace .hr-statistics-card {
     --hr-stat-accent:var(--color-secondary,#5811B4);
     --hr-stat-surface:var(--color-secondary-light,#F3EDFC);
-    display:grid; grid-template-columns:42px minmax(0,1fr); direction:rtl;
-    align-items:center; column-gap:6px; row-gap:0; min-width:0; padding:4px 6px;
+    display:grid; grid-template-columns:38px minmax(0,1fr); direction:rtl;
+    align-items:center; column-gap:5px; row-gap:0; min-width:0; padding:2px 5px;
     border:1px solid var(--hr-border); border-radius:6px; background:var(--color-surface,#fff);
     box-shadow:0 1px 3px rgb(33 37 41 / 6%);
 }
@@ -161,15 +161,15 @@
     display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 4px;
 }
 #hrEmployeeWorkspace .hr-statistics-title .hr-heading {
-    font-size:12px; line-height:1.35; color:var(--hr-muted); margin:0;
+    font-size:12px; line-height:1.25; color:var(--hr-muted); margin:0;
 }
 #hrEmployeeWorkspace .hr-statistics-icon {
     grid-column:1; grid-row:1; align-self:center;
-    display:grid; place-items:center; width:42px; height:42px;
-    font-size:21px; border-radius:50%; border:1px solid var(--hr-stat-accent);
+    display:grid; place-items:center; width:38px; height:38px;
+    font-size:19px; border-radius:50%; border:1px solid var(--hr-stat-accent);
     color:var(--hr-stat-accent); background:var(--hr-stat-surface);
 }
-#hrEmployeeWorkspace .hr-statistics-icon svg { width:24px; height:24px; }
+#hrEmployeeWorkspace .hr-statistics-icon svg { width:22px; height:22px; }
 #hrEmployeeWorkspace .hr-statistics-chart {
     display:inline-flex; align-items:center; gap:3px; align-self:flex-end; line-height:1.35;
     color:var(--hr-stat-accent); font-size:11px; text-decoration:none;
@@ -177,21 +177,21 @@
 #hrEmployeeWorkspace .hr-statistics-total {
     display:flex; align-self:flex-start; align-items:baseline; flex-wrap:wrap; gap:0 4px;
     max-width:100%; min-width:0; padding:0 2px; border:1px solid transparent; border-radius:4px;
-    color:var(--hr-stat-accent); font-size:12px; text-decoration:none;
+    color:var(--hr-stat-accent); font-size:12px; line-height:1.25; text-decoration:none;
 }
 #hrEmployeeWorkspace .hr-statistics-summary-number {
     order:-1; display:inline-flex; flex:0 0 auto; align-items:baseline; gap:4px; white-space:nowrap;
 }
 #hrEmployeeWorkspace .hr-statistics-total small { font-size:10px; white-space:nowrap; color:var(--hr-muted); }
-#hrEmployeeWorkspace .hr-statistics-count { font:700 22px/1.2 IRANSansBold,IRANSans,sans-serif; }
+#hrEmployeeWorkspace .hr-statistics-count { font:700 22px/1.1 IRANSansBold,IRANSans,sans-serif; }
 #hrEmployeeWorkspace .hr-statistics-breakdown { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:0 3px; min-width:0; }
 #hrEmployeeWorkspace .hr-statistics-sub {
     display:inline-flex; align-items:baseline; flex:0 1 auto; gap:3px;
     min-width:0; max-width:100%; padding:0 2px; border:1px solid transparent; border-radius:4px;
     color:var(--hr-muted); text-decoration:none;
 }
-#hrEmployeeWorkspace .hr-statistics-label { font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
-#hrEmployeeWorkspace .hr-statistics-row-count { flex:0 0 auto; font:700 15px/1.3 IRANSansBold,IRANSans,sans-serif; }
+#hrEmployeeWorkspace .hr-statistics-label { font-size:11px; line-height:1.3; overflow-wrap:anywhere; }
+#hrEmployeeWorkspace .hr-statistics-row-count { flex:0 0 auto; font:700 15px/1.2 IRANSansBold,IRANSans,sans-serif; }
 #hrEmployeeWorkspace .hr-statistics-row-count .fa-check,
 #hrEmployeeWorkspace .hr-statistics-total .fa-check { font-size:10px; color:var(--hr-action); }
 #hrEmployeeWorkspace :is(.hr-statistics-sub,.hr-statistics-total).hr-stat-row-selected {
