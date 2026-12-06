@@ -24,7 +24,7 @@
 }
 @if (ViewData["HrStatisticsMode"] as string == "result") {
     <div class="hr-directory-result">
-        <span>@labels[Model.Filter] · <strong>@Model.ResultCount</strong> نتیجه</span>
+        <span>@labels[Model.Filter]: <strong>@Model.ResultCount</strong> نفر</span>
         @if (Model.Filter != HrDirectoryFilter.All) {
             <a class="hr-action hr-directory-clear-filter" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort"
                aria-label="حذف فیلتر آماری" title="حذف فیلتر آماری"><i class="fa fa-times" aria-hidden="true"></i></a>
