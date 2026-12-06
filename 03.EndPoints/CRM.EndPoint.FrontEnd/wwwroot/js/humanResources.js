@@ -132,6 +132,155 @@
             operationPending = false;
         }
     }, { signal: pageSignal });
+
+    // History is a read-only child dialog. Native modal dialogs use the top
+    // layer and make the parent inert without hiding or reinitializing Bootstrap.
+    root.addEventListener("click", event => {
+        const link = event.target.closest("#hrEditEmployee.show .hr-employment-history-link a[href]");
+        if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || url.pathname !== location.pathname || url.searchParams.get("editor") !== "history") return;
+        event.preventDefault();
+        if (operationPending || root.querySelector("#hrCareerOverlay")) return;
+        openCareerHistory(link, url);
+    }, { signal: pageSignal });
+
+    function openCareerHistory(trigger, initialUrl) {
+        const parent = trigger.closest("#hrEditEmployee");
+        if (!parent || !parent.classList.contains("show")) return;
+        const scope = new AbortController();
+        const signal = scope.signal;
+        const dialog = document.createElement("dialog");
+        dialog.id = "hrCareerOverlay";
+        dialog.className = "hr-employee-modal hr-career-overlay";
+        dialog.dir = "rtl";
+        dialog.setAttribute("aria-labelledby", "hrCareerOverlayTitle");
+        dialog.innerHTML = `
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="hr-record-heading-content">
+                        <h2 class="hr-heading modal-title mb-0" id="hrCareerOverlayTitle">سوابق شغلی</h2>
+                        <strong class="hr-record-name" data-hr-history-name></strong>
+                        <div class="hr-record-meta" data-hr-history-meta></div>
+                    </div>
+                    <button type="button" class="btn-close" data-hr-history-close aria-label="بستن" autofocus></button>
+                </div>
+                <div class="modal-body" data-hr-history-body></div>
+                <div class="modal-footer">
+                    <button type="button" class="hr-action" data-hr-history-close>بستن</button>
+                </div>
+            </div>`;
+        dialog.querySelector("[data-hr-history-name]").textContent = parent.querySelector(".hr-record-name")?.textContent.trim() || "";
+        dialog.querySelector("[data-hr-history-meta]").textContent = parent.querySelector(".hr-record-meta")?.textContent.trim() || "";
+        const body = dialog.querySelector("[data-hr-history-body]");
+        const avatarPath = parent.querySelector("[data-hr-avatar-fallback]")?.dataset.hrAvatarFallback || "/Img/User.png";
+        const loadingImage = new URL("Loading.gif", new URL(avatarPath, location.href)).href;
+        let pending = false;
+        let requestedUrl = initialUrl;
+
+        function dismiss(restoreFocus = true) {
+            if (signal.aborted) return;
+            scope.abort();
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            if (restoreFocus && trigger.isConnected && parent.classList.contains("show")) trigger.focus({ preventScroll: true });
+        }
+
+        function showLoading() {
+            const status = document.createElement("div");
+            status.className = "hr-career-overlay-status";
+            status.setAttribute("role", "status");
+            const image = document.createElement("img");
+            image.src = loadingImage;
+            image.alt = "";
+            const message = document.createElement("span");
+            message.textContent = "در حال دریافت اطلاعات...";
+            status.append(image, message);
+            body.replaceChildren(status);
+            body.setAttribute("aria-busy", "true");
+        }
+
+        async function loadHistory(url) {
+            if (pending || signal.aborted) return;
+            pending = true;
+            requestedUrl = url;
+            showLoading();
+            try {
+                const response = await fetch(url.href, {
+                    credentials: "same-origin", cache: "no-store",
+                    headers: { Accept: "text/html", "X-Page-Navigation": "true" },
+                    signal
+                });
+                if (!response.ok) throw new Error("History request failed");
+                const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+                const fresh = doc.querySelector("template[data-page-body]")?.content.querySelector("#hrEmployeeWorkspace")
+                    || doc.getElementById("hrEmployeeWorkspace");
+                const historyBody = fresh?.querySelector("#hrCareer .modal-body");
+                if (!historyBody) throw new Error("History markup was not returned");
+                if (signal.aborted) return;
+                body.replaceChildren(...historyBody.childNodes);
+                body.scrollTop = 0;
+            } catch (error) {
+                if (signal.aborted) return;
+                const status = document.createElement("div");
+                status.className = "hr-career-overlay-status";
+                status.setAttribute("role", "alert");
+                const message = document.createElement("span");
+                message.textContent = "دریافت تاریخچه تغییرات انجام نشد.";
+                const retry = document.createElement("button");
+                retry.type = "button";
+                retry.className = "hr-action";
+                retry.setAttribute("data-hr-history-retry", "");
+                retry.textContent = "تلاش مجدد";
+                status.append(message, retry);
+                body.replaceChildren(status);
+            } finally {
+                pending = false;
+                if (!signal.aborted) body.removeAttribute("aria-busy");
+            }
+        }
+
+        dialog.addEventListener("click", event => {
+            if (event.target.closest("[data-hr-history-close]")) {
+                dismiss();
+                return;
+            }
+            if (event.target.closest("[data-hr-history-retry]")) {
+                loadHistory(requestedUrl);
+                return;
+            }
+            const link = event.target.closest("a[href]");
+            if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            const url = new URL(link.href);
+            if (url.origin !== location.origin || url.pathname !== location.pathname ||
+                url.searchParams.get("employeeId") !== initialUrl.searchParams.get("employeeId")) return;
+            const editor = url.searchParams.get("editor");
+            if (editor !== "history" && editor !== "employment") return;
+            event.preventDefault();
+            if (editor === "employment") dismiss();
+            else loadHistory(url);
+        }, { signal });
+        // Do not let Escape bubble to the underlying Bootstrap modal.
+        dialog.addEventListener("keydown", event => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            dismiss();
+        }, { signal });
+        dialog.addEventListener("cancel", event => {
+            event.preventDefault();
+            dismiss();
+        }, { signal });
+        dialog.addEventListener("close", () => dismiss(), { signal });
+        parent.addEventListener("hide.bs.modal", () => dismiss(false), { signal });
+        pageSignal.addEventListener("abort", () => dismiss(false), { once: true, signal });
+
+        // Keep the dialog inside the parent for Bootstrap's existing focus trap.
+        parent.querySelector(".modal-content").append(dialog);
+        dialog.showModal();
+        loadHistory(initialUrl);
+    }
+
     for (const avatar of root.querySelectorAll("[data-hr-avatar-fallback]")) {
         const restoreAvatar = () => {
             if (avatar.getAttribute("src") !== avatar.dataset.hrAvatarFallback)

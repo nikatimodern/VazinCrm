@@ -526,3 +526,47 @@
 }
 
 #hrEmployeeWorkspace .hr-employment-history-link { display:flex; justify-content:flex-start; margin-block-start:8px; }
+
+/* Native child dialog keeps the employee editor visible and untouched. */
+#hrEmployeeWorkspace .hr-career-overlay {
+    width: min(800px, calc(100% - 24px));
+    max-width: none;
+    max-height: calc(100% - 32px);
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .22);
+    overflow: hidden;
+}
+#hrEmployeeWorkspace .hr-career-overlay::backdrop {
+    background: rgba(0, 0, 0, .32);
+}
+#hrEmployeeWorkspace .hr-career-overlay > .modal-content {
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
+}
+#hrEmployeeWorkspace .hr-career-overlay .modal-header,
+#hrEmployeeWorkspace .hr-career-overlay .modal-footer {
+    flex-shrink: 0;
+}
+#hrEmployeeWorkspace .hr-career-overlay .modal-body {
+    min-height: 0;
+    overflow-y: auto;
+}
+#hrEmployeeWorkspace .hr-career-overlay-status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 130px;
+    color: var(--hr-muted);
+    font-size: 12px;
+}
+#hrEmployeeWorkspace .hr-career-overlay-status img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+}
