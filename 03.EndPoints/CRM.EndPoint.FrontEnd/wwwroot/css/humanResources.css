@@ -71,103 +71,104 @@
 #hrEmployeeWorkspace .hr-personnel-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
 #hrEmployeeWorkspace .hr-personnel-details dt { color: var(--hr-muted); font-size: 11px; font-weight: normal; line-height: 1.4; }
 #hrEmployeeWorkspace .hr-personnel-details dd { margin: 0; font-size: 12px; line-height: 1.5; }
-#hrEmployeeWorkspace .hr-statistics-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
-    grid-auto-rows: 1fr;
-    align-items: stretch;
-    gap: 8px;
-}
-#hrEmployeeWorkspace .hr-statistics-card {
-    --hr-stat-accent: var(--color-secondary, #5811B4);
-    --hr-stat-surface: var(--color-secondary-light, #F3EDFC);
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    min-width: 0;
-    padding: 8px;
+/* Compact, collapsible personnel statistics; every enabled metric is a filter. */
+#hrEmployeeWorkspace .hr-statistics-panel {
     border: 1px solid var(--hr-border);
     border-radius: 8px;
-    background: var(--color-surface, #fff);
+    padding: 4px;
+    margin-block-end: 8px;
+}
+#hrEmployeeWorkspace .hr-statistics-toggle {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+    min-height: 32px; padding: 4px 8px; border: 0; border-radius: 5px;
+    background: var(--color-background, #F0F1F7); color: var(--hr-primary);
+    text-align: start; font: 500 13px/1.5 IRANSansMedium; cursor: pointer;
+}
+#hrEmployeeWorkspace .hr-statistics-toggle-title { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+#hrEmployeeWorkspace .hr-statistics-chevron { margin-inline-start:auto; }
+#hrEmployeeWorkspace .hr-statistics-toggle[aria-expanded="true"] .hr-statistics-chevron { transform:rotate(180deg); }
+#hrEmployeeWorkspace .hr-statistics-collapsed-summary { display:none; }
+#hrEmployeeWorkspace .hr-statistics-panel.is-collapsed .hr-statistics-collapsed-summary {
+    display:flex; flex:1 1 auto; flex-wrap:wrap; justify-content:space-evenly; gap:3px 14px;
+    font: 400 11px/1.6 IRANSans; color:var(--hr-muted);
+}
+#hrEmployeeWorkspace .hr-statistics-collapsed-summary strong { font-weight:700; color:var(--hr-primary); }
+#hrEmployeeWorkspace .hr-statistics-collapsed-summary .hr-stat-attention { color:var(--color-danger,#A41350); }
+#hrEmployeeWorkspace .hr-statistics-grid {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-block-start:4px;
+}
+#hrEmployeeWorkspace .hr-statistics-grid[hidden] { display:none; }
+#hrEmployeeWorkspace .hr-statistics-card {
+    --hr-stat-accent:var(--color-secondary,#5811B4);
+    --hr-stat-surface:var(--color-secondary-light,#F3EDFC);
+    display:flex; flex-direction:column; gap:4px; min-width:0; padding:4px;
+    border:1px solid var(--hr-border); border-radius:8px; background:var(--color-surface,#fff);
 }
 #hrEmployeeWorkspace .hr-statistics-card.hr-selected {
-    border-color: var(--hr-action);
-    box-shadow: inset 0 0 0 1px var(--hr-action);
+    border-color:var(--hr-action); box-shadow:inset 0 0 0 1px var(--hr-action);
 }
-#hrEmployeeWorkspace .hr-statistics-card.hr-statistics-warning {
-    --hr-stat-accent: var(--color-danger, #A41350);
-    --hr-stat-surface: var(--color-danger-light, #FCE8F0);
+#hrEmployeeWorkspace .hr-statistics-employment { --hr-stat-surface:var(--hr-light); }
+#hrEmployeeWorkspace .hr-statistics-warning {
+    --hr-stat-accent:var(--color-danger,#A41350); --hr-stat-surface:var(--color-danger-light,#FCE8F0);
 }
-#hrEmployeeWorkspace .hr-statistics-card .hr-heading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    line-height: 1.5;
+#hrEmployeeWorkspace .hr-statistics-banner {
+    display:flex; align-items:center; gap:6px; min-width:0; padding:5px 8px;
+    border-radius:6px; background:var(--hr-stat-surface);
 }
-#hrEmployeeWorkspace .hr-statistics-card .hr-heading > i {
-    flex: 0 0 40px;
-    font-size: 36px;
-    line-height: 1;
-    text-align: center;
-    color: var(--color-secondary, #5811B4);
+#hrEmployeeWorkspace .hr-statistics-banner-content { flex:1 1 auto; min-width:0; }
+#hrEmployeeWorkspace .hr-statistics-title { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; }
+#hrEmployeeWorkspace .hr-statistics-title .hr-heading { font-size:12px; line-height:1.5; }
+#hrEmployeeWorkspace .hr-statistics-icon {
+    display:grid; place-items:center; flex:0 0 38px; width:38px; height:38px;
+    border-radius:50%; color:var(--hr-stat-accent); font-size:21px;
+    background:var(--color-surface,#fff);
 }
-#hrEmployeeWorkspace .hr-statistics-card .hr-heading > span { min-width: 0; overflow-wrap: anywhere; }
+#hrEmployeeWorkspace .hr-statistics-chart {
+    display:inline-flex; align-items:center; gap:3px; margin-inline-start:auto;
+    color:var(--hr-primary); font-size:11px; text-decoration:none;
+}
 #hrEmployeeWorkspace .hr-statistics-total {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: var(--hr-stat-surface);
-    color: var(--hr-stat-accent);
-    font-size: 12px;
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:2px 6px;
+    padding:2px 3px; border:1px solid transparent; border-radius:4px;
+    color:var(--hr-stat-accent); font-size:12px; text-decoration:none;
 }
-#hrEmployeeWorkspace .hr-statistics-summary-number { display: flex; align-items: baseline; gap: 4px; }
-#hrEmployeeWorkspace .hr-statistics-total small { font-size: 10px; }
-#hrEmployeeWorkspace .hr-statistics-count {
-    font: 700 26px/1.2 IRANSansBold, IRANSans, sans-serif;
-    color: var(--hr-stat-accent);
+#hrEmployeeWorkspace .hr-statistics-summary-number { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px; }
+#hrEmployeeWorkspace .hr-statistics-total small { font-size:10px; white-space:nowrap; }
+#hrEmployeeWorkspace .hr-statistics-count { font:700 23px/1.15 IRANSansBold,IRANSans,sans-serif; }
+#hrEmployeeWorkspace .hr-statistics-breakdown { display:flex; flex:1 1 auto; gap:0; }
+#hrEmployeeWorkspace .hr-statistics-sub {
+    display:flex; flex:1 1 0; flex-direction:column; justify-content:center; align-items:center; gap:2px;
+    min-width:0; padding:3px 4px; border:1px solid transparent; border-radius:4px;
+    color:var(--hr-primary); text-align:center; text-decoration:none;
 }
-#hrEmployeeWorkspace .hr-statistics-breakdown {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
-    grid-auto-rows: 1fr;
-    align-items: stretch;
-    gap: 4px;
+#hrEmployeeWorkspace .hr-statistics-sub + .hr-statistics-sub { border-inline-start-color:var(--hr-border); }
+#hrEmployeeWorkspace .hr-statistics-label { font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+#hrEmployeeWorkspace .hr-statistics-row-count { font:700 17px/1.15 IRANSansBold,IRANSans,sans-serif; }
+#hrEmployeeWorkspace .hr-statistics-row-count .fa-check,
+#hrEmployeeWorkspace .hr-statistics-total .fa-check { font-size:10px; color:var(--hr-action); }
+#hrEmployeeWorkspace :is(.hr-statistics-sub,.hr-statistics-total).hr-stat-row-selected {
+    border-color:var(--hr-action); background:var(--hr-light);
 }
-#hrEmployeeWorkspace .hr-statistics-row.hr-statistics-sub {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 1fr auto;
-    align-items: center;
-    gap: 3px 4px;
-    min-width: 0;
-    padding: 4px 6px;
-    border: 1px solid var(--hr-border);
-    border-radius: 5px;
+#hrEmployeeWorkspace :is(.hr-statistics-sub,.hr-statistics-total)[href]:hover { background:var(--hr-light); border-color:var(--hr-action); }
+#hrEmployeeWorkspace :is(.hr-statistics-toggle,.hr-statistics-sub,.hr-statistics-total,.hr-statistics-chart):focus-visible {
+    outline:2px solid var(--hr-action); outline-offset:1px;
 }
-#hrEmployeeWorkspace .hr-statistics-sub.hr-stat-row-selected { border-color: var(--hr-action); background: var(--hr-light); }
-#hrEmployeeWorkspace .hr-statistics-label {
-    grid-column: 1 / -1;
-    font-size: 11px;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
+#hrEmployeeWorkspace :is(.hr-statistics-sub,.hr-statistics-total)[aria-disabled="true"] { cursor:default; }
+#hrEmployeeWorkspace .hr-stat-good { color:var(--hr-primary); }
+#hrEmployeeWorkspace .hr-stat-neutral { color:var(--hr-muted); }
+#hrEmployeeWorkspace .hr-stat-attention { color:var(--color-danger,#A41350); }
+#hrEmployeeWorkspace .hr-directory-result {
+    display:flex; align-items:center; gap:4px; font-size:11px; color:var(--hr-muted);
 }
-#hrEmployeeWorkspace .hr-statistics-row-count { font-size: 17px; line-height: 1.3; text-align: start; overflow-wrap: anywhere; }
-#hrEmployeeWorkspace .hr-statistics-sub > .hr-action { justify-self: end; white-space: nowrap; }
-#hrEmployeeWorkspace .hr-stat-good { color: var(--hr-primary); }
-#hrEmployeeWorkspace .hr-stat-neutral { color: var(--hr-muted); }
-#hrEmployeeWorkspace .hr-stat-attention { color: var(--color-danger, #A41350); }
-#hrEmployeeWorkspace .hr-statistics-footer {
-    margin-block-start: auto;
-    padding-block-start: 5px;
-    border-block-start: 1px solid var(--hr-border);
-    display: flex;
+#hrEmployeeWorkspace .hr-directory-result strong { color:var(--hr-primary); }
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar .hr-directory-clear-filter {
+    min-height:24px; padding:1px 5px; font-size:11px;
 }
-#hrEmployeeWorkspace .hr-statistics-footer > .hr-action { flex: 1 1 auto; }
+@media (max-width:767px) {
+    #hrEmployeeWorkspace .hr-statistics-grid { grid-template-columns:1fr; }
+    #hrEmployeeWorkspace .hr-statistics-toggle { flex-wrap:wrap; }
+    #hrEmployeeWorkspace .hr-statistics-panel.is-collapsed .hr-statistics-collapsed-summary { order:1; flex-basis:100%; justify-content:flex-start; }
+}
 #hrEmployeeWorkspace .hr-org-chart { list-style: none; padding-inline-start: 0; }
 #hrEmployeeWorkspace .hr-org-chart ul { list-style: none; padding-inline-start: 14px; border-inline-start: 1px solid var(--hr-border); }
 #hrEmployeeWorkspace .hr-org-chart li { margin-block: 4px; }

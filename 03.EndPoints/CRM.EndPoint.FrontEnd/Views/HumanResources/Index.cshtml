@@ -71,6 +71,9 @@
                     <i class="fa fa-times" aria-hidden="true"></i>
                 </button>
             </div>
+            @if (Model.CanView) {
+                @await Html.PartialAsync("_Statistics", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrStatisticsMode"] = "result" })
+            }
             <div class="d-flex align-items-center gap-2">
                 <label for="hrPageSize" class="small text-nowrap">تعداد در صفحه</label>
                 <select id="hrPageSize" name="pageSize" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)" onchange="this.form.requestSubmit()">

@@ -7,6 +7,9 @@
     let lifecycle;
     let snapshotUrl = new URL(window.location.href);
     let operationPending = false;
+    const statisticsStorageKey = "vazin.hr.directory.statisticsCollapsed";
+    let statisticsCollapsed = false;
+    try { statisticsCollapsed = localStorage.getItem(statisticsStorageKey) === "true"; } catch { /* Storage is optional. */ }
     runtimeSignal?.addEventListener("abort", () => lifecycle?.abort(), { once: true });
 
     function mountHr({ initial = false, catalogData = null, completedContract = false } = {}) {
@@ -93,6 +96,21 @@
         ownedSelects.clear();
     }, { once: true });
     enhanceHrSelects(root);
+    const statisticsPanel = root.querySelector("[data-hr-statistics-panel]");
+    const statisticsToggle = statisticsPanel?.querySelector("[data-hr-statistics-toggle]");
+    const statisticsGrid = statisticsPanel?.querySelector("#hrStatisticsGrid");
+    function applyStatisticsState() {
+        if (!statisticsPanel || !statisticsToggle || !statisticsGrid) return;
+        statisticsPanel.classList.toggle("is-collapsed", statisticsCollapsed);
+        statisticsToggle.setAttribute("aria-expanded", String(!statisticsCollapsed));
+        statisticsGrid.hidden = statisticsCollapsed;
+    }
+    applyStatisticsState();
+    statisticsToggle?.addEventListener("click", () => {
+        statisticsCollapsed = !statisticsCollapsed;
+        applyStatisticsState();
+        try { localStorage.setItem(statisticsStorageKey, String(statisticsCollapsed)); } catch { /* Storage is optional. */ }
+    }, { signal: pageSignal });
     const refresh = root.querySelector("[data-hr-refresh-statistics]");
     refresh?.addEventListener("click", async () => {
         if (operationPending) return;
