@@ -26,6 +26,13 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
         var model = request.Model;
         if (model == null)
             return new(400);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(model.CostDate ?? string.Empty,
+                @"\A[0-9۰-۹٠-٩]{4}/[0-9۰-۹٠-٩]{2}/[0-9۰-۹٠-٩]{2}\z")
+            || dates.ParsePersian(model.CostDate) is not DateTime paymentDate)
+            return new(400, "تاریخ پرداخت معتبر نیست.");
+        if (paymentDate.Date > DateTime.Today)
+            return new(400, "تاریخ پرداخت نمی‌تواند بعد از امروز باشد.");
+
         if (model.Amount <= 0)
             return new(400, "مبلغ هزینه برای معتبر نیست.");
         if (model.CashierId is not Guid cashierId)
@@ -38,7 +45,7 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
         try
         {
             var user = (await actor.GetAsync(ct)).User;
-            model.CostDateMiladi = dates.ParsePersian(model.CostDate) ?? DateTime.Now;
+            model.CostDateMiladi = paymentDate.Date;
             model.StatusTxt = model.Status.ToString().Replace("_", " ");
             if (model.Id == Guid.Empty)
             {

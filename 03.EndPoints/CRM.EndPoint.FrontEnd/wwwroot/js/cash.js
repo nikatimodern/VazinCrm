@@ -166,6 +166,17 @@ const deleteCash = async (id) => {
 
 
 async function submitCashModal() {
+    const paymentDateInput = document.getElementById("cashCostDate");
+    const paymentDate = toEnglishDigits(paymentDateInput.value.trim());
+    const [year, month, day] = paymentDate.split("/").map(Number);
+    if (!isValidDate(paymentDate) ||
+        day > new persianDate().toCalendar("persian").toLeapYearMode("astronomical").daysInMonth(year, month)) {
+        paymentDateInput.classList.add("AlertReq");
+        paymentDateInput.focus();
+        toastifyError("تاریخ پرداخت معتبر نیست.");
+        return;
+    }
+    paymentDateInput.value = paymentDate;
     if (!await mySer.CheckValidForm("cashForm")) return;
     if (cashAttachments.every(item => item.isDeleted)) {
         toastifyError("تصویر رسید اجباری است");
@@ -184,6 +195,15 @@ async function submitCashModal() {
     
     try {
         FLshowLoading();
+        const { data: today } = await axios.get("/Home/GetTodayDate", {
+            params: { _: Date.now() },
+        });
+        if (paymentDate > toEnglishDigits(today)) {
+            paymentDateInput.classList.add("AlertReq");
+            paymentDateInput.focus();
+            toastifyError("تاریخ پرداخت نمی‌تواند بعد از امروز باشد.");
+            return;
+        }
         const res = await axios.post("/Cash/AddCash", model);
         if (res.status === 200) {
             toastifySuccess("با موفقیت ثبت شد");
@@ -192,8 +212,10 @@ async function submitCashModal() {
         }
     } catch (err) {
         console.log(err);
-        if (err.status === 404) {
-            toastifyError(err.response.data);
+        const status = err.response?.status ?? err.status;
+        const message = err.response?.data;
+        if ((status === 400 || status === 404) && typeof message === "string" && message.trim()) {
+            toastifyError(message);
         } else {
             toastifyError("خطای سرور");
         }

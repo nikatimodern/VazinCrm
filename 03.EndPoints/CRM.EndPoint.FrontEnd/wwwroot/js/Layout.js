@@ -642,6 +642,10 @@ function dateTimePicker(container = document) {
             const positionX = datePicker.getAttribute("data-x") || "28";
             const positionY = datePicker.getAttribute("data-y") || "0";
             const instance = $(datePicker).persianDatepicker({
+                // Evaluate the limit whenever a day is rendered, even after midnight.
+                ...(datePicker.dataset.maxDate === "today" && {
+                    checkDate: timestamp => timestamp <= new Date().setHours(23, 59, 59, 999),
+                }),
                 onSelect: function (dateText) {
                     const $input = $(this.model.inputElement);
                     $input.val(toEnglishDigits($input.val()));
