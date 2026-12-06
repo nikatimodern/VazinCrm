@@ -286,14 +286,20 @@
         loadHistory(initialUrl);
     }
 
-    for (const avatar of root.querySelectorAll("[data-hr-avatar-fallback]")) {
-        const restoreAvatar = () => {
-            if (avatar.getAttribute("src") !== avatar.dataset.hrAvatarFallback)
-                avatar.src = avatar.dataset.hrAvatarFallback;
-        };
-        avatar.addEventListener("error", restoreAvatar, { signal: pageSignal });
-        if (avatar.complete && !avatar.naturalWidth) restoreAvatar();
+    function restoreHrAvatar(avatar) {
+        if (avatar.getAttribute("src") !== avatar.dataset.hrAvatarFallback)
+            avatar.src = avatar.dataset.hrAvatarFallback;
     }
+
+    function checkHrAvatars(container) {
+        for (const avatar of container.querySelectorAll("[data-hr-avatar-fallback]"))
+            if (avatar.complete && !avatar.naturalWidth) restoreHrAvatar(avatar);
+    }
+
+    root.addEventListener("error", event => {
+        if (event.target.matches?.("img[data-hr-avatar-fallback]")) restoreHrAvatar(event.target);
+    }, { capture: true, signal: pageSignal });
+    checkHrAvatars(root);
 
     for (const button of root.querySelectorAll(".hr-personnel-birth-date [data-hr-date-picker]")) {
         const input = root.querySelector("#" + CSS.escape(button.dataset.hrDatePicker));
@@ -568,37 +574,100 @@
     const searchInput = root.querySelector("#hrSearch");
     const searchForm = searchInput?.form;
     const searchClear = root.querySelector(".hr-search-clear");
-    if (searchForm && searchInput && searchClear && !searchInput.disabled) {
-        const searchDelay = 2000;
-        let submittedSearch = searchInput.value.trim();
+    if (searchForm && searchInput && searchClear && !searchInput.disabled && searchForm.dataset.hrSearchUrl) {
+        const searchDelay = 1000;
+        const list = root.querySelector(".hr-directory-scroll");
+        let appliedSearch = searchInput.value.trim();
         let searchTimer;
+        let searchRequest;
         let composing = false;
 
-        // The shared debounce helper has no cancel operation. Own this timer
-        // so manual submits, IME composition and page disposal can cancel it.
         function cancelSearch() {
             clearTimeout(searchTimer);
             searchTimer = undefined;
+            searchRequest?.abort();
+            searchRequest = undefined;
+            list?.removeAttribute("aria-busy");
         }
 
         function scheduleSearch() {
             cancelSearch();
             searchClear.hidden = !searchInput.value;
-            if (composing || searchInput.value.trim() === submittedSearch) return;
+            if (composing || searchInput.value.trim() === appliedSearch) return;
             searchTimer = setTimeout(() => {
                 searchTimer = undefined;
                 if (pageSignal.aborted || !searchForm.isConnected || composing ||
-                    searchInput.value.trim() === submittedSearch) return;
-                searchInput.value = searchInput.value.trim();
+                    searchInput.value.trim() === appliedSearch) return;
                 searchForm.requestSubmit();
             }, searchDelay);
         }
 
-        searchForm.addEventListener("submit", () => {
+        async function searchDirectory() {
             cancelSearch();
-            submittedSearch = searchInput.value.trim();
+            if (pageSignal.aborted || !searchForm.isConnected || !list || composing ||
+                operationPending || root.querySelector(".modal.show")) return;
+            const url = new URL(searchForm.action, location.href);
+            url.search = new URLSearchParams(new FormData(searchForm)).toString();
+            const term = searchInput.value.trim();
+            url.searchParams.set("search", term);
+            const endpoint = new URL(searchForm.dataset.hrSearchUrl, location.href);
+            endpoint.search = url.search;
+            const request = new AbortController();
+            searchRequest = request;
+            list.setAttribute("aria-busy", "true");
+            try {
+                const html = await sendApiRequest({
+                    url: endpoint.href, responseType: "text", showLoading: false, showError: false,
+                    successMsg: null, signal: request.signal
+                });
+                if (request.signal.aborted || pageSignal.aborted || searchRequest !== request ||
+                    !searchForm.isConnected || searchInput.value.trim() !== term) return;
+                if (typeof html !== "string") throw new Error("Missing personnel search response.");
+                const packet = new DOMParser().parseFromString(html, "text/html").querySelector("[data-hr-directory-search-response]");
+                const stats = root.querySelector(".hr-statistics-panel");
+                const result = root.querySelector(".hr-directory-result");
+                const footer = root.querySelector(".hr-directory-paging");
+                const nextStats = packet?.querySelector(".hr-statistics-panel");
+                const nextResult = packet?.querySelector(".hr-directory-result");
+                const nextList = packet?.querySelector(".hr-directory-scroll");
+                const nextFooter = packet?.querySelector(".hr-directory-paging");
+                if (!stats || !result || !footer || !nextStats || !nextResult || !nextList || !nextFooter)
+                    throw new Error("Invalid personnel search response.");
+                // Preserve both the live search input and scroll container. The
+                // user can keep typing while an older request is being cancelled.
+                if (typeof window.replaceWorkspacePageUrl === "function") {
+                    if (!window.replaceWorkspacePageUrl(url.href)) return;
+                } else history.replaceState(history.state, "", url.href);
+                stats.replaceWith(nextStats);
+                result.replaceWith(nextResult);
+                list.replaceChildren(...nextList.childNodes);
+                list.scrollTop = 0;
+                checkHrAvatars(list);
+                footer.replaceWith(nextFooter);
+                snapshotUrl = url;
+                appliedSearch = term;
+                // Do not steal focus if the user intentionally left the input.
+                if (document.activeElement === searchInput) searchInput.focus({ preventScroll: true });
+            } catch (error) {
+                if (!request.signal.aborted && !pageSignal.aborted) {
+                    console.error("Personnel search failed.", error);
+                    toastifyError("جستجوی پرسنل انجام نشد. دوباره تلاش کنید.");
+                }
+            } finally {
+                if (searchRequest === request) {
+                    searchRequest = undefined;
+                    list.removeAttribute("aria-busy");
+                }
+            }
+        }
+
+        searchForm.addEventListener("submit", event => {
+            event.preventDefault();
+            if (event.submitter?.classList.contains("hr-search-submit")) searchInput.focus({ preventScroll: true });
+            void searchDirectory();
         }, { signal: pageSignal });
         pageSignal.addEventListener("abort", cancelSearch, { once: true });
+        root.addEventListener("show.bs.modal", cancelSearch, { signal: pageSignal });
         searchInput.addEventListener("compositionstart", () => {
             composing = true;
             cancelSearch();
@@ -614,15 +683,14 @@
         searchInput.addEventListener("keydown", event => {
             if (event.key !== "Enter" || event.isComposing || composing || event.repeat) return;
             event.preventDefault();
-            cancelSearch();
             searchForm.requestSubmit();
         }, { signal: pageSignal });
         searchClear.addEventListener("click", () => {
             cancelSearch();
             searchInput.value = "";
             searchClear.hidden = true;
-            searchInput.focus();
-            if (submittedSearch !== "") searchForm.requestSubmit();
+            searchInput.focus({ preventScroll: true });
+            if (appliedSearch !== "") searchForm.requestSubmit();
         }, { signal: pageSignal });
     }
 

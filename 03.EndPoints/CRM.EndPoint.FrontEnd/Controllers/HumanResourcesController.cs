@@ -39,6 +39,16 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
             historyPageSize, historySort, employmentHistoryPage, assignmentHistoryPage), ct));
 
     [HttpGet]
+    public async Task<IActionResult> DirectorySearch(string search, int page = 1, int pageSize = 20,
+        EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode, HrDirectoryFilter filter = HrDirectoryFilter.All,
+        CancellationToken ct = default)
+    {
+        var result = await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, null,
+            Sort: sort, Filter: filter, PageSize: pageSize, IncludeCreateCandidates: false), ct);
+        return result.CanView ? PartialView("_DirectorySearch", result) : Forbid();
+    }
+
+    [HttpGet]
     public async Task<IActionResult> CareerHistory(Guid employeeId, string search = null, int page = 1, int pageSize = 20,
         EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode, HrDirectoryFilter filter = HrDirectoryFilter.All,
         int historyPage = 1, int historyPageSize = 20, HrCareerHistorySort historySort = HrCareerHistorySort.EffectiveNewest,

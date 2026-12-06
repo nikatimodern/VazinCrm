@@ -35,8 +35,6 @@
     Layout = "_Layout";
     ViewData["Title"] = "مدیریت پرسنل";
     var selected = Model.Selected;
-    Guid.TryParse(Context.Request.Query["lastEmployeeId"], out var lastEmployeeId);
-    var highlightedEmployeeId = selected?.Id ?? lastEmployeeId;
     var editor = Context.Request.Query["editor"].ToString();
     var message = TempData["HrEmployeeMessage"] as string;
     var success = TempData["HrEmployeeSuccess"] is true;
@@ -59,7 +57,8 @@
         @if (Model.CanView) {
             @await Html.PartialAsync("_Statistics", Model)
         }
-        <form method="get" action="@Url.Action("Index")" class="hr-directory-toolbar d-flex gap-2 flex-wrap align-items-center mb-2" role="search">
+        <form method="get" action="@Url.Action("Index")" class="hr-directory-toolbar d-flex gap-2 flex-wrap align-items-center mb-2" role="search"
+              data-hr-search-url="@Url.Action("DirectorySearch")">
             <input type="hidden" name="filter" value="@Model.Filter" />
             <div class="hr-directory-search-group">
             <label class="visually-hidden" for="hrSearch">جستجوی پرسنل</label>
@@ -102,104 +101,7 @@
             }
         </form>
         </div>
-        <div class="hr-directory-scroll" role="region" aria-label="فهرست پرسنل" tabindex="0">
-        @if (Model.Employees.Count > 0) {
-            <ul class="hr-personnel-grid list-unstyled mb-0" role="list">
-                @foreach (var employee in Model.Employees) {
-                    var isSelected = selected?.Id == employee.Id;
-                    var isHighlighted = highlightedEmployeeId == employee.Id;
-                    var employment = employee.Employment;
-                    var assignment = employee.Assignment;
-                    var hasEnded = employment?.EndDate < Model.BusinessDate;
-                    var employeePhoto = string.IsNullOrWhiteSpace(employee.PersonImageUrl)
-                        ? Url.Content("~/Img/User.png") : Url.Content(employee.PersonImageUrl);
-                    <li class="hr-personnel-card @(isHighlighted ? "hr-selected" : null)" aria-current="@(isHighlighted ? "true" : null)">
-                        <div class="hr-personnel-identity">
-                            <img class="hr-personnel-avatar" src="@employeePhoto" data-hr-avatar-fallback="@Url.Content("~/Img/User.png")"
-                                 alt="" width="34" height="34" loading="lazy" />
-                            <div>
-                                <div class="hr-personnel-name">
-                                    <h2 class="hr-heading mb-0"><bdi>@employee.FirstName @employee.LastName</bdi></h2>
-                                    <span class="hr-personnel-status @(employment == null ? "text-muted" : hasEnded ? "text-danger" : "text-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</span>
-                                </div>
-                                <div class="hr-personnel-code">کد پرسنلی <strong><bdi>@employee.PersonnelCode</bdi></strong></div>
-                            </div>
-                        </div>
-                        <dl class="hr-personnel-details mb-0">
-                            <div><dt>واحد سازمانی</dt><dd>@(assignment?.Department ?? "—")</dd></div>
-                            <div><dt>سمت شغلی</dt><dd>@(assignment?.Position ?? "—")</dd></div>
-                            <div><dt>تاریخ استخدام</dt><dd><bdi>@PersianDate(employment?.HireDate)</bdi></dd></div>
-                            <div><dt>نوع همکاری</dt><dd>@(employment?.Type ?? "—")</dd></div>
-                            @if (Model.ContractGaps.TryGetValue(employee.Id, out var gap)) {
-                                <div>
-                                    <dt>وضعیت قرارداد</dt>
-                                    <dd class="text-danger">@(gap switch {
-                                        HrContractGap.NotRecorded => "ثبت نشده", HrContractGap.Draft => "پیش‌نویس",
-                                        HrContractGap.Cancelled => "لغوشده", HrContractGap.Terminated => "فسخ شده",
-                                        HrContractGap.Upcoming => "شروع نشده", HrContractGap.Expired => "منقضی شده",
-                                        _ => "فاقد قرارداد معتبر"
-                                    })</dd>
-                                </div>
-                            }
-                        </dl>
-                        <div class="hr-personnel-actions">
-                            @if (isSelected) {
-                                <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEmployeeDossier">قراردادها</button>
-                                <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEditEmployee">
-                                    <i class="fa fa-user-edit" aria-hidden="true"></i> @(Model.CanEdit ? "ویرایش" : "مشاهده")
-                                </button>
-                            } else {
-                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
-                                   asp-route-employeeId="@employee.Id" asp-route-editor="contracts">قراردادها</a>
-                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
-                                   asp-route-employeeId="@employee.Id" asp-route-editor="employee">
-                                    <i class="fa fa-user-edit" aria-hidden="true"></i> ویرایش
-                                </a>
-                            }
-                        </div>
-                    </li>
-                }
-            </ul>
-        } else if (Model.CanView) {
-            <p class="text-center text-muted py-3 mb-0">پرسنلی پیدا نشد.</p>
-        }
-        </div>
-        @if (Model.CanView) {
-            var first = Model.Employees.Count == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
-            var last = first == 0 ? 0 : first + Model.Employees.Count - 1;
-            var startPage = Math.Max(1, Model.Page - 2);
-            var endPage = Math.Min(Model.TotalPages, Model.Page + 2);
-            <footer class="hr-directory-paging">
-                <span class="hr-paging-count">نمایش <strong>@first تا @last</strong> از <strong>@Model.ResultCount</strong> پرسنل</span>
-                <nav class="hr-paging-nav" aria-label="صفحه‌بندی پرسنل">
-                    @if (Model.Page > 1) {
-                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)" aria-label="صفحه قبلی"><i class="fa fa-chevron-right" aria-hidden="true"></i></a>
-                    } else {
-                        <button class="hr-action hr-page-link" type="button" disabled aria-label="صفحه قبلی"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
-                    }
-                    @if (startPage > 1) {
-                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="1">۱</a>
-                        @if (startPage > 2) { <span class="hr-paging-ellipsis" aria-hidden="true">…</span> }
-                    }
-                    @for (var number = startPage; number <= endPage; number++) {
-                        if (number == Model.Page) {
-                            <span class="hr-action hr-primary hr-page-link" aria-current="page">@number</span>
-                        } else {
-                            <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@number">@number</a>
-                        }
-                    }
-                    @if (endPage < Model.TotalPages) {
-                        @if (endPage < Model.TotalPages - 1) { <span class="hr-paging-ellipsis" aria-hidden="true">…</span> }
-                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.TotalPages">@Model.TotalPages</a>
-                    }
-                    @if (Model.HasNextPage) {
-                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)" aria-label="صفحه بعدی"><i class="fa fa-chevron-left" aria-hidden="true"></i></a>
-                    } else {
-                        <button class="hr-action hr-page-link" type="button" disabled aria-label="صفحه بعدی"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
-                    }
-                </nav>
-            </footer>
-        }
+        @await Html.PartialAsync("_DirectoryRows", Model)
     </section>
     @if (Model.CanCreate) {
         @await Html.PartialAsync("_EmployeeEditor", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrEditorMode"] = "create" })

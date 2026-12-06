@@ -1,0 +1,6 @@
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
+<div data-hr-directory-search-response>
+    @await Html.PartialAsync("_Statistics", Model)
+    @await Html.PartialAsync("_Statistics", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrStatisticsMode"] = "result" })
+    @await Html.PartialAsync("_DirectoryRows", Model)
+</div>

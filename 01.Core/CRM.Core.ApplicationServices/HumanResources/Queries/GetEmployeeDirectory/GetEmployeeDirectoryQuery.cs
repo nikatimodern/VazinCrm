@@ -9,7 +9,8 @@ namespace CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirecto
 public sealed record GetEmployeeDirectoryQuery(string Search, int Page, Guid? EmployeeId, int ContractPage = 1,
     EmployeeDirectorySort Sort = EmployeeDirectorySort.PersonnelCode, string Editor = null, int HistoryPage = 1,
     HrDirectoryFilter Filter = HrDirectoryFilter.All, int PageSize = 20, int HistoryPageSize = 20,
-    HrCareerHistorySort HistorySort = HrCareerHistorySort.EffectiveNewest, int EmploymentHistoryPage = 1, int AssignmentHistoryPage = 1)
+    HrCareerHistorySort HistorySort = HrCareerHistorySort.EffectiveNewest, int EmploymentHistoryPage = 1, int AssignmentHistoryPage = 1,
+    bool IncludeCreateCandidates = true)
     : IQuery<EmployeeDirectoryPage>;
 
 public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool CanEdit, bool CanViewContracts,
@@ -86,7 +87,7 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var contractRows = canViewContracts
             ? await contracts.GetEmployeeContractsAsync(selected.Id, rights.ContractViewEmployeeIds, (contractPage - 1) * PageSize, PageSize + 1, ct)
             : Array.Empty<EmploymentContractItem>();
-        var candidates = rights.CanCreate
+        var candidates = rights.CanCreate && query.IncludeCreateCandidates
             ? await profiles.GetCandidatesAsync(rights.ImportAccountIds, ct)
             : Array.Empty<EmployeeAccountCandidate>();
         var result = new EmployeeDirectoryPage(true, rights.CanCreate, canEdit, canViewContracts, search, page, page < totalPages,
