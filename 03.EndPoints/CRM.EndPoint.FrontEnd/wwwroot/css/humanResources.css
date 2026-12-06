@@ -365,3 +365,18 @@
 #hrEmployeeWorkspace .hr-display-fields dd { margin:0; font-size:13px; font-weight:700; overflow-wrap:anywhere; }
 #hrEmployeeWorkspace .hr-display-fields[hidden],
 #hrEmployeeWorkspace #hrContractEndEditor[hidden] { display:none; }
+
+/* Personnel dossier tabs and independently saved career forms. */
+#hrEmployeeWorkspace .hr-profile-tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--hr-border); }
+#hrEmployeeWorkspace .hr-profile-tabs .nav-link {
+    flex:1 1 0; min-width:0; color:var(--hr-primary); font-size:12px; padding:6px 8px; border:1px solid transparent;
+    border-radius:6px 6px 0 0; white-space:normal;
+}
+#hrEmployeeWorkspace .hr-profile-tabs .nav-link.active { color:var(--hr-primary); background:var(--hr-light); border-color:var(--hr-action); }
+#hrEmployeeWorkspace .hr-profile-tabs .nav-link i { margin-inline-end:4px; }
+#hrEmployeeWorkspace .hr-profile-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-block-start:10px; }
+#hrEmployeeWorkspace .hr-career-panel { border:1px solid var(--hr-border); border-radius:7px; padding:9px; margin-block:8px; }
+#hrEmployeeWorkspace .hr-career-panel summary { cursor:pointer; font-weight:700; color:var(--hr-primary); }
+#hrEmployeeWorkspace .hr-career-panel form { margin-block-start:9px; }
+#hrEmployeeWorkspace .hr-career-current { padding:8px 0; }
+#hrEmployeeWorkspace [data-hr-type-custom][hidden] { display:none; }

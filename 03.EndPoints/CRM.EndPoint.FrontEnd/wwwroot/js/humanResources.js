@@ -114,15 +114,20 @@
             url.searchParams.delete("editor");
             if (form.hasAttribute("data-hr-career-form")) {
                 url.searchParams.set("employeeId", data.get("EmployeeId"));
-                url.searchParams.set("editor", "history");
+                url.searchParams.set("editor", form.dataset.hrCareerTab || "employment");
                 url.searchParams.delete("historyPage");
             } else if (contract) {
                 url.searchParams.set("employeeId", data.get("EmployeeId"));
                 url.searchParams.set("editor", "contracts");
             } else if (form.hasAttribute("data-hr-employee-form")) {
-                const employeeId = data.get("Id");
-                if (employeeId) url.searchParams.set("lastEmployeeId", employeeId);
-                url.searchParams.delete("employeeId");
+                const employeeId = data.get("Id") || result.employeeId;
+                if (employeeId) {
+                    url.searchParams.set("lastEmployeeId", employeeId);
+                    url.searchParams.set("employeeId", employeeId);
+                    url.searchParams.set("editor", "employee");
+                } else {
+                    url.searchParams.delete("employeeId");
+                }
                 url.searchParams.delete("contractPage");
             }
             if (!await window.refreshWorkspacePage(url.href) && !pageSignal?.aborted)
@@ -162,14 +167,41 @@
         void saveForm(event, event.currentTarget);
     }, { signal: pageSignal });
 
-    for (const form of root.querySelectorAll("[data-hr-career-form]")) {
-        const operation = form.elements.namedItem("Operation");
-        operation.addEventListener("change", () => {
-            for (const field of form.querySelectorAll("[data-hr-career-operations]")) {
-                field.hidden = !field.dataset.hrCareerOperations.split(" ").includes(operation.value);
-                field.querySelector("input, select").disabled = field.hidden;
-            }
-        }, { signal: pageSignal });
+    for (const form of root.querySelectorAll("[data-hr-employment-type-form]")) {
+        const select = form.querySelector("[data-hr-type-select]");
+        const custom = form.querySelector("[data-hr-type-custom]");
+        if (!select || !custom) continue;
+        const input = custom.querySelector("input");
+        const syncType = () => {
+            const adding = select.value === "__new__";
+            custom.hidden = !adding;
+            input.disabled = !adding;
+            input.required = adding;
+            select.name = adding ? "" : "EmploymentType";
+        };
+        select.addEventListener("change", syncType, { signal: pageSignal });
+        form.addEventListener("reset", () => queueMicrotask(syncType), { signal: pageSignal });
+        syncType();
+    }
+
+    // Each tab saves separately. Do not silently discard unsaved changes in another form.
+    for (const editor of root.querySelectorAll("#hrEditEmployee")) {
+        const forms = [...editor.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")];
+        for (const form of forms) {
+            const markDirty = () => { form.dataset.hrDirty = "true"; };
+            form.addEventListener("input", markDirty, { signal: pageSignal });
+            form.addEventListener("change", markDirty, { signal: pageSignal });
+            form.addEventListener("submit", event => {
+                if (forms.some(other => other !== form && other.dataset.hrDirty === "true")) {
+                    event.preventDefault();
+                    const feedback = form.querySelector("[data-hr-save-feedback]");
+                    feedback.textContent = "در بخش دیگری تغییرات ذخیره‌نشده دارید. ابتدا آن تغییرات را ذخیره کنید یا فرم را دوباره باز کنید.";
+                    feedback.hidden = false;
+                    feedback.scrollIntoView({ block: "nearest" });
+                }
+            }, { signal: pageSignal });
+            form.addEventListener("reset", () => { delete form.dataset.hrDirty; }, { signal: pageSignal });
+        }
     }
 
     for (const form of root.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")) {
@@ -304,7 +336,7 @@
         // The selected record is resolved and authorized by the server, including
         // after contract pagination and the existing post/redirect/get workflow.
         const requestedEditor = dossier.dataset.hrRequestedEditor;
-        const employeeEditor = root.querySelector("#hrCareer") || (requestedEditor === "employee"
+        const employeeEditor = root.querySelector("#hrCareer") || (["employee", "employment", "organization", "career"].includes(requestedEditor)
             ? root.querySelector("#hrEditEmployee")
             : null);
         if (employeeEditor) {

@@ -12,6 +12,8 @@ public sealed record HrCareerChange(Guid EmployeeId, HrCareerOperation Operation
 
 public interface IHrCareerRepository
 {
+    Task<HrCareerState> GetStateAsync(Guid employeeId, IReadOnlyCollection<Guid> employeeIds, DateOnly day, CancellationToken ct);
+    Task<IReadOnlyList<string>> GetEmploymentTypesAsync(IReadOnlyCollection<Guid> employeeIds, CancellationToken ct);
     Task<EmployeeSaveStatus> SaveAsync(HrCareerChange change, string actorId, CancellationToken ct);
     Task<IReadOnlyList<HrCareerHistoryItem>> GetHistoryAsync(Guid employeeId, int offset, int limit, CancellationToken ct);
     Task<IReadOnlyList<HrOrganizationPerson>> GetPeopleAsync(IReadOnlyCollection<Guid> employeeIds, CancellationToken ct);
@@ -22,3 +24,9 @@ public sealed record HrOrganizationPerson(Guid Id, string Name, string Code);
 public sealed record HrChartMember(Guid DepartmentId, string Name, string Position, string Manager);
 public sealed record HrCareerHistoryItem(EmployeeCareerEventKind Kind, DateOnly EffectiveDate,
     string PreviousValue, string NewValue, string RecordedBy);
+
+public sealed record HrEmploymentState(DateOnly StartDate, DateOnly? EndDate, string Type, string EndReason);
+public sealed record HrAssignmentState(Guid DepartmentId, Guid PositionId, Guid? ManagerId, DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo, string Department, string Position, string Manager, bool ManagerRestricted);
+public sealed record HrCareerState(HrEmploymentState CurrentEmployment, HrEmploymentState LatestEmployment,
+    DateOnly? HireDate, bool PreviouslyEmployed, HrAssignmentState CurrentAssignment, HrAssignmentState LatestAssignment);

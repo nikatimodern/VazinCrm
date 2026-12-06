@@ -21,7 +21,7 @@
 }
 <div class="modal fade hr-employee-modal" id="@modalId" tabindex="-1" aria-labelledby="@($"{modalId}_title")" aria-hidden="true" dir="rtl">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" asp-controller="HumanResources" asp-action="SaveEmployee" asp-route-sort="@Model.Sort" method="post" enctype="multipart/form-data" data-hr-employee-form>
+        <div class="modal-content">
             <div class="modal-header">
                 <div class="hr-record-heading">
                     @if (profile != null) {
@@ -47,12 +47,21 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
-                <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
-                @if (isEdit && canSave && profile != null) {
-                    <a class="hr-action mb-2" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-employeeId="@profile.Id" asp-route-editor="career"
-                       asp-route-filter="@Model.Filter" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search"
-                       asp-route-page="@Model.Page">اطلاعات استخدامی و انتساب سازمانی</a>
+                @if (isEdit) {
+                    var requestedTab = Context.Request.Query["editor"].ToString();
+                    var employmentTab = requestedTab is "employment" or "career";
+                    var organizationTab = requestedTab == "organization";
+                    <nav class="nav nav-tabs hr-profile-tabs mb-2" role="tablist" aria-label="پرونده پرسنلی">
+                        <button class="nav-link @(!employmentTab && !organizationTab ? "active" : null)" id="hrPersonalTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrPersonalPane" aria-controls="hrPersonalPane" aria-selected="@((!employmentTab && !organizationTab).ToString().ToLowerInvariant())"><i class="fa fa-id-card" aria-hidden="true"></i> اطلاعات فردی</button>
+                        <button class="nav-link @(employmentTab ? "active" : null)" id="hrEmploymentTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrEmploymentPane" aria-controls="hrEmploymentPane" aria-selected="@(employmentTab.ToString().ToLowerInvariant())"><i class="fa fa-briefcase" aria-hidden="true"></i> اطلاعات استخدامی</button>
+                        <button class="nav-link @(organizationTab ? "active" : null)" id="hrAssignmentTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrAssignmentPane" aria-controls="hrAssignmentPane" aria-selected="@(organizationTab.ToString().ToLowerInvariant())"><i class="fa fa-sitemap" aria-hidden="true"></i> اطلاعات سازمانی</button>
+                    </nav>
                 }
+                <div class="@(isEdit ? "tab-content" : null)">
+                <section id="@(isEdit ? "hrPersonalPane" : "hrCreatePersonalPane")" role="@(isEdit ? "tabpanel" : null)" aria-labelledby="@(isEdit ? "hrPersonalTab" : null)"
+                         class="@(isEdit ? (Context.Request.Query["editor"].ToString() is "employment" or "career" or "organization" ? "tab-pane fade" : "tab-pane fade show active") : null)">
+                <form asp-controller="HumanResources" asp-action="SaveEmployee" asp-route-sort="@Model.Sort" method="post" enctype="multipart/form-data" data-hr-employee-form>
+                <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
                 @if (isEdit && Model.CanViewEducationDocument && profile?.HasEducationDocument == true) {
                     <a class="hr-action mb-2" asp-action="DownloadEducationDocument" asp-route-employeeId="@profile.Id" download><i class="fa fa-paperclip" aria-hidden="true"></i> دریافت مدرک تحصیلی</a>
                 }
@@ -168,7 +177,7 @@
                         </select>
                         <small class="text-muted">برای کاربر موجود، نام و نام خانوادگی از همان حساب دریافت می‌شود؛ در ثبت دستی وارد کردن هر دو الزامی است.</small>
                     }
-                    <p class="small text-muted mt-2 mb-0">سوابق استخدام، سمت، واحد سازمانی و قراردادها جداگانه در پرونده پرسنلی ثبت خواهند شد.</p>
+                    @if (!isEdit) { <p class="small text-muted mt-2 mb-0">پس از ذخیره پرونده می‌توانید اطلاعات استخدامی و سازمانی را تکمیل کنید.</p> }
                 </fieldset>
                 } else if (profile != null) {
                     <h3 class="hr-group-title"><i class="fa fa-id-card" aria-hidden="true"></i> مشخصات فردی و هویتی</h3>
@@ -192,13 +201,19 @@
                         <div><dt>تلفن تماس اضطراری</dt><dd><bdi>@DisplayValue(details?.EmergencyContactPhone)</bdi></dd></div>
                     </dl>
                 }
+                @if (canSave) {
+                    <div class="hr-profile-actions"><button type="reset" class="hr-action">پاک کردن تغییرات</button><button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره اطلاعات فردی</button></div>
+                }
+                </form>
+                </section>
+                @if (isEdit) {
+                    @await Html.PartialAsync("_EmployeeCareerTabs", Model)
+                }
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="hr-action" data-bs-dismiss="modal">بستن</button>
-                @if (canSave) {
-                    <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره</button>
-                }
             </div>
-        </form>
+        </div>
     </div>
 </div>

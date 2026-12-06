@@ -22,89 +22,21 @@
         _ => "تغییر"
     };
 }
-@{
-    var editing = Context.Request.Query["editor"].ToString() == "career";
-}
 <div class="modal fade hr-employee-modal" id="hrCareer" tabindex="-1" aria-labelledby="hrCareerTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <div class="hr-record-heading-content">
-                    <h2 class="hr-heading modal-title mb-0" id="hrCareerTitle">@(editing ? "ثبت تغییر شغلی" : "سوابق شغلی")</h2>
+                    <h2 class="hr-heading modal-title mb-0" id="hrCareerTitle">سوابق شغلی</h2>
                     <strong class="hr-record-name"><bdi>@Model.Selected.FirstName @Model.Selected.LastName</bdi></strong>
                     <div class="hr-record-meta"><span>کد پرسنلی: <strong><bdi>@Model.Selected.PersonnelCode</bdi></strong></span></div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body">
-                @if (editing) {
-                    <form asp-action="SaveCareerChange" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" method="post" data-hr-career-form>
-                        <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
-                        <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
-                        <div class="hr-fields">
-                            <div>
-                                <label for="hrCareerOperation">عملیات</label>
-                                <select id="hrCareerOperation" name="Operation" class="form-select">
-                                    <option value="1">شروع همکاری</option><option value="2">قطع همکاری</option>
-                                    <option value="3">همکاری مجدد</option><option value="4">تغییر نوع همکاری</option>
-                                    <option value="5">تغییر انتساب سازمانی</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label for="hrCareerDate">تاریخ مؤثر</label>
-                                <div class="hr-personnel-birth-date">
-                                    <input id="hrCareerDate" name="EffectiveDateText" class="form-control sdate hr-personnel-birth-date-input"
-                                           dir="ltr" inputmode="numeric" maxlength="10" placeholder="----/--/--" required
-                                           data-datepicker-change aria-describedby="hrCareerDateError" />
-                                    <button type="button" class="hr-contract-date-button crm-mobile-density-exempt"
-                                            data-hr-date-picker="hrCareerDate" aria-label="انتخاب تاریخ مؤثر">
-                                        <i class="fa fa-calendar-alt" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                                <small id="hrCareerDateError" class="text-danger hr-birth-date-error" role="status" hidden></small>
-                            </div>
-                            <div data-hr-career-operations="1 3 4">
-                                <label for="hrCareerType">نوع همکاری</label>
-                                <input id="hrCareerType" name="EmploymentType" class="form-control" maxlength="64" required />
-                            </div>
-                            <div data-hr-career-operations="2" hidden>
-                                <label for="hrCareerReason">علت قطع همکاری</label>
-                                <input id="hrCareerReason" name="Reason" class="form-control" maxlength="1000" required disabled />
-                            </div>
-                            <div data-hr-career-operations="5" hidden>
-                                <label for="hrCareerDepartment">واحد سازمانی</label>
-                                <select id="hrCareerDepartment" name="DepartmentId" class="form-select" required disabled>
-                                    <option value="">انتخاب کنید</option>
-                                    @foreach (var unit in Model.Organization.Departments.Where(x => x.Enabled)) {
-                                        <option value="@unit.Id">@unit.Name (@unit.Code)</option>
-                                    }
-                                </select>
-                            </div>
-                            <div data-hr-career-operations="5" hidden>
-                                <label for="hrCareerPosition">سمت شغلی</label>
-                                <select id="hrCareerPosition" name="PositionId" class="form-select" required disabled>
-                                    <option value="">انتخاب کنید</option>
-                                    @foreach (var position in Model.Organization.Positions.Where(x => x.Enabled)) {
-                                        <option value="@position.Id">@position.Name (@position.Code)</option>
-                                    }
-                                </select>
-                            </div>
-                            <div data-hr-career-operations="5" hidden>
-                                <label for="hrCareerManager">مدیر مستقیم</label>
-                                <select id="hrCareerManager" name="ManagerId" class="form-select" disabled>
-                                    <option value="">بدون مدیر مستقیم</option>
-                                    @foreach (var manager in Model.Managers.Where(x => x.Id != Model.Selected.Id)) {
-                                        <option value="@manager.Id">@manager.Name (@manager.Code)</option>
-                                    }
-                                </select>
-                            </div>
-                        </div>
-                        <button class="hr-action hr-primary mt-2" type="submit"><i class="fa fa-save" aria-hidden="true"></i> ثبت تغییر</button>
-                    </form>
-                } else {
                     @if (Model.CanEdit) {
-                        <a class="hr-action hr-primary mb-2" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="career" asp-route-employeeId="@Model.Selected.Id"
-                           asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">ثبت تغییر شغلی</a>
+                        <a class="hr-action hr-primary mb-2" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="employment" asp-route-employeeId="@Model.Selected.Id"
+                           asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">اطلاعات استخدامی</a>
                     }
                     @if (Model.CareerHistory.Count == 0) {
                         <p class="text-muted mb-0">رویداد شغلی ثبت نشده است.</p>
@@ -155,7 +87,6 @@
                             }
                         </nav>
                     }
-                }
             </div>
         </div>
     </div>

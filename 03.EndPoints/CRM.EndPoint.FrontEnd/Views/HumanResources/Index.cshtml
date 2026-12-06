@@ -203,7 +203,7 @@
         @await Html.PartialAsync("_EmployeeEditor", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrEditorMode"] = "create" })
     }
     @if (selected != null) {
-        @if (editor == "history" || (editor == "career" && Model.CanEdit && Model.Organization != null)) {
+        @if (editor == "history") {
             @await Html.PartialAsync("_Career", Model)
         }
         <div class="modal fade hr-employee-modal" id="hrEmployeeDossier" tabindex="-1" aria-labelledby="hrEmployeeDossierTitle" aria-hidden="true" dir="rtl"

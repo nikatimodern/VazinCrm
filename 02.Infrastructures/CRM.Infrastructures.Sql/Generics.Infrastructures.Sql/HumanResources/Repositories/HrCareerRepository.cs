@@ -45,6 +45,51 @@ public sealed class HrCareerRepository(CRMContextDb db, UserContextDb users) : I
                    db.HrEmployeeProfiles.Where(x => x.Id == assignment.ManagerEmployeeId && !x.IsDeleted && employeeIds.Contains(x.Id))
                        .Select(x => x.FirstName + " " + x.LastName).FirstOrDefault())).ToListAsync(ct);
 
+    public async Task<HrCareerState> GetStateAsync(Guid employeeId, IReadOnlyCollection<Guid> employeeIds, DateOnly day, CancellationToken ct)
+    {
+        if (employeeIds == null || !employeeIds.Contains(employeeId)) return null;
+        var periods = db.HrEmploymentRecords.AsNoTracking().Where(x => !x.IsDeleted && x.EmployeeId == employeeId);
+        var latest = await periods.OrderByDescending(x => x.StartDate).ThenBy(x => x.Id)
+            .Select(x => new HrEmploymentState(x.StartDate, x.EndDate, x.EmploymentType, x.EndReason)).FirstOrDefaultAsync(ct);
+        var current = await periods.Where(x => x.StartDate <= day && (x.EndDate == null || x.EndDate >= day))
+            .OrderByDescending(x => x.StartDate).ThenBy(x => x.Id)
+            .Select(x => new HrEmploymentState(x.StartDate, x.EndDate, x.EmploymentType, x.EndReason)).FirstOrDefaultAsync(ct);
+        var previouslyEmployed = await periods.AnyAsync(x => x.EndDate < day, ct);
+        DateOnly? hireDate = null;
+        if (current != null)
+            hireDate = await periods.Where(x => x.StartDate <= current.StartDate &&
+                !db.HrEmployeeCareerEvents.Any(e => e.EmployeeId == employeeId &&
+                    e.Kind == EmployeeCareerEventKind.EmploymentTypeChanged && e.EffectiveDate == x.StartDate))
+                .OrderByDescending(x => x.StartDate).Select(x => (DateOnly?)x.StartDate).FirstOrDefaultAsync(ct) ?? current.StartDate;
+
+        var assignments = from assignment in db.HrEmployeeAssignments.AsNoTracking()
+                          join unit in db.HrDepartments on assignment.DepartmentId equals unit.Id
+                          join position in db.HrJobPositions on assignment.PositionId equals position.Id
+                          where !assignment.IsDeleted && assignment.IsPrimary && assignment.EmployeeId == employeeId
+                          select new
+                          {
+                              assignment.DepartmentId, assignment.PositionId, assignment.EffectiveFrom, assignment.EffectiveTo,
+                              Department = unit.Name, Position = position.Title,
+                              ManagerId = assignment.ManagerEmployeeId.HasValue && employeeIds.Contains(assignment.ManagerEmployeeId.Value)
+                                  ? assignment.ManagerEmployeeId : null,
+                              Manager = db.HrEmployeeProfiles.Where(x => x.Id == assignment.ManagerEmployeeId &&
+                                  !x.IsDeleted && employeeIds.Contains(x.Id)).Select(x => x.FirstName + " " + x.LastName).FirstOrDefault(),
+                              ManagerRestricted = assignment.ManagerEmployeeId.HasValue && !employeeIds.Contains(assignment.ManagerEmployeeId.Value)
+                          };
+        var latestAssignment = await assignments.OrderByDescending(x => x.EffectiveFrom)
+            .Select(x => new HrAssignmentState(x.DepartmentId, x.PositionId, x.ManagerId, x.EffectiveFrom, x.EffectiveTo,
+                x.Department, x.Position, x.Manager, x.ManagerRestricted)).FirstOrDefaultAsync(ct);
+        var currentAssignment = await assignments.Where(x => x.EffectiveFrom <= day && (x.EffectiveTo == null || x.EffectiveTo >= day))
+            .OrderByDescending(x => x.EffectiveFrom)
+            .Select(x => new HrAssignmentState(x.DepartmentId, x.PositionId, x.ManagerId, x.EffectiveFrom, x.EffectiveTo,
+                x.Department, x.Position, x.Manager, x.ManagerRestricted)).FirstOrDefaultAsync(ct);
+        return new HrCareerState(current, latest, hireDate, previouslyEmployed, currentAssignment, latestAssignment);
+    }
+
+    public async Task<IReadOnlyList<string>> GetEmploymentTypesAsync(IReadOnlyCollection<Guid> employeeIds, CancellationToken ct) =>
+        await db.HrEmploymentRecords.AsNoTracking().Where(x => !x.IsDeleted && employeeIds.Contains(x.EmployeeId))
+            .Select(x => x.EmploymentType).Distinct().OrderBy(x => x).ToListAsync(ct);
+
     public async Task<EmployeeSaveStatus> SaveAsync(HrCareerChange change, string actorId, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

@@ -197,7 +197,7 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
     private IActionResult SaveResponse(int status, string message, Guid? employeeId, string sort, string action = nameof(Index))
     {
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-            return StatusCode(status, new { message });
+            return StatusCode(status, new { message, employeeId = status == 200 ? employeeId : null });
 
         TempData["HrEmployeeMessage"] = message;
         TempData["HrEmployeeSuccess"] = status == 200;

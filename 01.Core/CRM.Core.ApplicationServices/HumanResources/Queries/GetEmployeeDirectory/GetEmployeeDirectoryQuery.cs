@@ -20,6 +20,8 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
 {
     public EmployeeDirectorySort Sort { get; init; }
     public HrOrganizationCatalog? Organization { get; init; }
+    public HrCareerState CareerState { get; init; }
+    public IReadOnlyList<string> EmploymentTypes { get; init; } = [];
     public IReadOnlyList<HrOrganizationPerson> Managers { get; init; } = [];
     public IReadOnlyList<HrCareerHistoryItem> CareerHistory { get; init; } = [];
     public IReadOnlyList<EmploymentHistoryItem> EmploymentPeriods { get; init; } = [];
@@ -97,8 +99,10 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             canEdit && rights.EducationDocumentEditIds.Contains(selected.Id))
         {
             Sort = query.Sort,
-            Organization = canEdit && query.Editor == "career" ? await organization.GetCatalogAsync(ct) : null,
-            Managers = canEdit && query.Editor == "career" ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],
+            Organization = canEdit ? await organization.GetCatalogAsync(ct) : null,
+            Managers = canEdit ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],
+            CareerState = selected != null ? await career.GetStateAsync(selected.Id, rights.ViewEmployeeIds, businessDate, ct) : null,
+            EmploymentTypes = canEdit ? await career.GetEmploymentTypesAsync(rights.ViewEmployeeIds, ct) : [],
             CareerHistory = history.Take(PageSize).ToArray(),
             EmploymentPeriods = periods.Take(PageSize).ToArray(),
             AssignmentPeriods = assignments.Take(PageSize).ToArray(),

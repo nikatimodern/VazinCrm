@@ -110,3 +110,5 @@ Evidence: v0.10 replaces the locked adapter with temporary senior-administrator 
 - Source changes are committed on hrm. No schema or data migration is required. Existing records are preserved. Release build, live SQL Server concurrency verification and desktop/mobile browser review remain pending; no local .NET SDK or checked-out repository is available in this environment.
 
 - [x] Consolidate the six personnel statistics cards into three grouped cards; add unknown employment and assigned organization filters while preserving existing filters and pagination. Source implementation only; Release build, SQL runtime and browser checks remain pending.
+
+- [x] Source implementation: tabbed personnel dossier with separately saved employment and organization forms, scoped current/latest career state, reusable employment type choices, and existing career history command. No migration. Release build, database and browser verification remain pending.
