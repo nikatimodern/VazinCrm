@@ -2573,9 +2573,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
         [Authorize]
         [HttpPost]
-        public async Task<IActionResult> AddFactor(Factor model, bool unlinkSepidar = false)
+        public async Task<IActionResult> AddFactor([FromBody] Factor model, [FromQuery] bool unlinkSepidar = false)
         {
-            if (model == null) return BadRequest();
+            if (!ModelState.IsValid) return ValidationProblem(ModelState);
+            if (model == null) return BadRequest("اطلاعات فاکتور دریافت نشد یا نامعتبر است.");
+            if (model.FactorItems == null || !model.FactorItems.Any(item => !item.IsDeleted))
+                return BadRequest("فاکتور خالی است.");
 
             await using var transAction = await db.Database.BeginTransactionAsync();
 

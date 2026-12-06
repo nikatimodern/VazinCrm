@@ -637,65 +637,177 @@ const submitFactor = async () => {
     await submitFactorOK(Number(typeSubmitFactor));
 };
 
+function buildFactorSavePayload(source, items, descriptions) {
+    const emptyGuid = "00000000-0000-0000-0000-000000000000";
+    const blank = value => value == null || (typeof value === "string" && value.trim() === "");
+    const numericText = value => String(value).trim().replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x06f0))
+        .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660)).replace(/[,،٬]/g, "").replace(/٫/g, ".");
+    const number = (value, field, fallback = 0, integer = false, max = 2147483647) => {
+        if (blank(value)) return fallback;
+        const raw = numericText(value);
+        const result = Number(raw);
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) || !Number.isFinite(result) ||
+            (integer && (!Number.isInteger(result) || result < (max === 255 ? 0 : -2147483648) || result > max)))
+            throw new Error(`مقدار عددی «${field}» معتبر نیست.`);
+        return result;
+    };
+    const guid = (value, field, fallback = null) => {
+        if (blank(value)) return fallback;
+        if (typeof value !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))
+            throw new Error(`شناسه «${field}» معتبر نیست.`);
+        return value;
+    };
+    const bool = (value, field, fallback = false) => {
+        if (blank(value)) return fallback;
+        if (value === true || value === 1 || value === "1" || value === "true") return true;
+        if (value === false || value === 0 || value === "0" || value === "false") return false;
+        throw new Error(`مقدار «${field}» معتبر نیست.`);
+    };
+    const str = value => value == null || value === "" ? null : String(value);
+    const copyStrings = (obj, fields) => Object.fromEntries(fields.filter(key => obj[key] !== undefined)
+        .map(key => [key, str(obj[key])]));
+    // Preserve stored timestamps as ISO strings (without converting their timezone).
+    const copyDates = (obj, fields) => Object.fromEntries(fields.filter(key => obj[key] !== undefined &&
+        (key !== "createDate" || !blank(obj[key]))).map(key => [key, blank(obj[key]) ? null : obj[key]]));
+    const baseFields = obj => ({
+        ...copyStrings(obj, ["createDateTxt", "modifyDateTxt", "userCreatorID", "userCreator",
+            "userModifyID", "userModify", "commentText"]),
+        ...copyDates(obj, ["createDate", "modifyDate"]),
+        isDeleted: bool(obj.isDeleted, "isDeleted"),
+    });
+    const id = guid(source.id, "id", emptyGuid);
+    const isNew = id === emptyGuid;
+    const payload = {
+        ...baseFields(source),
+        id,
+        ...copyStrings(source, ["date", "dateCompletedTxt", "snFinancial", "customer", "agentName",
+            "agentMeliCode", "cus_EghtesadiCode", "cus_NumberRegister", "cus_ShenaseMeli",
+            "cus_PostalCode", "cus_Mobile", "cus_Tel", "cus_Address", "expireValidateDesc",
+            "ftypeTxt", "emza", "signature", "signatureDes", "selerFullName", "selerId",
+            "userTaminTxt", "statusTxt", "currencyTypeTxt"]),
+        ...copyDates(source, ["dateCompleted", "customerFeedbackSmsSentDate"]),
+        ...Object.fromEntries(["sumTotalAmount", "sumTotalAmountTax", "discount", "totalTax",
+            "paymentAmount", "reciveAmount"].map(key => [key, number(source[key], key)])),
+        ...Object.fromEntries(["percentTax", "serialNumber", "countNum", "ftype", "pfactorSerialNumber",
+            "currencyType"].map(key => [key, number(source[key], key, 0, true)])),
+        status: number(source.status, "status", 1, true),
+        officialType: number(source.officialType, "officialType", 0, true, 255),
+        ...Object.fromEntries(["sepidarId", "dealSerialNumber", "customerCode"]
+            .map(key => [key, number(source[key], key, null, true)])),
+        ...Object.fromEntries(["dealId", "customerId", "userTaminId", "parentReturnedId"]
+            .map(key => [key, guid(source[key], key)])),
+        pfactorID: guid(source.pfactorID, "pfactorID", emptyGuid),
+        export: bool(source.export, "export", null),
+        returned: bool(source.returned, "returned"),
+        factorItems: items.map((item, index) => {
+            const field = `ردیف ${index + 1}`;
+            const weightCount = blank(item.weightCount) ? null : numericText(item.weightCount);
+            return {
+                ...baseFields(item),
+                id: guid(item.id, `${field}: id`, emptyGuid),
+                row: number(item.row, `${field}: row`, 0, true),
+                ...copyStrings(item, ["product", "unitTxt", "productSmallName", "supplierName"]),
+                weightCount,
+                unit: number(item.unit, `${field}: unit`, 0, true),
+                ...Object.fromEntries(["unitAmount", "totalAmount", "discount", "taxAmount"]
+                    .map(key => [key, number(item[key], `${field}: ${key}`)])),
+                ...Object.fromEntries(["taminUnitAmount", "taminTotalAmount"]
+                    .map(key => [key, number(item[key], `${field}: ${key}`, null)])),
+                printable: number(item.printable, `${field}: printable`, null, true, 255),
+                ...Object.fromEntries(["productCode", "pfItemId", "supplierId"]
+                    .map(key => [key, guid(item[key], `${field}: ${key}`)])),
+                factorId: isNew ? emptyGuid : id,
+            };
+        }),
+        descriptions: descriptions.map(item => ({
+            id: isNew ? null : number(item.id, "description.id", null, true),
+            order: number(item.order, "description.order", null, true),
+            ...copyStrings(item, ["text", "dir"]),
+            factorId: isNew ? null : id,
+            isDeleted: bool(item.isDeleted, "description.isDeleted"),
+        })),
+    };
+    return payload;
+}
+
+let factorSaveInProgress = false;
+
 const submitFactorOK = async (type, unlinkSepidar = false) => {
-    FLshowLoading();
+    if (factorSaveInProgress) return;
     factor.snFinancial = document.querySelector("#snFinancialFormId input[name='snFinancial']").value || null;
     factor.date = document.querySelector("#f_dateFormId input[name='f_date']").value;
     factor.descriptions = factorDescriptionItems;
     factor.export = document.getElementById("f_export").checked;
-    
+
     const currencyTypeElm = document.querySelector("#FHeadFormId select[name='currencyType']");
     factor.currencyType = Number(currencyTypeElm.value);
     factor.currencyTypeTxt = currencyTypeElm.options[currencyTypeElm.selectedIndex].text.trim();
-    
-    $.post(`/Factor/AddFactor?unlinkSepidar=${unlinkSepidar}`, factor, async (res) => {
-        FLshowLoading(false);
-        if (res.status === 200) {
-            toastifySuccess("فاکتور با موفقیت ثبت شد.");
-            cancelFactor();
-            if (type === 0) {
-                await refreshFactorPartial();
-                await GetPreFactorPartial();
-            } else if (type === 1) {
-                await getAllPreFactor();
-                await refreshFactorPartial();
-                getAllDetailAmount();
-            } else if (type === 4) {
-                if (isModalOpen("dealPreFactorsModal")) {
-                    await refreshDealPreFactors();
-                }
-                if (isModalOpen("FactorsModal")) {
-                    await refreshDealFactors();
-                }
-            } else if (type === 5) {
-                await getAllFactorsModal(factor.pfactorID, 5);
-            } else if (type === 6) {
-                await getAllFactorsModal(factor.id, 6);
+
+    let payload;
+    try {
+        payload = buildFactorSavePayload(factor, factorItems, factorDescriptionItems);
+    } catch (error) {
+        toastifyError(error.message);
+        return;
+    }
+
+    factorSaveInProgress = true;
+    let res;
+    try {
+        res = await sendApiRequest({
+            url: "/Factor/AddFactor",
+            method: "POST",
+            params: { unlinkSepidar },
+            headers: { "Content-Type": "application/json" },
+            data: payload,
+            successMsg: null,
+        });
+    } finally {
+        factorSaveInProgress = false;
+    }
+
+    if (!res) return;
+
+    if (res.status === 200) {
+        toastifySuccess("فاکتور با موفقیت ثبت شد.");
+        cancelFactor();
+        if (type === 0) {
+            await refreshFactorPartial();
+            await GetPreFactorPartial();
+        } else if (type === 1) {
+            await getAllPreFactor();
+            await refreshFactorPartial();
+            getAllDetailAmount();
+        } else if (type === 4) {
+            if (isModalOpen("dealPreFactorsModal")) {
+                await refreshDealPreFactors();
             }
-            FLshowLoading(false);
-        } else if (res.status === 201) {
-            FLshowLoading(false);
-            const result = await Swal.fire({
-                title: "خطا در همگام‌سازی با سپیدار!",
-                text: "فاکتور معادل در سیستم سپیدار یافت نشد. برای ثبت تغییرات، لازم است ارتباط این فاکتور با سپیدار قطع شود. آیا تایید می‌کنید؟",
-                icon: "error",
-                showCancelButton: true,
-                cancelButtonColor: "#adadad",
-                confirmButtonColor: "#e64942",
-                cancelButtonText: "انصراف",
-                confirmButtonText: "ارتباط قطع شود",
-            });
-            
-            if (result.isConfirmed) {
-                await submitFactorOK(type, true);
+            if (isModalOpen("FactorsModal")) {
+                await refreshDealFactors();
             }
+        } else if (type === 5) {
+            await getAllFactorsModal(payload.pfactorID, 5);
+        } else if (type === 6) {
+            await getAllFactorsModal(payload.id, 6);
         }
-        
-    }).fail((err) => {
-        console.log(err);
-        setTimeout(async () => await submitFactorOK(type), 3000);
-    });
-    
+    } else if (res.status === 201) {
+        const result = await Swal.fire({
+            title: "خطا در همگام‌سازی با سپیدار!",
+            text: "فاکتور معادل در سیستم سپیدار یافت نشد. برای ثبت تغییرات، لازم است ارتباط این فاکتور با سپیدار قطع شود. آیا تایید می‌کنید؟",
+            icon: "error",
+            showCancelButton: true,
+            cancelButtonColor: "#adadad",
+            confirmButtonColor: "#e64942",
+            cancelButtonText: "انصراف",
+            confirmButtonText: "ارتباط قطع شود",
+        });
+
+        if (result.isConfirmed) {
+            await submitFactorOK(type, true);
+        }
+    } else {
+        toastifyError("پاسخ ثبت فاکتور معتبر نیست.");
+    }
 };
 
 
