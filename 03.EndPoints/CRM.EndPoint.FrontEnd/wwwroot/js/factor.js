@@ -179,7 +179,7 @@ const AddFactor = async (pfId, type = 1) => {
     
     document.getElementById("f_serialNumber").value = factor.serialNumber ?? "";
     document.getElementById("f_date").value = factor.date ?? "";
-    document.getElementById("f_discount").value = factor.discount?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? "0";
+    document.getElementById("f_discount").value = factor.discount?.toLocaleString() ?? "0";
     
     
     await calculateFactorTotals();
@@ -227,11 +227,11 @@ const upFactor = async (id, type = 1) => {
     showFactorItems();
     showFDescriptionItems();
     
-    document.getElementById("f_sumTotalAmount").textContent = factor.sumTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("f_discount").value = factor.discount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("f_totalTax").textContent = factor.totalTax.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("f_paymentAmount").textContent = factor.paymentAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    //document.getElementById("f_reciveAmount").value = factor.reciveAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+    document.getElementById("f_sumTotalAmount").textContent = factor.sumTotalAmount.toLocaleString();
+    document.getElementById("f_discount").value = factor.discount.toLocaleString();
+    document.getElementById("f_totalTax").textContent = factor.totalTax.toLocaleString();
+    document.getElementById("f_paymentAmount").textContent = factor.paymentAmount.toLocaleString();
+    //document.getElementById("f_reciveAmount").value = factor.reciveAmount.toLocaleString();
     
     ModalToggle("Factor", "show");
 };
@@ -292,10 +292,10 @@ const returnFactor = async (fid, type = 1) => {
     
     showFactorItems();
     showFDescriptionItems();
-    modalFactor.querySelector("#f_sumTotalAmount").textContent = factor.sumTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    modalFactor.querySelector("#f_totalTax").textContent = factor.totalTax.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    modalFactor.querySelector("#f_paymentAmount").textContent = factor.paymentAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    modalFactor.querySelector("#f_discount").value = factor.discount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+    modalFactor.querySelector("#f_sumTotalAmount").textContent = factor.sumTotalAmount.toLocaleString();
+    modalFactor.querySelector("#f_totalTax").textContent = factor.totalTax.toLocaleString();
+    modalFactor.querySelector("#f_paymentAmount").textContent = factor.paymentAmount.toLocaleString();
+    modalFactor.querySelector("#f_discount").value = factor.discount.toLocaleString();
     
     ModalToggle(modalFactor, "show");
     FLshowLoading(false);
@@ -488,15 +488,15 @@ const calculateFactorText = () => {
     
     if (kelisheItems.length > 0 && cilandrItems.length > 0) {
         const finalTotalAmount = (totalWithoutBoth / 2) + kelisheTotalAmount + cilandrTotalAmount;
-        valueText = `50 درصد مبلغ کل ${(totalWithoutBoth / 2).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} و تمام مبلغ کلیشه و سیلندر ${(kelisheTotalAmount + cilandrTotalAmount).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} که جمعا معادل ${finalTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
+        valueText = `50 درصد مبلغ کل ${(totalWithoutBoth / 2).toLocaleString()} ${currencyTxt} و تمام مبلغ کلیشه و سیلندر ${(kelisheTotalAmount + cilandrTotalAmount).toLocaleString()} ${currencyTxt} که جمعا معادل ${finalTotalAmount.toLocaleString()} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
     } else if (kelisheItems.length > 0) {
         const finalTotalAmount = (totalWithoutBoth / 2) + kelisheTotalAmount;
-        valueText = `50 درصد مبلغ کل ${(totalWithoutBoth / 2).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} و تمام مبلغ کلیشه ${kelisheTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} که جمعا معادل ${finalTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
+        valueText = `50 درصد مبلغ کل ${(totalWithoutBoth / 2).toLocaleString()} ${currencyTxt} و تمام مبلغ کلیشه ${kelisheTotalAmount.toLocaleString()} ${currencyTxt} که جمعا معادل ${finalTotalAmount.toLocaleString()} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
     } else if (cilandrItems.length > 0) {
         const finalTotalAmount = (totalWithoutBoth / 2) + cilandrTotalAmount;
-        valueText = `50 درصد مبلغ کل ${(totalWithoutBoth / 2).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} و تمام مبلغ سیلندر ${cilandrTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} که جمعا معادل ${finalTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
+        valueText = `50 درصد مبلغ کل ${(totalWithoutBoth / 2).toLocaleString()} ${currencyTxt} و تمام مبلغ سیلندر ${cilandrTotalAmount.toLocaleString()} ${currencyTxt} که جمعا معادل ${finalTotalAmount.toLocaleString()} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
     } else {
-        valueText = `50 درصد از مبلغ کل معادل ${(sumTotal / 2).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} در ابتدای کار دریافت می‌شود `;
+        valueText = `50 درصد از مبلغ کل معادل ${(sumTotal / 2).toLocaleString()} ${currencyTxt} در ابتدای کار دریافت می‌شود `;
     }
     
     ["f_descriptionId", "f_descriptionIdMobile", "f_descriptionIdTablet"].forEach(id => {

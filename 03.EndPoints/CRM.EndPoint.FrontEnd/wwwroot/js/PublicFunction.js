@@ -164,17 +164,17 @@ function calculateItem(
     /*
      * مبلغ قبل از تخفیف و مالیات
      */
-    const amountBeforeDiscount = calculateTotalPrice(weightCount, unitAmount);
+    const amountBeforeDiscount = Math.round(unitAmount * weightCount);
     
     /*
      * تخفیف
      */
-    discount = Math.min(Math.max(0, roundDecimal4(discount)), amountBeforeDiscount);
+    discount = Math.min(Math.max(0, Math.round(discount)), amountBeforeDiscount);
     
     /*
      * مبلغ بعد از تخفیف
      */
-    const amountAfterDiscount = roundDecimal4(Math.max(0, amountBeforeDiscount - discount));
+    const amountAfterDiscount = Math.max(0, amountBeforeDiscount - discount);
     
     /*
      * مالیات
@@ -194,19 +194,19 @@ function calculateItem(
      * مبلغ نهایی:
      * مبلغ قبل تخفیف - تخفیف + مالیات
      */
-    const total = roundDecimal4(Math.max(0, amountAfterDiscount + taxAmount));
+    const total = Math.max(0, amountAfterDiscount + taxAmount);
     
-    setValue(discountSelector, discount.toLocaleString(undefined, { maximumFractionDigits: 4 }));
+    setValue(discountSelector, discount.toLocaleString());
     
-    setValue(totalSelector, total.toLocaleString(undefined, { maximumFractionDigits: 4 }));
+    setValue(totalSelector, total.toLocaleString());
 }
 
 
 const distributeItemDiscount = (items, totalDiscount) => {
-    const discount = Math.max(0, roundDecimal4(totalDiscount));
+    const discount = Math.max(0, Math.round(totalDiscount));
     
     const totalBeforeDiscount = items.reduce((sum, item) => {
-        return sum + calculateTotalPrice(item.weightCount, item.unitAmount);
+        return sum + Math.round((Number(item.weightCount) || 0) * (Number(item.unitAmount) || 0));
     }, 0);
     
     if (!totalBeforeDiscount || !discount) {
@@ -217,30 +217,21 @@ const distributeItemDiscount = (items, totalDiscount) => {
         return;
     }
     
-    const finalDiscount = Math.min(discount, roundDecimal4(totalBeforeDiscount));
+    const finalDiscount = Math.min(discount, totalBeforeDiscount);
     
     let distributedDiscount = 0;
     
     items.forEach((item, index) => {
-        const beforeDiscount = calculateTotalPrice(item.weightCount, item.unitAmount);
+        const beforeDiscount = Math.round((Number(item.weightCount) || 0) * (Number(item.unitAmount) || 0));
         
         if (index === items.length - 1) {
-            item.discount = Math.min(Math.max(0, roundDecimal4(finalDiscount - distributedDiscount)), beforeDiscount);
+            item.discount = Math.min(Math.max(0, finalDiscount - distributedDiscount), beforeDiscount);
         } else {
-            item.discount = Math.min(roundDecimal4(finalDiscount * beforeDiscount / totalBeforeDiscount),
-                beforeDiscount, Math.max(0, roundDecimal4(finalDiscount - distributedDiscount)));
+            item.discount = Math.min(Math.round(finalDiscount * beforeDiscount / totalBeforeDiscount), beforeDiscount);
             
-            distributedDiscount = roundDecimal4(distributedDiscount + item.discount);
+            distributedDiscount += item.discount;
         }
     });
-
-    let remainder = roundDecimal4(finalDiscount - items.reduce((sum, item) => sum + item.discount, 0));
-    for (const item of items) {
-        if (remainder <= 0) break;
-        const extra = Math.min(remainder, roundDecimal4(calculateTotalPrice(item.weightCount, item.unitAmount) - item.discount));
-        item.discount = roundDecimal4(item.discount + extra);
-        remainder = roundDecimal4(remainder - extra);
-    }
 };
 
 
@@ -302,7 +293,7 @@ function appendExternalItemMatchRow(list, title, quantity, unit, quantityLabel) 
     source.append(name);
     if (quantity != null) {
         const amount = document.createElement("small");
-        amount.textContent = [quantityLabel, Number(quantity).toLocaleString("fa-IR"), unit].filter(Boolean).join(" ");
+        amount.textContent = [quantityLabel, Number(quantity).toLocaleString("fa-IR", { maximumFractionDigits: 4 }), unit].filter(Boolean).join(" ");
         source.append(amount);
     }
     const target = document.createElement("div");
@@ -315,7 +306,7 @@ function appendExternalItemMatchRow(list, title, quantity, unit, quantityLabel) 
 function appendExternalItemEditRow(list, row) {
     const target = appendExternalItemMatchRow(list, row.itemTitle);
     const caption = document.createElement("small");
-    caption.textContent = `ردیف ${row.row} · مقدار ${row.quantity} · قیمت واحد ${Number(row.fee).toLocaleString(undefined, { maximumFractionDigits: 4 })} ریال`;
+    caption.textContent = `ردیف ${row.row} · مقدار ${row.quantity} · قیمت واحد ${Number(row.fee).toLocaleString()} ریال`;
     target.previousElementSibling.append(caption);
     return target;
 }
@@ -514,19 +505,19 @@ const calculateInvoiceTotals = (
      * مبلغ قبل از تخفیف و مالیات
      */
     activeItems.forEach(item => {
-        const beforeDiscount = calculateTotalPrice(item.weightCount, item.unitAmount);
+        const beforeDiscount = Math.round((Number(item.weightCount) || 0) * (Number(item.unitAmount) || 0));
         
         sumTotalAmount += beforeDiscount;
     });
     
-    sumTotalAmount = roundDecimal4(sumTotalAmount);
+    sumTotalAmount = Math.round(sumTotalAmount);
     
     /*
      * اگر تخفیف کلی تغییر کرده،
      * تخفیف را بین آیتم‌ها تقسیم کن.
      */
     if (updateItemsFromDiscount && discountInput) {
-        const requestedDiscount = Math.max(0, roundDecimal4(Number(SeparatedNumberRemove(discountInput.value)) || 0));
+        const requestedDiscount = Math.max(0, Math.round(Number(SeparatedNumberRemove(discountInput.value)) || 0));
         
         distributeItemDiscount(activeItems, requestedDiscount);
     }
@@ -535,19 +526,19 @@ const calculateInvoiceTotals = (
      * محاسبه نهایی هر آیتم
      */
     activeItems.forEach(item => {
-        const beforeDiscount = calculateTotalPrice(item.weightCount, item.unitAmount);
+        const beforeDiscount = Math.round((Number(item.weightCount) || 0) * (Number(item.unitAmount) || 0));
         
         /*
          * تخفیف آیتم
          */
-        const discount = Math.min(Math.max(0, roundDecimal4(Number(item.discount) || 0)), beforeDiscount);
+        const discount = Math.min(Math.max(0, Math.round(Number(item.discount) || 0)), beforeDiscount);
         
         item.discount = discount;
         
         /*
          * مبلغ بعد از تخفیف
          */
-        const amountAfterDiscount = roundDecimal4(Math.max(0, beforeDiscount - discount));
+        const amountAfterDiscount = Math.max(0, beforeDiscount - discount);
         
         /*
          * مالیات آیتم
@@ -566,16 +557,16 @@ const calculateInvoiceTotals = (
          * مبلغ نهایی آیتم:
          * بعد از تخفیف + مالیات
          */
-        item.totalAmount = roundDecimal4(Math.max(0, amountAfterDiscount + item.taxAmount));
+        item.totalAmount = Math.max(0, amountAfterDiscount + item.taxAmount);
         
         totalDiscount += item.discount;
         totalTax += item.taxAmount;
         paymentAmount += item.totalAmount;
     });
     
-    totalDiscount = roundDecimal4(totalDiscount);
-    totalTax = roundDecimal4(totalTax);
-    paymentAmount = roundDecimal4(paymentAmount);
+    totalDiscount = Math.round(totalDiscount);
+    totalTax = Math.round(totalTax);
+    paymentAmount = Math.round(paymentAmount);
     
     /*
      * درصد مالیات
@@ -598,18 +589,18 @@ const calculateInvoiceTotals = (
     const paymentAmountElement = document.getElementById(paymentAmountId);
     
     if (discountInput) {
-        discountInput.value = totalDiscount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+        discountInput.value = totalDiscount.toLocaleString();
     }
     if (sumTotalAmountElement) {
-        sumTotalAmountElement.textContent = sumTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+        sumTotalAmountElement.textContent = sumTotalAmount.toLocaleString();
     }
     
     if (totalTaxElement) {
-        totalTaxElement.textContent = totalTax.toLocaleString(undefined, { maximumFractionDigits: 4 });
+        totalTaxElement.textContent = totalTax.toLocaleString();
     }
     
     if (paymentAmountElement) {
-        paymentAmountElement.textContent = paymentAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+        paymentAmountElement.textContent = paymentAmount.toLocaleString();
     }
     
     return invoice;
@@ -637,11 +628,11 @@ const generateInvoiceItemDom = (data, { type = "edit-delete", onDelete, onUpdate
         const weight = Number(SeparatedNumberRemove(item.weightCount ?? item.weight)) || 0;
         const beforeDiscountAmount = calculateTotalPrice(weight, item.unitAmount);
         
-        const beforeDiscountAmountStr = beforeDiscountAmount ? beforeDiscountAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
-        const uAmount = item.unitAmount ? item.unitAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
-        const discountAmount = item.discount ? item.discount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "0";
-        const taxAmount = item.taxAmount ? item.taxAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
-        const tAmount = item.totalAmount ? item.totalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
+        const beforeDiscountAmountStr = beforeDiscountAmount ? beforeDiscountAmount.toLocaleString() : "-";
+        const uAmount = item.unitAmount ? item.unitAmount.toLocaleString() : "-";
+        const discountAmount = item.discount ? item.discount.toLocaleString() : "0";
+        const taxAmount = item.taxAmount ? item.taxAmount.toLocaleString() : "-";
+        const tAmount = item.totalAmount ? item.totalAmount.toLocaleString() : "-";
         
         const element = document.createElement("div");
         // element.className = "pf-item";
@@ -780,7 +771,7 @@ const validatePfItemDiscount = (formId) => {
     const unitAmount = Number(SeparatedNumberRemove(form.elements.namedItem("unitAmount").value)) || 0;
     const discount = Number(SeparatedNumberRemove(form.elements.namedItem("discount").value)) || 0;
     
-    const amountBeforeDiscount = calculateTotalPrice(weightCount, unitAmount);
+    const amountBeforeDiscount = Math.round(weightCount * unitAmount);
     
     if (discount > amountBeforeDiscount) {
         const discountInput = form.elements.namedItem("discount");
@@ -817,7 +808,7 @@ function getIncompleteFields(item, fieldRules = {}) {
         }
         
         if (rules.decimal4 && value != null && value !== "" &&
-            (!Number.isFinite(Number(value)) || roundDecimal4(value) !== Number(value))) {
+            (!Number.isFinite(Number(value)) || Number(Number(value).toFixed(4)) !== Number(value))) {
             return true;
         }
 
@@ -877,7 +868,7 @@ function getFieldRules(formId, customRules = {}) {
         if (element.classList.contains("currencyNumber")) {
             fieldRules.min = 0;
         }
-        if (element.classList.contains("currencyNumber") || element.step === "0.0001") {
+        if (element.step === "0.0001") {
             fieldRules.decimal4 = true;
         }
         

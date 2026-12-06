@@ -468,10 +468,10 @@ async function showEditSupplyFactorModal(id) {
     mySer.convertJsonToForm(supplyFactorData, "supplyFactorHeadFormId");
     lockSupplyFactorFinancialHeader(data.hasFinancialTransfer === true);
     
-    document.getElementById("sf-sumTotalAmount").textContent = supplyFactorData.sumTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("sf-totalTax").textContent = supplyFactorData.totalTax.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("sf-paymentAmount").textContent = supplyFactorData.paymentAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("sf-discount").value = supplyFactorData.discount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+    document.getElementById("sf-sumTotalAmount").textContent = supplyFactorData.sumTotalAmount.toLocaleString();
+    document.getElementById("sf-totalTax").textContent = supplyFactorData.totalTax.toLocaleString();
+    document.getElementById("sf-paymentAmount").textContent = supplyFactorData.paymentAmount.toLocaleString();
+    document.getElementById("sf-discount").value = supplyFactorData.discount.toLocaleString();
     document.getElementById("sf-description").value = supplyFactorData.description;
     
     /*orderHeadsSupFactorSelectedIds = supplyFactorData.supplyFactorOrderHeads.map(o => o.orderHeadId);

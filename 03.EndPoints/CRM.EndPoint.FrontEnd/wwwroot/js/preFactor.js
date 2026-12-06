@@ -105,10 +105,10 @@ const upPfactor = async (id, type) => {
     document.getElementById("date").value = pFactor.date;
     document.getElementById("validityDade").value = pFactor.validityDade;
     
-    document.getElementById("sumTotalAmount").textContent = pFactor.sumTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("discount").value = pFactor.discount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("totalTax").textContent = pFactor.totalTax.toLocaleString(undefined, { maximumFractionDigits: 4 });
-    document.getElementById("paymentAmount").textContent = pFactor.paymentAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+    document.getElementById("sumTotalAmount").textContent = pFactor.sumTotalAmount.toLocaleString();
+    document.getElementById("discount").value = pFactor.discount.toLocaleString();
+    document.getElementById("totalTax").textContent = pFactor.totalTax.toLocaleString();
+    document.getElementById("paymentAmount").textContent = pFactor.paymentAmount.toLocaleString();
     
     showPFactorItems();
     showPfDescriptionItems();
@@ -189,15 +189,15 @@ const cancelPreFactor = () => {
     
     if (kelisheItems.length > 0 && cilandrItems.length > 0) {
         const finalTotalAmount = prePayment + kelisheTotalAmount + cilandrTotalAmount;
-        valueText = `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} و تمام مبلغ کلیشه و سیلندر ${(kelisheTotalAmount + cilandrTotalAmount).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} که جمعا معادل ${(finalTotalAmount).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
+        valueText = `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString()} ${currencyTxt} و تمام مبلغ کلیشه و سیلندر ${(kelisheTotalAmount + cilandrTotalAmount).toLocaleString()} ${currencyTxt} که جمعا معادل ${(finalTotalAmount).toLocaleString()} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
     } else if (kelisheItems.length > 0) {
         const finalTotalAmount = prePayment + kelisheTotalAmount;
-        valueText = `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} و تمام مبلغ کلیشه ${(kelisheTotalAmount).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} که جمعا معادل ${(finalTotalAmount).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
+        valueText = `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString()} ${currencyTxt} و تمام مبلغ کلیشه ${(kelisheTotalAmount).toLocaleString()} ${currencyTxt} که جمعا معادل ${(finalTotalAmount).toLocaleString()} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
     } else if (cilandrItems.length > 0) {
         const finalTotalAmount = prePayment + cilandrTotalAmount;
-        valueText = `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} و تمام مبلغ سیلندر ${(cilandrTotalAmount).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} که جمعا معادل ${(finalTotalAmount).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
+        valueText = `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString()} ${currencyTxt} و تمام مبلغ سیلندر ${(cilandrTotalAmount).toLocaleString()} ${currencyTxt} که جمعا معادل ${(finalTotalAmount).toLocaleString()} ${currencyTxt} می‌شود در ابتدای کار دریافت خواهد شد`;
     } else {
-        valueText = `${prePaymentPercent} درصد از مبلغ کل معادل ${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} در ابتدای کار دریافت می‌شود `;
+        valueText = `${prePaymentPercent} درصد از مبلغ کل معادل ${prePayment.toLocaleString()} ${currencyTxt} در ابتدای کار دریافت می‌شود `;
     }
     
     document.getElementById(descriptionInpId).value = valueText;
@@ -214,18 +214,18 @@ const calculatePreFactorText = () => {
     const kelisheItems = model.filter(item => item.productSmallName.includes("کلیشه"));
     const cilandrItems = model.filter(item => item.productSmallName.includes("سیلندر"));
     
-    const kelisheTotalAmount = roundDecimal4(
+    const kelisheTotalAmount = Math.round(
         kelisheItems.reduce((sum, item) => sum + (Number(SeparatedNumberRemove(item.totalAmount)) || 0), 0),
     );
     
-    const cilandrTotalAmount = roundDecimal4(
+    const cilandrTotalAmount = Math.round(
         cilandrItems.reduce((sum, item) => sum + (Number(SeparatedNumberRemove(item.totalAmount)) || 0), 0),
     );
     
     // مبلغ کل بدون کلیشه و سیلندر
     const totalWithoutBoth = Math.max(0, sumTotal - kelisheTotalAmount - cilandrTotalAmount);
     
-    const prePayment = roundDecimal4(totalWithoutBoth * prePaymentPercent / 100);
+    const prePayment = Math.round(totalWithoutBoth * prePaymentPercent / 100);
     const toolsTotalAmount = kelisheTotalAmount + cilandrTotalAmount;
     const finalTotalAmount = prePayment + toolsTotalAmount;
     
@@ -233,26 +233,26 @@ const calculatePreFactorText = () => {
     
     if (kelisheItems.length > 0 && cilandrItems.length > 0) {
         valueText =
-            `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} ` +
-            `و تمام مبلغ کلیشه و سیلندر ${toolsTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} ` +
-            `که جمعا معادل ${finalTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود ` +
+            `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString()} ${currencyTxt} ` +
+            `و تمام مبلغ کلیشه و سیلندر ${toolsTotalAmount.toLocaleString()} ${currencyTxt} ` +
+            `که جمعا معادل ${finalTotalAmount.toLocaleString()} ${currencyTxt} می‌شود ` +
             `در ابتدای کار دریافت خواهد شد`;
     } else if (kelisheItems.length > 0) {
         valueText =
-            `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} ` +
-            `و تمام مبلغ کلیشه ${kelisheTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} ` +
-            `که جمعا معادل ${finalTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود ` +
+            `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString()} ${currencyTxt} ` +
+            `و تمام مبلغ کلیشه ${kelisheTotalAmount.toLocaleString()} ${currencyTxt} ` +
+            `که جمعا معادل ${finalTotalAmount.toLocaleString()} ${currencyTxt} می‌شود ` +
             `در ابتدای کار دریافت خواهد شد`;
     } else if (cilandrItems.length > 0) {
         valueText =
-            `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} ` +
-            `و تمام مبلغ سیلندر ${cilandrTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} ` +
-            `که جمعا معادل ${finalTotalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} می‌شود ` +
+            `${prePaymentPercent} درصد مبلغ کل ${prePayment.toLocaleString()} ${currencyTxt} ` +
+            `و تمام مبلغ سیلندر ${cilandrTotalAmount.toLocaleString()} ${currencyTxt} ` +
+            `که جمعا معادل ${finalTotalAmount.toLocaleString()} ${currencyTxt} می‌شود ` +
             `در ابتدای کار دریافت خواهد شد`;
     } else {
         valueText =
             `${prePaymentPercent} درصد از مبلغ کل معادل ` +
-            `${prePayment.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${currencyTxt} ` +
+            `${prePayment.toLocaleString()} ${currencyTxt} ` +
             `در ابتدای کار دریافت می‌شود`;
     }
     
@@ -279,10 +279,10 @@ const generateItemPfactorDom = (data, type = "edit-delete") => {
         item.row = index + 1;
         const beforeDiscountAmount = calculateTotalPrice(item.weightCount, item.unitAmount);
         
-        const beforeDiscountAmountStr = beforeDiscountAmount ? beforeDiscountAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
-        const uAmount = item.unitAmount ? item.unitAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
-        const discountAmount = item.discount ? item.discount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
-        const tAmount = item.totalAmount ? item.totalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-";
+        const beforeDiscountAmountStr = beforeDiscountAmount ? beforeDiscountAmount.toLocaleString() : "-";
+        const uAmount = item.unitAmount ? item.unitAmount.toLocaleString() : "-";
+        const discountAmount = item.discount ? item.discount.toLocaleString() : "-";
+        const tAmount = item.totalAmount ? item.totalAmount.toLocaleString() : "-";
         
         let actionButtons = "";
         
@@ -385,8 +385,8 @@ const generateItemPfactorDom = (data, type = "edit-delete") => {
         if (item.product == null) item.product = "";
         
         item.row = index + 1;
-        const uAmount = item.unitAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
-        const tAmount = item.totalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+        const uAmount = item.unitAmount.toLocaleString();
+        const tAmount = item.totalAmount.toLocaleString();
         
         let actionButtons = "";
         
@@ -898,7 +898,7 @@ const getAllReceiptsPreFactor = async (id) => {
                             <div class="d-flex flex-column align-items-center justify-content-center gap-2">
                                 <div class="d-flex align-items-center justify-content-center flex-wrap gap-1">
                                     <span class="text-muted">مبلغ: </span>
-                                    <span class="fMedium">${acc.credit.toLocaleString(undefined, { maximumFractionDigits: 4 })} <span style="font-size: 12px">ريال</span></span>
+                                    <span class="fMedium">${acc.credit.toLocaleString()} <span style="font-size: 12px">ريال</span></span>
                                 </div>
                                 <div class="d-flex align-items-center justify-content-center flex-wrap gap-1">
                                     <span class="text-muted">تاریخ: </span>
