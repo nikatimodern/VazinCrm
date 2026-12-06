@@ -3,16 +3,22 @@
 @{
     var labels = new Dictionary<HrDirectoryFilter, string> {
         [HrDirectoryFilter.All] = "کل پرسنل", [HrDirectoryFilter.Employed] = "پرسنل شاغل",
-        [HrDirectoryFilter.Ended] = "قطع همکاری", [HrDirectoryFilter.MissingContract] = "فاقد قرارداد معتبر",
-        [HrDirectoryFilter.Expiring] = "قرارداد نزدیک به انقضا", [HrDirectoryFilter.MissingOrganization] = "فاقد واحد یا سمت سازمانی",
-        [HrDirectoryFilter.NoContract] = "بدون قرارداد", [HrDirectoryFilter.Expired] = "منقضی‌شده"
+        [HrDirectoryFilter.Ended] = "قطع همکاری", [HrDirectoryFilter.UnknownEmployment] = "وضعیت اشتغال نامشخص",
+        [HrDirectoryFilter.MissingContract] = "فاقد قرارداد معتبر", [HrDirectoryFilter.Expiring] = "قرارداد نزدیک به انقضا",
+        [HrDirectoryFilter.NoContract] = "بدون قرارداد", [HrDirectoryFilter.Expired] = "منقضی‌شده",
+        [HrDirectoryFilter.MissingOrganization] = "فاقد واحد یا سمت سازمانی", [HrDirectoryFilter.AssignedOrganization] = "دارای انتساب سازمانی"
     };
-    var cards = new[] {
-        (HrDirectoryFilter.All, "fa-users"), (HrDirectoryFilter.Employed, "fa-user-check"),
-        (HrDirectoryFilter.Ended, "fa-user-minus"), (HrDirectoryFilter.MissingContract, "fa-file-excel"),
-        (HrDirectoryFilter.Expiring, "fa-clock"), (HrDirectoryFilter.MissingOrganization, "fa-sitemap")
+    var groups = new[] {
+        (Title: "وضعیت پرسنل", Icon: "fa-users", Summary: HrDirectoryFilter.All,
+            Filters: new[] { HrDirectoryFilter.Employed, HrDirectoryFilter.Ended, HrDirectoryFilter.UnknownEmployment },
+            Footer: HrDirectoryFilter.All, IsOrganization: false),
+        (Title: "وضعیت قراردادها", Icon: "fa-file-contract", Summary: HrDirectoryFilter.MissingContract,
+            Filters: new[] { HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired, HrDirectoryFilter.Expiring },
+            Footer: HrDirectoryFilter.MissingContract, IsOrganization: false),
+        (Title: "وضعیت سازمانی", Icon: "fa-sitemap", Summary: HrDirectoryFilter.MissingOrganization,
+            Filters: new[] { HrDirectoryFilter.AssignedOrganization, HrDirectoryFilter.MissingOrganization },
+            Footer: HrDirectoryFilter.MissingOrganization, IsOrganization: true)
     };
-    var total = Model.Statistics[HrDirectoryFilter.All];
 }
 <section class="mb-2" aria-labelledby="hrStatisticsTitle">
     <header class="d-flex align-items-center gap-2 mb-2">
@@ -22,42 +28,61 @@
         </button>
     </header>
     <div class="hr-statistics-grid">
-        @foreach (var (card, icon) in cards) {
-            var split = card == HrDirectoryFilter.MissingContract;
-            var active = card == Model.Filter || (split && Model.Filter is HrDirectoryFilter.NoContract or HrDirectoryFilter.Expired);
-            var issue = card is HrDirectoryFilter.MissingContract or HrDirectoryFilter.Expiring or HrDirectoryFilter.MissingOrganization;
-            var options = split ? new[] { card, HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired } : new[] { card };
-            <article class="hr-statistics-card @(active ? "hr-selected" : null) @(issue ? "hr-statistics-warning" : null) @(card == HrDirectoryFilter.Employed ? "hr-statistics-employed" : null) @(card == HrDirectoryFilter.Ended ? "hr-statistics-ended" : null)">
-                <h3 class="hr-heading mb-0"><i class="fa @icon" aria-hidden="true"></i><span>@labels[card]</span></h3>
-                @foreach (var option in options) {
-                    var child = option != card;
-                    var selected = Model.Filter == option;
-                    var caption = selected ? "انتخاب شده" : split && !child ? "مشاهده کلی" : "مشاهده";
-                    var count = Model.Statistics[option];
-                    <div class="hr-statistics-row @(child ? "hr-statistics-sub" : "hr-statistics-main")">
-                        @if (child) {
-                            <span class="small">@labels[option] <strong>@count</strong></span>
-                        } else {
-                            <span class="hr-statistics-total">
-                                <strong class="hr-statistics-count">@count</strong>
-                                <small>نفر از @total نفر</small>
-                            </span>
+        @foreach (var group in groups) {
+            var active = group.Summary == Model.Filter || group.Filters.Contains(Model.Filter);
+            var total = Model.Statistics[HrDirectoryFilter.All];
+            var summaryCount = Model.Statistics[group.Summary];
+            <article class="hr-statistics-card @(active ? "hr-selected" : null) @(group.Summary == HrDirectoryFilter.MissingContract ? "hr-statistics-warning" : null)">
+                <h3 class="hr-heading mb-0"><i class="fa @group.Icon" aria-hidden="true"></i><span>@group.Title</span></h3>
+                <div class="hr-statistics-total">
+                    <div class="hr-statistics-summary-number">
+                        <strong class="hr-statistics-count">@summaryCount</strong>
+                        @if (group.Summary != HrDirectoryFilter.All) {
+                            <small>از @total نفر</small>
                         }
-                        @if (count == 0) {
-                            <button type="button" class="hr-action" disabled aria-current="@(selected ? "true" : null)">
-                                @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }
-                                @caption
-                            </button>
+                    </div>
+                    <span>@labels[group.Summary]</span>
+                </div>
+                <div class="hr-statistics-breakdown">
+                    @foreach (var option in group.Filters) {
+                        var count = Model.Statistics[option];
+                        var selected = Model.Filter == option;
+                        var tone = option is HrDirectoryFilter.Employed or HrDirectoryFilter.AssignedOrganization ? "hr-stat-good"
+                            : option == HrDirectoryFilter.UnknownEmployment ? "hr-stat-neutral" : "hr-stat-attention";
+                        <div class="hr-statistics-row hr-statistics-sub @(selected ? "hr-stat-row-selected" : null)">
+                            <span class="hr-statistics-label">@labels[option]</span>
+                            <strong class="hr-statistics-row-count @tone">@count</strong>
+                            @if (count == 0 && !selected) {
+                                <button type="button" class="hr-action" disabled>مشاهده</button>
+                            } else {
+                                <a class="hr-action @(selected ? "hr-primary" : null)" aria-current="@(selected ? "true" : null)"
+                                   asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-filter="@(selected ? HrDirectoryFilter.All : option)"
+                                   asp-route-search="@Model.Search" asp-route-sort="@Model.Sort">
+                                    @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }
+                                    @(selected ? "انتخاب شده" : "مشاهده")
+                                </a>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="hr-statistics-footer hr-statistics-row">
+                    @if (group.IsOrganization) {
+                        <a class="hr-action" asp-action="OrganizationChart"><i class="fa fa-sitemap" aria-hidden="true"></i> مشاهده چارت سازمانی</a>
+                    } else {
+                        var selected = Model.Filter == group.Footer;
+                        var caption = group.Footer == HrDirectoryFilter.All ? "مشاهده همه" : "مشاهده فاقد قرارداد معتبر";
+                        @if (summaryCount == 0 && !selected) {
+                            <button type="button" class="hr-action" disabled>@caption</button>
                         } else {
                             <a class="hr-action @(selected ? "hr-primary" : null)" aria-current="@(selected ? "true" : null)"
-                               asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-filter="@(selected ? HrDirectoryFilter.All : option)"
+                               asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-filter="@(selected ? HrDirectoryFilter.All : group.Footer)"
                                asp-route-search="@Model.Search" asp-route-sort="@Model.Sort">
                                 @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }
                                 @caption
                             </a>
                         }
-                    </div>
-                }
+                    }
+                </div>
             </article>
         }
     </div>
