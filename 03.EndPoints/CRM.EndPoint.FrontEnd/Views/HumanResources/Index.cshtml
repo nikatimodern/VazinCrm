@@ -43,7 +43,7 @@
 }
 @section Styles {
     <link rel="stylesheet" href="~/css/settingsTheme.css?release=7.5.6" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/humanResources.css?release=hr-statistics-layout-2" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/humanResources.css?release=hr-directory-toolbar-3" asp-append-version="true" />
 }
 <div id="hrEmployeeWorkspace" class="crm-settings-theme p-2 hr-directory-workspace" dir="rtl">
     <section class="InfoData hr-directory-layout" aria-label="مدیریت پرسنل">
@@ -61,6 +61,7 @@
         }
         <form method="get" action="@Url.Action("Index")" class="hr-directory-toolbar d-flex gap-2 flex-wrap align-items-center mb-2" role="search">
             <input type="hidden" name="filter" value="@Model.Filter" />
+            <div class="hr-directory-search-group">
             <label class="visually-hidden" for="hrSearch">جستجوی پرسنل</label>
             <div class="hr-search-box">
                 <button type="submit" class="hr-search-submit crm-mobile-density-exempt" aria-label="جستجوی پرسنل" title="جستجو" disabled="@(!Model.CanView)">
@@ -76,9 +77,10 @@
             @if (Model.CanView) {
                 @await Html.PartialAsync("_Statistics", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrStatisticsMode"] = "result" })
             }
+            </div>
             <div class="d-flex align-items-center gap-2">
                 <label for="hrPageSize" class="small text-nowrap">تعداد در صفحه</label>
-                <select id="hrPageSize" name="pageSize" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)" onchange="this.form.requestSubmit()">
+                <select data-hr-native-select id="hrPageSize" name="pageSize" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)" onchange="this.form.requestSubmit()">
                     @foreach (var size in new[] { 10, 20, 25, 50, 100 }) {
                         <option value="@size" selected="@(Model.PageSize == size)">@size</option>
                     }
@@ -86,18 +88,13 @@
             </div>
             <div class="d-flex align-items-center gap-2">
                 <label for="hrSort" class="small text-nowrap">مرتب‌سازی بر اساس</label>
-                <select id="hrSort" name="sort" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)"
+                <select data-hr-native-select id="hrSort" name="sort" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)"
                         onchange="this.form.requestSubmit()">
                     <option value="@EmployeeDirectorySort.PersonnelCode" selected="@(Model.Sort == EmployeeDirectorySort.PersonnelCode)">کد پرسنلی</option>
                     <option value="@EmployeeDirectorySort.FirstName" selected="@(Model.Sort == EmployeeDirectorySort.FirstName)">نام</option>
                     <option value="@EmployeeDirectorySort.LastName" selected="@(Model.Sort == EmployeeDirectorySort.LastName)">نام خانوادگی</option>
                 </select>
             </div>
-            @if (Model.CanView) {
-                <button type="button" class="hr-action crm-mobile-density-exempt" aria-label="به‌روزرسانی آمار" title="به‌روزرسانی آمار" data-hr-refresh-statistics>
-                    <i class="fa fa-sync-alt" aria-hidden="true"></i>
-                </button>
-            }
             @if (Model.CanCreate) {
                 <button type="button" class="hr-action hr-primary hr-directory-add" data-bs-toggle="modal" data-bs-target="#hrCreateEmployee">
                     <i class="fa fa-plus" aria-hidden="true"></i> افزودن پرسنل
@@ -327,5 +324,5 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/humanResources.js?release=7.5.6" asp-append-version="true"></script>
+    <script src="~/js/humanResources.js?release=hr-directory-toolbar-3" asp-append-version="true"></script>
 }

@@ -7,17 +7,15 @@
     let lifecycle;
     let snapshotUrl = new URL(window.location.href);
     let operationPending = false;
-    const statisticsStorageKey = "vazin.hr.directory.statisticsCollapsed";
-    let statisticsCollapsed = false;
-    try { statisticsCollapsed = localStorage.getItem(statisticsStorageKey) === "true"; } catch { /* Storage is optional. */ }
     runtimeSignal?.addEventListener("abort", () => lifecycle?.abort(), { once: true });
 
     function mountHr({ initial = false, catalogData = null, completedContract = false } = {}) {
     lifecycle = new AbortController();
     const pageSignal = lifecycle.signal;
 
-    // Use the shared TomSelect assets and overflow adapter for every HR select.
-    const hrSelects = [...root.querySelectorAll("select:not([data-hr-history-select])")];
+    // Short page-size and sorting lists use native selects, without a search box.
+    // Keep TomSelect for the other HR selectors.
+    const hrSelects = [...root.querySelectorAll("select:not([data-hr-history-select]):not([data-hr-native-select])")];
     const ownedSelects = new Set();
 
     function syncHrSelect(select) {
@@ -96,35 +94,6 @@
         ownedSelects.clear();
     }, { once: true });
     enhanceHrSelects(root);
-    const statisticsPanel = root.querySelector("[data-hr-statistics-panel]");
-    const statisticsToggle = statisticsPanel?.querySelector("[data-hr-statistics-toggle]");
-    const statisticsGrid = statisticsPanel?.querySelector("#hrStatisticsGrid");
-    function applyStatisticsState() {
-        if (!statisticsPanel || !statisticsToggle || !statisticsGrid) return;
-        statisticsPanel.classList.toggle("is-collapsed", statisticsCollapsed);
-        statisticsToggle.setAttribute("aria-expanded", String(!statisticsCollapsed));
-        statisticsGrid.hidden = statisticsCollapsed;
-    }
-    applyStatisticsState();
-    statisticsToggle?.addEventListener("click", () => {
-        statisticsCollapsed = !statisticsCollapsed;
-        applyStatisticsState();
-        try { localStorage.setItem(statisticsStorageKey, String(statisticsCollapsed)); } catch { /* Storage is optional. */ }
-    }, { signal: pageSignal });
-    const refresh = root.querySelector("[data-hr-refresh-statistics]");
-    refresh?.addEventListener("click", async () => {
-        if (operationPending) return;
-        operationPending = true;
-        refresh.disabled = true;
-        try {
-            if (!await refreshHrFragments(snapshotUrl) && !runtimeSignal?.aborted)
-                toastifyError("به‌روزرسانی آمار انجام نشد.");
-        } finally {
-            refresh.disabled = false;
-            operationPending = false;
-        }
-    }, { signal: pageSignal });
-
     root.addEventListener("hide.bs.modal", event => {
         if (operationPending && event.target.dataset.hrSaving === "true") event.preventDefault();
     }, { signal: pageSignal });
