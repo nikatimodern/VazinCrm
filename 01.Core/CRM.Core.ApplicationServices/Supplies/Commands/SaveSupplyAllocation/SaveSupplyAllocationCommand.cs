@@ -21,7 +21,7 @@ public sealed class SaveSupplyAllocationCommandHandler(ISupplyWriteRepository re
         try
         {
             if (model == null || !SupplyAllocationRules.IsValidWeight(model.Weight))
-                return SupplyResult.Invalid("مقدار تخصیص باید مثبت و حداکثر دارای دو رقم اعشار باشد.");
+                return SupplyResult.Invalid("مقدار تخصیص باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
             var toWarehouse = model.WarehouseId.HasValue;
             if (toWarehouse == model.FactorItemId.HasValue || model.FactorItemId == Guid.Empty || toWarehouse && !SupplyAllocationRules.IsAllocationDestination(model.WarehouseId))
                 return SupplyResult.Invalid("فقط یک مقصد معتبر (آیتم فروش، انبار ضایعات یا انبار ذخیره) انتخاب کنید.");
