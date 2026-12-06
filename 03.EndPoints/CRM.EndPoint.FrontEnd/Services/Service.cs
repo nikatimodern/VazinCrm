@@ -277,15 +277,14 @@ namespace CRM.EndPoint.FrontEnd.Services {
                 foreach (var item in items)
                 {
                     if (!SupplyAllocationRules.TryParseSalesWeight(item.WeightCount, out var weightCount)
-                        || !InvoiceAmounts.FitsScale(weightCount) || !InvoiceAmounts.FitsScale(item.UnitAmount)
-                        || !InvoiceAmounts.FitsScale(item.Discount))
-                        throw new InvalidOperationException("مقدار و مبلغ قلم باید حداکثر چهار رقم اعشار داشته باشند.");
+                        || !SupplyAllocationRules.IsValidWeight(weightCount))
+                        throw new InvalidOperationException("مقدار قلم باید مثبت و حداکثر چهار رقم اعشار داشته باشد.");
 
                     // مبلغ قبل از تخفیف و مالیات
                     var amountBeforeDiscount = InvoiceAmounts.Gross(weightCount, item.UnitAmount);
 
                     // تخفیف آیتم
-                    item.Discount = Math.Min(Math.Max(0, InvoiceAmounts.Round(item.Discount)), amountBeforeDiscount);
+                    item.Discount = Math.Min(Math.Max(0, Math.Round(item.Discount)), amountBeforeDiscount);
 
                     // مبلغ بعد از تخفیف
                     var amountAfterDiscount = Math.Max(0, amountBeforeDiscount - item.Discount);
@@ -308,11 +307,11 @@ namespace CRM.EndPoint.FrontEnd.Services {
                     paymentAmount += item.TotalAmount;
                 }
 
-                factor.SumTotalAmount = InvoiceAmounts.Round(sumTotalAmount);
-                factor.Discount = InvoiceAmounts.Round(totalDiscount);
+                factor.SumTotalAmount = Math.Round(sumTotalAmount);
+                factor.Discount = Math.Round(totalDiscount);
                 factor.PercentTax = isOfficial ? taxPercent : 0;
-                factor.TotalTax = InvoiceAmounts.Round(totalTax);
-                factor.PaymentAmount = InvoiceAmounts.Round(paymentAmount);
+                factor.TotalTax = Math.Round(totalTax);
+                factor.PaymentAmount = Math.Round(paymentAmount);
             } else if (model is PreFactor preFactor)
             {
                 var items = preFactor.PreFactorItems.Where(x => !x.IsDeleted);
@@ -327,15 +326,14 @@ namespace CRM.EndPoint.FrontEnd.Services {
                 foreach (var item in items)
                 {
                     if (!SupplyAllocationRules.TryParseSalesWeight(item.WeightCount, out var weightCount)
-                        || !InvoiceAmounts.FitsScale(weightCount) || !InvoiceAmounts.FitsScale(item.UnitAmount)
-                        || !InvoiceAmounts.FitsScale(item.Discount))
-                        throw new InvalidOperationException("مقدار و مبلغ قلم باید حداکثر چهار رقم اعشار داشته باشند.");
+                        || !SupplyAllocationRules.IsValidWeight(weightCount))
+                        throw new InvalidOperationException("مقدار قلم باید مثبت و حداکثر چهار رقم اعشار داشته باشد.");
 
                     // مبلغ قبل از تخفیف و مالیات
                     var amountBeforeDiscount = InvoiceAmounts.Gross(weightCount, item.UnitAmount);
 
                     // تخفیف آیتم
-                    item.Discount = Math.Min(Math.Max(0, InvoiceAmounts.Round(item.Discount)), amountBeforeDiscount);
+                    item.Discount = Math.Min(Math.Max(0, Math.Round(item.Discount)), amountBeforeDiscount);
 
                     // مبلغ بعد از تخفیف
                     var amountAfterDiscount = Math.Max(0, amountBeforeDiscount - item.Discount);
@@ -358,11 +356,11 @@ namespace CRM.EndPoint.FrontEnd.Services {
                     paymentAmount += item.TotalAmount;
                 }
 
-                preFactor.SumTotalAmount = InvoiceAmounts.Round(sumTotalAmount);
-                preFactor.Discount = InvoiceAmounts.Round(totalDiscount);
+                preFactor.SumTotalAmount = Math.Round(sumTotalAmount);
+                preFactor.Discount = Math.Round(totalDiscount);
                 preFactor.PercentTax = isOfficial ? taxPercent : 0;
-                preFactor.TotalTax = InvoiceAmounts.Round(totalTax);
-                preFactor.PaymentAmount = InvoiceAmounts.Round(paymentAmount);
+                preFactor.TotalTax = Math.Round(totalTax);
+                preFactor.PaymentAmount = Math.Round(paymentAmount);
             }
 
             return model;

@@ -15,6 +15,7 @@ public class SupplyFactorItemConfigs : IEntityTypeConfiguration<SupplyFactorItem
             .OnDelete(DeleteBehavior.Cascade);
 
 
+        builder.Property(f => f.WeightCount).HasPrecision(20, 4);
         builder.Property(f => f.TaxAmount).HasPrecision(20, 0);
         builder.Property(f => f.TotalAmount).HasPrecision(20, 0);
         builder.Property(f => f.UnitAmount).HasPrecision(20, 0);

@@ -5,13 +5,11 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using CRM.Core.Domain.Factors;
 using CRM.Core.Domain.Sepidar.Purchases.Entities;
 using CRM.Core.Domain.Sepidar.Vouchers.Entites;
 using CRM.Core.Domain.Supplies.Entities;
 using CRM.Core.Domain.Supplies.Models;
 using CRM.Core.Domain.Supplies.Repositories;
-using CRM.Core.Domain.Supplies.Rules;
 using CRM.Framework;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,8 +36,6 @@ public partial class SepidarService
             || selections.Count != source.Items.Count || selections.Any(x => x is null)
             || selections.Select(x => x.SupplyFactorItemId).Distinct().Count() != selections.Count)
             throw new InvalidOperationException("برای هر ردیف فاکتور تأمین یک کالای متناظر انتخاب کنید.");
-        if (SupplyInvoiceAmounts.Validate(source, allowLegacy: true) is { } validationError)
-            throw new InvalidOperationException(validationError);
         if (description?.Length > 400 || selections.Any(x => x.Description?.Length > 500))
             throw new InvalidOperationException("توضیحات فاکتور خرید یا یکی از ردیف‌ها بیش از حد مجاز است.");
 
@@ -74,11 +70,10 @@ public partial class SepidarService
                 || !FitsPurchaseDecimal(line.Discount) || !FitsPurchaseDecimal(line.TaxAmount))
                 throw new InvalidOperationException($"مقدار یا مبلغ ردیف {rows.Count + 1} معتبر نیست.");
 
-            var price = line.TotalAmount + line.Discount - line.TaxAmount;
-            var net = line.TotalAmount;
+            var price = decimal.Round(line.WeightCount * line.UnitAmount, 0, MidpointRounding.AwayFromZero);
+            var net = price - line.Discount + line.TaxAmount;
             if (!FitsPurchaseDecimal(price) || !FitsPurchaseDecimal(net)
-                || line.Discount > price
-                || !InvoiceAmounts.MatchesGross(line.WeightCount, line.UnitAmount, price))
+                || line.Discount > price || net != line.TotalAmount)
                 throw new InvalidOperationException($"جمع ردیف {rows.Count + 1} با مبلغ فاکتور تأمین تطبیق ندارد.");
 
             rows.Add(new InventoryPurchaseInvoiceItem {
@@ -273,7 +268,7 @@ public partial class SepidarService
         var total = totalPrice + totalTax;
         if (total != source.Invoice.TotalNetPrice || decimal.Round(totalPrice, 3) != totalPrice
             || decimal.Round(totalTax, 3) != totalTax || !FitsPurchaseDecimal(total))
-            throw new InvalidOperationException("جمع رسید انبار با مبلغ فاکتور خرید تطبیق ندارد یا مبلغ بیش از سه رقم اعشار قابل ثبت در سربرگ رسید سپیدار دارد.");
+            throw new InvalidOperationException("جمع رسید انبار با مبلغ فاکتور خرید تطبیق ندارد.");
 
         var receipt = new InventoryReceipt {
             Type = 1,

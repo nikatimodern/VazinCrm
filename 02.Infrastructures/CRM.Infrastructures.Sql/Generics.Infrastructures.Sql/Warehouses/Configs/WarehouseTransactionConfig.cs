@@ -13,7 +13,7 @@ public class WarehouseTransactionConfig : IEntityTypeConfiguration<WarehouseTran
         builder.HasOne(x => x.SupplyFactorItem).WithMany().HasForeignKey(x => x.SupplyFactorItemId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Property(x => x.Weight).HasPrecision(20, 2);
+        builder.Property(x => x.Weight).HasPrecision(22, 4);
 
         builder.HasOne(x => x.WarehouseProduct)
             .WithMany(x => x.Transactions)

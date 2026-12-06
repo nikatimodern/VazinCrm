@@ -36,29 +36,26 @@ public class DecimalPrecisionTests
     }
 
     [Fact]
-    public void FourPlacePriceAndQuantityAndHistoricRounding()
+    public void FourPlaceQuantityAndWholeRialRounding()
     {
-        Assert.Equal(1.5234m, InvoiceAmounts.Gross(0.1234m, 12.3456m));
-        Assert.Equal(0.0001m, InvoiceAmounts.Gross(0.1m, 0.0005m));
+        Assert.Equal(1m, InvoiceAmounts.Gross(0.1234m, 12m));
+        Assert.Equal(1m, InvoiceAmounts.Gross(0.0001m, 10000m));
         Assert.True(SupplyAllocationRules.IsValidWeight(0.0001m));
         Assert.False(SupplyAllocationRules.IsValidWeight(0.00001m));
-        Assert.True(InvoiceAmounts.MatchesGross(1.005m, 100m, 100m));
-        Assert.True(InvoiceAmounts.MatchesGross(1.005m, 100m, 101m));
-        Assert.False(InvoiceAmounts.MatchesGross(102.34m, 2900000m, 296771500m));
     }
 
     [Fact]
     public void ErpModelPreservesIntegerCapacityAndProtocolScale()
     {
         using var db = CreateModelOnlyContext();
-        Check<Factor>(nameof(Factor.PaymentAmount), 24, 4);
-        Check<PreFactorItem>(nameof(PreFactorItem.UnitAmount), 24, 4);
-        Check<FactorItem>(nameof(FactorItem.UnitAmount), 24, 4);
+        Check<Factor>(nameof(Factor.PaymentAmount), 20, 0);
+        Check<PreFactorItem>(nameof(PreFactorItem.UnitAmount), 20, 0);
+        Check<FactorItem>(nameof(FactorItem.UnitAmount), 20, 0);
         Check<SupplyFactorItem>(nameof(SupplyFactorItem.WeightCount), 20, 4);
-        Check<SupplyFactorItem>(nameof(SupplyFactorItem.UnitAmount), 24, 4);
+        Check<SupplyFactorItem>(nameof(SupplyFactorItem.UnitAmount), 20, 0);
         Check<SupplyFactorItemAllocation>(nameof(SupplyFactorItemAllocation.Weight), 20, 4);
         Check<WarehouseTransaction>(nameof(WarehouseTransaction.Weight), 22, 4);
-        Check<Accountancy>(nameof(Accountancy.BackWard), 20, 4);
+        Assert.Equal("decimal(18,2)", db.Model.FindEntityType(typeof(Accountancy))!.FindProperty(nameof(Accountancy.BackWard))!.GetColumnType());
         Check<TaxPaymentDispatch>(nameof(TaxPaymentDispatch.Amount), 18, 0);
 
         void Check<T>(string name, int precision, int scale)
@@ -78,7 +75,7 @@ public class DecimalPrecisionTests
         var migrator = db.GetService<IMigrator>();
         var up = migrator.GenerateScript(previous, current);
         Assert.Contains("ALTER TABLE [SupplyFactorItems] ALTER COLUMN [WeightCount] decimal(20,4)", up);
-        Assert.Contains("ALTER TABLE [Factors] ALTER COLUMN [PaymentAmount] decimal(24,4)", up);
+        Assert.DoesNotContain("ALTER TABLE [Factors] ALTER COLUMN [PaymentAmount]", up);
         Assert.DoesNotContain("DROP TABLE", up);
         var down = migrator.GenerateScript(current, previous);
         Assert.Contains("Rollback would lose fractional data", down);

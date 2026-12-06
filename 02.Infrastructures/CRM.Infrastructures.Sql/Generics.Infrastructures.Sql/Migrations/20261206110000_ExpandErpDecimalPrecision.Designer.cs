@@ -114,8 +114,7 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("BackWard")
-                        .HasPrecision(20, 4)
-                        .HasColumnType("decimal(20,4)");
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<Guid?>("BankAccountId")
                         .HasColumnType("uniqueidentifier");
@@ -241,8 +240,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("credit")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<DateTime?>("date")
                         .HasColumnType("datetime2");
@@ -251,12 +250,12 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("debit")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal?>("discount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<long?>("fSerialNumber")
                         .HasColumnType("bigint");
@@ -271,8 +270,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("tax")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int?>("taxPercent")
                         .HasColumnType("int");
@@ -992,8 +991,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<Guid?>("BankAccountId")
                         .HasColumnType("uniqueidentifier");
@@ -1038,8 +1037,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Fee")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -1415,8 +1414,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<Guid>("CheckbookId")
                         .HasColumnType("uniqueidentifier");
@@ -2408,8 +2407,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Discount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("Emza")
                         .HasColumnType("nvarchar(max)");
@@ -2436,8 +2435,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("PaymentAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int>("PercentTax")
                         .HasColumnType("int");
@@ -2449,8 +2448,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("ReciveAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<bool>("Returned")
                         .HasColumnType("bit");
@@ -2477,16 +2476,16 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("SumTotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("SumTotalAmountTax")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("TotalTax")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("UserCreator")
                         .HasColumnType("nvarchar(max)");
@@ -2573,8 +2572,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Discount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -2610,27 +2609,27 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("TaminTotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal?>("TaminUnitAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("TaxAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("TotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int>("Unit")
                         .HasColumnType("int");
 
                     b.Property<decimal>("UnitAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("UnitTxt")
                         .HasColumnType("nvarchar(max)");
@@ -2948,8 +2947,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("CommentText")
                         .HasColumnType("nvarchar(max)");
@@ -3180,8 +3179,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Discount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("ExpireValidateDesc")
                         .HasColumnType("nvarchar(max)");
@@ -3208,8 +3207,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("tinyint");
 
                     b.Property<decimal>("PaymentAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int>("PercentTax")
                         .HasColumnType("int");
@@ -3230,8 +3229,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("ReciveAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int?>("ReturnFromPftype")
                         .HasColumnType("int");
@@ -3246,12 +3245,12 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("SumTotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("SumTotalAmountTax")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int>("TaminStep")
                         .HasColumnType("int");
@@ -3260,8 +3259,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TotalTax")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("UserCreator")
                         .HasColumnType("nvarchar(max)");
@@ -3345,8 +3344,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Discount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -3385,27 +3384,27 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("int");
 
                     b.Property<decimal?>("TaminTotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal?>("TaminUnitAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("TaxAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("TotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int>("Unit")
                         .HasColumnType("int");
 
                     b.Property<decimal>("UnitAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("UnitTxt")
                         .HasColumnType("nvarchar(max)");
@@ -3515,15 +3514,15 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("NonRasmiAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<Guid?>("ProductId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("RasmiAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<double>("To")
                         .HasColumnType("float");
@@ -4494,15 +4493,15 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("AcceptedAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int?>("AcceptedAmountPercent")
                         .HasColumnType("int");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("CommentText")
                         .HasColumnType("nvarchar(max)");
@@ -4613,8 +4612,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("datetime2");
@@ -6657,12 +6656,12 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal?>("UnitAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("UserCreator")
                         .HasColumnType("nvarchar(max)");
@@ -6714,8 +6713,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Discount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -6730,15 +6729,15 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("tinyint");
 
                     b.Property<decimal>("PaymentAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("SerialNumber")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("SumTotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uniqueidentifier");
@@ -6747,8 +6746,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TotalTax")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("UserCreator")
                         .HasColumnType("nvarchar(max)");
@@ -6785,8 +6784,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Discount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -6813,19 +6812,19 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("TaxAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<decimal>("TotalAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<int>("Unit")
                         .HasColumnType("int");
 
                     b.Property<decimal>("UnitAmount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("UnitTxt")
                         .HasColumnType("nvarchar(max)");
@@ -7377,8 +7376,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(24, 4)
-                        .HasColumnType("decimal(24,4)");
+                        .HasPrecision(20)
+                        .HasColumnType("decimal(20,0)");
 
                     b.Property<string>("CommentText")
                         .HasColumnType("nvarchar(max)");

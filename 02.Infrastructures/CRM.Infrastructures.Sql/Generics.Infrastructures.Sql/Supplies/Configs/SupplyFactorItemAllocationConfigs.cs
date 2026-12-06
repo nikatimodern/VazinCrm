@@ -19,7 +19,7 @@ public class SupplyFactorItemAllocationConfigs : IEntityTypeConfiguration<Supply
         builder.HasOne(x => x.SourceWarehouseProduct).WithMany().HasForeignKey(x => x.SourceWarehouseProductId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Weight).HasPrecision(18, 2);
+        builder.Property(x => x.Weight).HasPrecision(20, 4);
         builder.HasIndex(x => new { x.SupplyFactorItemId, x.FactorItemId });
         builder.HasOne(x => x.SupplyFactorItem).WithMany(x => x.Allocations)
             .HasForeignKey(x => x.SupplyFactorItemId).OnDelete(DeleteBehavior.Restrict);

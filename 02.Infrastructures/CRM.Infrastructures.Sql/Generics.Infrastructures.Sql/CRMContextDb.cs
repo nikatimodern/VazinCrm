@@ -211,27 +211,6 @@ namespace CRM.Infrastructures.Sql {
 
             modelBuilder.Entity<Order>().Ignore(f => f.Row);
             modelBuilder.Entity<PreFactor>().Ignore(f => f.Emza);
-
-            // Widen ERP decimals to four fractional digits without reducing their integer capacity.
-            // External accounting schemas and the tax authority protocol keep their own precision.
-            foreach (var entity in modelBuilder.Model.GetEntityTypes())
-            {
-                var ns = entity.ClrType.Namespace ?? string.Empty;
-                if (ns.StartsWith("CRM.Core.Domain.Sepidar.", System.StringComparison.Ordinal)
-                    || ns.StartsWith("CRM.Core.Domain.Taxation", System.StringComparison.Ordinal))
-                    continue;
-
-                foreach (var property in entity.GetProperties())
-                {
-                    if (property.ClrType != typeof(decimal) && property.ClrType != typeof(decimal?))
-                        continue;
-
-                    var scale = property.GetScale() ?? 2;
-                    if (scale >= 4) continue;
-                    var precision = property.GetPrecision() ?? 18;
-                    modelBuilder.Entity(entity.ClrType).Property(property.Name).HasPrecision(precision - scale + 4, 4);
-                }
-            }
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

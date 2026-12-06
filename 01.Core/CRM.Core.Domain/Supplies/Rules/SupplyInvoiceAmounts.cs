@@ -7,6 +7,8 @@ namespace CRM.Core.Domain.Supplies.Rules;
 
 public static class SupplyInvoiceAmounts
 {
+    private static bool IsWholeAmount(decimal value) => decimal.Truncate(value) == value;
+
     // Do not change previously stored totals or silently round incoming quantities.
     public static string Validate(SupplyFactor factor, bool allowLegacy = false)
     {
@@ -23,14 +25,14 @@ public static class SupplyInvoiceAmounts
             var row = rows[index];
             if (!SupplyAllocationRules.IsValidWeight(row.WeightCount)
                 || row.UnitAmount < 0 || row.Discount < 0 || row.TaxAmount < 0 || row.TotalAmount < 0
-                || !InvoiceAmounts.FitsScale(row.UnitAmount) || !InvoiceAmounts.FitsScale(row.Discount)
-                || !InvoiceAmounts.FitsScale(row.TaxAmount) || !InvoiceAmounts.FitsScale(row.TotalAmount))
-                return $"مقدار یا مبلغ ردیف {index + 1} معتبر نیست؛ حداکثر چهار رقم اعشار مجاز است.";
+                || !IsWholeAmount(row.UnitAmount) || !IsWholeAmount(row.Discount)
+                || !IsWholeAmount(row.TaxAmount) || !IsWholeAmount(row.TotalAmount))
+                return $"مقدار یا مبلغ ردیف {index + 1} معتبر نیست؛ مقدار حداکثر چهار رقم اعشار و مبلغ بدون اعشار باشد.";
 
             var gross = row.TotalAmount + row.Discount - row.TaxAmount;
-            var expected = InvoiceAmounts.Gross(row.WeightCount, row.UnitAmount);
+            var expected = decimal.Round(row.WeightCount * row.UnitAmount, 0, MidpointRounding.AwayFromZero);
             if (row.Discount > gross || (gross != expected
-                && !(allowLegacy && row.Id != Guid.Empty && InvoiceAmounts.MatchesGross(row.WeightCount, row.UnitAmount, gross))))
+                && !(allowLegacy && row.Id != Guid.Empty && InvoiceAmounts.Gross(row.WeightCount, row.UnitAmount) == gross)))
                 return $"مقدار، قیمت و مبلغ ردیف {index + 1} با هم تطبیق ندارند.";
 
             grossTotal += gross;

@@ -110,21 +110,6 @@ public abstract class SepidarContextDbBase : DbContext {
 
         modelBuilder.Entity<Quotation>().ToTable("Quotation", "SLS");
         modelBuilder.Entity<QuotationItem>().ToTable("QuotationItem", "SLS");
-        // Use the same four-place parameter precision as the Sepidar purchase/quotation
-        // quantity fields. This changes EF mappings only, never the external database schema.
-        foreach (var type in new[] { typeof(Quotation), typeof(QuotationItem),
-                     typeof(SalesInvoiceRecord), typeof(SalesInvoiceItemRecord), typeof(Invoice), typeof(InvoiceItem) })
-        {
-            var entity = modelBuilder.Entity(type);
-            foreach (var property in entity.Metadata.GetProperties())
-            {
-                if ((property.ClrType == typeof(decimal) || property.ClrType == typeof(decimal?))
-                    && !property.Name.Contains("Rate") && !property.Name.Contains("Percent")
-                    && property.GetPrecision() == null && property.GetColumnType() == null)
-                    entity.Property(property.Name).HasPrecision(19, 4);
-            }
-        }
-
         modelBuilder.Entity<Item>().ToTable("Item", "INV");
         modelBuilder.Entity<Party>().ToTable("Party", "GNR");
         modelBuilder.Entity<SepidarUser>().ToTable("User", "FMK");
