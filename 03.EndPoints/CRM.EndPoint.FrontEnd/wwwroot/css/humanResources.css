@@ -500,3 +500,23 @@
 }
 #hrEmployeeWorkspace #hrEmploymentPane .hr-employment-single > summary[hidden] { display:none; }
 #hrEmployeeWorkspace #hrEmploymentPane .hr-employment-single > form { margin-block-start:0; }
+
+/* Directory-only layout: the statistics and controls remain outside the list scroller. */
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-fixed { flex:0 0 auto; min-width:0; }
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar { min-width:0; }
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar .hr-action { min-height:34px; white-space:nowrap; }
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll { min-width:0; min-height:0; }
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll:focus-visible { outline:2px solid var(--hr-action); outline-offset:-2px; }
+@media (min-width:992px) and (min-height:600px) {
+    #mainWrapper:has(> #mainContent > [data-page-root] > .hr-directory-workspace) { height:100dvh; }
+    #mainContent:has(> [data-page-root] > .hr-directory-workspace) { flex:1 1 0; min-height:0; height:auto; box-sizing:border-box; }
+    #mainContent > [data-page-root]:has(> .hr-directory-workspace) { height:100%; min-height:0; }
+    #hrEmployeeWorkspace.hr-directory-workspace { display:flex; flex-direction:column; height:100%; min-height:0; box-sizing:border-box; }
+    #hrEmployeeWorkspace.hr-directory-workspace > .hr-directory-layout {
+        display:flex; flex-direction:column; flex:1 1 0; min-height:0; min-width:0;
+    }
+    #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll {
+        flex:1 1 0; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain;
+        scrollbar-gutter:stable; padding-inline-end:4px;
+    }
+}

@@ -20,13 +20,7 @@
             Footer: HrDirectoryFilter.MissingOrganization, IsOrganization: true)
     };
 }
-<section class="mb-2" aria-labelledby="hrStatisticsTitle">
-    <header class="d-flex align-items-center gap-2 mb-2">
-        <h2 class="hr-heading mb-0" id="hrStatisticsTitle">آمار پرسنل</h2>
-        <button type="button" class="hr-action crm-mobile-density-exempt" aria-label="به‌روزرسانی آمار" data-hr-refresh-statistics>
-            <i class="fa fa-sync-alt" aria-hidden="true"></i>
-        </button>
-    </header>
+<section class="mb-2" aria-label="آمار پرسنل">
     <div class="hr-statistics-grid">
         @foreach (var group in groups) {
             var active = group.Summary == Model.Filter || group.Filters.Contains(Model.Filter);

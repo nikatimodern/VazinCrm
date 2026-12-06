@@ -746,7 +746,9 @@
             });
             if (!response.ok || runtimeSignal?.aborted) return false;
             const doc = new DOMParser().parseFromString(await response.text(), "text/html");
-            const fresh = doc.getElementById("hrEmployeeWorkspace");
+            // The shared layout returns page markup in an inert template.
+            const fresh = doc.querySelector("template[data-page-body]")?.content.querySelector("#hrEmployeeWorkspace")
+                || doc.getElementById("hrEmployeeWorkspace");
             const section = fresh?.querySelector(":scope > section");
             const currentSection = root.querySelector(":scope > section");
             if (!section || !currentSection || !root.isConnected) return false;
@@ -772,7 +774,10 @@
                 active.id = "hrEditEmployee";
                 active.setAttribute("aria-labelledby", "hrEditEmployee_title");
             }
+            const previousScroll = currentSection.querySelector(".hr-directory-scroll")?.scrollTop ?? 0;
             currentSection.replaceWith(section);
+            const nextScroll = section.querySelector(".hr-directory-scroll");
+            if (nextScroll) nextScroll.scrollTop = previousScroll;
             const freshModals = [...fresh.querySelectorAll(":scope > .modal")];
             const ids = new Set(freshModals.map(item => item.id));
             for (const existing of root.querySelectorAll(":scope > .modal")) {

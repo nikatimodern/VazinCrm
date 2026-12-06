@@ -45,19 +45,9 @@
     <link rel="stylesheet" href="~/css/settingsTheme.css?release=7.5.6" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/humanResources.css?release=7.5.6" asp-append-version="true" />
 }
-<div id="hrEmployeeWorkspace" class="crm-settings-theme p-2" dir="rtl">
-    <section class="InfoData mb-2">
-        <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-            <div>
-                <h1 class="hr-title mb-0"><i class="fa fa-users" aria-hidden="true"></i> مدیریت پرسنل</h1>
-                <p class="small text-muted mb-0">پرونده پرسنلی و قراردادهای کاری</p>
-            </div>
-            @if (Model.CanCreate) {
-                <button type="button" class="hr-action hr-primary" data-bs-toggle="modal" data-bs-target="#hrCreateEmployee">
-                    <i class="fa fa-plus" aria-hidden="true"></i> افزودن پرسنل
-                </button>
-            }
-        </header>
+<div id="hrEmployeeWorkspace" class="crm-settings-theme p-2 hr-directory-workspace" dir="rtl">
+    <section class="InfoData hr-directory-layout" aria-label="مدیریت پرسنل">
+        <div class="hr-directory-fixed">
         @if (selected == null && message != null) {
             <p role="status" class="@(success ? "text-success" : "text-danger") mb-2">@message</p>
         }
@@ -69,7 +59,7 @@
         @if (Model.CanView) {
             @await Html.PartialAsync("_Statistics", Model)
         }
-        <form method="get" action="@Url.Action("Index")" class="d-flex gap-2 flex-wrap align-items-center mb-2">
+        <form method="get" action="@Url.Action("Index")" class="hr-directory-toolbar d-flex gap-2 flex-wrap align-items-center mb-2">
             <input type="hidden" name="filter" value="@Model.Filter" />
             <label class="visually-hidden" for="hrSearch">جستجوی پرسنل</label>
             <div class="hr-search-box">
@@ -98,7 +88,19 @@
                     <option value="@EmployeeDirectorySort.LastName" selected="@(Model.Sort == EmployeeDirectorySort.LastName)">نام خانوادگی</option>
                 </select>
             </div>
+            @if (Model.CanView) {
+                <button type="button" class="hr-action crm-mobile-density-exempt" aria-label="به‌روزرسانی آمار" title="به‌روزرسانی آمار" data-hr-refresh-statistics>
+                    <i class="fa fa-sync-alt" aria-hidden="true"></i>
+                </button>
+            }
+            @if (Model.CanCreate) {
+                <button type="button" class="hr-action hr-primary hr-directory-add" data-bs-toggle="modal" data-bs-target="#hrCreateEmployee">
+                    <i class="fa fa-plus" aria-hidden="true"></i> افزودن پرسنل
+                </button>
+            }
         </form>
+        </div>
+        <div class="hr-directory-scroll" role="region" aria-label="فهرست پرسنل" tabindex="0">
         @if (Model.Employees.Count > 0) {
             <ul class="hr-personnel-grid list-unstyled mb-0" role="list">
                 @foreach (var employee in Model.Employees) {
@@ -198,6 +200,7 @@
                 </nav>
             </div>
         }
+        </div>
     </section>
     @if (Model.CanCreate) {
         @await Html.PartialAsync("_EmployeeEditor", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrEditorMode"] = "create" })
