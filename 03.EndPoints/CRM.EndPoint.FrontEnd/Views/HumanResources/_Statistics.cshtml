@@ -19,8 +19,8 @@
             Filters: new[] { HrDirectoryFilter.AssignedOrganization, HrDirectoryFilter.MissingOrganization },
             IsOrganization: true)
     };
-    string? FilterUrl(HrDirectoryFilter option) => Url.Action("Index", new { pageSize = Model.PageSize,
-        filter = Model.Filter == option ? HrDirectoryFilter.All : option, search = Model.Search, sort = Model.Sort });
+    string? FilterUrl(HrDirectoryFilter option, bool toggle = true) => Url.Action("Index", new { pageSize = Model.PageSize,
+        filter = toggle && Model.Filter == option ? HrDirectoryFilter.All : option, search = Model.Search, sort = Model.Sort });
 }
 @if (ViewData["HrStatisticsMode"] as string == "result") {
     <div class="hr-directory-result">
@@ -60,6 +60,10 @@
                     <div class="hr-statistics-content">
                             <div class="hr-statistics-title">
                                 <h3 class="hr-heading mb-0">@group.Title</h3>
+                                <a class="hr-statistics-arrow" href="@FilterUrl(group.Summary, toggle: false)"
+                                   aria-label="نمایش @labels[group.Summary]" title="نمایش @labels[group.Summary]">
+                                    <i class="fa fa-arrow-left" aria-hidden="true"></i>
+                                </a>
                             </div>
                             <a class="hr-statistics-total @(summarySelected ? "hr-stat-row-selected" : null)" href="@summaryUrl"
                                aria-current="@(summarySelected ? "true" : null)" aria-disabled="@(!summaryEnabled ? "true" : null)"
@@ -71,7 +75,8 @@
                                     @if (summarySelected && group.Summary != HrDirectoryFilter.All) { <i class="fa fa-check" aria-hidden="true"></i> }
                                 </span>
                             </a>
-                        <div class="hr-statistics-breakdown">
+                    </div>
+                    <div class="hr-statistics-breakdown">
                         @foreach (var option in group.Filters) {
                             var count = Model.Statistics[option];
                             var selected = Model.Filter == option;
@@ -82,13 +87,13 @@
                                aria-current="@(selected ? "true" : null)" aria-disabled="@(!enabled ? "true" : null)">
                                 <strong class="hr-statistics-row-count @tone">@count @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }</strong>
                                 <span class="hr-statistics-label">@labels[option]</span>
+                                <i class="fa fa-filter hr-statistics-filter-icon" aria-hidden="true"></i>
                             </a>
                         }
-                        </div>
-                        @if (group.IsOrganization) {
-                            <a class="hr-statistics-chart" asp-action="OrganizationChart" title="مشاهده چارت سازمانی"><span>چارت سازمانی</span><i class="fa fa-arrow-left" aria-hidden="true"></i></a>
-                        }
                     </div>
+                    @if (group.IsOrganization) {
+                        <a class="hr-statistics-chart" asp-action="OrganizationChart" title="مشاهده چارت سازمانی"><span>چارت سازمانی</span><i class="fa fa-arrow-left" aria-hidden="true"></i></a>
+                    }
                 </article>
             }
         </div>

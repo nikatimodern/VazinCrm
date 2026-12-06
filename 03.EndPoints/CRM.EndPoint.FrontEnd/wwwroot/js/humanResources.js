@@ -943,7 +943,7 @@
         // All normal list controls use the same local request pipeline.
         // Leave modifier-clicks and unrelated navigation links untouched.
         root.addEventListener("click", async event => {
-            const link = event.target.closest(".hr-statistics-total[href], .hr-statistics-sub[href], .hr-directory-clear-filter[href], .hr-directory-paging a[href], .hr-personnel-actions a[href]");
+            const link = event.target.closest(".hr-statistics-total[href], .hr-statistics-sub[href], .hr-statistics-arrow[href], .hr-directory-clear-filter[href], .hr-directory-paging a[href], .hr-personnel-actions a[href]");
             if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             const url = new URL(link.href, location.href);
             if (!isHrIndexUrl(url)) return;
