@@ -30,6 +30,8 @@ public sealed class DeleteCashierCommandHandler(ICashRepository repository, Curr
             var item = await repository.GetCashierAsync(id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
+            if (await repository.HasCashierHistoryAsync(item.Id, ct))
+                return new(409, "تنخواه دارای گردش مالی قابل حذف نیست.");
             item.IsDeleted = true;
             item.ModifyDate = DateTime.Now;
             item.ModifyDateTxt = dates.PersianNow();

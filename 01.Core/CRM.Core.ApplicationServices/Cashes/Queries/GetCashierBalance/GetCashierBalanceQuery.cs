@@ -18,12 +18,12 @@ using CRM.Core.ApplicationServices.Cashes.Dtos;
 using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Queries.GetCashierBalance;
-public sealed record GetCashierBalanceQuery() : IQuery<CashierBalanceDto?>;
-public sealed class GetCashierBalanceQueryHandler(ICashRepository repository, CurrentActor actor) : IQueryHandler<GetCashierBalanceQuery, CashierBalanceDto?>
+public sealed record GetCashierBalanceQuery() : IQuery<List<CashierBalanceDto>>;
+public sealed class GetCashierBalanceQueryHandler(ICashRepository repository, CurrentActor actor) : IQueryHandler<GetCashierBalanceQuery, List<CashierBalanceDto>>
 {
-    public async Task<CashierBalanceDto?> HandleAsync(GetCashierBalanceQuery request, CancellationToken ct)
+    public async Task<List<CashierBalanceDto>> HandleAsync(GetCashierBalanceQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        return current.HasRole("تنخواه دار") ? await repository.GetBalanceAsync(Guid.Parse(current.User.Id), ct) : null;
+        return current.HasRole("تنخواه دار") ? await repository.GetBalancesAsync(Guid.Parse(current.User.Id), ct) : [];
     }
 }

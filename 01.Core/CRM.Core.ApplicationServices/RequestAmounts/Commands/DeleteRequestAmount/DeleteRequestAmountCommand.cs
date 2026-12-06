@@ -28,6 +28,13 @@ public sealed class DeleteRequestAmountCommandHandler(IRequestAmountRepository r
             var item = await repository.GetAsync(id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
+            if (item.RequestAmountType == RequestAmountTypeEnum.تنخواه)
+            {
+                if (await repository.GetPaidAmountAsync(id, ct) > 0)
+                    return new(409, "ابتدا پرداخت‌های درخواست وجه تنخواه را تعیین تکلیف کنید.");
+                var credit = await repository.GetCashCreditAsync(id, ct);
+                if (credit != null) repository.RemoveCredit(credit);
+            }
             item.IsDeleted = true;
             item.ModifyDate = DateTime.Now;
             item.ModifyDateTxt = dates.PersianNow();

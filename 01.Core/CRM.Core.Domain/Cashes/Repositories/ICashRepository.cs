@@ -29,9 +29,15 @@ public class CashGroupRow
 public class CashierBalanceDto
 {
     public Guid CashierId { get; set; }
-    public decimal? TotalCredit { get; set; }
-    public decimal? TotalDebit { get; set; }
-    public bool isAccepted { get; set; }
+    public string Title { get; set; } = "";
+    public decimal TotalCredit { get; set; }
+    public decimal ApprovedDebit { get; set; }
+    public decimal PendingDebit { get; set; }
+    public decimal TotalDebit => ApprovedDebit + PendingDebit;
+    public decimal ApprovedBalance => TotalCredit - ApprovedDebit;
+    public decimal Balance => TotalCredit - TotalDebit;
+    public bool isAccepted => PendingDebit == 0;
+    public bool PreventOverdraft { get; set; }
 }
 
 public class CashierRow
@@ -41,6 +47,8 @@ public class CashierRow
     public bool IsAccepted { get; set; }
     public decimal TotalCredit { get; set; }
     public decimal TotalDebit { get; set; }
+    public decimal ApprovedDebit { get; set; }
+    public decimal PendingDebit { get; set; }
     public decimal Balance { get; set; }
 }
 
@@ -70,7 +78,10 @@ public interface ICashRepository
     Task<List<CashOption<Guid>>> GetTitlesAsync(bool supply, CancellationToken ct);
     Task<List<CashOption<Guid>>> GetOwnCashiersAsync(string userId, CancellationToken ct);
     Task<List<CashierOption>> GetCashierOptionsAsync(string userId, bool useEntityId, CancellationToken ct);
-    Task<CashierBalanceDto> GetBalanceAsync(Guid userId, CancellationToken ct);
+    Task<CashierBalanceDto?> GetBalanceAsync(Guid cashierId, CancellationToken ct);
+    Task<List<CashierBalanceDto>> GetBalancesAsync(Guid userId, CancellationToken ct);
+    Task<bool> HasCashierHistoryAsync(Guid cashierId, CancellationToken ct);
+    Task<bool> IsMappedAsync(Guid cashId, CancellationToken ct);
     Task<CashListTable> GetTableAsync(TableRequest table, QueryFilter filter, string userId, bool readAll, int searchNumber, CancellationToken ct);
     Task<CashTable<CashGroupRow>> GetGroupTableAsync(TableRequest table, string userId, bool readAll, int searchNumber, CancellationToken ct);
     Task<CashTable<CashierRow>> GetCashierTableAsync(TableRequest table, CancellationToken ct);

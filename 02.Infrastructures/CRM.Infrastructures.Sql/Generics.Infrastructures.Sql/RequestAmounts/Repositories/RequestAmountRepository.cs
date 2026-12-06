@@ -85,7 +85,7 @@ public sealed class RequestAmountRepository(CRMContextDb db) : IRequestAmountRep
     public void SaveAttachments(IList<Attachment> attachments) => db.Attachments.UpdateRange(attachments);
     public async Task BeginAsync(CancellationToken ct)
     {
-        transaction = await db.Database.BeginTransactionAsync(ct);
+        transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
     }
 
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);

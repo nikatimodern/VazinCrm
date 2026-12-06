@@ -92,14 +92,18 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
             if (requestAmount.RequestStatus == RequestStatusEnum.پرداخت_شده)
             {
                 var totalPaid = await repository.GetPaidAmountAsync(requestAmount.Id, ct);
+                if (totalPaid <= 0)
+                {
+                    if (acc != null) repository.RemoveCredit(acc);
+                    return;
+                }
+                if (requestAmount.TargetPersonId is not Guid cashierId || await repository.GetCashierUserIdAsync(cashierId, ct) == null)
+                    throw new InvalidOperationException("تنخواه‌دار درخواست وجه معتبر نیست.");
                 if (acc == null)
                 {
                     acc = new Accountancy
                     {
-                        // Accountancy still stores the cashier's UserId; requests store the Cashier entity Id.
-                        CashierId = requestAmount.TargetPersonId.HasValue
-                            ? await repository.GetCashierUserIdAsync(requestAmount.TargetPersonId.Value, ct)
-                            : null,
+                        CashierId = requestAmount.TargetPersonId,
                         RequestAmountId = requestAmount.Id,
                         InvoiceType = InvoiceTypeEnum.تنخواه,
                         InvoiceTypeTxt = nameof(InvoiceTypeEnum.تنخواه),
@@ -119,7 +123,12 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
                 }
                 else
                 {
+                    acc.CashierId = cashierId;
                     acc.credit = totalPaid;
+                    acc.Status = AccStatusEnum.تایید_شده;
+                    acc.Accepted = true;
+                    acc.AcceptedUser = user.FullName;
+                    acc.AcceptedUserId = user.Id;
                     acc.UserModifyID = user.Id;
                     acc.UserModify = user.FullName;
                     acc.ModifyDate = DateTime.Now;

@@ -49,6 +49,9 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                     b.Property<bool>("CustomerCanChooseInvoiceType")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("PreventCashierOverdraft")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("EnforceExternalFactorApproval")
                         .HasColumnType("bit");
 
@@ -281,6 +284,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                     b.HasIndex("CashId")
                         .IsUnique()
                         .HasFilter("[CashId] IS NOT NULL");
+
+                    b.HasIndex("CashierId");
 
                     b.HasIndex("CustomerId");
 
@@ -7801,6 +7806,11 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .WithOne("Accountancy")
                         .HasForeignKey("CRM.Core.Domain.Accountancies.Entities.Accountancy", "CashId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("CRM.Core.Domain.Cashes.Entities.Cashier", null)
+                        .WithMany()
+                        .HasForeignKey("CashierId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("CRM.Core.Domain.Customers.Entities.Customer", null)
                         .WithMany("Accountancies")

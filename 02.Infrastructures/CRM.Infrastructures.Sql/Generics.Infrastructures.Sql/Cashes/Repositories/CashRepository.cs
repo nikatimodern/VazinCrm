@@ -52,17 +52,34 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         return db.Cashiers.AsNoTracking().Select(c => new CashierOption(useEntityId ? c.Id : c.UserId, c.UserTxt, c.UserId == id)).ToListAsync(ct);
     }
 
-    public async Task<CashierBalanceDto> GetBalanceAsync(Guid id, CancellationToken ct)
+    // Single balance projection shared by personal and management views and validation.
+    private IQueryable<CashierBalanceDto> Balances()
     {
-        var data = await db.Accountancies.AsNoTracking().Where(a => a.CashierId == id).Select(a => new { a.credit, a.debit, a.Accepted }).ToListAsync(ct);
-        return new()
+        var entries = db.Accountancies.AsNoTracking().Where(a => a.InvoiceType == InvoiceTypeEnum.تنخواه);
+        return db.Cashiers.AsNoTracking().Select(c => new CashierBalanceDto
         {
-            CashierId = id,
-            TotalCredit = data.Sum(a => a.credit),
-            TotalDebit = data.Sum(a => a.debit),
-            isAccepted = data.All(a => a.Accepted == true)
-        };
+            CashierId = c.Id,
+            Title = c.Title,
+            TotalCredit = entries.Where(a => a.CashierId == c.Id && a.AccType == AcEnum.واریزی && a.Status == AccStatusEnum.تایید_شده && a.Accepted == true).Sum(a => a.credit) ?? 0m,
+            ApprovedDebit = entries.Where(a => a.CashierId == c.Id && a.AccType == AcEnum.بدهکاری && a.Status == AccStatusEnum.تایید_شده && a.Accepted == true).Sum(a => a.debit) ?? 0m,
+            PendingDebit = entries.Where(a => a.CashierId == c.Id && a.AccType == AcEnum.بدهکاری && (a.Status != AccStatusEnum.تایید_شده || a.Accepted != true)).Sum(a => a.debit) ?? 0m,
+            PreventOverdraft = db.ASettings.Any(x => x.PreventCashierOverdraft)
+        });
     }
+
+    public Task<CashierBalanceDto?> GetBalanceAsync(Guid cashierId, CancellationToken ct) =>
+        Balances().FirstOrDefaultAsync(x => x.CashierId == cashierId, ct);
+
+    public Task<List<CashierBalanceDto>> GetBalancesAsync(Guid userId, CancellationToken ct) =>
+        Balances().Where(x => db.Cashiers.Any(c => c.Id == x.CashierId && c.UserId == userId)).OrderBy(x => x.Title).ToListAsync(ct);
+
+    public async Task<bool> HasCashierHistoryAsync(Guid cashierId, CancellationToken ct) =>
+        await db.Accountancies.IgnoreQueryFilters().AnyAsync(a => a.CashierId == cashierId, ct)
+        || await db.Cashes.IgnoreQueryFilters().AnyAsync(c => c.CashierId == cashierId, ct)
+        || await db.RequestAmounts.IgnoreQueryFilters().AnyAsync(r => r.TargetPersonId == cashierId && r.RequestAmountType == CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum.تنخواه, ct);
+
+    public Task<bool> IsMappedAsync(Guid cashId, CancellationToken ct) =>
+        db.ExternalMappings.AnyAsync(x => x.EntityId == cashId && x.EntityName == nameof(Cash) && x.MapType == ExternalMappingTypeEnum.تنخواه, ct);
 
     public Task<List<int>> GetUsedVoucherNumbersAsync(int start, int count, CancellationToken ct)
     {
@@ -96,7 +113,7 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
     public void SaveAttachments(IList<Attachment> items) => db.Attachments.UpdateRange(items);
     public async Task BeginAsync(CancellationToken ct)
     {
-        transaction = await db.Database.BeginTransactionAsync(ct);
+        transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
     }
 
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
@@ -136,7 +153,8 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
 
         if (!readAll)
         {
-            query = query.Where(f => f.UserCreatorID == userId);
+            var ownerId = Guid.Parse(userId);
+            query = query.Where(f => db.Cashiers.Any(c => c.Id == f.CashierId && c.UserId == ownerId));
         }
         else
         {
@@ -220,7 +238,8 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         var baseQuery = db.CashGroups.AsQueryable();
         if (!readAll)
         {
-            baseQuery = baseQuery.Where(g => g.UserCreatorID == userId || g.Cashes.Any(c => c.UserCreatorID == userId));
+            var ownerId = Guid.Parse(userId);
+            baseQuery = baseQuery.Where(g => g.Cashes.Any(c => db.Cashiers.Any(k => k.Id == c.CashierId && k.UserId == ownerId)));
         }
         else
         {
@@ -266,7 +285,19 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         var sortColumn = table.SortColumn;
         var sortColumnDirection = table.SortDirection;
         var searchValue = table.Search;
-        var query = db.Cashiers.AsNoTracking().GroupJoin(db.Accountancies.AsNoTracking(), c => c.UserId, ac => ac.CashierId, (c, ac) => new CashierRow { Cashier = c, CashierMappings = c.CashierExternalSoftwares.Select(m => new CashierMappingRow { SoftwareTitle = m.ExternalSoftware.Title, TafsiliCode = m.TafsiliCode }).ToList(), TotalCredit = ac.Sum(x => x.credit ?? 0), TotalDebit = ac.Sum(x => x.debit ?? 0), Balance = ac.Sum(x => (x.credit ?? 0) - (x.debit ?? 0)), IsAccepted = ac.All(x => x.Accepted == true) });
+        var query = from c in db.Cashiers.AsNoTracking()
+                    join balance in Balances() on c.Id equals balance.CashierId
+                    select new CashierRow
+                    {
+                        Cashier = c,
+                        CashierMappings = c.CashierExternalSoftwares.Select(m => new CashierMappingRow { SoftwareTitle = m.ExternalSoftware.Title, TafsiliCode = m.TafsiliCode }).ToList(),
+                        TotalCredit = balance.TotalCredit,
+                        ApprovedDebit = balance.ApprovedDebit,
+                        PendingDebit = balance.PendingDebit,
+                        TotalDebit = balance.ApprovedDebit + balance.PendingDebit,
+                        Balance = balance.TotalCredit - balance.ApprovedDebit - balance.PendingDebit,
+                        IsAccepted = balance.PendingDebit == 0
+                    };
         var recordsTotal = await query.CountAsync(ct);
         if (!string.IsNullOrEmpty(searchValue))
         {

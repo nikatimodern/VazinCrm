@@ -29,6 +29,8 @@ public sealed class UpdateCashierCommandHandler(ICashRepository repository) : IC
         var cashier = await repository.GetCashierAsync(model.Id, true, ct);
         if (cashier == null)
             return new(404);
+        if (cashier.UserId != model.UserId && await repository.HasCashierHistoryAsync(cashier.Id, ct))
+            return new(409, "تغییر مالک تنخواه دارای گردش مالی مجاز نیست.");
         cashier.Title = model.Title?.Trim();
         cashier.UserId = model.UserId;
         cashier.UserTxt = model.UserTxt;
