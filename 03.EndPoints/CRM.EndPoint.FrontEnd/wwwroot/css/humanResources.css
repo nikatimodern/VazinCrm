@@ -122,7 +122,7 @@
     #hrEmployeeWorkspace .hr-personnel-details { gap: 3px 6px; }
 }
 /* Compact, collapsible personnel statistics; every enabled metric is a filter. */
-#hrEmployeeWorkspace .hr-statistics-panel { margin-block-end:4px; }
+#hrEmployeeWorkspace .hr-statistics-panel { margin-block-end:10px; }
 #hrEmployeeWorkspace .hr-statistics-grid {
     display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
 }
