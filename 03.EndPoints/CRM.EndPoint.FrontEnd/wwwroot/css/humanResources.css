@@ -73,7 +73,14 @@
 #hrEmployeeWorkspace .hr-statistics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); align-items: start; gap: 6px; }
 #hrEmployeeWorkspace .hr-statistics-card { display: flex; flex-direction: column; gap: 3px; padding: 6px 7px; border: 1px solid var(--hr-border); border-radius: 8px; background: var(--color-surface, #fff); }
 #hrEmployeeWorkspace .hr-statistics-card.hr-selected { border-color: var(--hr-action); background: var(--hr-light); }
-#hrEmployeeWorkspace .hr-statistics-card .hr-heading { display: flex; align-items: baseline; gap: 5px; font-size: 12px; line-height: 1.5; }
+#hrEmployeeWorkspace .hr-statistics-card .hr-heading { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.5; }
+#hrEmployeeWorkspace .hr-statistics-card .hr-heading > i {
+    flex: 0 0 22px;
+    font-size: 20px;
+    line-height: 1;
+    text-align: center;
+    color: var(--hr-action);
+}
 #hrEmployeeWorkspace .hr-statistics-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 #hrEmployeeWorkspace .hr-statistics-total { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 4px; white-space: nowrap; }
 #hrEmployeeWorkspace .hr-statistics-total small { font-size: 10px; }
