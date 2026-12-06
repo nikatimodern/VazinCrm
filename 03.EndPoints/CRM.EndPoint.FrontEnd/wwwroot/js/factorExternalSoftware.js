@@ -1019,6 +1019,33 @@ document.addEventListener("click", async event => {
         if (!result?.invoiceId) return;
         
         state.completedCount++;
+        if (result.dateCheckFailed) {
+            toastifyError("فاکتور منتقل شد؛ بررسی تاریخ مقصد انجام نشد.");
+        } else if (result.dateMismatch) {
+            const mismatch = result.dateMismatch;
+            const answer = await Swal.fire({
+                target: document.getElementById("sendFactorToExternalSoftwareModal"),
+                title: "مغایرت تاریخ فاکتور",
+                text: `تاریخ ERP: ${mismatch.erpDate || "نامشخص"} | تاریخ مقصد: ${mismatch.externalDate}؛ تاریخ ERP تغییر کند؟`,
+                icon: "question",
+                showCancelButton: true,
+                confirmButtonText: "بله",
+                cancelButtonText: "خیر",
+            });
+            if (answer.isConfirmed) {
+                await sendApiRequest({
+                    url: "/Factor/UpdateFactorDateFromExternalSoftware",
+                    method: "POST",
+                    headers: ExternalFinancialWizard.antiforgeryHeaders("sendFactorToExternalSoftwareModal"),
+                    data: {
+                        ...mismatch,
+                        factorId: state.request.factorId,
+                        externalSoftwareId: state.request.externalSoftwareId,
+                    },
+                    successMsg: "تاریخ فاکتور ERP تغییر کرد.",
+                });
+            }
+        }
         // Keep the underlying history current even if the remaining destinations are cancelled.
         if (externalFactorHistory.factorId === state.request.factorId) {
             await loadFactorExternalSoftwares(state.request.factorId);
