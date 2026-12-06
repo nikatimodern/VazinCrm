@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -84,7 +85,7 @@ public sealed partial class PreFactorDestinationRepository
         await destination.QuotationItems.Where(row => row.QuotationRef == quoteId).ExecuteDeleteAsync(ct);
         destination.QuotationItems.AddRange(state.SourceRows.Select((row, index) => QuotationExportValues.CreateItem(
             checked(lastId - ordered.Length + index + 1), quoteId, index + 1, ordered[index].ItemId, ordered[index].StockId,
-            (int)SourceValues(row).Quantity, row)));
+            SourceValues(row).Quantity, row)));
         QuotationExportValues.ApplyAmounts(state.Quote, state.Source);
         state.Quote.LastModifier = externalUserId;
         state.Quote.LastModificationDate = DateTime.Now;
@@ -250,7 +251,8 @@ public sealed partial class PreFactorDestinationRepository
         SourceAmounts(state.Source) != DestinationAmounts(state.Quote) ||
         !state.SourceRows.Select(SourceValues).SequenceEqual(state.DestinationRows.Select(row => DestinationValues(row.Item)));
     private static LineValues SourceValues(PreFactorItem row) =>
-        new(int.TryParse(row.WeightCount, out var weight) ? weight : 0, row.UnitAmount, row.TotalAmount, row.Discount, row.TaxAmount);
+        new(decimal.TryParse(row.WeightCount, NumberStyles.Number, CultureInfo.InvariantCulture, out var weight) ? weight : 0m,
+            row.UnitAmount, row.TotalAmount, row.Discount, row.TaxAmount);
     private static LineValues DestinationValues(QuotationItem row) =>
         new(row.Quantity, row.Fee, row.Price, row.Discount, row.Tax ?? 0);
     private static string SyncToken(PreFactorDestinationKey key, SyncState state) =>

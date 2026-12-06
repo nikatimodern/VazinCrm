@@ -32,6 +32,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -529,13 +530,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             foreach (var item in pFac.PreFactorItems)
             {
                 decimal Sum_WeightCount = 0;
+                var preFactorWeight = decimal.Parse(item.WeightCount, NumberStyles.Number, CultureInfo.InvariantCulture);
                 foreach (var f in Fac)
                 {
                     foreach (var fitem in f.FactorItems)
                     {
                         if (fitem.PfItemId == item.Id)
                         {
-                            Sum_WeightCount += decimal.Parse(fitem.WeightCount);
+                            Sum_WeightCount += decimal.Parse(fitem.WeightCount, NumberStyles.Number, CultureInfo.InvariantCulture);
                         }
                     }
                 }
@@ -546,8 +548,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     Product = item.ProductSmallName + " " + item.Product,
                     PfWeightCount = item.WeightCount + " " + item.UnitTxt,
                     FWeightCount = Sum_WeightCount + " " + item.UnitTxt,
-                    Remained = int.Parse(item.WeightCount) - Sum_WeightCount + " " + item.UnitTxt,
-                    RemainedFlag = int.Parse(item.WeightCount) <= Sum_WeightCount
+                    Remained = preFactorWeight - Sum_WeightCount + " " + item.UnitTxt,
+                    RemainedFlag = preFactorWeight <= Sum_WeightCount
                 });
             }
 
