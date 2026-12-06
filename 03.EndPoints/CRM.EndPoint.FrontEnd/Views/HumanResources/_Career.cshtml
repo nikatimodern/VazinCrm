@@ -1,5 +1,6 @@
 @model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
 @using CRM.Core.Domain.HumanResources.Entities
+@using CRM.Core.Domain.HumanResources.Repositories
 @using System.Globalization
 @functions {
     private static string FormatDate(DateOnly date)
@@ -7,6 +8,13 @@
         var value = date.ToDateTime(TimeOnly.MinValue);
         var calendar = new PersianCalendar();
         return $"{calendar.GetYear(value):0000}/{calendar.GetMonth(value):00}/{calendar.GetDayOfMonth(value):00}";
+    }
+
+    private static string FormatRecordedAt(DateTimeOffset utc)
+    {
+        if (utc == default) return "—";
+        var local = TimeZoneInfo.ConvertTime(utc, TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"));
+        return $"{FormatDate(DateOnly.FromDateTime(local.DateTime))} {local:HH:mm:ss}";
     }
 
     private static string EventName(EmployeeCareerEventKind kind) => kind switch
@@ -22,6 +30,20 @@
         _ => "تغییر"
     };
 }
+@{
+    string HistoryUrl(int? page = null, int? size = null, HrCareerHistorySort? sort = null, int? employmentPage = null, int? assignmentPage = null) =>
+        Url.Action("Index", new { pageSize = Model.PageSize, sort = Model.Sort, filter = Model.Filter, search = Model.Search,
+            page = Model.Page, employeeId = Model.Selected.Id, editor = "history", historyPage = page ?? Model.HistoryPage,
+            historyPageSize = size ?? Model.HistoryPageSize, historySort = sort ?? Model.HistorySort,
+            employmentHistoryPage = employmentPage ?? Model.EmploymentHistoryPage,
+            assignmentHistoryPage = assignmentPage ?? Model.AssignmentHistoryPage })!;
+    var sorts = new[] {
+        (HrCareerHistorySort.EffectiveNewest, "تاریخ مؤثر (جدیدترین)"),
+        (HrCareerHistorySort.EffectiveOldest, "تاریخ مؤثر (قدیمی‌ترین)"),
+        (HrCareerHistorySort.RecordedNewest, "زمان ثبت (جدیدترین)"),
+        (HrCareerHistorySort.RecordedOldest, "زمان ثبت (قدیمی‌ترین)")
+    };
+}
 <div class="modal fade hr-employee-modal" id="hrCareer" tabindex="-1" aria-labelledby="hrCareerTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
@@ -33,60 +55,108 @@
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body hr-history-body">
+                <div class="hr-history-toolbar">
                     @if (Model.CanEdit) {
-                        <a class="hr-action hr-primary mb-2" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="employment" asp-route-employeeId="@Model.Selected.Id"
+                        <a class="hr-action hr-primary" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="employment" asp-route-employeeId="@Model.Selected.Id"
                            asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">اطلاعات استخدامی</a>
                     }
-                    @if (Model.CareerHistory.Count == 0) {
-                        <p class="text-muted mb-0">رویداد شغلی ثبت نشده است.</p>
-                    } else {
-                        <div class="table-responsive">
-                            <table class="table table-sm hr-table">
-                                <thead><tr><th>تاریخ مؤثر</th><th>رویداد</th><th>مقدار قبلی</th><th>مقدار جدید</th><th>ثبت‌کننده</th></tr></thead>
-                                <tbody>
-                                @foreach (var entry in Model.CareerHistory) {
-                                    <tr>
-                                        <td><bdi>@FormatDate(entry.EffectiveDate)</bdi></td><td>@EventName(entry.Kind)</td>
-                                        <td>@(entry.PreviousValue ?? "—")</td><td>@(entry.NewValue ?? "—")</td><td>@entry.RecordedBy</td>
-                                    </tr>
+                    <label class="hr-history-control">مرتب‌سازی بر اساس
+                        <select class="form-select form-select-sm" data-hr-history-select aria-label="مرتب‌سازی سوابق">
+                            @foreach (var (value, label) in sorts) {
+                                <option value="@HistoryUrl(page: 1, sort: value)" selected="@(Model.HistorySort == value)">@label</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="hr-history-control">تعداد در صفحه
+                        <select class="form-select form-select-sm" data-hr-history-select aria-label="تعداد سوابق در صفحه">
+                            @foreach (var size in new[] { 10, 20, 25, 50, 100 }) {
+                                <option value="@HistoryUrl(page: 1, size: size)" selected="@(Model.HistoryPageSize == size)">@size</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+                <div class="hr-history-scroll" tabindex="0" aria-label="جدول سوابق شغلی">
+                    <table class="table table-sm hr-table hr-history-table mb-0">
+                        <thead><tr><th>تاریخ مؤثر</th><th>زمان ثبت</th><th>رویداد</th><th>مقدار قبلی</th><th>مقدار جدید</th><th>ثبت‌کننده</th></tr></thead>
+                        <tbody>
+                            @if (Model.CareerHistory.Count == 0) {
+                                <tr><td colspan="6" class="text-muted text-center">رویداد شغلی ثبت نشده است.</td></tr>
+                            }
+                            @foreach (var entry in Model.CareerHistory) {
+                                <tr>
+                                    <td><bdi>@FormatDate(entry.EffectiveDate)</bdi></td><td><bdi>@FormatRecordedAt(entry.RecordedAtUtc)</bdi></td>
+                                    <td>@EventName(entry.Kind)</td><td>@(entry.PreviousValue ?? "—")</td><td>@(entry.NewValue ?? "—")</td><td>@entry.RecordedBy</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="hr-history-pagination">
+                    <span class="text-muted small">نمایش @(Model.HistoryCount == 0 ? 0 : (Model.HistoryPage - 1) * Model.HistoryPageSize + 1) تا @Math.Min(Model.HistoryPage * Model.HistoryPageSize, Model.HistoryCount) از @Model.HistoryCount رویداد</span>
+                    <nav class="d-flex flex-wrap gap-1" aria-label="صفحه‌بندی سوابق شغلی">
+                        @if (Model.HistoryPage > 1) {
+                            <a class="hr-action" href="@HistoryUrl(page: Model.HistoryPage - 1)" aria-label="صفحه قبلی">قبلی</a>
+                        }
+                        @for (var p = Math.Max(1, Model.HistoryPage - 2); p <= Math.Min(Model.HistoryTotalPages, Model.HistoryPage + 2); p++) {
+                            if (p == Model.HistoryPage) {
+                                <span class="hr-action hr-primary" aria-current="page">@p</span>
+                            } else {
+                                <a class="hr-action" href="@HistoryUrl(page: p)">@p</a>
+                            }
+                        }
+                        @if (Model.HasNextHistoryPage) {
+                            <a class="hr-action" href="@HistoryUrl(page: Model.HistoryPage + 1)" aria-label="صفحه بعدی">بعدی</a>
+                        }
+                    </nav>
+                </div>
+                @if (Model.EmploymentPeriods.Count > 0 || Model.EmploymentHistoryPage > 1) {
+                    <section class="hr-history-summary">
+                        <div class="hr-history-summary-heading">
+                            <h3 class="hr-group-title mb-0">دوره‌های همکاری</h3>
+                            <nav class="d-flex gap-1" aria-label="صفحه‌بندی دوره‌های همکاری">
+                                @if (Model.EmploymentHistoryPage > 1) {
+                                    <a class="hr-action" href="@HistoryUrl(employmentPage: Model.EmploymentHistoryPage - 1)" aria-label="دوره‌های قبلی">قبلی</a>
                                 }
-                                </tbody>
-                            </table>
+                                @if (Model.HasNextEmploymentHistoryPage) {
+                                    <a class="hr-action" href="@HistoryUrl(employmentPage: Model.EmploymentHistoryPage + 1)" aria-label="دوره‌های بعدی">بعدی</a>
+                                }
+                            </nav>
                         </div>
-                    }
-                    @if (Model.EmploymentPeriods.Count > 0) {
-                        <h3 class="hr-group-title mt-2">دوره‌های همکاری</h3>
-                        <ul class="list-unstyled small mb-2">
+                        <ul class="list-unstyled small mb-0">
                             @foreach (var entry in Model.EmploymentPeriods) {
                                 <li><bdi>@FormatDate(entry.StartDate)</bdi> تا <bdi>@(entry.EndDate.HasValue ? FormatDate(entry.EndDate.Value) : "ادامه دارد")</bdi> · @entry.EmploymentType
                                     @if (!string.IsNullOrEmpty(entry.EndReason)) { <span> · @entry.EndReason</span> }
                                 </li>
                             }
                         </ul>
-                    }
-                    @if (Model.AssignmentPeriods.Count > 0) {
-                        <h3 class="hr-group-title mt-2">دوره‌های انتساب سازمانی</h3>
-                        <ul class="list-unstyled small mb-2">
+                    </section>
+                }
+                @if (Model.AssignmentPeriods.Count > 0 || Model.AssignmentHistoryPage > 1) {
+                    <section class="hr-history-summary">
+                        <div class="hr-history-summary-heading">
+                            <h3 class="hr-group-title mb-0">دوره‌های انتساب سازمانی</h3>
+                            <nav class="d-flex gap-1" aria-label="صفحه‌بندی انتساب سازمانی">
+                                @if (Model.AssignmentHistoryPage > 1) {
+                                    <a class="hr-action" href="@HistoryUrl(assignmentPage: Model.AssignmentHistoryPage - 1)" aria-label="انتساب‌های قبلی">قبلی</a>
+                                }
+                                @if (Model.HasNextAssignmentHistoryPage) {
+                                    <a class="hr-action" href="@HistoryUrl(assignmentPage: Model.AssignmentHistoryPage + 1)" aria-label="انتساب‌های بعدی">بعدی</a>
+                                }
+                            </nav>
+                        </div>
+                        <ul class="list-unstyled small mb-0">
                             @foreach (var entry in Model.AssignmentPeriods) {
                                 <li><bdi>@FormatDate(entry.EffectiveFrom)</bdi> تا <bdi>@(entry.EffectiveTo.HasValue ? FormatDate(entry.EffectiveTo.Value) : "ادامه دارد")</bdi>
                                     · @entry.Department · @entry.Position @if (!string.IsNullOrEmpty(entry.Manager)) { <span> · @entry.Manager</span> }
                                 </li>
                             }
                         </ul>
-                    }
-                    @if (Model.HistoryPage > 1 || Model.HasNextHistoryPage) {
-                        <nav class="d-flex gap-2" aria-label="صفحه‌بندی سوابق شغلی">
-                            @if (Model.HistoryPage > 1) {
-                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage - 1)"
-                                   asp-route-employeeId="@Model.Selected.Id" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">قبلی</a>
-                            }
-                            @if (Model.HasNextHistoryPage) {
-                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage + 1)"
-                                   asp-route-employeeId="@Model.Selected.Id" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">بعدی</a>
-                            }
-                        </nav>
-                    }
+                    </section>
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="hr-action" data-bs-dismiss="modal">بستن</button>
             </div>
         </div>
     </div>

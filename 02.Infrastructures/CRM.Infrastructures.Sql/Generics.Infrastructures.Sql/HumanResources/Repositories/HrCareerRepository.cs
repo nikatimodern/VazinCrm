@@ -15,17 +15,27 @@ namespace CRM.Infrastructures.Sql.HumanResources.Repositories;
 
 public sealed class HrCareerRepository(CRMContextDb db, UserContextDb users) : IHrCareerRepository
 {
-    public async Task<IReadOnlyList<HrCareerHistoryItem>> GetHistoryAsync(Guid employeeId, int offset, int limit, CancellationToken ct)
+    public Task<int> CountHistoryAsync(Guid employeeId, CancellationToken ct) =>
+        db.HrEmployeeCareerEvents.AsNoTracking().CountAsync(x => x.EmployeeId == employeeId, ct);
+
+    public async Task<IReadOnlyList<HrCareerHistoryItem>> GetHistoryAsync(Guid employeeId, int offset, int limit, CancellationToken ct,
+        HrCareerHistorySort sort = HrCareerHistorySort.EffectiveNewest)
     {
-        var records = await db.HrEmployeeCareerEvents.AsNoTracking().Where(x => x.EmployeeId == employeeId)
-            .OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.RecordedAtUtc).ThenBy(x => x.Id)
-            .Skip(offset).Take(limit).ToListAsync(ct);
+        var events = db.HrEmployeeCareerEvents.AsNoTracking().Where(x => x.EmployeeId == employeeId);
+        var ordered = sort switch
+        {
+            HrCareerHistorySort.EffectiveOldest => events.OrderBy(x => x.EffectiveDate).ThenBy(x => x.RecordedAtUtc),
+            HrCareerHistorySort.RecordedNewest => events.OrderByDescending(x => x.RecordedAtUtc).ThenByDescending(x => x.EffectiveDate),
+            HrCareerHistorySort.RecordedOldest => events.OrderBy(x => x.RecordedAtUtc).ThenBy(x => x.EffectiveDate),
+            _ => events.OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.RecordedAtUtc)
+        };
+        var records = await ordered.ThenBy(x => x.Id).Skip(offset).Take(limit).ToListAsync(ct);
         if (records.Count == 0) return Array.Empty<HrCareerHistoryItem>();
         var ids = records.Select(x => x.RecordedByUserId).Distinct().ToArray();
         var names = await users.Users.AsNoTracking().Where(x => ids.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.FirstName + " " + x.LastName, ct);
         return records.Select(x => new HrCareerHistoryItem(x.Kind, x.EffectiveDate, x.PreviousValue, x.NewValue,
-            names.GetValueOrDefault(x.RecordedByUserId, x.RecordedByUserId))).ToArray();
+            names.GetValueOrDefault(x.RecordedByUserId, x.RecordedByUserId), x.RecordedAtUtc)).ToArray();
     }
 
     public async Task<IReadOnlyList<HrOrganizationPerson>> GetPeopleAsync(IReadOnlyCollection<Guid> employeeIds, CancellationToken ct) =>

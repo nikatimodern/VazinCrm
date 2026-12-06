@@ -14,7 +14,7 @@
     const pageSignal = lifecycle.signal;
 
     // Use the shared TomSelect assets and overflow adapter for every HR select.
-    const hrSelects = [...root.querySelectorAll("select")];
+    const hrSelects = [...root.querySelectorAll("select:not([data-hr-history-select])")];
     const ownedSelects = new Set();
 
     function syncHrSelect(select) {
@@ -133,6 +133,18 @@
         }
     }, { signal: pageSignal });
 
+    root.addEventListener("change", event => {
+        const select = event.target.closest("#hrCareer [data-hr-history-select]");
+        if (!select) return;
+        // Reuse the standalone history pagination path without page navigation.
+        const link = document.createElement("a");
+        link.href = select.value;
+        link.hidden = true;
+        select.after(link);
+        link.click();
+        link.remove();
+    }, { signal: pageSignal });
+
     // History is a read-only child dialog. Native modal dialogs use the top
     // layer and make the parent inert without hiding or reinitializing Bootstrap.
     root.addEventListener("click", event => {
@@ -165,7 +177,7 @@
                     </div>
                     <button type="button" class="btn-close" data-hr-history-close aria-label="بستن" autofocus></button>
                 </div>
-                <div class="modal-body" data-hr-history-body></div>
+                <div class="modal-body hr-history-body" data-hr-history-body></div>
                 <div class="modal-footer">
                     <button type="button" class="hr-action" data-hr-history-close>بستن</button>
                 </div>
@@ -196,7 +208,7 @@
             const message = document.createElement("span");
             message.textContent = "در حال دریافت اطلاعات...";
             status.append(image, message);
-            body.replaceChildren(status);
+            (body.querySelector(".hr-history-scroll") || body).replaceChildren(status);
             body.setAttribute("aria-busy", "true");
         }
 
@@ -219,7 +231,8 @@
                 if (!historyBody) throw new Error("History markup was not returned");
                 if (signal.aborted) return;
                 body.replaceChildren(...historyBody.childNodes);
-                body.scrollTop = 0;
+                const scrollArea = body.querySelector(".hr-history-scroll");
+                if (scrollArea) scrollArea.scrollTop = 0;
             } catch (error) {
                 if (signal.aborted) return;
                 const status = document.createElement("div");
@@ -233,13 +246,18 @@
                 retry.setAttribute("data-hr-history-retry", "");
                 retry.textContent = "تلاش مجدد";
                 status.append(message, retry);
-                body.replaceChildren(status);
+                (body.querySelector(".hr-history-scroll") || body).replaceChildren(status);
             } finally {
                 pending = false;
                 if (!signal.aborted) body.removeAttribute("aria-busy");
             }
         }
 
+        dialog.addEventListener("change", event => {
+            const select = event.target.closest("[data-hr-history-select]");
+            if (!select) return;
+            loadHistory(new URL(select.value, location.href));
+        }, { signal });
         dialog.addEventListener("click", event => {
             if (event.target.closest("[data-hr-history-close]")) {
                 dismiss();
