@@ -58,7 +58,8 @@
             @await Html.PartialAsync("_Statistics", Model)
         }
         <form method="get" action="@Url.Action("Index")" class="hr-directory-toolbar d-flex gap-2 flex-wrap align-items-center mb-2" role="search"
-              data-hr-search-url="@Url.Action("DirectorySearch")">
+              data-hr-search-url="@Url.Action("DirectorySearch")"
+              data-hr-editor-url="@Url.Action("EmployeeEditor")" data-hr-loading-url="@Url.Content("~/Img/Loading.gif")">
             <input type="hidden" name="filter" value="@Model.Filter" />
             <div class="hr-directory-search-group">
             <label class="visually-hidden" for="hrSearch">جستجوی پرسنل</label>

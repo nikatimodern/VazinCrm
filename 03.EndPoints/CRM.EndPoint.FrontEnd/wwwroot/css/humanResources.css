@@ -87,12 +87,20 @@
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:5px 9px;
-    align-items:center;
+    align-items:start;
     min-width:0; margin:0;
 }
 #hrEmployeeWorkspace .hr-personnel-details > div {
-    display:grid; gap:1px; min-width:0; margin:0;
+    display:grid; grid-template-rows:auto 1fr; align-content:start;
+    gap:1px; min-width:0; margin:0; text-align:center;
 }
+#hrEmployeeWorkspace .hr-personnel-details dt,
+#hrEmployeeWorkspace .hr-personnel-details dd { text-align:center; }
+#hrEmployeeWorkspace .hr-editor-loading {
+    min-height:160px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:8px; color:var(--hr-muted); font-size:12px;
+}
+#hrEmployeeWorkspace .hr-editor-loading img { width:32px; height:32px; object-fit:contain; }
 #hrEmployeeWorkspace .hr-personnel-details dt {
     margin:0; color:var(--hr-muted); font-size:11px; font-weight:normal; line-height:1.5;
 }
@@ -129,7 +137,7 @@
     }
     #hrEmployeeWorkspace .hr-personnel-details {
         grid-column:2; grid-row:1;
-        grid-template-columns:repeat(6,minmax(0,1fr));
+        grid-template-columns:minmax(0,1.15fr) minmax(0,1.4fr) repeat(4,minmax(0,1fr));
         gap:4px 10px;
         border:0; padding:0;
     }

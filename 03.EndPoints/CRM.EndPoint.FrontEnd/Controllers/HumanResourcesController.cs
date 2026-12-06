@@ -34,9 +34,29 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         int contractPage = 1, EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode,
         string editor = null, int historyPage = 1, HrDirectoryFilter filter = HrDirectoryFilter.All, int pageSize = 20, CancellationToken ct = default,
         int historyPageSize = 20, HrCareerHistorySort historySort = HrCareerHistorySort.EffectiveNewest,
-        int employmentHistoryPage = 1, int assignmentHistoryPage = 1) =>
-        View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage, sort, editor, historyPage, filter, pageSize,
-            historyPageSize, historySort, employmentHistoryPage, assignmentHistoryPage), ct));
+        int employmentHistoryPage = 1, int assignmentHistoryPage = 1, bool lazyEditor = false)
+    {
+        ViewData["HrLazyEditor"] = lazyEditor;
+        return View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage, sort, editor, historyPage, filter, pageSize,
+            historyPageSize, historySort, employmentHistoryPage, assignmentHistoryPage, LazyEditor: lazyEditor), ct));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> EmployeeEditor(Guid employeeId, string editor = "employee",
+        string search = null, int page = 1, int pageSize = 20,
+        EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode, HrDirectoryFilter filter = HrDirectoryFilter.All,
+        CancellationToken ct = default)
+    {
+        if (employeeId == Guid.Empty || editor is not ("employee" or "employment" or "organization" or "account"))
+            return BadRequest();
+        var result = await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId,
+            Sort: sort, Editor: editor, Filter: filter, PageSize: pageSize,
+            IncludeCreateCandidates: false, EditorOnly: true, LazyEditor: true), ct);
+        if (!result.CanView || result.Selected == null) return Forbid();
+        ViewData["HrEditorMode"] = "edit";
+        ViewData["HrLazyEditor"] = true;
+        return PartialView("_EmployeeEditor", result);
+    }
 
     [HttpGet]
     public async Task<IActionResult> DirectorySearch(string search, int page = 1, int pageSize = 20,

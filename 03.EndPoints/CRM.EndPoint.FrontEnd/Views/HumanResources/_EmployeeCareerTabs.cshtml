@@ -19,6 +19,7 @@
     var latestAssignment = state?.LatestAssignment;
     var day = Model.BusinessDate;
     var editor = Context.Request.Query["editor"].ToString();
+    var lazy = ViewData["HrLazyEditor"] is true;
     var employmentActive = editor is "employment" or "career";
     var organizationActive = editor == "organization";
     var canEditEmployment = Model.CanEdit && state != null;
@@ -33,7 +34,8 @@
         : latest.EndDate.HasValue ? new[] { (HrCareerOperation.Rehire, "همکاری مجدد") }
         : new[] { (HrCareerOperation.ChangeType, "تغییر نوع همکاری"), (HrCareerOperation.End, "قطع همکاری") };
 }
-<div id="hrEmploymentPane" role="tabpanel" aria-labelledby="hrEmploymentTab" class="tab-pane fade hr-profile-pane @(employmentActive ? "show active" : null)">
+<div id="hrEmploymentPane" role="tabpanel" aria-labelledby="hrEmploymentTab" class="tab-pane fade hr-profile-pane @(employmentActive ? "show active" : null)" data-hr-loaded="@(!lazy || employmentActive ? "true" : "false")">
+    @if (!lazy || employmentActive) {
     <div class="hr-employment-content">
     @if (!canEditEmployment) {
     <div class="hr-career-summary">
@@ -115,8 +117,10 @@
            asp-route-employeeId="@Model.Selected.Id" asp-route-editor="history" data-hr-history-endpoint="@Url.Action("CareerHistory")"><i class="fa fa-history" aria-hidden="true"></i> مشاهده تاریخچه تغییرات</a>
     </div>
     </div>
+    }
 </div>
-<div id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade hr-profile-pane @(organizationActive ? "show active" : null)">
+<div id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade hr-profile-pane @(organizationActive ? "show active" : null)" data-hr-loaded="@(!lazy || organizationActive ? "true" : "false")">
+    @if (!lazy || organizationActive) {
     <div class="hr-assignment-content">
     @if (!canEditAssignment) {
     <div class="hr-career-summary">
@@ -199,4 +203,5 @@
             </form>
     }
     </div>
+    }
 </div>

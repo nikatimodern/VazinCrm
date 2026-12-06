@@ -60,19 +60,12 @@
                     }
                 </dl>
                 <div class="hr-personnel-actions">
-                    @if (isSelected) {
-                        <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEmployeeDossier">قراردادها</button>
-                        <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEditEmployee">
-                            <i class="fa fa-user-edit" aria-hidden="true"></i> @(Model.CanEdit ? "ویرایش" : "مشاهده")
-                        </button>
-                    } else {
-                        <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
-                           asp-route-employeeId="@employee.Id" asp-route-editor="contracts">قراردادها</a>
-                        <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
-                           asp-route-employeeId="@employee.Id" asp-route-editor="employee">
-                            <i class="fa fa-user-edit" aria-hidden="true"></i> ویرایش
-                        </a>
-                    }
+                    <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
+                       asp-route-employeeId="@employee.Id" asp-route-editor="contracts">قراردادها</a>
+                    <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
+                       asp-route-employeeId="@employee.Id" asp-route-editor="employee">
+                        <i class="fa fa-user-edit" aria-hidden="true"></i> @(isSelected && !Model.CanEdit ? "مشاهده" : "ویرایش")
+                    </a>
                 </div>
             </li>
         }

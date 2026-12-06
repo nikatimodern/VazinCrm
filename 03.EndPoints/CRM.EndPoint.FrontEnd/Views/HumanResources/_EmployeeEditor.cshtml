@@ -17,9 +17,13 @@
     var details = profile?.PersonalDetails;
     var modalId = isEdit ? "hrEditEmployee" : "hrCreateEmployee";
     var canSave = isEdit ? Model.CanEdit : Model.CanCreate;
+    var lazy = isEdit && ViewData["HrLazyEditor"] is true;
+    var requestedEditor = Context.Request.Query["editor"].ToString();
+    var personalLoaded = !lazy || requestedEditor is not ("employment" or "career" or "organization" or "account");
     var title = isEdit ? (canSave ? "ویرایش پرونده پرسنلی" : "مشاهده پرونده پرسنلی") : "افزودن پرسنل";
 }
-<div class="modal fade hr-employee-modal" id="@modalId" tabindex="-1" aria-labelledby="@($"{modalId}_title")" aria-hidden="true" dir="rtl">
+<div class="modal fade hr-employee-modal" id="@modalId" tabindex="-1" aria-labelledby="@($"{modalId}_title")" aria-hidden="true" dir="rtl"
+     data-hr-lazy-editor="@(lazy ? "true" : null)" data-hr-employee-id="@profile?.Id">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
@@ -57,8 +61,9 @@
             }
             <div class="modal-body">
                 <div class="@(isEdit ? "tab-content hr-profile-content" : null)">
-                <div id="@(isEdit ? "hrPersonalPane" : "hrCreatePersonalPane")" role="@(isEdit ? "tabpanel" : null)" aria-labelledby="@(isEdit ? "hrPersonalTab" : null)"
+                <div id="@(isEdit ? "hrPersonalPane" : "hrCreatePersonalPane")" role="@(isEdit ? "tabpanel" : null)" aria-labelledby="@(isEdit ? "hrPersonalTab" : null)" data-hr-loaded="@(personalLoaded ? "true" : "false")"
                          class="@(isEdit ? (Context.Request.Query["editor"].ToString() is "employment" or "career" or "organization" or "account" ? "tab-pane fade hr-profile-pane" : "tab-pane fade hr-profile-pane show active") : null)">
+                @if (personalLoaded) {
                 <form asp-controller="HumanResources" asp-action="SaveEmployee" asp-route-sort="@Model.Sort" method="post" enctype="multipart/form-data" data-hr-employee-form>
                 <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
                 @if (!canSave) {
@@ -198,6 +203,7 @@
                     <div class="hr-profile-actions"><button type="reset" class="hr-action">پاک کردن تغییرات</button><button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ذخیره اطلاعات فردی</button></div>
                 }
                 </form>
+                }
                 </div>
                 @if (isEdit) {
                     @await Html.PartialAsync("_EmployeeCareerTabs", Model)

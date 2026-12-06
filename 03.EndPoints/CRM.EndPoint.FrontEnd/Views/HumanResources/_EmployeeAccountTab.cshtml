@@ -2,8 +2,10 @@
 @{
     var account = Model.Selected?.Account;
     var active = Context.Request.Query["editor"].ToString() == "account";
+    var loaded = ViewData["HrLazyEditor"] is not true || active;
 }
-<div id="hrAccountPane" role="tabpanel" aria-labelledby="hrAccountTab" class="tab-pane fade hr-profile-pane @(active ? "show active" : null)">
+<div id="hrAccountPane" role="tabpanel" aria-labelledby="hrAccountTab" class="tab-pane fade hr-profile-pane @(active ? "show active" : null)" data-hr-loaded="@(loaded ? "true" : "false")">
+    @if (loaded) {
     <div class="hr-account-content">
         @if (account == null) {
             <p class="hr-notice mb-0"><i class="fa fa-user-minus" aria-hidden="true"></i> @(Model.Selected?.HasAccount == true ? "حساب کاربری مرتبط یافت نشد." : "برای این پرسنل حساب کاربری ERP ثبت نشده است.")</p>
@@ -38,4 +40,5 @@
             }
         }
     </div>
+    }
 </div>

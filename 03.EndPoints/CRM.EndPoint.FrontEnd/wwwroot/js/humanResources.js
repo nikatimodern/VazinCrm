@@ -24,7 +24,7 @@
 
     // Short page-size and sorting lists use native selects, without a search box.
     // Keep TomSelect for the other HR selectors.
-    const hrSelects = [...root.querySelectorAll("select:not([data-hr-history-select]):not([data-hr-native-select])")];
+    const hrSelectSelector = "select:not([data-hr-history-select]):not([data-hr-native-select])";
     const ownedSelects = new Set();
 
     function syncHrSelect(select) {
@@ -35,9 +35,9 @@
         form.querySelectorAll("select").forEach(syncHrSelect);
     }
 
-    function enhanceHrSelects(container) {
+    function enhanceHrSelects(container, signal = pageSignal) {
         if (typeof window.TomSelect !== "function") return;
-        for (const select of hrSelects) {
+        for (const select of container.querySelectorAll(hrSelectSelector)) {
             if (!container.contains(select) || select.tomselect || !select.getClientRects().length) continue;
             const empty = [...select.options].find(option => option.value === "");
             const control = new window.TomSelect(select, {
@@ -61,19 +61,19 @@
             // not mark unrelated forms dirty or trigger a directory submit.
             control.control_input?.setAttribute("placeholder", "جستجو...");
             control.control_input?.setAttribute("aria-label", select.labels?.[0]?.textContent.trim() || "جستجو و انتخاب");
-            control.dropdown.addEventListener("input", event => event.stopPropagation(), { signal: pageSignal });
-            control.dropdown.addEventListener("change", event => event.stopPropagation(), { signal: pageSignal });
+            control.dropdown.addEventListener("input", event => event.stopPropagation(), { signal });
+            control.dropdown.addEventListener("change", event => event.stopPropagation(), { signal });
         }
     }
 
-    for (const form of new Set(hrSelects.map(select => select.form).filter(Boolean))) {
-        form.addEventListener("reset", () => {
-            // The browser restores native values after the reset event.
-            queueMicrotask(() => {
-                if (!pageSignal?.aborted) syncHrFormSelects(form);
-            });
-        }, { signal: pageSignal });
+    function bindSelectResets(container, signal = pageSignal) {
+        for (const form of new Set([...container.querySelectorAll(hrSelectSelector)].map(select => select.form).filter(Boolean))) {
+            form.addEventListener("reset", () => queueMicrotask(() => {
+                if (!signal.aborted) syncHrFormSelects(form);
+            }), { signal });
+        }
     }
+    bindSelectResets(root);
     for (const modal of root.querySelectorAll(".modal")) {
         modal.addEventListener("shown.bs.modal", () => enhanceHrSelects(modal), { signal: pageSignal });
         modal.addEventListener("hide.bs.modal", () => {
@@ -90,12 +90,15 @@
         const pane = panelId && root.querySelector("#" + CSS.escape(panelId));
         pane?.querySelectorAll("select").forEach(select => select.tomselect?.close());
     }, { signal: pageSignal });
-    for (const details of root.querySelectorAll("details")) {
-        details.addEventListener("toggle", () => {
-            if (details.open) enhanceHrSelects(details);
-            else details.querySelectorAll("select").forEach(select => select.tomselect?.close());
-        }, { signal: pageSignal });
+    function bindDetails(container, signal = pageSignal) {
+        for (const details of container.querySelectorAll("details")) {
+            details.addEventListener("toggle", () => {
+                if (details.open) enhanceHrSelects(details, signal);
+                else details.querySelectorAll("select").forEach(select => select.tomselect?.close());
+            }, { signal });
+        }
     }
+    bindDetails(root);
     pageSignal?.addEventListener("abort", () => {
         for (const control of ownedSelects) {
             if (control.input.tomselect === control) control.destroy();
@@ -310,58 +313,6 @@
     }, { capture: true, signal: pageSignal });
     checkHrAvatars(root);
 
-    for (const button of root.querySelectorAll(".hr-personnel-birth-date [data-hr-date-picker]")) {
-        const input = root.querySelector("#" + CSS.escape(button.dataset.hrDatePicker));
-        if (!input) continue;
-        const error = input.parentElement.parentElement.querySelector(".hr-birth-date-error");
-        button.addEventListener("click", () => {
-            if (!input.disabled) input.focus();
-        }, { signal: pageSignal });
-        input.addEventListener("input", () => {
-            const value = toEnglishDigits(input.value);
-            const digits = value.replace(/\D/g, "").slice(0, 8);
-            const digitsBeforeCaret = value.slice(0, input.selectionStart).replace(/\D/g, "").length;
-            const masked = [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join("/");
-            if (input.value !== masked) {
-                input.value = masked;
-                let caret = 0;
-                for (let count = 0; count < digitsBeforeCaret && caret < masked.length; caret++) {
-                    if (masked[caret] !== "/") count++;
-                }
-                input.setSelectionRange(caret, caret);
-            }
-            input.setCustomValidity("");
-            input.removeAttribute("aria-invalid");
-            if (error) error.hidden = true;
-        }, { signal: pageSignal });
-        input.addEventListener("change", () => {
-            if (!input.value.trim()) return;
-            const parts = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(toEnglishDigits(input.value));
-            const valid = parts && (() => {
-                const [year, month, day] = parts.slice(1).map(Number);
-                if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
-                const date = new persianDate([year, month, day]).toLeapYearMode("astronomical");
-                return date.year() === year && date.month() === month && date.date() === day;
-            })();
-            const message = valid ? "" : "تاریخ شمسی معتبری با قالب سال/ماه/روز وارد کنید.";
-            input.setCustomValidity(message);
-            if (message) input.setAttribute("aria-invalid", "true");
-            else input.removeAttribute("aria-invalid");
-            if (error) {
-                error.textContent = message;
-                error.hidden = !message;
-            }
-        }, { signal: pageSignal });
-        input.form?.addEventListener("submit", event => {
-            if (input.disabled || !input.value.trim()) return;
-            input.dispatchEvent(new Event("change", { bubbles: true }));
-            if (!input.checkValidity()) {
-                event.preventDefault();
-                input.reportValidity();
-            }
-        }, { signal: pageSignal });
-    }
-
     async function saveForm(event, form, contract = false) {
         event.preventDefault();
         const submitButton = form.querySelector('button[type="submit"]');
@@ -435,6 +386,7 @@
             } else if (form.hasAttribute("data-hr-organization-form")) {
                 catalog = { id: data.get("Id"), name: String(data.get("Name") || "").trim() };
             }
+            if (modal?.dataset.hrLazyEditor === "true") url.searchParams.set("lazyEditor", "true");
             refreshed = await refreshHrFragments(url, { createEmployee, catalog, completedContract: contract });
             if (!refreshed && !runtimeSignal?.aborted)
                 showError("ذخیره انجام شد. دریافت اطلاعات تازه ناموفق بود. برای جلوگیری از ثبت تکراری، ابتدا اطلاعات را دوباره بازخوانی کنید.");
@@ -452,14 +404,99 @@
         }
     }
 
+    for (const form of root.querySelectorAll("[data-hr-organization-form]")) {
+        const fields = form.elements;
+        const editor = form.closest(".modal");
+        const title = editor.querySelector(".modal-title");
+        const hydrateCatalog = data => {
+            form.reset();
+            fields.namedItem("Id").value = data.itemId || "";
+            const codeDisplay = form.querySelector("[data-hr-code-display]");
+            codeDisplay.textContent = data.itemId
+                ? (data.code || "—")
+                : "پس از ثبت به‌صورت خودکار تعیین می‌شود.";
+            fields.namedItem("Name").value = data.name || "";
+            const related = fields.namedItem("RelatedId");
+            if (fields.namedItem("Kind").value === "Department") {
+                for (const option of related.options) option.disabled = option.value === data.itemId;
+            }
+            related.value = data.related || "";
+            if (related.selectedIndex < 0) related.value = "";
+            fields.namedItem("Enabled").value = data.enabled || "true";
+            syncHrFormSelects(form);
+            fields.namedItem("Version").value = data.version || "";
+            title.textContent = data.itemId ? title.dataset.editTitle : title.dataset.addTitle;
+            form.querySelector("[data-hr-save-feedback]").hidden = true;
+        };
+        editor.addEventListener("show.bs.modal", event => hydrateCatalog(event.relatedTarget?.dataset || {}), { signal: pageSignal });
+        if (catalogData && editor.classList.contains("show")) hydrateCatalog(catalogData);
+        form.addEventListener("submit", event => { void saveForm(event, form); }, { signal: pageSignal });
+    }
+    root.querySelector("[data-hr-warning-form]")?.addEventListener("submit", event => {
+        void saveForm(event, event.currentTarget);
+    }, { signal: pageSignal });
+
+    function bindEmployeeForms(container, signal = pageSignal) {
+    for (const button of container.querySelectorAll(".hr-personnel-birth-date [data-hr-date-picker]")) {
+        const input = root.querySelector("#" + CSS.escape(button.dataset.hrDatePicker));
+        if (!input) continue;
+        const error = input.parentElement.parentElement.querySelector(".hr-birth-date-error");
+        button.addEventListener("click", () => {
+            if (!input.disabled) input.focus();
+        }, { signal: signal });
+        input.addEventListener("input", () => {
+            const value = toEnglishDigits(input.value);
+            const digits = value.replace(/\D/g, "").slice(0, 8);
+            const digitsBeforeCaret = value.slice(0, input.selectionStart).replace(/\D/g, "").length;
+            const masked = [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join("/");
+            if (input.value !== masked) {
+                input.value = masked;
+                let caret = 0;
+                for (let count = 0; count < digitsBeforeCaret && caret < masked.length; caret++) {
+                    if (masked[caret] !== "/") count++;
+                }
+                input.setSelectionRange(caret, caret);
+            }
+            input.setCustomValidity("");
+            input.removeAttribute("aria-invalid");
+            if (error) error.hidden = true;
+        }, { signal: signal });
+        input.addEventListener("change", () => {
+            if (!input.value.trim()) return;
+            const parts = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(toEnglishDigits(input.value));
+            const valid = parts && (() => {
+                const [year, month, day] = parts.slice(1).map(Number);
+                if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+                const date = new persianDate([year, month, day]).toLeapYearMode("astronomical");
+                return date.year() === year && date.month() === month && date.date() === day;
+            })();
+            const message = valid ? "" : "تاریخ شمسی معتبری با قالب سال/ماه/روز وارد کنید.";
+            input.setCustomValidity(message);
+            if (message) input.setAttribute("aria-invalid", "true");
+            else input.removeAttribute("aria-invalid");
+            if (error) {
+                error.textContent = message;
+                error.hidden = !message;
+            }
+        }, { signal: signal });
+        input.form?.addEventListener("submit", event => {
+            if (input.disabled || !input.value.trim()) return;
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+            if (!input.checkValidity()) {
+                event.preventDefault();
+                input.reportValidity();
+            }
+        }, { signal: signal });
+    }
+
     // A switch changes only the linked account state, so other tabs are left untouched.
-    for (const form of root.querySelectorAll("[data-hr-account-form]")) {
+    for (const form of container.querySelectorAll("[data-hr-account-form]")) {
         const toggle = form.querySelector("[data-hr-account-switch]");
         const state = form.querySelector("[data-hr-account-state]");
         const feedback = form.querySelector("[data-hr-save-feedback]");
         if (!toggle || !state) continue;
         let confirmed = toggle.checked;
-        form.addEventListener("submit", event => event.preventDefault(), { signal: pageSignal });
+        form.addEventListener("submit", event => event.preventDefault(), { signal: signal });
         toggle.addEventListener("change", async () => {
             const requested = toggle.checked;
             toggle.checked = confirmed;
@@ -497,42 +534,10 @@
                 if (modal) delete modal.dataset.hrSaving;
                 operationPending = false;
             }
-        }, { signal: pageSignal });
+        }, { signal: signal });
     }
 
-    for (const form of root.querySelectorAll("[data-hr-organization-form]")) {
-        const fields = form.elements;
-        const editor = form.closest(".modal");
-        const title = editor.querySelector(".modal-title");
-        const hydrateCatalog = data => {
-            form.reset();
-            fields.namedItem("Id").value = data.itemId || "";
-            const codeDisplay = form.querySelector("[data-hr-code-display]");
-            codeDisplay.textContent = data.itemId
-                ? (data.code || "—")
-                : "پس از ثبت به‌صورت خودکار تعیین می‌شود.";
-            fields.namedItem("Name").value = data.name || "";
-            const related = fields.namedItem("RelatedId");
-            if (fields.namedItem("Kind").value === "Department") {
-                for (const option of related.options) option.disabled = option.value === data.itemId;
-            }
-            related.value = data.related || "";
-            if (related.selectedIndex < 0) related.value = "";
-            fields.namedItem("Enabled").value = data.enabled || "true";
-            syncHrFormSelects(form);
-            fields.namedItem("Version").value = data.version || "";
-            title.textContent = data.itemId ? title.dataset.editTitle : title.dataset.addTitle;
-            form.querySelector("[data-hr-save-feedback]").hidden = true;
-        };
-        editor.addEventListener("show.bs.modal", event => hydrateCatalog(event.relatedTarget?.dataset || {}), { signal: pageSignal });
-        if (catalogData && editor.classList.contains("show")) hydrateCatalog(catalogData);
-        form.addEventListener("submit", event => { void saveForm(event, form); }, { signal: pageSignal });
-    }
-    root.querySelector("[data-hr-warning-form]")?.addEventListener("submit", event => {
-        void saveForm(event, event.currentTarget);
-    }, { signal: pageSignal });
-
-    for (const form of root.querySelectorAll("[data-hr-employment-type-form]")) {
+    for (const form of container.querySelectorAll("[data-hr-employment-type-form]")) {
         const select = form.querySelector("[data-hr-type-select]");
         const custom = form.querySelector("[data-hr-type-custom]");
         if (!select || !custom) continue;
@@ -544,40 +549,265 @@
             input.required = adding;
             select.name = adding ? "" : "EmploymentType";
         };
-        select.addEventListener("change", syncType, { signal: pageSignal });
-        form.addEventListener("reset", () => queueMicrotask(syncType), { signal: pageSignal });
+        select.addEventListener("change", syncType, { signal: signal });
+        form.addEventListener("reset", () => queueMicrotask(syncType), { signal: signal });
         syncType();
     }
 
-    // Each tab saves separately. Do not silently discard unsaved changes in another form.
-    for (const editor of root.querySelectorAll("#hrEditEmployee")) {
-        const forms = [...editor.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")];
-        for (const form of forms) {
-            const markDirty = () => { form.dataset.hrDirty = "true"; };
-            form.addEventListener("input", markDirty, { signal: pageSignal });
-            form.addEventListener("change", markDirty, { signal: pageSignal });
-            form.addEventListener("submit", event => {
-                if (forms.some(other => other !== form && other.dataset.hrDirty === "true")) {
-                    event.preventDefault();
-                    const feedback = form.querySelector("[data-hr-save-feedback]");
-                    feedback.textContent = "در بخش دیگری تغییرات ذخیره‌نشده دارید. ابتدا آن تغییرات را ذخیره کنید یا فرم را دوباره باز کنید.";
-                    feedback.hidden = false;
-                    feedback.scrollIntoView({ block: "nearest" });
-                }
-            }, { signal: pageSignal });
-            form.addEventListener("reset", () => { delete form.dataset.hrDirty; }, { signal: pageSignal });
-        }
+    // Check the current editor, including panes loaded after this form.
+    for (const form of container.querySelectorAll("#hrEditEmployee [data-hr-employee-form], #hrEditEmployee [data-hr-career-form]")) {
+        const markDirty = () => { form.dataset.hrDirty = "true"; };
+        form.addEventListener("input", markDirty, { signal });
+        form.addEventListener("change", markDirty, { signal });
+        form.addEventListener("submit", event => {
+            const editor = form.closest("#hrEditEmployee");
+            if ([...editor.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")].some(other => other !== form && other.dataset.hrDirty === "true")) {
+                event.preventDefault();
+                const feedback = form.querySelector("[data-hr-save-feedback]");
+                feedback.textContent = "در بخش دیگری تغییرات ذخیره‌نشده دارید. ابتدا آن تغییرات را ذخیره کنید یا فرم را دوباره باز کنید.";
+                feedback.hidden = false;
+                feedback.scrollIntoView({ block: "nearest" });
+            }
+        }, { signal });
+        form.addEventListener("reset", () => { delete form.dataset.hrDirty; }, { signal });
     }
-
-    for (const form of root.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")) {
+    for (const form of container.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")) {
         const editor = form.closest(".modal");
         editor.addEventListener("hidden.bs.modal", () => {
             form.querySelectorAll(".sdate").forEach(input => $(input).data("myPersianDatepicker")?.hide());
-        }, { signal: pageSignal });
-        pageSignal?.addEventListener("abort", () => disposeDateTimePickers(form), { once: true });
+        }, { signal: signal });
+        signal?.addEventListener("abort", () => disposeDateTimePickers(form), { once: true });
         form.addEventListener("submit", event => {
             if (!event.defaultPrevented) void saveForm(event, form);
+        }, { signal: signal });
+    }
+
+    container.querySelectorAll(".hr-education-uploader").forEach(uploader => {
+        const input = uploader.querySelector(".hr-education-file");
+        const fileList = uploader.querySelector(".hr-education-file-list");
+        const error = uploader.querySelector(".hr-education-file-error");
+        const acceptedTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+
+        const renderFile = file => {
+            fileList.replaceChildren();
+            if (!file) return;
+            const row = document.createElement("div");
+            row.className = "hr-education-file-row";
+            const icon = document.createElement("i");
+            icon.className = file.type === "application/pdf" ? "fa fa-file-pdf" : "fa fa-file-image";
+            icon.setAttribute("aria-hidden", "true");
+            const name = document.createElement("span");
+            name.className = "hr-education-file-name";
+            name.textContent = file.name;
+            const size = document.createElement("span");
+            size.className = "hr-education-file-size";
+            size.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} مگابایت`;
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "hr-education-file-remove crm-mobile-density-exempt";
+            remove.setAttribute("aria-label", "حذف فایل انتخاب‌شده");
+            const removeIcon = document.createElement("i");
+            removeIcon.className = "fa fa-times";
+            removeIcon.setAttribute("aria-hidden", "true");
+            remove.append(removeIcon);
+            remove.addEventListener("click", () => {
+                input.value = "";
+                fileList.replaceChildren();
+                error.hidden = true;
+            }, { signal: signal });
+            row.append(icon, name, size, remove);
+            fileList.append(row);
+        };
+
+        const acceptFiles = files => {
+            error.hidden = true;
+            const file = files?.[0];
+            if (!file) return;
+            if (!acceptedTypes.has(file.type) || file.size > Number(input.dataset.maxSize)) {
+                input.value = "";
+                fileList.replaceChildren();
+                error.textContent = !acceptedTypes.has(file.type)
+                    ? "فقط فایل PDF یا تصویر JPG و PNG قابل انتخاب است."
+                    : "حجم فایل باید حداکثر ۵ مگابایت باشد.";
+                error.hidden = false;
+                return;
+            }
+            if (files.length > 1) {
+                error.textContent = "فقط یک مدرک تحصیلی انتخاب کنید.";
+                error.hidden = false;
+            }
+            renderFile(file);
+        };
+
+        input.addEventListener("change", () => acceptFiles(input.files), { signal: signal });
+        for (const eventName of ["dragover", "drop"]) {
+            uploader.addEventListener(eventName, event => {
+                event.preventDefault();
+                if (eventName === "dragover") uploader.classList.add("dragover");
+            }, { signal: signal });
+        }
+        for (const eventName of ["dragleave", "drop"]) {
+            uploader.addEventListener(eventName, () => uploader.classList.remove("dragover"), { signal: signal });
+        }
+        uploader.addEventListener("drop", event => {
+            if (input.matches(":disabled") || !event.dataTransfer.files.length) return;
+            const files = new DataTransfer();
+            files.items.add(event.dataTransfer.files[0]);
+            input.files = files.files;
+            acceptFiles(event.dataTransfer.files);
+        }, { signal: signal });
+    });
+
+
+    }
+    bindEmployeeForms(root);
+
+    function bindLoadedEditorPane(container, signal) {
+        bindSelectResets(container, signal);
+        bindDetails(container, signal);
+        bindEmployeeForms(container, signal);
+        enhanceHrSelects(container, signal);
+        checkHrAvatars(container);
+        if (typeof dateTimePicker === "function") dateTimePicker(container);
+    }
+
+    const editorTabs = {
+        hrPersonalPane: "employee", hrEmploymentPane: "employment",
+        hrAssignmentPane: "organization", hrAccountPane: "account"
+    };
+
+    function showEditorStatus(target, retry = null) {
+        const status = document.createElement("div");
+        status.className = "hr-editor-loading";
+        status.setAttribute("role", retry ? "alert" : "status");
+        if (!retry) {
+            const image = document.createElement("img");
+            image.src = root.querySelector("[data-hr-loading-url]").dataset.hrLoadingUrl;
+            image.alt = "";
+            status.append(image);
+        }
+        const label = document.createElement("span");
+        label.textContent = retry ? "دریافت اطلاعات انجام نشد." : "در حال دریافت اطلاعات...";
+        status.append(label);
+        if (retry) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "hr-action";
+            button.textContent = "تلاش مجدد";
+            button.addEventListener("click", retry, { once: true });
+            status.append(button);
+        }
+        target.replaceChildren(status);
+    }
+
+    function wireLazyEditor(modal, url, trigger = null) {
+        const session = new AbortController();
+        const signal = AbortSignal.any([pageSignal, session.signal]);
+        const pending = new Set();
+        const endpoint = root.querySelector("[data-hr-editor-url]").dataset.hrEditorUrl;
+        const cleanControls = () => {
+            for (const select of modal.querySelectorAll("select")) {
+                const control = select.tomselect;
+                if (control) {
+                    ownedSelects.delete(control);
+                    control.destroy();
+                }
+            }
+        };
+        signal.addEventListener("abort", cleanControls, { once: true });
+        modal.addEventListener("hide.bs.modal", () => {
+            if (modal.dataset.hrSaving !== "true") session.abort();
         }, { signal: pageSignal });
+        modal.addEventListener("hidden.bs.modal", () => {
+            session.abort();
+            bootstrap.Modal.getInstance(modal)?.dispose();
+            modal.remove();
+            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+        }, { once: true, signal: pageSignal });
+        modal.addEventListener("shown.bs.modal", () => enhanceHrSelects(modal, signal), { signal });
+
+        async function load(tab, pane = null) {
+            if (signal.aborted || pending.has(tab) || pane?.dataset.hrLoaded === "true") return;
+            pending.add(tab);
+            const target = pane || modal.querySelector(".modal-body");
+            showEditorStatus(target);
+            target.setAttribute("aria-busy", "true");
+            try {
+                const requestUrl = new URL(endpoint, location.href);
+                requestUrl.search = url.search;
+                requestUrl.searchParams.set("editor", tab);
+                const html = await sendApiRequest({
+                    url: requestUrl.href, responseType: "text", showLoading: false, showError: false,
+                    headers: { Accept: "text/html" }, signal
+                });
+                if (signal.aborted || !modal.isConnected) return;
+                const fresh = typeof html === "string" && new DOMParser().parseFromString(html, "text/html").querySelector("#hrEditEmployee");
+                if (!fresh || fresh.dataset.hrEmployeeId?.toLowerCase() !== url.searchParams.get("employeeId")?.toLowerCase())
+                    throw new Error("Missing employee editor.");
+                if (pane) {
+                    const source = fresh.querySelector("#" + CSS.escape(pane.id));
+                    if (source?.dataset.hrLoaded !== "true") throw new Error("Missing employee tab.");
+                    pane.replaceChildren(...source.childNodes);
+                    pane.dataset.hrLoaded = "true";
+                    bindLoadedEditorPane(pane, signal);
+                } else {
+                    modal.querySelector(".modal-content").replaceWith(fresh.querySelector(".modal-content"));
+                    modal.dataset.hrEmployeeId = fresh.dataset.hrEmployeeId;
+                    modal.dataset.hrLazyEditor = "true";
+                    snapshotUrl = new URL(url.href);
+                    snapshotUrl.searchParams.set("lazyEditor", "true");
+                    bindLoadedEditorPane(modal, signal);
+                }
+                bootstrap.Modal.getInstance(modal)?.handleUpdate();
+            } catch (error) {
+                if (!signal.aborted) showEditorStatus(target, () => void load(tab, pane));
+            } finally {
+                pending.delete(tab);
+                target.removeAttribute("aria-busy");
+            }
+        }
+        modal.addEventListener("shown.bs.tab", event => {
+            const id = event.target.getAttribute("aria-controls");
+            if (!editorTabs[id]) return;
+            const pane = modal.querySelector("#" + CSS.escape(id));
+            if (pane) void load(editorTabs[id], pane);
+        }, { signal });
+        return () => load("employee");
+    }
+
+    function openLazyEmployeeEditor(url, trigger) {
+        const old = root.querySelector("#hrEditEmployee");
+        if (old) {
+            disposeDateTimePickers(old);
+            for (const select of old.querySelectorAll("select")) {
+                if (select.tomselect) {
+                    ownedSelects.delete(select.tomselect);
+                    select.tomselect.destroy();
+                }
+            }
+            bootstrap.Modal.getInstance(old)?.dispose();
+            old.remove();
+        }
+        const modal = document.createElement("div");
+        modal.id = "hrEditEmployee";
+        modal.className = "modal fade hr-employee-modal";
+        modal.tabIndex = -1;
+        modal.dir = "rtl";
+        modal.setAttribute("aria-hidden", "true");
+        modal.setAttribute("aria-labelledby", "hrEditEmployee_title");
+        modal.innerHTML = '<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title hr-heading mb-0" id="hrEditEmployee_title"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button></div><div class="modal-body"></div><div class="modal-footer"><button type="button" class="hr-action" data-bs-dismiss="modal">بستن</button></div></div></div>';
+        modal.querySelector("h2").textContent = trigger.closest(".hr-personnel-card")?.querySelector(".hr-personnel-name")?.textContent.trim() || "پرونده پرسنلی";
+        root.append(modal);
+        const load = wireLazyEditor(modal, url, trigger);
+        bootstrap.Modal.getOrCreateInstance(modal).show(trigger);
+        void load();
+    }
+
+    const mountedLazyEditor = root.querySelector('#hrEditEmployee[data-hr-lazy-editor="true"]');
+    if (mountedLazyEditor) {
+        const url = new URL(snapshotUrl);
+        url.searchParams.set("employeeId", mountedLazyEditor.dataset.hrEmployeeId);
+        wireLazyEditor(mountedLazyEditor, url);
     }
 
     const searchInput = root.querySelector("#hrSearch");
@@ -707,6 +937,11 @@
                 const editor = url.searchParams.get("editor");
                 if (!employeeId || !["employee", "contracts"].includes(editor)) return;
                 cancelSearch();
+                rememberState(url, applied);
+                if (editor === "employee") {
+                    openLazyEmployeeEditor(url, link);
+                    return;
+                }
                 operationPending = true;
                 list.setAttribute("aria-busy", "true");
                 try {
@@ -756,82 +991,6 @@
             if (applied.search !== "" || requestedFilter !== applied.filter) searchForm.requestSubmit();
         }, { signal: pageSignal });
     }
-
-    root.querySelectorAll(".hr-education-uploader").forEach(uploader => {
-        const input = uploader.querySelector(".hr-education-file");
-        const fileList = uploader.querySelector(".hr-education-file-list");
-        const error = uploader.querySelector(".hr-education-file-error");
-        const acceptedTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
-
-        const renderFile = file => {
-            fileList.replaceChildren();
-            if (!file) return;
-            const row = document.createElement("div");
-            row.className = "hr-education-file-row";
-            const icon = document.createElement("i");
-            icon.className = file.type === "application/pdf" ? "fa fa-file-pdf" : "fa fa-file-image";
-            icon.setAttribute("aria-hidden", "true");
-            const name = document.createElement("span");
-            name.className = "hr-education-file-name";
-            name.textContent = file.name;
-            const size = document.createElement("span");
-            size.className = "hr-education-file-size";
-            size.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} مگابایت`;
-            const remove = document.createElement("button");
-            remove.type = "button";
-            remove.className = "hr-education-file-remove crm-mobile-density-exempt";
-            remove.setAttribute("aria-label", "حذف فایل انتخاب‌شده");
-            const removeIcon = document.createElement("i");
-            removeIcon.className = "fa fa-times";
-            removeIcon.setAttribute("aria-hidden", "true");
-            remove.append(removeIcon);
-            remove.addEventListener("click", () => {
-                input.value = "";
-                fileList.replaceChildren();
-                error.hidden = true;
-            }, { signal: pageSignal });
-            row.append(icon, name, size, remove);
-            fileList.append(row);
-        };
-
-        const acceptFiles = files => {
-            error.hidden = true;
-            const file = files?.[0];
-            if (!file) return;
-            if (!acceptedTypes.has(file.type) || file.size > Number(input.dataset.maxSize)) {
-                input.value = "";
-                fileList.replaceChildren();
-                error.textContent = !acceptedTypes.has(file.type)
-                    ? "فقط فایل PDF یا تصویر JPG و PNG قابل انتخاب است."
-                    : "حجم فایل باید حداکثر ۵ مگابایت باشد.";
-                error.hidden = false;
-                return;
-            }
-            if (files.length > 1) {
-                error.textContent = "فقط یک مدرک تحصیلی انتخاب کنید.";
-                error.hidden = false;
-            }
-            renderFile(file);
-        };
-
-        input.addEventListener("change", () => acceptFiles(input.files), { signal: pageSignal });
-        for (const eventName of ["dragover", "drop"]) {
-            uploader.addEventListener(eventName, event => {
-                event.preventDefault();
-                if (eventName === "dragover") uploader.classList.add("dragover");
-            }, { signal: pageSignal });
-        }
-        for (const eventName of ["dragleave", "drop"]) {
-            uploader.addEventListener(eventName, () => uploader.classList.remove("dragover"), { signal: pageSignal });
-        }
-        uploader.addEventListener("drop", event => {
-            if (input.matches(":disabled") || !event.dataTransfer.files.length) return;
-            const files = new DataTransfer();
-            files.items.add(event.dataTransfer.files[0]);
-            input.files = files.files;
-            acceptFiles(event.dataTransfer.files);
-        }, { signal: pageSignal });
-    });
 
     const dossier = root.querySelector("#hrEmployeeDossier");
     if (dossier && !dossier.dataset.initialized) {
@@ -1129,6 +1288,12 @@
                 if (targetContent && sourceContent) targetContent.replaceWith(sourceContent);
                 if (next.hasAttribute("data-hr-requested-editor"))
                     existing.dataset.hrRequestedEditor = next.dataset.hrRequestedEditor;
+                if (next.id === "hrEditEmployee") {
+                    for (const attribute of ["data-hr-lazy-editor", "data-hr-employee-id"]) {
+                        if (next.hasAttribute(attribute)) existing.setAttribute(attribute, next.getAttribute(attribute));
+                        else existing.removeAttribute(attribute);
+                    }
+                }
             }
             snapshotUrl = new URL(url.href);
             mountHr({ initial: Boolean(options.openEditor), catalogData, completedContract: options.completedContract });

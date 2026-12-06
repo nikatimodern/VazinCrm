@@ -10,7 +10,7 @@ public sealed record GetEmployeeDirectoryQuery(string Search, int Page, Guid? Em
     EmployeeDirectorySort Sort = EmployeeDirectorySort.PersonnelCode, string Editor = null, int HistoryPage = 1,
     HrDirectoryFilter Filter = HrDirectoryFilter.All, int PageSize = 20, int HistoryPageSize = 20,
     HrCareerHistorySort HistorySort = HrCareerHistorySort.EffectiveNewest, int EmploymentHistoryPage = 1, int AssignmentHistoryPage = 1,
-    bool IncludeCreateCandidates = true)
+    bool IncludeCreateCandidates = true, bool EditorOnly = false, bool LazyEditor = false)
     : IQuery<EmployeeDirectoryPage>;
 
 public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool CanEdit, bool CanViewContracts,
@@ -68,26 +68,31 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             return new(false, false, false, false, "", 1, false, [], null, [], [], false, false, false, false, null, 1, false, false, false, false);
 
         var businessDate = HrBusinessDate.Today();
-        var warningDays = await organization.GetWarningDaysAsync(ct);
-        var indicators = await directory.GetIndicatorsAsync(rights.ViewEmployeeIds, rights.ContractViewEmployeeIds,
-            businessDate, warningDays, ct);
+        var lazyEditor = query.EditorOnly || query.LazyEditor;
+        var loadEmployment = !lazyEditor || query.Editor is "employment" or "career";
+        var loadOrganization = !lazyEditor || query.Editor == "organization";
+        var warningDays = query.EditorOnly ? 30 : await organization.GetWarningDaysAsync(ct);
+        var indicators = query.EditorOnly ? Array.Empty<HrDirectoryIndicators>() :
+            await directory.GetIndicatorsAsync(rights.ViewEmployeeIds, rights.ContractViewEmployeeIds,
+                businessDate, warningDays, ct);
         var filter = Enum.IsDefined(query.Filter) ? query.Filter : HrDirectoryFilter.All;
         var statistics = Enum.GetValues<HrDirectoryFilter>().ToDictionary(key => key, key => indicators.Count(x => x.Matches(key)));
         var filteredIds = indicators.Where(x => x.Matches(filter)).Select(x => x.EmployeeId).ToArray();
-        var resultCount = string.IsNullOrEmpty(search) ? filteredIds.Length : await directory.CountAsync(filteredIds, search, ct);
+        var resultCount = query.EditorOnly || string.IsNullOrEmpty(search) ? filteredIds.Length : await directory.CountAsync(filteredIds, search, ct);
         var totalPages = resultCount == 0 ? 1 : (resultCount - 1) / pageSize + 1;
         page = Math.Min(page, totalPages);
-        var rows = await directory.SearchAsync(filteredIds, search, query.Sort, businessDate,
-            (page - 1) * pageSize, pageSize, ct);
+        var rows = query.EditorOnly ? Array.Empty<EmployeeDirectoryItem>() :
+            await directory.SearchAsync(filteredIds, search, query.Sort, businessDate,
+                (page - 1) * pageSize, pageSize, ct);
         var selected = query.EmployeeId.HasValue
             ? await profiles.GetAsync(query.EmployeeId.Value, rights.ViewEmployeeIds, ct) : null;
         var canEdit = selected != null && rights.EditEmployeeIds.Contains(selected.Id);
         var canViewContracts = selected != null && rights.ContractViewEmployeeIds.Contains(selected.Id);
         var contractPage = Math.Clamp(query.ContractPage, 1, 100000);
-        var contractRows = canViewContracts
+        var contractRows = canViewContracts && !query.EditorOnly
             ? await contracts.GetEmployeeContractsAsync(selected.Id, rights.ContractViewEmployeeIds, (contractPage - 1) * PageSize, PageSize + 1, ct)
             : Array.Empty<EmploymentContractItem>();
-        var candidates = rights.CanCreate && query.IncludeCreateCandidates
+        var candidates = rights.CanCreate && query.IncludeCreateCandidates && !query.EditorOnly
             ? await profiles.GetCandidatesAsync(rights.ImportAccountIds, ct)
             : Array.Empty<EmployeeAccountCandidate>();
         var result = new EmployeeDirectoryPage(true, rights.CanCreate, canEdit, canViewContracts, search, page, page < totalPages,
@@ -104,10 +109,10 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             CanManageLinkedAccount = canEdit && selected?.Account is { IsEmployee: true } account &&
                 rights.ImportAccountIds.Contains(account.Id) && account.Id != rights.ActorId,
             Sort = query.Sort,
-            Organization = canEdit ? await organization.GetCatalogAsync(ct) : null,
-            Managers = canEdit ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],
-            CareerState = selected != null ? await career.GetStateAsync(selected.Id, rights.ViewEmployeeIds, businessDate, ct) : null,
-            EmploymentTypes = canEdit ? await career.GetEmploymentTypesAsync(rights.ViewEmployeeIds, ct) : [],
+            Organization = canEdit && loadOrganization ? await organization.GetCatalogAsync(ct) : null,
+            Managers = canEdit && loadOrganization ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],
+            CareerState = selected != null && (loadEmployment || loadOrganization) ? await career.GetStateAsync(selected.Id, rights.ViewEmployeeIds, businessDate, ct) : null,
+            EmploymentTypes = canEdit && loadEmployment ? await career.GetEmploymentTypesAsync(rights.ViewEmployeeIds, ct) : [],
             WarningDays = warningDays,
             Filter = filter,
             ResultCount = resultCount,
