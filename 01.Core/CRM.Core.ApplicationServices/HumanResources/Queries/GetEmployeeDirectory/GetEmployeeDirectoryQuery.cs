@@ -32,7 +32,9 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     public bool HasNextHistoryPage { get; init; }
     public int HistoryPageSize { get; init; } = 20;
     public int HistoryCount { get; init; }
-    public int HistoryTotalPages => Math.Max(1, (HistoryCount - 1) / HistoryPageSize + 1);
+    public int HistoryTotalPages => HistoryPageSize == 0 ? 1 : Math.Max(1, (HistoryCount - 1) / HistoryPageSize + 1);
+    public int HistoryFirstRow => HistoryCount == 0 ? 0 : (HistoryPage - 1) * HistoryPageSize + 1;
+    public int HistoryLastRow => HistoryPageSize == 0 ? HistoryCount : (int)Math.Min((long)HistoryPage * HistoryPageSize, HistoryCount);
     public HrCareerHistorySort HistorySort { get; init; }
     public int EmploymentHistoryPage { get; init; } = 1;
     public int AssignmentHistoryPage { get; init; } = 1;
@@ -88,15 +90,16 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             ? await profiles.GetCandidatesAsync(rights.ImportAccountIds, ct)
             : Array.Empty<EmployeeAccountCandidate>();
         var showHistory = selected != null && query.Editor == "history";
-        var historyPageSize = query.HistoryPageSize is 10 or 20 or 25 or 50 or 100 ? query.HistoryPageSize : PageSize;
+        var historyPageSize = query.HistoryPageSize is 0 or 10 or 20 or 25 or 50 or 100 ? query.HistoryPageSize : PageSize;
         var historySort = Enum.IsDefined(query.HistorySort) ? query.HistorySort : HrCareerHistorySort.EffectiveNewest;
         var historyCount = showHistory ? await career.CountHistoryAsync(selected!.Id, ct) : 0;
-        var historyTotalPages = Math.Max(1, (historyCount - 1) / historyPageSize + 1);
+        var historyTotalPages = historyPageSize == 0 ? 1 : Math.Max(1, (historyCount - 1) / historyPageSize + 1);
         var historyPage = Math.Clamp(query.HistoryPage, 1, historyTotalPages);
         var historyOffset = (historyPage - 1) * historyPageSize;
         var history = showHistory
-            ? await career.GetHistoryAsync(selected!.Id, historyOffset, historyPageSize, ct, historySort)
+            ? await career.GetHistoryAsync(selected!.Id, historyOffset, historyPageSize == 0 ? int.MaxValue : historyPageSize, ct, historySort)
             : Array.Empty<HrCareerHistoryItem>();
+        if (historyPageSize == 0) historyCount = history.Count;
         // Fixed-size, independently paged summaries leave the events table as the only scroll area.
         const int summaryPageSize = 2;
         var employmentHistoryPage = Math.Clamp(query.EmploymentHistoryPage, 1, 100000);

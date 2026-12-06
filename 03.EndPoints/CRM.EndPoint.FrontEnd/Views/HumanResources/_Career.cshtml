@@ -70,8 +70,8 @@
                     </label>
                     <label class="hr-history-control">تعداد در صفحه
                         <select class="form-select form-select-sm" data-hr-history-select aria-label="تعداد سوابق در صفحه">
-                            @foreach (var size in new[] { 10, 20, 25, 50, 100 }) {
-                                <option value="@HistoryUrl(page: 1, size: size)" selected="@(Model.HistoryPageSize == size)">@size</option>
+                            @foreach (var size in new[] { 10, 20, 25, 50, 100, 0 }) {
+                                <option value="@HistoryUrl(page: 1, size: size)" selected="@(Model.HistoryPageSize == size)">@(size == 0 ? "همه" : size.ToString())</option>
                             }
                         </select>
                     </label>
@@ -93,7 +93,7 @@
                     </table>
                 </div>
                 <div class="hr-history-pagination">
-                    <span class="text-muted small">نمایش @(Model.HistoryCount == 0 ? 0 : (Model.HistoryPage - 1) * Model.HistoryPageSize + 1) تا @Math.Min(Model.HistoryPage * Model.HistoryPageSize, Model.HistoryCount) از @Model.HistoryCount رویداد</span>
+                    <span class="text-muted small">نمایش @Model.HistoryFirstRow تا @Model.HistoryLastRow از @Model.HistoryCount رویداد</span>
                     <nav class="d-flex flex-wrap gap-1" aria-label="صفحه‌بندی سوابق شغلی">
                         @if (Model.HistoryPage > 1) {
                             <a class="hr-action" href="@HistoryUrl(page: Model.HistoryPage - 1)" aria-label="صفحه قبلی">قبلی</a>
