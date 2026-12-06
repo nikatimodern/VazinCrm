@@ -637,99 +637,6 @@ const submitFactor = async () => {
     await submitFactorOK(Number(typeSubmitFactor));
 };
 
-function buildFactorSavePayload(source, items, descriptions) {
-    const emptyGuid = "00000000-0000-0000-0000-000000000000";
-    const blank = value => value == null || (typeof value === "string" && value.trim() === "");
-    const numericText = value => String(value).trim().replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x06f0))
-        .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660)).replace(/[,،٬]/g, "").replace(/٫/g, ".");
-    const number = (value, field, fallback = 0, integer = false, max = 2147483647) => {
-        if (blank(value)) return fallback;
-        const raw = numericText(value);
-        const result = Number(raw);
-        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) || !Number.isFinite(result) ||
-            (integer && (!Number.isInteger(result) || result < (max === 255 ? 0 : -2147483648) || result > max)))
-            throw new Error(`مقدار عددی «${field}» معتبر نیست.`);
-        return result;
-    };
-    const guid = (value, field, fallback = null) => {
-        if (blank(value)) return fallback;
-        if (typeof value !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))
-            throw new Error(`شناسه «${field}» معتبر نیست.`);
-        return value;
-    };
-    const bool = (value, field, fallback = false) => {
-        if (blank(value)) return fallback;
-        if (value === true || value === 1 || value === "1" || value === "true") return true;
-        if (value === false || value === 0 || value === "0" || value === "false") return false;
-        throw new Error(`مقدار «${field}» معتبر نیست.`);
-    };
-    const str = value => value == null || value === "" ? null : String(value);
-    const copyStrings = (obj, fields) => Object.fromEntries(fields.filter(key => obj[key] !== undefined)
-        .map(key => [key, str(obj[key])]));
-    // Preserve stored timestamps as ISO strings (without converting their timezone).
-    const copyDates = (obj, fields) => Object.fromEntries(fields.filter(key => obj[key] !== undefined &&
-        (key !== "createDate" || !blank(obj[key]))).map(key => [key, blank(obj[key]) ? null : obj[key]]));
-    const baseFields = obj => ({
-        ...copyStrings(obj, ["createDateTxt", "modifyDateTxt", "userCreatorID", "userCreator",
-            "userModifyID", "userModify", "commentText"]),
-        ...copyDates(obj, ["createDate", "modifyDate"]),
-        isDeleted: bool(obj.isDeleted, "isDeleted"),
-    });
-    const id = guid(source.id, "id", emptyGuid);
-    const isNew = id === emptyGuid;
-    const payload = {
-        ...baseFields(source),
-        id,
-        ...copyStrings(source, ["date", "dateCompletedTxt", "snFinancial", "customer", "agentName",
-            "agentMeliCode", "cus_EghtesadiCode", "cus_NumberRegister", "cus_ShenaseMeli",
-            "cus_PostalCode", "cus_Mobile", "cus_Tel", "cus_Address", "expireValidateDesc",
-            "ftypeTxt", "emza", "signature", "signatureDes", "selerFullName", "selerId",
-            "userTaminTxt", "statusTxt", "currencyTypeTxt"]),
-        ...copyDates(source, ["dateCompleted", "customerFeedbackSmsSentDate"]),
-        ...Object.fromEntries(["sumTotalAmount", "sumTotalAmountTax", "discount", "totalTax",
-            "paymentAmount", "reciveAmount"].map(key => [key, number(source[key], key)])),
-        ...Object.fromEntries(["percentTax", "serialNumber", "countNum", "ftype", "pfactorSerialNumber",
-            "currencyType"].map(key => [key, number(source[key], key, 0, true)])),
-        status: number(source.status, "status", 1, true),
-        officialType: number(source.officialType, "officialType", 0, true, 255),
-        ...Object.fromEntries(["sepidarId", "dealSerialNumber", "customerCode"]
-            .map(key => [key, number(source[key], key, null, true)])),
-        ...Object.fromEntries(["dealId", "customerId", "userTaminId", "parentReturnedId"]
-            .map(key => [key, guid(source[key], key)])),
-        pfactorID: guid(source.pfactorID, "pfactorID", emptyGuid),
-        export: bool(source.export, "export", null),
-        returned: bool(source.returned, "returned"),
-        factorItems: items.map((item, index) => {
-            const field = `ردیف ${index + 1}`;
-            const weightCount = blank(item.weightCount) ? null : numericText(item.weightCount);
-            return {
-                ...baseFields(item),
-                id: guid(item.id, `${field}: id`, emptyGuid),
-                row: number(item.row, `${field}: row`, 0, true),
-                ...copyStrings(item, ["product", "unitTxt", "productSmallName", "supplierName"]),
-                weightCount,
-                unit: number(item.unit, `${field}: unit`, 0, true),
-                ...Object.fromEntries(["unitAmount", "totalAmount", "discount", "taxAmount"]
-                    .map(key => [key, number(item[key], `${field}: ${key}`)])),
-                ...Object.fromEntries(["taminUnitAmount", "taminTotalAmount"]
-                    .map(key => [key, number(item[key], `${field}: ${key}`, null)])),
-                printable: number(item.printable, `${field}: printable`, null, true, 255),
-                ...Object.fromEntries(["productCode", "pfItemId", "supplierId"]
-                    .map(key => [key, guid(item[key], `${field}: ${key}`)])),
-                factorId: isNew ? emptyGuid : id,
-            };
-        }),
-        descriptions: descriptions.map(item => ({
-            id: isNew ? null : number(item.id, "description.id", null, true),
-            order: number(item.order, "description.order", null, true),
-            ...copyStrings(item, ["text", "dir"]),
-            factorId: isNew ? null : id,
-            isDeleted: bool(item.isDeleted, "description.isDeleted"),
-        })),
-    };
-    return payload;
-}
-
 let factorSaveInProgress = false;
 
 const submitFactorOK = async (type, unlinkSepidar = false) => {
@@ -743,13 +650,37 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
     factor.currencyType = Number(currencyTypeElm.value);
     factor.currencyTypeTxt = currencyTypeElm.options[currencyTypeElm.selectedIndex].text.trim();
 
-    let payload;
-    try {
-        payload = buildFactorSavePayload(factor, factorItems, factorDescriptionItems);
-    } catch (error) {
-        toastifyError(error.message);
-        return;
-    }
+    const emptyGuid = "00000000-0000-0000-0000-000000000000";
+    const isNew = !factor.id || factor.id === emptyGuid;
+    const payload = {
+        ...factor,
+        id: factor.id || emptyGuid,
+        serialNumber: factor.serialNumber ?? 0,
+        factorItems: factorItems.map(({ productGroup, productGroupTxt, isInProduction, prefactorId, supplies, userImage, ...item }) => ({
+            ...item,
+            id: item.id || emptyGuid,
+            factorId: isNew ? emptyGuid : factor.id,
+            weightCount: item.weightCount == null ? null : String(SeparatedNumberRemove(item.weightCount)),
+            productCode: item.productCode || null,
+            pfItemId: item.pfItemId || null,
+            supplierId: item.supplierId || null,
+        })),
+        descriptions: factorDescriptionItems.map(({ official, type, ...item }) => ({
+            ...item,
+            id: isNew ? null : item.id ?? null,
+            factorId: isNew ? null : factor.id,
+        })),
+    };
+
+    // Remove pre-factor-only fields, navigation properties and display-only data.
+    [
+        "preFactorItems", "customerEntity", "factors", "deal", "validityDade", "validityDateMiladi",
+        "cus_Juridical", "prePftype", "pftype", "pftypeTxt", "taminStep", "taminStepTxt", "financialStep",
+        "pftypeChangeDate", "pftypeChangeDateTxt", "hasReturned", "returnFromPftype", "accepted", "acceptedDate",
+        "acceptedDateTxt", "acceptedTerms", "acceptedFinancial", "acceptedManagingDirector", "rolCode",
+        "countFactor", "statementCount", "countFactorSepidar", "totalSupplyAmount", "supplyMismatch", "noSupply",
+        "financial", "hasExternalFinancialMapping", "externalTransferCount", "userImage",
+    ].forEach(key => delete payload[key]);
 
     factorSaveInProgress = true;
     let res;
