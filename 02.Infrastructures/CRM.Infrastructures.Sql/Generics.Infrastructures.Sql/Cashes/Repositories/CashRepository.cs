@@ -35,7 +35,11 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         return query.ToListAsync(ct);
     }
 
-    public Task<List<Cash>> GetDraftsAsync(string userId, CancellationToken ct) => db.Cashes.Where(c => c.UserCreatorID == userId && c.Status == CashStatusEnum.ثبت_موقت).ToListAsync(ct);
+    public Task<List<Cash>> GetDraftsAsync(string userId, CancellationToken ct)
+    {
+        var owner = Guid.Parse(userId);
+        return db.Cashes.Where(c => c.Status == CashStatusEnum.ثبت_موقت && db.Cashiers.Any(k => k.Id == c.CashierId && k.UserId == owner)).ToListAsync(ct);
+    }
     public Task<List<Cash>> GetByIdsAsync(List<Guid> ids, CancellationToken ct) => db.Cashes.Where(c => ids.Contains(c.Id)).ToListAsync(ct);
     public Task<Accountancy?> GetDebitAsync(Guid id, CancellationToken ct) => db.Accountancies.FirstOrDefaultAsync(a => a.CashId == id, ct);
     public Task<List<CashOption<Guid>>> GetCentersAsync(CancellationToken ct) => db.BaseCenterCashes.AsNoTracking().Select(c => new CashOption<Guid>(c.Id, c.Title)).ToListAsync(ct);
@@ -49,7 +53,7 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
     public Task<List<CashierOption>> GetCashierOptionsAsync(string userId, bool useEntityId, CancellationToken ct)
     {
         var id = Guid.Parse(userId);
-        return db.Cashiers.AsNoTracking().Select(c => new CashierOption(useEntityId ? c.Id : c.UserId, c.UserTxt, c.UserId == id)).ToListAsync(ct);
+        return db.Cashiers.AsNoTracking().Select(c => new CashierOption(useEntityId ? c.Id : c.UserId, useEntityId ? c.UserTxt + " - " + c.Title : c.UserTxt, c.UserId == id)).ToListAsync(ct);
     }
 
     // Single balance projection shared by personal and management views and validation.
@@ -158,7 +162,7 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         }
         else
         {
-            query = query.Where(f => f.Status != CashStatusEnum.ثبت_موقت || f.UserCreatorID == userId);
+            query = query.Where(f => f.Status != CashStatusEnum.ثبت_موقت || f.UserCreatorID == userId || db.Cashiers.Any(c => c.Id == f.CashierId && c.UserId == Guid.Parse(userId)));
         }
 
         if (!string.IsNullOrEmpty(searchValue))
@@ -239,7 +243,7 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         if (!readAll)
         {
             var ownerId = Guid.Parse(userId);
-            baseQuery = baseQuery.Where(g => g.Cashes.Any(c => db.Cashiers.Any(k => k.Id == c.CashierId && k.UserId == ownerId)));
+            baseQuery = baseQuery.Where(g => g.Cashes.Any() && g.Cashes.All(c => db.Cashiers.Any(k => k.Id == c.CashierId && k.UserId == ownerId)));
         }
         else
         {

@@ -26,6 +26,8 @@ public sealed class GetCashPageQueryHandler(ICashRepository repository, CurrentA
     {
         var current = await actor.GetAsync(ct);
         var supply = current.HasRole("مدیر تامین", "کارشناس تامین");
-        return new(supply, await repository.GetCentersAsync(ct), await repository.GetTitlesAsync(supply, ct), await repository.GetOwnCashiersAsync(current.User.Id, ct));
+        return new(supply, await repository.GetCentersAsync(ct), await repository.GetTitlesAsync(supply, ct), CashAccess.IsFinancial(current)
+            ? (await repository.GetCashierOptionsAsync(current.User.Id, true, ct)).Select(c => new CashOption<Guid>(c.Value, c.Text)).ToList()
+            : await repository.GetOwnCashiersAsync(current.User.Id, ct));
     }
 }

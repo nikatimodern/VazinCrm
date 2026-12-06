@@ -29,10 +29,14 @@ public sealed class ChangeStatusGroupCashToPendingCommandHandler(ICashRepository
         {
             if (listIds == null || listIds.Count == 0)
                 return new(400, "لیست انتخاب‌شده خالی است.");
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var cashes = await repository.GetByIdsAsync(listIds, ct);
-            if (cashes.Count == 0)
-                return new(400, "موردی برای ارسال یافت نشد.");
+            if (cashes.Count != listIds.Distinct().Count() || cashes.Any(c => c.Status != CashStatusEnum.ثبت_موقت))
+                return new(409, "تمام هزینه‌های انتخاب‌شده باید ثبت موقت باشند.");
+            foreach (var cash in cashes)
+                if (!await CashAccess.OwnsAsync(repository, current, cash, ct))
+                    return new(403, "ارسال هزینه تنخواه دیگران مجاز نیست.");
             await workflow.AttachCashesToNewGroup(cashes, CashStatusEnum.در_دست_تایید, user, ct);
             await repository.SaveAsync(ct);
             await repository.CommitAsync(ct);

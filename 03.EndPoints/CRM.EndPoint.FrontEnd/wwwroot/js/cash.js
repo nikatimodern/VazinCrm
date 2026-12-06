@@ -204,6 +204,15 @@ async function submitCashModal() {
             toastifyError("تاریخ پرداخت نمی‌تواند بعد از امروز باشد.");
             return;
         }
+        const accounts = await getBalanceCashier();
+        const account = Array.isArray(accounts) ? accounts.find(x => x.cashierId === model.cashierId) : null;
+        const oldAmount = cashData.id && cashData.cashierId === model.cashierId
+            ? Number(cashData.amount || 0) + Number(cashData.fee || 0) : 0;
+        const increase = Number(model.amount || 0) + Number(model.fee || 0) - oldAmount;
+        if (account?.preventOverdraft && increase > 0 && increase > account.balance) {
+            toastifyError("مبلغ هزینه بیشتر از مانده تنخواه است.");
+            return;
+        }
         const res = await axios.post("/Cash/AddCash", model);
         if (res.status === 200) {
             toastifySuccess("با موفقیت ثبت شد");
@@ -214,7 +223,7 @@ async function submitCashModal() {
         console.log(err);
         const status = err.response?.status ?? err.status;
         const message = err.response?.data;
-        if ((status === 400 || status === 404) && typeof message === "string" && message.trim()) {
+        if (([400, 403, 404, 409].includes(status)) && typeof message === "string" && message.trim()) {
             toastifyError(message);
         } else {
             toastifyError("خطای سرور");
@@ -557,11 +566,16 @@ const callBackCashFilter = () => {
 
 
 const initCashierBalanceUI = (data) => {
-    if (!data) return;
-    
     const container = document.getElementById("cashBalanceContainer");
-    
-    const balance = data.totalCredit - data.totalDebit;
+    if (!Array.isArray(data) || !data.length) {
+        container.replaceChildren();
+        return;
+    }
+    const selectedId = container.querySelector("select")?.value;
+    const accounts = data;
+    const selected = accounts.find(x => x.cashierId === selectedId) ?? accounts[0];
+    const balance = selected.balance;
+    data = selected;
     let statusClass = "";
     if (balance < 0) {
         statusClass = "cash-summary--negative";
@@ -576,6 +590,7 @@ const initCashierBalanceUI = (data) => {
     
     container.innerHTML = `
         <div class="cash-summary ${statusClass}">
+            ${accounts.length > 1 ? `<select class="form-select form-select-sm mb-1" aria-label="انتخاب تنخواه"></select>` : ""}
 
             <div class="cash-summary__header">
 
@@ -587,6 +602,11 @@ const initCashierBalanceUI = (data) => {
                     <span>
                         هزینه شده:
                         <b>${data.totalDebit.toLocaleString()}</b>
+                        <span class="info-icon-popover" tabindex="0" role="button" aria-label="جزئیات هزینه‌ها"
+                              data-bs-toggle="popover" data-bs-placement="top"
+                              data-bs-content="تأییدشده: ${data.approvedDebit.toLocaleString()} | تأییدنشده: ${data.pendingDebit.toLocaleString()} | مانده تأییدشده: ${data.approvedBalance.toLocaleString()}">
+                            <i class="fa fa-info-circle"></i>
+                        </span>
                     </span>
                 </div>
                 <div class="cash-summary__balance-row">
@@ -605,6 +625,12 @@ const initCashierBalanceUI = (data) => {
 
         </div>
     `;
+    const selector = container.querySelector("select");
+    if (selector) {
+        accounts.forEach(account => selector.add(new Option(account.title, account.cashierId)));
+        selector.value = selected.cashierId;
+        selector.addEventListener("change", () => initCashierBalanceUI(accounts));
+    }
 };
 
 

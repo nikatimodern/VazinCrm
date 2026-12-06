@@ -26,10 +26,15 @@ public sealed class DeleteCashCommandHandler(ICashRepository repository, Current
         var id = request.Id;
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var item = await repository.GetAsync(id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
+            if (!await CashAccess.CanReadAsync(repository, current, item, ct))
+                return new(403, "دسترسی به تنخواه مجاز نیست.");
+            if (item.Status != CashStatusEnum.ثبت_موقت || item.PaymentVoucherNumber.HasValue || await repository.IsMappedAsync(item.Id, ct))
+                return new(409, "فقط هزینه ثبت موقت و ارسال‌نشده قابل حذف است.");
             item.IsDeleted = true;
             item.ModifyDate = DateTime.Now;
             item.ModifyDateTxt = dates.PersianNow();

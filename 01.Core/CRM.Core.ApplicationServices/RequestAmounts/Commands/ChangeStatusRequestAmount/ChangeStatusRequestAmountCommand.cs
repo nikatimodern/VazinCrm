@@ -31,6 +31,12 @@ public sealed class ChangeStatusRequestAmountCommandHandler(IRequestAmountReposi
             var item = await repository.GetAsync(id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
+            if (item.RequestAmountType == RequestAmountTypeEnum.تنخواه)
+            {
+                var paid = await repository.GetPaidAmountAsync(id, ct);
+                if ((paid > 0) != (status == RequestStatusEnum.پرداخت_شده))
+                    return new(409, "وضعیت درخواست وجه باید با پرداخت‌های ثبت‌شده مطابقت داشته باشد.");
+            }
             await workflow.ChangeRequestAmountStatus(item, status, user, ct);
             await repository.SaveAsync(ct);
             await effects.NotifyAsync(["مدیر عامل", "مدیر ارشد", "کارشناس مالی"], ct);

@@ -57,6 +57,12 @@ public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository r
                 await repository.RollbackAsync(CancellationToken.None);
                 return new(400, "پس از ثبت پرداخت، تغییر شخص مقصد یا نوع مقصد مجاز نیست.");
             }
+            if (entity.RequestAmountType == RequestAmountTypeEnum.تنخواه && entity.RequestAmountPayments?.Any() == true)
+            {
+                var paid = await repository.GetPaidAmountAsync(entity.Id, ct);
+                if (model.RequestStatus != entity.RequestStatus || model.AcceptedAmount < paid)
+                    return new(409, "وضعیت و مبلغ تاییدشده باید با پرداخت‌های تنخواه مطابقت داشته باشد.");
+            }
             await audit.LogAsync(entity, model, LogActionEnum.ویرایش, user, ct, ["RequestAmountOrderHeads"]);
             repository.Apply(entity, model);
             entity.RequestAmountSupplyFactor = model.RequestAmountSupplyFactor;

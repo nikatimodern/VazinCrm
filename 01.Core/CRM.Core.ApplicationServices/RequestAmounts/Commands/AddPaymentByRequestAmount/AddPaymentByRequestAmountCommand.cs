@@ -28,6 +28,15 @@ public sealed class AddPaymentByRequestAmountCommandHandler(IRequestAmountReposi
         try
         {
             var user = (await actor.GetAsync(ct)).User;
+            if (model.Id != Guid.Empty)
+            {
+                var oldPayment = await repository.GetPaymentAsync(model.Id, false, ct);
+                if (oldPayment == null) return new(404, "پرداخت یافت نشد.");
+                var oldIds = (oldPayment.RequestAmountPayments ?? []).Select(x => x.RequestAmountId).ToHashSet();
+                var newIds = (model.RequestAmountPayments ?? []).Select(x => x.RequestAmountId).ToHashSet();
+                if (!oldIds.SetEquals(newIds))
+                    return new(409, "برای تغییر درخواست‌های مرتبط، ابتدا پرداخت قبلی را حذف کنید.");
+            }
             var validation = await workflow.ValidateRequestAmountsPayment(model, ct);
             if (!validation.IsValid)
             {

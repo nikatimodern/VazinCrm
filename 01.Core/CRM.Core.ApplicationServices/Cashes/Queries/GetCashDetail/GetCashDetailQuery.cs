@@ -19,10 +19,12 @@ using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Queries.GetCashDetail;
 public sealed record GetCashDetailQuery(Guid Id) : IQuery<CashDetail?>;
-public sealed class GetCashDetailQueryHandler(ICashRepository repository) : IQueryHandler<GetCashDetailQuery, CashDetail?>
+public sealed class GetCashDetailQueryHandler(ICashRepository repository, CurrentActor actor) : IQueryHandler<GetCashDetailQuery, CashDetail?>
 {
     public async Task<CashDetail?> HandleAsync(GetCashDetailQuery request, CancellationToken ct)
     {
-        return await repository.GetDetailAsync(request.Id, ct);
+        var current = await actor.GetAsync(ct);
+        var detail = await repository.GetDetailAsync(request.Id, ct);
+        return detail != null && await CashAccess.CanReadAsync(repository, current, detail.Cash, ct) ? detail : null;
     }
 }

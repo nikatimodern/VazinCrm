@@ -27,10 +27,22 @@ public sealed class ChangeStatusCashCommandHandler(ICashRepository repository, C
         var status = request.Status;
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var data = await repository.GetAsync(id, true, ct);
             if (data == null)
                 return new(404, "تنخواه یافت نشد.");
+            if (!Enum.IsDefined(status) || !await CashAccess.CanReadAsync(repository, current, data, ct))
+                return new(403, "تغییر وضعیت مجاز نیست.");
+            if (data.Status == status) return new(200);
+            if (!CashAccess.IsFinancial(current) && !(data.Status == CashStatusEnum.ثبت_موقت && status == CashStatusEnum.در_دست_تایید))
+                return new(403, "تغییر وضعیت مجاز نیست.");
+            if (await repository.IsMappedAsync(data.Id, ct) || data.PaymentVoucherNumber.HasValue)
+                return new(409, "ابتدا ارتباط مالی یا خروجی ثبت‌شده تنخواه را تعیین تکلیف کنید.");
+            if (!((data.Status == CashStatusEnum.ثبت_موقت && status == CashStatusEnum.در_دست_تایید)
+                || (data.Status == CashStatusEnum.در_دست_تایید && (status == CashStatusEnum.ثبت_موقت || status == CashStatusEnum.تایید_شده))
+                || (data.Status == CashStatusEnum.تایید_شده && status == CashStatusEnum.در_دست_تایید)))
+                return new(409, "تغییر وضعیت تنخواه معتبر نیست.");
             if (data.CashGroupId == null && data.Status == CashStatusEnum.ثبت_موقت && status == CashStatusEnum.در_دست_تایید)
             {
                 await workflow.AttachCashesToNewGroup([data], status, user, ct);
@@ -38,6 +50,7 @@ public sealed class ChangeStatusCashCommandHandler(ICashRepository repository, C
             else
             {
                 await workflow.ChangeCashStatus(status, data, user, ct);
+                if (status == CashStatusEnum.ثبت_موقت) data.CashGroupId = null;
             }
 
             await repository.SaveAsync(ct);

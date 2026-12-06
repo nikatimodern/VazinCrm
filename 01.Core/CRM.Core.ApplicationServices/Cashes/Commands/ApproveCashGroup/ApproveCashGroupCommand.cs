@@ -26,10 +26,17 @@ public sealed class ApproveCashGroupCommandHandler(ICashRepository repository, C
         var groupId = request.GroupId;
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            if (!CashAccess.IsFinancial(current)) return new(403, "دسترسی مجاز نیست.");
+            var user = current.User;
             var cashes = await repository.GetGroupItemsAsync(groupId, false, ct);
             if (cashes.Count == 0)
                 return new(404, "گروه یافت نشد یا تنخواهی در آن وجود ندارد.");
+            foreach (var cash in cashes)
+            {
+                if (cash.Status != CashStatusEnum.در_دست_تایید && cash.Status != CashStatusEnum.تایید_شده)
+                    return new(409, "وضعیت یا ارتباط مالی هزینه اجازه این عملیات را نمی‌دهد.");
+            }
             foreach (var cash in cashes)
             {
                 await workflow.ChangeCashStatus(CashStatusEnum.تایید_شده, cash, user, ct);

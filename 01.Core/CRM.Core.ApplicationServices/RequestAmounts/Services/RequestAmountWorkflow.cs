@@ -210,6 +210,9 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
         var linkedRequests = await repository.GetByIdsAsync(requestAmountIds, false, ct);
         if (linkedRequests.Count != requestAmountIds.Count)
             return (false, "یکی از درخواست‌های وجه یافت نشد.");
+        if (linkedRequests.Any(r => r.RequestAmountType == RequestAmountTypeEnum.تنخواه &&
+            r.RequestStatus != RequestStatusEnum.در_انتظار_پرداخت && r.RequestStatus != RequestStatusEnum.پرداخت_شده))
+            return (false, "درخواست وجه تنخواه آماده پرداخت نیست.");
 
         var target = linkedRequests[0].TargetPersonId;
         var kind = linkedRequests[0].RequestAmountType.GetTargetKind();
