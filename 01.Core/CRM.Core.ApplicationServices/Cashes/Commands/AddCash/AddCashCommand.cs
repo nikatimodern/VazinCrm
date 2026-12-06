@@ -66,12 +66,12 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
             var balance = await repository.GetBalanceAsync(cashierId, ct);
             var existingDebit = oldCash == null ? null : await repository.GetDebitAsync(oldCash.Id, ct);
             var previous = existingDebit?.CashierId == cashierId ? existingDebit.debit ?? 0m : 0m;
-            if (balance?.PreventOverdraft == true && model.TotalAmount > previous && model.TotalAmount - previous > balance.Balance)
+            if (balance == null || !balance.AllowsExpense(model.TotalAmount, previous))
                 return new(400, "مبلغ هزینه بیشتر از مانده تنخواه است.");
 
             // Status and owner are determined on the server, never from the browser.
             model.Status = CashStatusEnum.ثبت_موقت;
-            model.CashGroupId = oldCash?.CashGroupId;
+            model.CashGroupId = null;
             model.PaymentVoucherNumber = oldCash?.PaymentVoucherNumber;
             model.IsDeleted = false;
             model.Accountancy = null;

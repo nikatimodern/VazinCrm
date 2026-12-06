@@ -24,6 +24,8 @@ public sealed class AddAccountancyTransferCommandHandler(IAccountancyRepository 
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
         }
         await using var guard = await financial.LockAsync(request.Model.AccountancyId, ct);
+        if (await repository.GetAsync(request.Model.AccountancyId, false, false, ct) == null)
+            return new(404);
         await repository.SaveTransferAsync(request.Model, ct);
         return new(200);
     }

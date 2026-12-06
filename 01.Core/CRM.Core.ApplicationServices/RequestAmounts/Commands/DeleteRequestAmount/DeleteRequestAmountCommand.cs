@@ -24,12 +24,18 @@ public sealed class DeleteRequestAmountCommandHandler(IRequestAmountRepository r
         var id = request.Id;
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            await repository.BeginAsync(ct);
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var item = await repository.GetAsync(id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
             if (item.RequestAmountType == RequestAmountTypeEnum.تنخواه)
             {
+                if (!current.HasRole("مدیر ارشد") && item.UserCreatorID != user.Id)
+                    return new(403, "دسترسی به درخواست وجه مجاز نیست.");
+                if (item.RequestStatus != RequestStatusEnum.ثبت_اولیه)
+                    return new(409, "فقط درخواست وجه ثبت اولیه قابل حذف است.");
                 if (await repository.GetPaidAmountAsync(id, ct) > 0)
                     return new(409, "ابتدا پرداخت‌های درخواست وجه تنخواه را تعیین تکلیف کنید.");
                 var credit = await repository.GetCashCreditAsync(id, ct);
@@ -52,6 +58,7 @@ public sealed class DeleteRequestAmountCommandHandler(IRequestAmountRepository r
 
             await audit.LogAsync(item, null, LogActionEnum.حذف, user, ct);
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
@@ -60,6 +67,7 @@ public sealed class DeleteRequestAmountCommandHandler(IRequestAmountRepository r
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }

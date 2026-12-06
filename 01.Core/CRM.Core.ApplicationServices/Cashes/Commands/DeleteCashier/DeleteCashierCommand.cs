@@ -26,6 +26,7 @@ public sealed class DeleteCashierCommandHandler(ICashRepository repository, Curr
         var id = request.Id;
         try
         {
+            await repository.BeginAsync(ct);
             var user = (await actor.GetAsync(ct)).User;
             var item = await repository.GetCashierAsync(id, true, ct);
             if (item == null)
@@ -43,6 +44,7 @@ public sealed class DeleteCashierCommandHandler(ICashRepository repository, Curr
             repository.RemoveCashierMappings(item);
             await audit.LogAsync(item, null, LogActionEnum.حذف, user, ct);
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
@@ -51,6 +53,7 @@ public sealed class DeleteCashierCommandHandler(ICashRepository repository, Curr
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }

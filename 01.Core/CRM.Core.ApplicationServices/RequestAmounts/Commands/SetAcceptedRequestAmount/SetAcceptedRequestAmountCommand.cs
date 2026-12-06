@@ -26,13 +26,20 @@ public sealed class SetAcceptedRequestAmountCommandHandler(IRequestAmountReposit
             return new(400);
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            await repository.BeginAsync(ct);
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var oldItem = await repository.GetAsync(model.Id, false, ct);
             var item = await repository.GetAsync(model.Id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
-            if (item.RequestAmountType == RequestAmountTypeEnum.تنخواه && await repository.GetPaidAmountAsync(item.Id, ct) > 0)
-                return new(409, "برای تغییر مبلغ تاییدشده ابتدا پرداخت‌های تنخواه را تعیین تکلیف کنید.");
+            if (item.RequestAmountType == RequestAmountTypeEnum.تنخواه)
+            {
+                if (!current.HasRole("مدیر ارشد", "مدیر عامل"))
+                    return new(403, "تایید درخواست وجه مجاز نیست.");
+                if (item.RequestStatus != RequestStatusEnum.در_انتظار_تایید_مدیرعامل || model.AcceptedAmount <= 0 || model.AcceptedAmount > item.Amount || await repository.GetPaidAmountAsync(item.Id, ct) > 0)
+                    return new(409, "وضعیت یا مبلغ تاییدشده درخواست وجه معتبر نیست.");
+            }
             item.AcceptedAmount = model.AcceptedAmount;
             item.RequestStatus = RequestStatusEnum.در_انتظار_ارسال_به_مالی;
             item.RequestStatusTxt = nameof(RequestStatusEnum.در_انتظار_ارسال_به_مالی).Replace("_", " ");
@@ -43,6 +50,7 @@ public sealed class SetAcceptedRequestAmountCommandHandler(IRequestAmountReposit
             item.AcceptedAmountPercent = model.AcceptedAmountPercent;
             await audit.LogAsync(oldItem, item, LogActionEnum.تایید_و_تغییر_وضعیت, user, ct);
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             await effects.NotifyAsync(["مدیر عامل", "مدیر ارشد"], ct);
             return new(200);
         }
@@ -52,6 +60,7 @@ public sealed class SetAcceptedRequestAmountCommandHandler(IRequestAmountReposit
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }

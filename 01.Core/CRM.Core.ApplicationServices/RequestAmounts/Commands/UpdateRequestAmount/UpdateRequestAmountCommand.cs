@@ -33,7 +33,8 @@ public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository r
         await repository.BeginAsync(ct);
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             model.RequestStatusTxt = model.RequestStatus.ToString().Replace("_", " ");
             model.RequestAmountTypeTxt = model.RequestAmountType.ToString().Replace("_", " ");
             model.DocTypeTxt = model.DocType.ToString().Replace("_", " ");
@@ -46,6 +47,16 @@ public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository r
             {
                 await repository.RollbackAsync(CancellationToken.None);
                 return new(404, "رکوردی یافت نشد!");
+            }
+
+            if (entity.RequestAmountType == RequestAmountTypeEnum.تنخواه || model.RequestAmountType == RequestAmountTypeEnum.تنخواه)
+            {
+                if (!current.HasRole("مدیر ارشد") && entity.UserCreatorID != user.Id)
+                    return new(403, "دسترسی به درخواست وجه مجاز نیست.");
+                if (entity.RequestStatus != RequestStatusEnum.ثبت_اولیه || model.RequestStatus != entity.RequestStatus)
+                    return new(409, "فقط درخواست وجه ثبت اولیه قابل ویرایش است.");
+                model.AcceptedAmount = entity.AcceptedAmount;
+                model.AcceptedAmountPercent = entity.AcceptedAmountPercent;
             }
 
             // Changing the recipient after a payment was recorded would make the

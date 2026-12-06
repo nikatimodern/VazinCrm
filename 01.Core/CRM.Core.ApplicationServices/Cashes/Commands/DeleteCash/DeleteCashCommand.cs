@@ -26,6 +26,7 @@ public sealed class DeleteCashCommandHandler(ICashRepository repository, Current
         var id = request.Id;
         try
         {
+            await repository.BeginAsync(ct);
             var current = await actor.GetAsync(ct);
             var user = current.User;
             var item = await repository.GetAsync(id, true, ct);
@@ -48,6 +49,7 @@ public sealed class DeleteCashCommandHandler(ICashRepository repository, Current
             }
 
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
@@ -56,6 +58,7 @@ public sealed class DeleteCashCommandHandler(ICashRepository repository, Current
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }

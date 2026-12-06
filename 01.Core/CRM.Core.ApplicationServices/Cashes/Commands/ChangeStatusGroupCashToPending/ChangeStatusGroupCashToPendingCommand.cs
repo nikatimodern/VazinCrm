@@ -34,9 +34,17 @@ public sealed class ChangeStatusGroupCashToPendingCommandHandler(ICashRepository
             var cashes = await repository.GetByIdsAsync(listIds, ct);
             if (cashes.Count != listIds.Distinct().Count() || cashes.Any(c => c.Status != CashStatusEnum.ثبت_موقت))
                 return new(409, "تمام هزینه‌های انتخاب‌شده باید ثبت موقت باشند.");
+            var owners = new HashSet<Guid>();
             foreach (var cash in cashes)
-                if (!await CashAccess.OwnsAsync(repository, current, cash, ct))
+            {
+                if (!await CashAccess.CanReadAsync(repository, current, cash, ct))
                     return new(403, "ارسال هزینه تنخواه دیگران مجاز نیست.");
+                var cashier = cash.CashierId.HasValue ? await repository.GetCashierAsync(cash.CashierId.Value, false, ct) : null;
+                if (cashier == null) return new(409, "تنخواه‌دار معتبر نیست.");
+                owners.Add(cashier.UserId);
+            }
+            if (owners.Count > 1)
+                return new(409, "هزینه‌های یک گروه باید متعلق به یک تنخواه‌دار باشند.");
             await workflow.AttachCashesToNewGroup(cashes, CashStatusEnum.در_دست_تایید, user, ct);
             await repository.SaveAsync(ct);
             await repository.CommitAsync(ct);

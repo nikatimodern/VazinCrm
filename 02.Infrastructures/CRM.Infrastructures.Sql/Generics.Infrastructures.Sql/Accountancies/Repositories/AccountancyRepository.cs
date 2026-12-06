@@ -20,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructures.Sql.Accountancies.Repositories;
 public sealed class AccountancyRepository(CRMContextDb db) : IAccountancyRepository
 {
-    public Task<Accountancy?> GetAsync(Guid id, bool parent, bool tracking, CancellationToken ct) => (tracking ? db.Accountancies : db.Accountancies.AsNoTracking()).Include(a => a.AccountancyTransfer).FirstOrDefaultAsync(a => parent ? a.ParentId == id : a.Id == id, ct);
+    public Task<Accountancy?> GetAsync(Guid id, bool parent, bool tracking, CancellationToken ct) => (tracking ? db.Accountancies : db.Accountancies.AsNoTracking()).Include(a => a.AccountancyTransfer).Where(a => a.InvoiceType != InvoiceTypeEnum.تنخواه).FirstOrDefaultAsync(a => parent ? a.ParentId == id : a.Id == id, ct);
     public Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct) => db.Attachments.AsNoTracking().Where(a => a.EntityId == id).ToListAsync(ct);
     public Task<PreFactor?> GetPreFactorAsync(Guid? id, CancellationToken ct) => db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
     public Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct) => db.Accountancies.AsNoTracking().ForCustomer(customerId).NotVosoled().Where(a => a.Wallet && a.PayType != PayTypeEnum.انتقال && a.AccType == AcEnum.واریزی).ToListAsync(ct);
@@ -54,7 +54,7 @@ public sealed class AccountancyRepository(CRMContextDb db) : IAccountancyReposit
     }
     public async Task<bool> RemoveVosolAsync(Guid accountancyId, CancellationToken ct, DepositOriginalCheque? original = null)
     {
-        var accountancy = await db.Accountancies.FirstOrDefaultAsync(x => x.Id == accountancyId, ct);
+        var accountancy = await db.Accountancies.FirstOrDefaultAsync(x => x.Id == accountancyId && x.InvoiceType != InvoiceTypeEnum.تنخواه, ct);
         if (accountancy == null)
             return false;
         accountancy.Vosoled = false;

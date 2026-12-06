@@ -26,6 +26,7 @@ public sealed class ApproveCashGroupCommandHandler(ICashRepository repository, C
         var groupId = request.GroupId;
         try
         {
+            await repository.BeginAsync(ct);
             var current = await actor.GetAsync(ct);
             if (!CashAccess.IsFinancial(current)) return new(403, "دسترسی مجاز نیست.");
             var user = current.User;
@@ -43,6 +44,7 @@ public sealed class ApproveCashGroupCommandHandler(ICashRepository repository, C
             }
 
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
@@ -51,6 +53,7 @@ public sealed class ApproveCashGroupCommandHandler(ICashRepository repository, C
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }

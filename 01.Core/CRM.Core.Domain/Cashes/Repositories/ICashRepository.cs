@@ -38,6 +38,10 @@ public class CashierBalanceDto
     public decimal Balance => TotalCredit - TotalDebit;
     public bool isAccepted => PendingDebit == 0;
     public bool PreventOverdraft { get; set; }
+
+    // Existing debt may be reduced even if the remaining balance is still negative.
+    public bool AllowsExpense(decimal total, decimal previousDebit = 0m) =>
+        !PreventOverdraft || total <= previousDebit || total - previousDebit <= Balance;
 }
 
 public class CashierRow

@@ -27,6 +27,7 @@ public sealed class ChangeStatusCashCommandHandler(ICashRepository repository, C
         var status = request.Status;
         try
         {
+            await repository.BeginAsync(ct);
             var current = await actor.GetAsync(ct);
             var user = current.User;
             var data = await repository.GetAsync(id, true, ct);
@@ -54,6 +55,7 @@ public sealed class ChangeStatusCashCommandHandler(ICashRepository repository, C
             }
 
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
@@ -62,6 +64,7 @@ public sealed class ChangeStatusCashCommandHandler(ICashRepository repository, C
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }

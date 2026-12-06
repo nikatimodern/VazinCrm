@@ -25,12 +25,14 @@ public sealed class ChangeStatusAllCashToPendingCommandHandler(ICashRepository r
     {
         try
         {
+            await repository.BeginAsync(ct);
             var user = (await actor.GetAsync(ct)).User;
             var cashes = await repository.GetDraftsAsync(user.Id, ct);
             if (cashes.Count == 0)
                 return new(400, "هیچ تنخواه آماده ارسالی یافت نشد.");
             await workflow.AttachCashesToNewGroup(cashes, CashStatusEnum.در_دست_تایید, user, ct);
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             return new(200);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
@@ -39,6 +41,7 @@ public sealed class ChangeStatusAllCashToPendingCommandHandler(ICashRepository r
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }

@@ -27,18 +27,37 @@ public sealed class ChangeStatusRequestAmountCommandHandler(IRequestAmountReposi
             return new(400);
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            await repository.BeginAsync(ct);
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var item = await repository.GetAsync(id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
             if (item.RequestAmountType == RequestAmountTypeEnum.تنخواه)
             {
+                var admin = current.HasRole("مدیر ارشد");
+                var director = current.HasRole("مدیر عامل");
+                var financial = current.HasRole("مدیر مالی", "کارشناس مالی");
+                var allowed = item.RequestStatus switch
+                {
+                    RequestStatusEnum.ثبت_اولیه => (admin || item.UserCreatorID == user.Id) && status == RequestStatusEnum.در_انتظار_تایید_مدیرعامل,
+                    RequestStatusEnum.در_انتظار_تایید_مدیرعامل => (admin || director) && status == RequestStatusEnum.ثبت_اولیه,
+                    RequestStatusEnum.در_انتظار_ارسال_به_مالی => (admin || director) && (status == RequestStatusEnum.در_انتظار_پرداخت || status == RequestStatusEnum.در_انتظار_تایید_مدیرعامل || status == RequestStatusEnum.پرداخت_شده),
+                    RequestStatusEnum.در_انتظار_پرداخت => (admin || financial) && status == RequestStatusEnum.در_انتظار_تایید_مدیرعامل,
+                    RequestStatusEnum.پرداخت_شده => (admin || financial) && status == RequestStatusEnum.در_انتظار_تایید_مدیرعامل,
+                    _ => false
+                };
+                if (status != item.RequestStatus && !allowed)
+                    return new(403, "تغییر وضعیت درخواست وجه مجاز نیست.");
+                if (status == RequestStatusEnum.در_انتظار_پرداخت && item.AcceptedAmount <= 0)
+                    return new(409, "مبلغ تاییدشده معتبر نیست.");
                 var paid = await repository.GetPaidAmountAsync(id, ct);
                 if ((paid > 0) != (status == RequestStatusEnum.پرداخت_شده))
                     return new(409, "وضعیت درخواست وجه باید با پرداخت‌های ثبت‌شده مطابقت داشته باشد.");
             }
             await workflow.ChangeRequestAmountStatus(item, status, user, ct);
             await repository.SaveAsync(ct);
+            await repository.CommitAsync(ct);
             await effects.NotifyAsync(["مدیر عامل", "مدیر ارشد", "کارشناس مالی"], ct);
             return new(200);
         }
@@ -48,6 +67,7 @@ public sealed class ChangeStatusRequestAmountCommandHandler(IRequestAmountReposi
         }
         catch (Exception)
         {
+            await repository.RollbackAsync(CancellationToken.None);
             return new(400);
         }
     }
