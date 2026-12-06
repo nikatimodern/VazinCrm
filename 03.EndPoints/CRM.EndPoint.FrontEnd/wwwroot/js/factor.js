@@ -128,16 +128,16 @@ const AddFactor = async (pfId, type = 1) => {
         supplyWeights.set(supply.pfItemId, (supplyWeights.get(supply.pfItemId) || 0) + weight);
     });
     
-    factorItems =
-        pfData.preFactorItems
-              .filter(pfItem => supplyWeights.has(pfItem.id))
-              .map(pfItem => ({
-                  ...pfItem,
-                  pfItemId: pfItem.id,
-                  id: null,
-                  weightCount: supplyWeights.get(pfItem.id),
-                  totalAmount: calculateTotalPrice(supplyWeights.get(pfItem.id), pfItem.unitAmount),
-              }));
+    factorItems = pfData.preFactorItems.map(pfItem => {
+        const weightCount = supplyWeights.get(pfItem.id) ?? pfItem.weightCount;
+        return {
+            ...pfItem,
+            pfItemId: pfItem.id,
+            id: null,
+            weightCount,
+            totalAmount: calculateTotalPrice(weightCount, pfItem.unitAmount),
+        };
+    });
     
     pfData.descriptions.forEach(item => {
         item.id = null;
