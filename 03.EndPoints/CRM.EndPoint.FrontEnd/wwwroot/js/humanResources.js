@@ -4,6 +4,85 @@
     enableMomentumScrollScope(root);
 
     const pageSignal = window.PageRuntime?.current?.signal;
+
+    // Use the shared TomSelect assets and overflow adapter for every HR select.
+    const hrSelects = [...root.querySelectorAll("select")];
+    const ownedSelects = new Set();
+
+    function syncHrSelect(select) {
+        select.tomselect?.sync();
+    }
+
+    function syncHrFormSelects(form) {
+        form.querySelectorAll("select").forEach(syncHrSelect);
+    }
+
+    function enhanceHrSelects(container) {
+        if (typeof window.TomSelect !== "function") return;
+        for (const select of hrSelects) {
+            if (!container.contains(select) || select.tomselect || !select.getClientRects().length) continue;
+            const empty = [...select.options].find(option => option.value === "");
+            const control = new window.TomSelect(select, {
+                create: false,
+                maxItems: 1,
+                allowEmptyOption: Boolean(empty && !select.required),
+                placeholder: empty?.textContent.trim() || "جستجو و انتخاب",
+                searchField: ["text"],
+                sortField: [{ field: "$order" }],
+                maxOptions: null,
+                closeAfterSelect: true,
+                plugins: ["dropdown_input"],
+                render: {
+                    no_results: () => '<div class="no-results">نتیجه‌ای یافت نشد.</div>'
+                }
+            });
+            ownedSelects.add(control);
+            // Keep selection changes on the native select; search typing must
+            // not mark unrelated forms dirty or trigger a directory submit.
+            control.dropdown_input?.setAttribute("placeholder", "جستجو...");
+            control.control_input?.setAttribute("aria-label", select.labels?.[0]?.textContent.trim() || "جستجو و انتخاب");
+            control.dropdown.addEventListener("input", event => event.stopPropagation(), { signal: pageSignal });
+            control.dropdown.addEventListener("change", event => event.stopPropagation(), { signal: pageSignal });
+        }
+    }
+
+    for (const form of new Set(hrSelects.map(select => select.form).filter(Boolean))) {
+        form.addEventListener("reset", () => {
+            // The browser restores native values after the reset event.
+            queueMicrotask(() => {
+                if (!pageSignal?.aborted) syncHrFormSelects(form);
+            });
+        }, { signal: pageSignal });
+    }
+    for (const modal of root.querySelectorAll(".modal")) {
+        modal.addEventListener("shown.bs.modal", () => enhanceHrSelects(modal), { signal: pageSignal });
+        modal.addEventListener("hide.bs.modal", () => {
+            modal.querySelectorAll("select").forEach(select => select.tomselect?.close());
+        }, { signal: pageSignal });
+    }
+    root.addEventListener("shown.bs.tab", event => {
+        const panelId = event.target.getAttribute("aria-controls");
+        const pane = panelId && root.querySelector("#" + CSS.escape(panelId));
+        if (pane) enhanceHrSelects(pane);
+    }, { signal: pageSignal });
+    root.addEventListener("hide.bs.tab", event => {
+        const panelId = event.target.getAttribute("aria-controls");
+        const pane = panelId && root.querySelector("#" + CSS.escape(panelId));
+        pane?.querySelectorAll("select").forEach(select => select.tomselect?.close());
+    }, { signal: pageSignal });
+    for (const details of root.querySelectorAll("details")) {
+        details.addEventListener("toggle", () => {
+            if (details.open) enhanceHrSelects(details);
+            else details.querySelectorAll("select").forEach(select => select.tomselect?.close());
+        }, { signal: pageSignal });
+    }
+    pageSignal?.addEventListener("abort", () => {
+        for (const control of ownedSelects) {
+            if (control.input.tomselect === control) control.destroy();
+        }
+        ownedSelects.clear();
+    }, { once: true });
+    enhanceHrSelects(root);
     const refresh = root.querySelector("[data-hr-refresh-statistics]");
     refresh?.addEventListener("click", async () => {
         refresh.disabled = true;
@@ -157,6 +236,7 @@
             related.value = data.related || "";
             if (related.selectedIndex < 0) related.value = "";
             fields.namedItem("Enabled").value = data.enabled || "true";
+            syncHrFormSelects(form);
             fields.namedItem("Version").value = data.version || "";
             title.textContent = data.itemId ? title.dataset.editTitle : title.dataset.addTitle;
             form.querySelector("[data-hr-save-feedback]").hidden = true;
@@ -488,6 +568,7 @@
         field("TerminationDateText").disabled = operation !== 6;
         field("TerminationDateText").required = operation === 6;
         field("Term").value = operation === 2 ? trigger.dataset.term || "1" : "1";
+        syncHrSelect(field("Term"));
         field("AgreementDateText").value = trigger.dataset.agreement || "";
         field("StartDateText").value = trigger.dataset.start || "";
         field("EndDateText").value = trigger.dataset.end || "";
