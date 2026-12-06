@@ -57,10 +57,6 @@
             </div>
             <div class="modal-body hr-history-body">
                 <div class="hr-history-toolbar">
-                    @if (Model.CanEdit) {
-                        <a class="hr-action hr-primary" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="employment" asp-route-employeeId="@Model.Selected.Id"
-                           asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">اطلاعات استخدامی</a>
-                    }
                     <label class="hr-history-control">مرتب‌سازی بر اساس
                         <select class="form-select form-select-sm" data-hr-history-select aria-label="مرتب‌سازی سوابق">
                             @foreach (var (value, label) in sorts) {

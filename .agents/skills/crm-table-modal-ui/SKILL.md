@@ -33,6 +33,7 @@ Read crm-frontend, crm-frontend-reusables, crm-responsive, crm-compact-form-ui, 
 - Opening a detail/history child modal from an existing modal must keep the original open and preserve the active tab, scroll position, input values and unsaved edits.
 - Open the child immediately and load its content asynchronously using the project's existing loading GIF or approved shared loader inside the child only. Do not show the global page-loading overlay, navigate the whole page, or close and reopen the parent.
 - For search, sort, pagination and refresh, update only the affected content and keep the modal open. Show loading inside the affected region; preserve fixed controls where practical.
+- Do not add a redundant back-to-parent or parent-tab navigation button to a child modal when its normal close action already returns the user to the preserved parent. Keep standard close controls.
 - Closing a child modal (close button or Escape) returns focus to the parent trigger and does not close the parent. Respect focus trapping, inert background, backdrop stacking, keyboard behavior and cleanup. Avoid unsupported Bootstrap modal stacking.
 - Handle errors locally with a clear message and retry. Prevent duplicate requests, stale results and leaked listeners; cancel outstanding requests when their owning UI is disposed.
 - Retain server authorization, record scope and existing business rules for every request.

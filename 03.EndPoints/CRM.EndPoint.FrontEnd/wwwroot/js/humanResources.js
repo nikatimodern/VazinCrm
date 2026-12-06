@@ -273,10 +273,9 @@
             if (url.origin !== location.origin || url.pathname !== location.pathname ||
                 url.searchParams.get("employeeId") !== initialUrl.searchParams.get("employeeId")) return;
             const editor = url.searchParams.get("editor");
-            if (editor !== "history" && editor !== "employment") return;
+            if (editor !== "history") return;
             event.preventDefault();
-            if (editor === "employment") dismiss();
-            else loadHistory(url);
+            loadHistory(url);
         }, { signal });
         // Do not let Escape bubble to the underlying Bootstrap modal.
         dialog.addEventListener("keydown", event => {
