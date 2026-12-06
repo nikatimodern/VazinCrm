@@ -46,9 +46,11 @@ function refreshCashView() {
     getBalanceCashier().then(data => initCashierBalanceUI(data));
 }
 
-async function getBalanceCashier() {
+async function getBalanceCashier(cashierId = null) {
     return await sendApiRequest({
         url: "/Cash/GetBalanceCashier",
+        params: cashierId ? { cashierId } : null,
+        showLoading: false,
     });
 }
 
@@ -204,8 +206,8 @@ async function submitCashModal() {
             toastifyError("تاریخ پرداخت نمی‌تواند بعد از امروز باشد.");
             return;
         }
-        const accounts = await getBalanceCashier();
-        const account = Array.isArray(accounts) ? accounts.find(x => x.cashierId === model.cashierId) : null;
+        const accounts = await getBalanceCashier(model.cashierId);
+        const account = Array.isArray(accounts) ? accounts[0] : null;
         const oldAmount = cashData.id && cashData.cashierId === model.cashierId
             ? Number(cashData.amount || 0) + Number(cashData.fee || 0) : 0;
         const increase = Number(model.amount || 0) + Number(model.fee || 0) - oldAmount;

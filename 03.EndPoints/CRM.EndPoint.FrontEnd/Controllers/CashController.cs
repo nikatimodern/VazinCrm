@@ -45,7 +45,7 @@ using CRM.Core.ApplicationServices.Cashes.Queries.GetCashPage;
 using CRM.Core.ApplicationServices.Cashes.Queries.GetCashierPage;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
-[Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
+[Authorize]
 public class CashController(ICqrsDispatcher dispatcher) : Controller
 {
     [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
@@ -71,14 +71,18 @@ public class CashController(ICqrsDispatcher dispatcher) : Controller
     [HttpPost]
     [Authorize(Roles = "مدیر ارشد,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> UpdateCashier([FromBody] Cashier model, CancellationToken ct) => Map(await dispatcher.CommandAsync(new UpdateCashierCommand(model), ct));
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> ChangeStatusCash(Guid id, CashStatusEnum status, CancellationToken ct) => Map(await dispatcher.CommandAsync(new ChangeStatusCashCommand(id, status), ct));
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> ChangeStatusAllCashToPending(CancellationToken ct) => Map(await dispatcher.CommandAsync(new ChangeStatusAllCashToPendingCommand(), ct));
     [HttpPost]
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> ChangeStatusGroupCashToPending([FromBody] List<Guid> listIds, CancellationToken ct) => Map(await dispatcher.CommandAsync(new ChangeStatusGroupCashToPendingCommand(listIds), ct));
     [Authorize(Roles = "مدیر ارشد, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> ApproveCashGroup(Guid groupId, CancellationToken ct) => Map(await dispatcher.CommandAsync(new ApproveCashGroupCommand(groupId), ct));
     [Authorize(Roles = "مدیر ارشد, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> RejectCashGroup(Guid groupId, CancellationToken ct) => Map(await dispatcher.CommandAsync(new RejectCashGroupCommand(groupId), ct));
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> DeleteCash(Guid id, CancellationToken ct) => Map(await dispatcher.CommandAsync(new DeleteCashCommand(id), ct));
     [Authorize(Roles = "مدیر ارشد, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> DeleteCashier(Guid id, CancellationToken ct) => Map(await dispatcher.CommandAsync(new DeleteCashierCommand(id), ct));
@@ -87,6 +91,7 @@ public class CashController(ICqrsDispatcher dispatcher) : Controller
     public async Task<IActionResult> AddBaseCash([FromBody] BaseCash model, CancellationToken ct) => Map(await dispatcher.CommandAsync(new AddBaseCashCommand(model), ct));
     [Authorize(Roles = "مدیر ارشد, مدیر مالی, کارشناس مالی")]
     public async Task<IActionResult> DeleteBaseCash(Guid id, CancellationToken ct) => Map(await dispatcher.CommandAsync(new DeleteBaseCashCommand(id), ct));
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> GetCash(Guid id, CancellationToken ct)
     {
         var detail = await dispatcher.QueryAsync(new GetCashDetailQuery(id), ct);
@@ -95,12 +100,14 @@ public class CashController(ICqrsDispatcher dispatcher) : Controller
     [Authorize(Roles = "مدیر ارشد,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> GetCashier(Guid id, CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCashierDetailQuery(id), ct));
     public async Task<IActionResult> GetBaseCash(Guid id, CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetBaseCashDetailQuery(id), ct));
-    public async Task<IActionResult> GetBalanceCashier(CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCashierBalanceQuery(), ct));
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
+    public async Task<IActionResult> GetBalanceCashier(Guid? cashierId, CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCashierBalanceQuery(cashierId), ct));
     public async Task<IActionResult> GetAllCashiers(bool useEntityId = false, CancellationToken ct = default) => Ok(await dispatcher.QueryAsync(new GetCashierOptionsQuery(useEntityId), ct));
     [Authorize(Roles = "مدیر ارشد,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> GetAllTafsiliCodes(CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCashDetailedAccountsQuery(), ct));
     public async Task<IActionResult> GetAllBaseCashCenter(CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCashCentersQuery(), ct));
     public async Task<IActionResult> GetAllBaseCashTitle(CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCashTitlesQuery(), ct));
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> GetAllCashesDt(CancellationToken ct)
     {
         var form = await Request.ReadFormAsync(ct);
@@ -109,6 +116,7 @@ public class CashController(ICqrsDispatcher dispatcher) : Controller
     }
 
     [HttpPost]
+    [Authorize(Roles = "مدیر ارشد,تنخواه دار,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> GetCashGroupsDt(CancellationToken ct) => Json(await dispatcher.QueryAsync(new GetCashGroupTableQuery(await ReadTableAsync(ct)), ct));
     [Authorize(Roles = "مدیر ارشد,مدیر مالی,کارشناس مالی")]
     public async Task<IActionResult> GetAllCashiersDt(CancellationToken ct) => Json(await dispatcher.QueryAsync(new GetCashierTableQuery(await ReadTableAsync(ct)), ct));

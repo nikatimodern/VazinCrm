@@ -59,7 +59,7 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
                 var oldCashier = oldCash.CashierId.HasValue ? await repository.GetCashierAsync(oldCash.CashierId.Value, false, ct) : null;
                 if (!financial && oldCashier?.UserId != Guid.Parse(user.Id))
                     return new(403, "دسترسی به این تنخواه مجاز نیست.");
-                if (oldCash.Status != CashStatusEnum.ثبت_موقت || await repository.IsMappedAsync(oldCash.Id, ct))
+                if (oldCash.Status != CashStatusEnum.ثبت_موقت || oldCash.PaymentVoucherNumber.HasValue || await repository.IsMappedAsync(oldCash.Id, ct))
                     return new(409, "فقط هزینه ثبت موقت و ارسال‌نشده قابل ویرایش است.");
             }
 

@@ -25,6 +25,10 @@ public partial class UseCashierEntityForBalance : Migration
             )
                 THROW 51000, 'Cashier migration blocked: unresolved or ambiguous source ownership in Accountancies.', 1;
 
+            DECLARE @count bigint, @credit decimal(38,0), @debit decimal(38,0);
+            SELECT @count = COUNT_BIG(*), @credit = COALESCE(SUM(credit),0), @debit = COALESCE(SUM(debit),0)
+            FROM dbo.Accountancies WHERE InvoiceType = 4;
+
             UPDATE a SET CashierId = c.CashierId
             FROM dbo.Accountancies a INNER JOIN dbo.Cashes c ON c.Id = a.CashId
             WHERE a.InvoiceType = 4;
@@ -32,6 +36,14 @@ public partial class UseCashierEntityForBalance : Migration
             UPDATE a SET CashierId = r.TargetPersonId
             FROM dbo.Accountancies a INNER JOIN dbo.RequestAmounts r ON r.Id = a.RequestAmountId
             WHERE a.InvoiceType = 4;
+
+            IF EXISTS (
+                SELECT 1 FROM (
+                    SELECT COUNT_BIG(*) AS N, COALESCE(SUM(credit),0) AS C, COALESCE(SUM(debit),0) AS D
+                    FROM dbo.Accountancies WHERE InvoiceType = 4
+                ) actual WHERE actual.N <> @count OR actual.C <> @credit OR actual.D <> @debit
+            )
+                THROW 51000, 'Cashier migration blocked: financial totals changed.', 1;
             """);
         migrationBuilder.AddColumn<bool>(name: "PreventCashierOverdraft", table: "ASettings", type: "bit", nullable: false, defaultValue: false);
         migrationBuilder.CreateIndex(name: "IX_Accountancies_CashierId", table: "Accountancies", column: "CashierId");

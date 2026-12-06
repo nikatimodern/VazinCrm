@@ -31,6 +31,8 @@ public sealed class SetAcceptedRequestAmountCommandHandler(IRequestAmountReposit
             var item = await repository.GetAsync(model.Id, true, ct);
             if (item == null)
                 return new(404, "رکوردی یافت نشد!");
+            if (item.RequestAmountType == RequestAmountTypeEnum.تنخواه && await repository.GetPaidAmountAsync(item.Id, ct) > 0)
+                return new(409, "برای تغییر مبلغ تاییدشده ابتدا پرداخت‌های تنخواه را تعیین تکلیف کنید.");
             item.AcceptedAmount = model.AcceptedAmount;
             item.RequestStatus = RequestStatusEnum.در_انتظار_ارسال_به_مالی;
             item.RequestStatusTxt = nameof(RequestStatusEnum.در_انتظار_ارسال_به_مالی).Replace("_", " ");

@@ -37,7 +37,9 @@ public sealed class DeleteCashierCommandHandler(ICashRepository repository, Curr
             item.ModifyDateTxt = dates.PersianNow();
             item.UserModify = user.FullName;
             item.UserModifyID = user.Id;
-            await effects.SetCashierRoleAsync(item.UserId, false, ct);
+            var otherAccounts = await repository.GetOwnCashiersAsync(item.UserId.ToString(), ct);
+            if (!otherAccounts.Any(c => c.Value != item.Id))
+                await effects.SetCashierRoleAsync(item.UserId, false, ct);
             repository.RemoveCashierMappings(item);
             await audit.LogAsync(item, null, LogActionEnum.حذف, user, ct);
             await repository.SaveAsync(ct);

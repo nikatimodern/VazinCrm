@@ -44,6 +44,7 @@ public class RequestAmountController(ICqrsDispatcher dispatcher) : Controller
     [HttpPost]
     [Authorize(Roles = "کارشناس مالی, مدیر مالی, مدیر ارشد")]
     public async Task<IActionResult> AddPaymentByRequestAmount([FromBody] Payment model, CancellationToken ct) => Map(await dispatcher.CommandAsync(new AddPaymentByRequestAmountCommand(model), ct));
+    [Authorize(Roles = "کارشناس مالی, مدیر مالی, مدیر ارشد")]
     public async Task<IActionResult> DeletePayment(Guid id, CancellationToken ct) => Map(await dispatcher.CommandAsync(new DeletePaymentCommand(id), ct));
     public async Task<IActionResult> DeleteRequestAmount(Guid id, CancellationToken ct) => Map(await dispatcher.CommandAsync(new DeleteRequestAmountCommand(id), ct));
     [HttpPost]

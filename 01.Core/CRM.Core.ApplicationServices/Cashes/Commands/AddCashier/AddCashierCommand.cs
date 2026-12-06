@@ -24,7 +24,7 @@ public sealed class AddCashierCommandHandler(ICashRepository repository, Current
     public async Task<CashOutcome> HandleAsync(AddCashierCommand request, CancellationToken ct)
     {
         var model = request.Model;
-        if (model == null)
+        if (model == null || model.UserId == Guid.Empty)
             return new(400);
         await repository.BeginAsync(ct);
         try

@@ -98,6 +98,8 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         db.Entry(current).CurrentValues.SetValues(input);
         db.Entry(current).Property(c => c.Serial).IsModified = false;
         current.CashOrderHeads = input.CashOrderHeads;
+        db.RemoveRange(current.CashExternalSoftwares);
+        current.CashExternalSoftwares = input.CashExternalSoftwares;
     }
 
     public void AddCashier(Cashier item) => db.Cashiers.Add(item);

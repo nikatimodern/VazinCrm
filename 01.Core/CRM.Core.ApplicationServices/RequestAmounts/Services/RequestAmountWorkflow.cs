@@ -124,7 +124,12 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
                 else
                 {
                     acc.CashierId = cashierId;
+                    acc.InvoiceType = InvoiceTypeEnum.تنخواه;
+                    acc.InvoiceTypeTxt = nameof(InvoiceTypeEnum.تنخواه);
+                    acc.AccType = AcEnum.واریزی;
+                    acc.AccTypeTxt = nameof(AcEnum.واریزی);
                     acc.credit = totalPaid;
+                    acc.debit = null;
                     acc.Status = AccStatusEnum.تایید_شده;
                     acc.Accepted = true;
                     acc.AcceptedUser = user.FullName;
