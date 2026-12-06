@@ -501,7 +501,7 @@
 #hrEmployeeWorkspace #hrEmploymentPane .hr-employment-single > summary[hidden] { display:none; }
 #hrEmployeeWorkspace #hrEmploymentPane .hr-employment-single > form { margin-block-start:0; }
 
-/* Directory-only layout: the statistics and controls remain outside the list scroller. */
+/* Directory-only layout: statistics, controls and pagination remain outside the list scroller. */
 #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-fixed { flex:0 0 auto; min-width:0; }
 #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar { min-width:0; }
 #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-toolbar .hr-action { min-height:34px; white-space:nowrap; }
@@ -518,5 +518,9 @@
     #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll {
         flex:1 1 0; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain;
         scrollbar-gutter:stable; padding-inline-end:4px;
+    }
+    #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-layout > .hr-directory-paging {
+        flex:0 0 auto; min-width:0; margin-block-start:5px; padding-block-start:5px;
+        background:var(--color-surface,#fff);
     }
 }

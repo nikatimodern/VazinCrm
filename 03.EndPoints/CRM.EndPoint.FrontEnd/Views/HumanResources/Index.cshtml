@@ -164,12 +164,13 @@
         } else if (Model.CanView) {
             <p class="text-center text-muted py-3 mb-0">پرسنلی پیدا نشد.</p>
         }
+        </div>
         @if (Model.CanView) {
             var first = Model.Employees.Count == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
             var last = first == 0 ? 0 : first + Model.Employees.Count - 1;
             var startPage = Math.Max(1, Model.Page - 2);
             var endPage = Math.Min(Model.TotalPages, Model.Page + 2);
-            <div class="hr-directory-paging">
+            <footer class="hr-directory-paging">
                 <span class="hr-paging-count">نمایش <strong>@first تا @last</strong> از <strong>@Model.ResultCount</strong> پرسنل</span>
                 <nav class="hr-paging-nav" aria-label="صفحه‌بندی پرسنل">
                     @if (Model.Page > 1) {
@@ -198,9 +199,8 @@
                         <button class="hr-action hr-page-link" type="button" disabled aria-label="صفحه بعدی"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
                     }
                 </nav>
-            </div>
+            </footer>
         }
-        </div>
     </section>
     @if (Model.CanCreate) {
         @await Html.PartialAsync("_EmployeeEditor", Model, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["HrEditorMode"] = "create" })
