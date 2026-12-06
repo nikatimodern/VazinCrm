@@ -26,21 +26,21 @@
             var split = card == HrDirectoryFilter.MissingContract;
             var active = card == Model.Filter || (split && Model.Filter is HrDirectoryFilter.NoContract or HrDirectoryFilter.Expired);
             var issue = card is HrDirectoryFilter.MissingContract or HrDirectoryFilter.Expiring or HrDirectoryFilter.MissingOrganization;
-            var options = split ? new[] { HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired, card } : new[] { card };
-            <article class="hr-statistics-card @(active ? "hr-selected" : null)">
+            var options = split ? new[] { card, HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired } : new[] { card };
+            <article class="hr-statistics-card @(active ? "hr-selected" : null) @(issue ? "hr-statistics-warning" : null) @(card == HrDirectoryFilter.Employed ? "hr-statistics-employed" : null) @(card == HrDirectoryFilter.Ended ? "hr-statistics-ended" : null)">
                 <h3 class="hr-heading mb-0"><i class="fa @icon" aria-hidden="true"></i><span>@labels[card]</span></h3>
                 @foreach (var option in options) {
                     var child = option != card;
                     var selected = Model.Filter == option;
                     var caption = selected ? "انتخاب شده" : split && !child ? "مشاهده کلی" : "مشاهده";
                     var count = Model.Statistics[option];
-                    <div class="hr-statistics-row">
+                    <div class="hr-statistics-row @(child ? "hr-statistics-sub" : "hr-statistics-main")">
                         @if (child) {
                             <span class="small">@labels[option] <strong>@count</strong></span>
                         } else {
                             <span class="hr-statistics-total">
-                                <strong class="hr-statistics-count @(issue && count > 0 ? "text-danger" : null)">@count</strong>
-                                <small class="text-muted">از @total</small>
+                                <strong class="hr-statistics-count">@count</strong>
+                                <small>نفر از @total نفر</small>
                             </span>
                         }
                         @if (count == 0) {
