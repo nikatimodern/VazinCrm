@@ -27,7 +27,7 @@
             <div class="modal-body">
                 <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
                 @if (isEdit && canSave && profile != null) {
-                    <a class="hr-action mb-2" asp-action="Index" asp-route-employeeId="@profile.Id" asp-route-editor="career"
+                    <a class="hr-action mb-2" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-employeeId="@profile.Id" asp-route-editor="career"
                        asp-route-filter="@Model.Filter" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search"
                        asp-route-page="@Model.Page">اطلاعات استخدامی و انتساب سازمانی</a>
                 }

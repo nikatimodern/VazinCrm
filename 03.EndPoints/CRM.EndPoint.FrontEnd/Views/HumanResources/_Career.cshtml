@@ -99,7 +99,7 @@
                     </form>
                 } else {
                     @if (Model.CanEdit) {
-                        <a class="hr-action hr-primary mb-2" asp-action="Index" asp-route-editor="career" asp-route-employeeId="@Model.Selected.Id"
+                        <a class="hr-action hr-primary mb-2" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="career" asp-route-employeeId="@Model.Selected.Id"
                            asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">ثبت تغییر شغلی</a>
                     }
                     @if (Model.CareerHistory.Count == 0) {
@@ -142,11 +142,11 @@
                     @if (Model.HistoryPage > 1 || Model.HasNextHistoryPage) {
                         <nav class="d-flex gap-2" aria-label="صفحه‌بندی سوابق شغلی">
                             @if (Model.HistoryPage > 1) {
-                                <a class="hr-action" asp-action="Index" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage - 1)"
+                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage - 1)"
                                    asp-route-employeeId="@Model.Selected.Id" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">قبلی</a>
                             }
                             @if (Model.HasNextHistoryPage) {
-                                <a class="hr-action" asp-action="Index" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage + 1)"
+                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-editor="history" asp-route-historyPage="@(Model.HistoryPage + 1)"
                                    asp-route-employeeId="@Model.Selected.Id" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-page="@Model.Page">بعدی</a>
                             }
                         </nav>

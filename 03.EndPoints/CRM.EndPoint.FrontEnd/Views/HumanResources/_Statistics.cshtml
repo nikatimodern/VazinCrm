@@ -50,7 +50,7 @@
                             </button>
                         } else {
                             <a class="hr-action @(selected ? "hr-primary" : null)" aria-current="@(selected ? "true" : null)"
-                               asp-action="Index" asp-route-filter="@(selected ? HrDirectoryFilter.All : option)"
+                               asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-filter="@(selected ? HrDirectoryFilter.All : option)"
                                asp-route-search="@Model.Search" asp-route-sort="@Model.Sort">
                                 @if (selected) { <i class="fa fa-check" aria-hidden="true"></i> }
                                 @caption
@@ -65,7 +65,7 @@
 <div class="d-flex align-items-center gap-2 mb-2">
     <span class="small">@labels[Model.Filter] · @Model.ResultCount نتیجه</span>
     @if (Model.Filter != HrDirectoryFilter.All) {
-        <a class="hr-action" asp-action="Index" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort"
+        <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort"
            aria-label="حذف فیلتر آماری"><i class="fa fa-times" aria-hidden="true"></i></a>
     }
 </div>

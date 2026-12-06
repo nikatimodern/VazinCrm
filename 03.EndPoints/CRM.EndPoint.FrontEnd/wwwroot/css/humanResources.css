@@ -324,3 +324,19 @@
     #hrEmployeeWorkspace .hr-page-icon { width:32px; height:32px; flex-basis:32px; font-size:14px; }
     #hrEmployeeWorkspace .hr-chart-page .hr-org-chart-unit { margin-inline-start:calc(var(--hr-chart-depth, 0) * 4px); }
 }
+
+/* Personnel directory pagination. */
+#hrEmployeeWorkspace .hr-directory-paging {
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+    gap:8px; margin-block-start:10px; padding-block-start:8px; border-block-start:1px solid var(--hr-border);
+}
+#hrEmployeeWorkspace .hr-paging-count { font-size:12px; color:var(--hr-muted); }
+#hrEmployeeWorkspace .hr-paging-count strong { color:var(--hr-primary); }
+#hrEmployeeWorkspace .hr-paging-nav { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+#hrEmployeeWorkspace .hr-page-link { min-width:30px; min-height:30px; padding:2px 6px; font-size:12px; }
+#hrEmployeeWorkspace .hr-page-link[aria-current="page"] { cursor:default; }
+#hrEmployeeWorkspace .hr-paging-ellipsis { color:var(--hr-muted); padding-inline:3px; }
+@media (max-width:767px) {
+    #hrEmployeeWorkspace .hr-directory-paging { justify-content:center; }
+    #hrEmployeeWorkspace .hr-page-link { min-width:28px; min-height:28px; }
+}

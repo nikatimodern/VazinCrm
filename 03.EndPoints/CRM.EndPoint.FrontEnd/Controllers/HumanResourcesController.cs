@@ -30,8 +30,8 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
     [HttpGet]
     public async Task<IActionResult> Index(string search, int page = 1, Guid? employeeId = null,
         int contractPage = 1, EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode,
-        string editor = null, int historyPage = 1, HrDirectoryFilter filter = HrDirectoryFilter.All, CancellationToken ct = default) =>
-        View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage, sort, editor, historyPage, filter), ct));
+        string editor = null, int historyPage = 1, HrDirectoryFilter filter = HrDirectoryFilter.All, int pageSize = 20, CancellationToken ct = default) =>
+        View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage, sort, editor, historyPage, filter, pageSize), ct));
 
     [HttpGet]
     public Task<IActionResult> Departments(string search, CancellationToken ct) =>

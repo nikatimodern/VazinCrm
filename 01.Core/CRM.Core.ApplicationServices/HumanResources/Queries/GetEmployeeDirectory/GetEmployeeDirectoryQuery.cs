@@ -8,7 +8,7 @@ namespace CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirecto
 
 public sealed record GetEmployeeDirectoryQuery(string Search, int Page, Guid? EmployeeId, int ContractPage = 1,
     EmployeeDirectorySort Sort = EmployeeDirectorySort.PersonnelCode, string Editor = null, int HistoryPage = 1,
-    HrDirectoryFilter Filter = HrDirectoryFilter.All)
+    HrDirectoryFilter Filter = HrDirectoryFilter.All, int PageSize = 20)
     : IQuery<EmployeeDirectoryPage>;
 
 public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool CanEdit, bool CanViewContracts,
@@ -29,6 +29,8 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     public int WarningDays { get; init; } = 30;
     public HrDirectoryFilter Filter { get; init; }
     public int ResultCount { get; init; }
+    public int PageSize { get; init; } = 20;
+    public int TotalPages => ResultCount == 0 ? 1 : (ResultCount - 1) / PageSize + 1;
     public IReadOnlyDictionary<HrDirectoryFilter, int> Statistics { get; init; } = new Dictionary<HrDirectoryFilter, int>();
     public IReadOnlyDictionary<Guid, HrContractGap> ContractGaps { get; init; } = new Dictionary<Guid, HrContractGap>();
 }
@@ -45,7 +47,8 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var rights = await access.GetAsync(ct);
         var search = query.Search?.Trim() ?? "";
         if (search.Length > 100) search = search[..100];
-        var page = Math.Clamp(query.Page, 1, 100000);
+        var page = Math.Max(1, query.Page);
+        var pageSize = query.PageSize is 10 or 20 or 25 or 50 or 100 ? query.PageSize : PageSize;
         if (!rights.CanView || string.IsNullOrWhiteSpace(rights.ActorId))
             return new(false, false, false, false, "", 1, false, [], null, [], [], false, false, false, false, null, 1, false, false, false, false);
 
@@ -57,9 +60,10 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var statistics = Enum.GetValues<HrDirectoryFilter>().ToDictionary(key => key, key => indicators.Count(x => x.Matches(key)));
         var filteredIds = indicators.Where(x => x.Matches(filter)).Select(x => x.EmployeeId).ToArray();
         var resultCount = string.IsNullOrEmpty(search) ? filteredIds.Length : await directory.CountAsync(filteredIds, search, ct);
-        page = Math.Min(page, Math.Max(1, (resultCount + PageSize - 1) / PageSize));
+        var totalPages = resultCount == 0 ? 1 : (resultCount - 1) / pageSize + 1;
+        page = Math.Min(page, totalPages);
         var rows = await directory.SearchAsync(filteredIds, search, query.Sort, businessDate,
-            (page - 1) * PageSize, PageSize + 1, ct);
+            (page - 1) * pageSize, pageSize, ct);
         var selected = query.EmployeeId.HasValue
             ? await profiles.GetAsync(query.EmployeeId.Value, rights.ViewEmployeeIds, ct) : null;
         var canEdit = selected != null && rights.EditEmployeeIds.Contains(selected.Id);
@@ -81,8 +85,8 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             historyOffset, PageSize + 1, ct) : [];
         var assignments = showHistory ? await directory.GetAssignmentsAsync(selected!.Id, rights.ViewEmployeeIds,
             historyOffset, PageSize + 1, ct) : [];
-        return new(true, rights.CanCreate, canEdit, canViewContracts, search, page, rows.Count > PageSize,
-            rows.Take(PageSize).ToArray(), selected, candidates, contractRows.Take(PageSize).ToArray(),
+        return new(true, rights.CanCreate, canEdit, canViewContracts, search, page, page < totalPages,
+            rows, selected, candidates, contractRows.Take(PageSize).ToArray(),
             canViewContracts && rights.ContractCreateEmployeeIds.Contains(selected.Id),
             canViewContracts && rights.ContractEditEmployeeIds.Contains(selected.Id),
             canViewContracts && rights.ContractApproveEmployeeIds.Contains(selected.Id),
@@ -103,6 +107,7 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             WarningDays = warningDays,
             Filter = filter,
             ResultCount = resultCount,
+            PageSize = pageSize,
             Statistics = statistics,
             ContractGaps = indicators.Where(x => x.ContractGap != HrContractGap.None)
                 .ToDictionary(x => x.EmployeeId, x => x.ContractGap)

@@ -82,6 +82,14 @@
                 </button>
             </div>
             <div class="d-flex align-items-center gap-2">
+                <label for="hrPageSize" class="small text-nowrap">تعداد در صفحه</label>
+                <select id="hrPageSize" name="pageSize" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)" onchange="this.form.requestSubmit()">
+                    @foreach (var size in new[] { 10, 20, 25, 50, 100 }) {
+                        <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+                    }
+                </select>
+            </div>
+            <div class="d-flex align-items-center gap-2">
                 <label for="hrSort" class="small text-nowrap">مرتب‌سازی بر اساس</label>
                 <select id="hrSort" name="sort" class="form-select form-select-sm hr-sort" disabled="@(!Model.CanView)"
                         onchange="this.form.requestSubmit()">
@@ -132,7 +140,7 @@
                             }
                         </dl>
                         <div class="hr-personnel-actions">
-                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search"
+                            <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search"
                                asp-route-page="@Model.Page" asp-route-employeeId="@employee.Id" asp-route-editor="history">سوابق شغلی</a>
                             @if (isSelected) {
                                 <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrEmployeeDossier">قراردادها</button>
@@ -140,9 +148,9 @@
                                     <i class="fa fa-user-edit" aria-hidden="true"></i> @(Model.CanEdit ? "ویرایش" : "مشاهده")
                                 </button>
                             } else {
-                                <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
+                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
                                    asp-route-employeeId="@employee.Id" asp-route-editor="contracts">قراردادها</a>
-                                <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
+                                <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
                                    asp-route-employeeId="@employee.Id" asp-route-editor="employee">
                                     <i class="fa fa-user-edit" aria-hidden="true"></i> ویرایش
                                 </a>
@@ -154,12 +162,41 @@
         } else if (Model.CanView) {
             <p class="text-center text-muted py-3 mb-0">پرسنلی پیدا نشد.</p>
         }
-        @if (Model.CanView && (Model.Page > 1 || Model.HasNextPage)) {
-            <nav class="d-flex align-items-center justify-content-end gap-2 mt-2" aria-label="صفحه‌بندی پرسنل">
-                @if (Model.Page > 1) { <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">قبلی</a> }
-                <span class="small">صفحه @Model.Page</span>
-                @if (Model.HasNextPage) { <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">بعدی</a> }
-            </nav>
+        @if (Model.CanView) {
+            var first = Model.Employees.Count == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+            var last = first == 0 ? 0 : first + Model.Employees.Count - 1;
+            var startPage = Math.Max(1, Model.Page - 2);
+            var endPage = Math.Min(Model.TotalPages, Model.Page + 2);
+            <div class="hr-directory-paging">
+                <span class="hr-paging-count">نمایش <strong>@first تا @last</strong> از <strong>@Model.ResultCount</strong> پرسنل</span>
+                <nav class="hr-paging-nav" aria-label="صفحه‌بندی پرسنل">
+                    @if (Model.Page > 1) {
+                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)" aria-label="صفحه قبلی"><i class="fa fa-chevron-right" aria-hidden="true"></i></a>
+                    } else {
+                        <button class="hr-action hr-page-link" type="button" disabled aria-label="صفحه قبلی"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
+                    }
+                    @if (startPage > 1) {
+                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="1">۱</a>
+                        @if (startPage > 2) { <span class="hr-paging-ellipsis" aria-hidden="true">…</span> }
+                    }
+                    @for (var number = startPage; number <= endPage; number++) {
+                        if (number == Model.Page) {
+                            <span class="hr-action hr-primary hr-page-link" aria-current="page">@number</span>
+                        } else {
+                            <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@number">@number</a>
+                        }
+                    }
+                    @if (endPage < Model.TotalPages) {
+                        @if (endPage < Model.TotalPages - 1) { <span class="hr-paging-ellipsis" aria-hidden="true">…</span> }
+                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.TotalPages">@Model.TotalPages</a>
+                    }
+                    @if (Model.HasNextPage) {
+                        <a class="hr-action hr-page-link" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)" aria-label="صفحه بعدی"><i class="fa fa-chevron-left" aria-hidden="true"></i></a>
+                    } else {
+                        <button class="hr-action hr-page-link" type="button" disabled aria-label="صفحه بعدی"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
+                    }
+                </nav>
+            </div>
         }
     </section>
     @if (Model.CanCreate) {
@@ -259,11 +296,11 @@
                 @if (Model.ContractPage > 1 || Model.HasNextContractPage) {
                     <nav class="d-flex align-items-center justify-content-end gap-2 mt-2" aria-label="صفحه‌بندی قراردادها">
                         @if (Model.ContractPage > 1) {
-                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-editor="contracts" asp-route-contractPage="@(Model.ContractPage - 1)">قبلی</a>
+                            <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-editor="contracts" asp-route-contractPage="@(Model.ContractPage - 1)">قبلی</a>
                         }
                         <span class="small">صفحه @Model.ContractPage</span>
                         @if (Model.HasNextContractPage) {
-                            <a class="hr-action" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-editor="contracts" asp-route-contractPage="@(Model.ContractPage + 1)">بعدی</a>
+                            <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-editor="contracts" asp-route-contractPage="@(Model.ContractPage + 1)">بعدی</a>
                         }
                     </nav>
                 }
