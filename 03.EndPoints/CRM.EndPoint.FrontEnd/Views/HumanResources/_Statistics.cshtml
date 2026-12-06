@@ -9,7 +9,7 @@
         [HrDirectoryFilter.MissingOrganization] = "فاقد واحد یا سمت سازمانی", [HrDirectoryFilter.AssignedOrganization] = "دارای انتساب سازمانی"
     };
     var groups = new[] {
-        (Title: "وضعیت پرسنل", Summary: HrDirectoryFilter.All,
+        (Title: "تعداد", Summary: HrDirectoryFilter.All,
             Filters: new[] { HrDirectoryFilter.Employed, HrDirectoryFilter.Ended, HrDirectoryFilter.UnknownEmployment },
             IsOrganization: false),
         (Title: "وضعیت قراردادها", Summary: HrDirectoryFilter.MissingContract,
@@ -64,11 +64,11 @@
                             <a class="hr-statistics-total @(summarySelected ? "hr-stat-row-selected" : null)" href="@summaryUrl"
                                aria-current="@(summarySelected ? "true" : null)" aria-disabled="@(!summaryEnabled ? "true" : null)"
                                title="@(summaryEnabled ? labels[group.Summary] : null)">
-                                <span>@labels[group.Summary]</span>
+                                <span>@(group.Summary == HrDirectoryFilter.All ? "نفر" : labels[group.Summary])</span>
                                 <span class="hr-statistics-summary-number">
                                     <strong class="hr-statistics-count">@summaryCount</strong>
                                     @if (group.Summary != HrDirectoryFilter.All) { <small>از @total نفر</small> }
-                                    @if (summarySelected) { <i class="fa fa-check" aria-hidden="true"></i> }
+                                    @if (summarySelected && group.Summary != HrDirectoryFilter.All) { <i class="fa fa-check" aria-hidden="true"></i> }
                                 </span>
                             </a>
                         <div class="hr-statistics-breakdown">
