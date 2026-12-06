@@ -89,26 +89,7 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var candidates = rights.CanCreate
             ? await profiles.GetCandidatesAsync(rights.ImportAccountIds, ct)
             : Array.Empty<EmployeeAccountCandidate>();
-        var showHistory = selected != null && query.Editor == "history";
-        var historyPageSize = query.HistoryPageSize is 0 or 10 or 20 or 25 or 50 or 100 ? query.HistoryPageSize : PageSize;
-        var historySort = Enum.IsDefined(query.HistorySort) ? query.HistorySort : HrCareerHistorySort.EffectiveNewest;
-        var historyCount = showHistory ? await career.CountHistoryAsync(selected!.Id, ct) : 0;
-        var historyTotalPages = historyPageSize == 0 ? 1 : Math.Max(1, (historyCount - 1) / historyPageSize + 1);
-        var historyPage = Math.Clamp(query.HistoryPage, 1, historyTotalPages);
-        var historyOffset = (historyPage - 1) * historyPageSize;
-        var history = showHistory
-            ? await career.GetHistoryAsync(selected!.Id, historyOffset, historyPageSize == 0 ? int.MaxValue : historyPageSize, ct, historySort)
-            : Array.Empty<HrCareerHistoryItem>();
-        if (historyPageSize == 0) historyCount = history.Count;
-        // Fixed-size, independently paged summaries leave the events table as the only scroll area.
-        const int summaryPageSize = 2;
-        var employmentHistoryPage = Math.Clamp(query.EmploymentHistoryPage, 1, 100000);
-        var assignmentHistoryPage = Math.Clamp(query.AssignmentHistoryPage, 1, 100000);
-        var periods = showHistory ? await directory.GetHistoryAsync(selected!.Id, rights.ViewEmployeeIds,
-            (employmentHistoryPage - 1) * summaryPageSize, summaryPageSize + 1, ct) : [];
-        var assignments = showHistory ? await directory.GetAssignmentsAsync(selected!.Id, rights.ViewEmployeeIds,
-            (assignmentHistoryPage - 1) * summaryPageSize, summaryPageSize + 1, ct) : [];
-        return new(true, rights.CanCreate, canEdit, canViewContracts, search, page, page < totalPages,
+        var result = new EmployeeDirectoryPage(true, rights.CanCreate, canEdit, canViewContracts, search, page, page < totalPages,
             rows, selected, candidates, contractRows.Take(PageSize).ToArray(),
             canViewContracts && rights.ContractCreateEmployeeIds.Contains(selected.Id),
             canViewContracts && rights.ContractEditEmployeeIds.Contains(selected.Id),
@@ -126,18 +107,6 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             Managers = canEdit ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],
             CareerState = selected != null ? await career.GetStateAsync(selected.Id, rights.ViewEmployeeIds, businessDate, ct) : null,
             EmploymentTypes = canEdit ? await career.GetEmploymentTypesAsync(rights.ViewEmployeeIds, ct) : [],
-            CareerHistory = history,
-            EmploymentPeriods = periods.Take(summaryPageSize).ToArray(),
-            AssignmentPeriods = assignments.Take(summaryPageSize).ToArray(),
-            HistoryPage = historyPage,
-            HistoryPageSize = historyPageSize,
-            HistorySort = historySort,
-            HistoryCount = historyCount,
-            HasNextHistoryPage = historyPage < historyTotalPages,
-            EmploymentHistoryPage = employmentHistoryPage,
-            AssignmentHistoryPage = assignmentHistoryPage,
-            HasNextEmploymentHistoryPage = periods.Count > summaryPageSize,
-            HasNextAssignmentHistoryPage = assignments.Count > summaryPageSize,
             WarningDays = warningDays,
             Filter = filter,
             ResultCount = resultCount,
@@ -146,5 +115,9 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             ContractGaps = indicators.Where(x => x.ContractGap != HrContractGap.None)
                 .ToDictionary(x => x.EmployeeId, x => x.ContractGap)
         };
+        return selected != null && query.Editor == "history"
+            ? await HrCareerHistoryReader.ReadAsync(result, rights.ViewEmployeeIds, directory, career,
+                query.HistoryPage, query.HistoryPageSize, query.HistorySort, query.EmploymentHistoryPage, query.AssignmentHistoryPage, ct)
+            : result;
     }
 }

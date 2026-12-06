@@ -12,6 +12,7 @@ using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrCareerChange;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrWarningDays;
 using CRM.Core.Domain.HumanResources.Services;
 using CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory;
+using CRM.Core.ApplicationServices.HumanResources.Queries.GetHrCareerHistory;
 using CRM.Core.ApplicationServices.HumanResources.Queries.GetHrOrganizationPage;
 using CRM.Core.ApplicationServices.Security;
 using CRM.Core.Domain.HumanResources.Repositories;
@@ -36,6 +37,17 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         int employmentHistoryPage = 1, int assignmentHistoryPage = 1) =>
         View(await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId, contractPage, sort, editor, historyPage, filter, pageSize,
             historyPageSize, historySort, employmentHistoryPage, assignmentHistoryPage), ct));
+
+    [HttpGet]
+    public async Task<IActionResult> CareerHistory(Guid employeeId, string search = null, int page = 1, int pageSize = 20,
+        EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode, HrDirectoryFilter filter = HrDirectoryFilter.All,
+        int historyPage = 1, int historyPageSize = 20, HrCareerHistorySort historySort = HrCareerHistorySort.EffectiveNewest,
+        int employmentHistoryPage = 1, int assignmentHistoryPage = 1, CancellationToken ct = default)
+    {
+        var result = await dispatcher.QueryAsync(new GetHrCareerHistoryQuery(employeeId, search, page, pageSize, sort, filter,
+            historyPage, historyPageSize, historySort, employmentHistoryPage, assignmentHistoryPage), ct);
+        return result == null ? Forbid() : PartialView("_Career", result);
+    }
 
     [HttpGet]
     public Task<IActionResult> Departments(string search, CancellationToken ct) =>

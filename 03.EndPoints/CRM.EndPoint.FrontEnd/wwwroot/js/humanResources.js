@@ -177,7 +177,8 @@
 
     function openCareerHistory(trigger, initialUrl) {
         const parent = trigger.closest("#hrEditEmployee");
-        if (!parent || !parent.classList.contains("show")) return;
+        const endpoint = trigger.dataset.hrHistoryEndpoint;
+        if (!parent || !parent.classList.contains("show") || !endpoint) return;
         const scope = new AbortController();
         const signal = scope.signal;
         const dialog = document.createElement("dialog");
@@ -236,16 +237,16 @@
             requestedUrl = url;
             showLoading();
             try {
-                const response = await fetch(url.href, {
-                    credentials: "same-origin", cache: "no-store",
-                    headers: { Accept: "text/html", "X-Page-Navigation": "true" },
-                    signal
+                const requestUrl = new URL(endpoint, location.href);
+                requestUrl.search = url.search;
+                requestUrl.searchParams.delete("editor");
+                const html = await sendApiRequest({
+                    url: requestUrl.href, method: "GET", responseType: "text",
+                    headers: { Accept: "text/html" }, showLoading: false, showError: false, signal
                 });
-                if (!response.ok) throw new Error("History request failed");
-                const doc = new DOMParser().parseFromString(await response.text(), "text/html");
-                const fresh = doc.querySelector("template[data-page-body]")?.content.querySelector("#hrEmployeeWorkspace")
-                    || doc.getElementById("hrEmployeeWorkspace");
-                const historyBody = fresh?.querySelector("#hrCareer .modal-body");
+                if (typeof html !== "string") throw new Error("History request failed");
+                const doc = new DOMParser().parseFromString(html, "text/html");
+                const historyBody = doc.querySelector("#hrCareer .modal-body");
                 if (!historyBody) throw new Error("History markup was not returned");
                 if (signal.aborted) return;
                 body.replaceChildren(...historyBody.childNodes);
