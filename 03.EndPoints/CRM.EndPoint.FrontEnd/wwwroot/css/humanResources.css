@@ -367,13 +367,33 @@
 #hrEmployeeWorkspace #hrContractEndEditor[hidden] { display:none; }
 
 /* Personnel dossier tabs and independently saved career forms. */
-#hrEmployeeWorkspace .hr-profile-tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--hr-border); }
-#hrEmployeeWorkspace .hr-profile-tabs .nav-link {
-    flex:1 1 0; min-width:0; color:var(--hr-primary); font-size:12px; padding:6px 8px; border:1px solid transparent;
-    border-radius:6px 6px 0 0; white-space:normal;
+#hrEmployeeWorkspace .hr-profile-tabs {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); flex-shrink:0;
+    gap:4px; margin:8px 12px 0; padding:4px;
+    background:var(--color-background,#F0F1F7); border:1px solid var(--hr-border); border-radius:9px;
 }
-#hrEmployeeWorkspace .hr-profile-tabs .nav-link.active { color:var(--hr-primary); background:var(--hr-light); border-color:var(--hr-action); }
-#hrEmployeeWorkspace .hr-profile-tabs .nav-link i { margin-inline-end:4px; }
+#hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab {
+    display:flex; align-items:center; justify-content:center; gap:6px;
+    min-width:0; min-height:36px; padding:5px 8px;
+    font:inherit; font-size:12px; line-height:1.5; text-align:center;
+    color:var(--hr-muted); background:transparent; border:1px solid transparent;
+    border-radius:6px; cursor:pointer; white-space:normal; transition:background-color .15s,color .15s;
+}
+#hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab i {
+    flex-shrink:0; font-size:16px; color:var(--color-secondary,#5811B4);
+}
+#hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab:hover { color:var(--hr-primary); background:var(--hr-light); }
+#hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab.active {
+    color:var(--hr-primary); font-weight:700; background:var(--color-surface,#fff);
+    border-color:var(--hr-border); box-shadow:inset 0 -2px 0 var(--hr-action);
+}
+#hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab:focus-visible { outline:2px solid var(--hr-action); outline-offset:1px; }
+#hrEmployeeWorkspace .hr-employee-modal .hr-education-fields { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+@media (max-width:575px) {
+    #hrEmployeeWorkspace .hr-profile-tabs { margin-inline:8px; gap:2px; }
+    #hrEmployeeWorkspace .hr-profile-tabs .hr-profile-tab { flex-direction:column; gap:3px; padding:4px 2px; font-size:11px; }
+    #hrEmployeeWorkspace .hr-employee-modal .hr-education-fields { grid-template-columns:minmax(0,1fr); }
+}
 #hrEmployeeWorkspace .hr-profile-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-block-start:10px; }
 #hrEmployeeWorkspace .hr-career-panel { border:1px solid var(--hr-border); border-radius:7px; padding:9px; margin-block:8px; }
 #hrEmployeeWorkspace .hr-career-panel summary { cursor:pointer; font-weight:700; color:var(--hr-primary); }
