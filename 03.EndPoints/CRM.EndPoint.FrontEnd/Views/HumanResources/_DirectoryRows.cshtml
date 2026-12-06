@@ -35,7 +35,6 @@
                     <div>
                         <div class="hr-personnel-name">
                             <h2 class="hr-heading mb-0"><bdi>@employee.FirstName @employee.LastName</bdi></h2>
-                            <span class="hr-personnel-status @(employment == null ? "text-muted" : hasEnded ? "text-danger" : "text-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</span>
                         </div>
                         <div class="hr-personnel-code">کد پرسنلی <strong><bdi>@employee.PersonnelCode</bdi></strong></div>
                     </div>
@@ -45,6 +44,9 @@
                     <div><dt>سمت شغلی</dt><dd>@(assignment?.Position ?? "—")</dd></div>
                     <div><dt>تاریخ استخدام</dt><dd><bdi>@PersianDate(employment?.HireDate)</bdi></dd></div>
                     <div><dt>نوع همکاری</dt><dd>@(employment?.Type ?? "—")</dd></div>
+                    <div><dt>وضعیت اشتغال</dt>
+                        <dd class="hr-personnel-status @(employment == null ? "text-muted" : hasEnded ? "text-danger" : "text-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</dd>
+                    </div>
                     @if (Model.ContractGaps.TryGetValue(employee.Id, out var gap)) {
                         <div>
                             <dt>وضعیت قرارداد</dt>
