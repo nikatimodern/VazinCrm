@@ -671,6 +671,7 @@
         if (typeof dateTimePicker === "function") dateTimePicker(container);
     }
 
+    let editorOpening = false;
     const editorTabs = {
         hrPersonalPane: "employee", hrEmploymentPane: "employment",
         hrAssignmentPane: "organization", hrAccountPane: "account"
@@ -706,6 +707,7 @@
         const pending = new Set();
         const endpoint = root.querySelector("[data-hr-editor-url]").dataset.hrEditorUrl;
         const cleanControls = () => {
+            disposeDateTimePickers(modal);
             for (const select of modal.querySelectorAll("select")) {
                 const control = select.tomselect;
                 if (control) {
@@ -719,17 +721,25 @@
             if (modal.dataset.hrSaving !== "true") session.abort();
         }, { signal: pageSignal });
         modal.addEventListener("hidden.bs.modal", () => {
+            editorOpening = false;
             session.abort();
             bootstrap.Modal.getInstance(modal)?.dispose();
             modal.remove();
-            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+            const returnTarget = trigger?.isConnected ? trigger : [...root.querySelectorAll(".hr-personnel-actions a[href]")].find(link => {
+                const params = new URL(link.href, location.href).searchParams;
+                return params.get("employeeId") === url.searchParams.get("employeeId") && params.get("editor") === "employee";
+            });
+            returnTarget?.focus({ preventScroll: true });
         }, { once: true, signal: pageSignal });
-        modal.addEventListener("shown.bs.modal", () => enhanceHrSelects(modal, signal), { signal });
+        modal.addEventListener("shown.bs.modal", () => {
+            editorOpening = false;
+            enhanceHrSelects(modal, signal);
+        }, { signal });
 
         async function load(tab, pane = null) {
             if (signal.aborted || pending.has(tab) || pane?.dataset.hrLoaded === "true") return;
             pending.add(tab);
-            const target = pane || modal.querySelector(".modal-body");
+            let target = pane || modal.querySelector(".modal-body");
             showEditorStatus(target);
             target.setAttribute("aria-busy", "true");
             try {
@@ -748,10 +758,15 @@
                     const source = fresh.querySelector("#" + CSS.escape(pane.id));
                     if (source?.dataset.hrLoaded !== "true") throw new Error("Missing employee tab.");
                     pane.replaceChildren(...source.childNodes);
-                    pane.dataset.hrLoaded = "true";
                     bindLoadedEditorPane(pane, signal);
+                    pane.dataset.hrLoaded = "true";
                 } else {
-                    modal.querySelector(".modal-content").replaceWith(fresh.querySelector(".modal-content"));
+                    const content = fresh.querySelector(".modal-content");
+                    if (!content) throw new Error("Missing employee editor content.");
+                    const hadFocus = modal.contains(document.activeElement);
+                    modal.querySelector(".modal-content").replaceWith(content);
+                    target = modal.querySelector(".modal-body");
+                    if (hadFocus && !modal.contains(document.activeElement)) modal.focus({ preventScroll: true });
                     modal.dataset.hrEmployeeId = fresh.dataset.hrEmployeeId;
                     modal.dataset.hrLazyEditor = "true";
                     snapshotUrl = new URL(url.href);
@@ -776,6 +791,8 @@
     }
 
     function openLazyEmployeeEditor(url, trigger) {
+        if (editorOpening) return;
+        editorOpening = true;
         const old = root.querySelector("#hrEditEmployee");
         if (old) {
             disposeDateTimePickers(old);
@@ -860,7 +877,7 @@
         async function searchDirectory(page = 1) {
             cancelSearch();
             if (pageSignal.aborted || !searchForm.isConnected || composing ||
-                operationPending || root.querySelector(".modal.show")) return;
+                operationPending || editorOpening || root.querySelector(".modal.show")) return;
             const state = readState(page, requestedFilter);
             // Any changed search/filter/sort/page-size starts on page one.
             if (["search", "filter", "pageSize", "sort"].some(key => state[key] !== applied[key])) state.page = "1";
@@ -931,7 +948,7 @@
             const url = new URL(link.href, location.href);
             if (!isHrIndexUrl(url)) return;
             event.preventDefault();
-            if (operationPending || root.querySelector(".modal.show")) return;
+            if (operationPending || editorOpening || root.querySelector(".modal.show")) return;
             if (link.closest(".hr-personnel-actions")) {
                 const employeeId = url.searchParams.get("employeeId");
                 const editor = url.searchParams.get("editor");

@@ -23,7 +23,7 @@
     var title = isEdit ? (canSave ? "ویرایش پرونده پرسنلی" : "مشاهده پرونده پرسنلی") : "افزودن پرسنل";
 }
 <div class="modal fade hr-employee-modal" id="@modalId" tabindex="-1" aria-labelledby="@($"{modalId}_title")" aria-hidden="true" dir="rtl"
-     data-hr-lazy-editor="@(lazy ? "true" : null)" data-hr-employee-id="@profile?.Id">
+     data-hr-lazy-editor="@(lazy ? "true" : null)" data-hr-employee-id="@(profile?.Id)">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
