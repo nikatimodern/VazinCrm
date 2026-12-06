@@ -109,6 +109,11 @@
             </details>
         }
     }
+    <div class="hr-employment-history-link">
+        <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort"
+           asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page"
+           asp-route-employeeId="@Model.Selected.Id" asp-route-editor="history"><i class="fa fa-history" aria-hidden="true"></i> مشاهده تاریخچه تغییرات</a>
+    </div>
     </div>
 </div>
 <div id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade hr-profile-pane @(organizationActive ? "show active" : null)">

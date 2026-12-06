@@ -57,7 +57,7 @@
 }
 #hrEmployeeWorkspace .hr-personnel-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
     margin-block-start: auto;
     border-block-start: 1px solid var(--hr-border);
@@ -524,3 +524,5 @@
         background:var(--color-surface,#fff);
     }
 }
+
+#hrEmployeeWorkspace .hr-employment-history-link { display:flex; justify-content:flex-start; margin-block-start:8px; }
