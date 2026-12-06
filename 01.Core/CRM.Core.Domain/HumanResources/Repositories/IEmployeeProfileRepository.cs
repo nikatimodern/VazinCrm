@@ -12,7 +12,9 @@ public sealed record EmployeeProfileDetail(Guid Id, string PersonnelCode, string
 {
     public string PersonImageUrl { get; init; }
     public string AccountDisplayName { get; init; }
+    public HrLinkedAccount Account { get; init; }
 }
+public sealed record HrLinkedAccount(string Id, string UserName, string Title, string Position, bool HasPassword, bool Enabled, bool IsEmployee);
 public sealed record EmployeeAccountCandidate(string Id, string FirstName, string LastName);
 public sealed record CreateEmployeeProfileInput(string FirstName, string LastName, string AppUserId, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public sealed record EditEmployeeProfileInput(Guid Id, string FirstName, string LastName, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
@@ -31,6 +33,7 @@ public sealed record EmployeeEducationDocument(byte[] Content, string ContentTyp
 public interface IEmployeeProfileRepository
 {
     Task<EmployeeEducationDocument> GetEducationDocumentAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct);
+    Task<string> GetLinkedAccountIdAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct);
     Task<EmployeeProfileDetail> GetAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct);
     Task<IReadOnlyList<EmployeeAccountCandidate>> GetCandidatesAsync(IReadOnlyCollection<string> allowedAccountIds, CancellationToken ct);
     Task<EmployeeSaveResult> CreateAsync(CreateEmployeeProfileInput input, string actorId,

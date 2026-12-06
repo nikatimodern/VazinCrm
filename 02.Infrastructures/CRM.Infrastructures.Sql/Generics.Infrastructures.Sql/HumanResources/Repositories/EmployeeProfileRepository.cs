@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.HumanResources.Repositories;
 
-// No Identity writes; account verification is a separate read across contexts.
+// Profile writes remain separate from Identity account management.
 // Database uniqueness is the final guard against concurrent duplicate imports.
 public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb users) : IEmployeeProfileRepository
 {
@@ -28,12 +28,23 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
         if (string.IsNullOrWhiteSpace(row.AppUserId)) return row.Detail;
 
         var account = await users.Users.AsNoTracking().Where(x => x.Id == row.AppUserId)
-            .Select(x => new { x.PersonImageUrl, x.FirstName, x.LastName }).SingleOrDefaultAsync(ct);
+            .Select(x => new { x.Id, x.PersonImageUrl, x.FirstName, x.LastName, x.UserName, x.PositionTxt,
+                HasPassword = x.PasswordHash != null && x.PasswordHash != "", x.LockoutEnd, x.IsEmployee }).SingleOrDefaultAsync(ct);
         return row.Detail with
         {
             PersonImageUrl = account?.PersonImageUrl,
-            AccountDisplayName = account == null ? null : (account.FirstName + " " + account.LastName).Trim()
+            AccountDisplayName = account == null ? null : (account.FirstName + " " + account.LastName).Trim(),
+            Account = account == null ? null : new HrLinkedAccount(account.Id, account.UserName,
+                (account.FirstName + " " + account.LastName).Trim(), account.PositionTxt, account.HasPassword,
+                !account.LockoutEnd.HasValue || account.LockoutEnd.Value <= DateTimeOffset.UtcNow, account.IsEmployee)
         };
+    }
+
+    public async Task<string> GetLinkedAccountIdAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct)
+    {
+        if (allowedIds == null || !allowedIds.Contains(id)) return null;
+        return await db.HrEmployeeProfiles.AsNoTracking().Where(x => x.Id == id && !x.IsDeleted)
+            .Select(x => x.AppUserId).SingleOrDefaultAsync(ct);
     }
 
     public async Task<EmployeeEducationDocument> GetEducationDocumentAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct)

@@ -34,9 +34,6 @@
                             <h2 class="modal-title hr-record-name mb-0" id="@($"{modalId}_title")"><bdi>@profile.FirstName @profile.LastName</bdi></h2>
                             <div class="hr-record-meta">
                                 <span>کد پرسنلی: <strong><bdi>@profile.PersonnelCode</bdi></strong></span>
-                                <span><i class="fa @(profile.HasAccount ? "fa-user-check" : "fa-user-minus")" aria-hidden="true"></i>
-                                    حساب کاربری ERP: <strong>@(profile.HasAccount ? (string.IsNullOrWhiteSpace(profile.AccountDisplayName) ? "متصل؛ نام حساب در دسترس نیست" : profile.AccountDisplayName) : "بدون حساب کاربری")</strong>
-                                </span>
                             </div>
                         } else {
                             <h2 class="modal-title hr-heading mb-0" id="@($"{modalId}_title")"><i class="fa fa-user" aria-hidden="true"></i> @title</h2>
@@ -50,16 +47,18 @@
                     var requestedTab = Context.Request.Query["editor"].ToString();
                     var employmentTab = requestedTab is "employment" or "career";
                     var organizationTab = requestedTab == "organization";
+                    var accountTab = requestedTab == "account";
                     <nav class="hr-profile-tabs" role="tablist" aria-label="پرونده پرسنلی">
-                        <button class="hr-profile-tab @(!employmentTab && !organizationTab ? "active" : null)" id="hrPersonalTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrPersonalPane" aria-controls="hrPersonalPane" aria-selected="@((!employmentTab && !organizationTab).ToString().ToLowerInvariant())"><i class="fa fa-id-card" aria-hidden="true"></i> اطلاعات فردی</button>
+                        <button class="hr-profile-tab @(!employmentTab && !organizationTab && !accountTab ? "active" : null)" id="hrPersonalTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrPersonalPane" aria-controls="hrPersonalPane" aria-selected="@((!employmentTab && !organizationTab && !accountTab).ToString().ToLowerInvariant())"><i class="fa fa-id-card" aria-hidden="true"></i> اطلاعات فردی</button>
                         <button class="hr-profile-tab @(employmentTab ? "active" : null)" id="hrEmploymentTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrEmploymentPane" aria-controls="hrEmploymentPane" aria-selected="@(employmentTab.ToString().ToLowerInvariant())"><i class="fa fa-briefcase" aria-hidden="true"></i> اطلاعات استخدامی</button>
                         <button class="hr-profile-tab @(organizationTab ? "active" : null)" id="hrAssignmentTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrAssignmentPane" aria-controls="hrAssignmentPane" aria-selected="@(organizationTab.ToString().ToLowerInvariant())"><i class="fa fa-sitemap" aria-hidden="true"></i> اطلاعات سازمانی</button>
+                        <button class="hr-profile-tab @(accountTab ? "active" : null)" id="hrAccountTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#hrAccountPane" aria-controls="hrAccountPane" aria-selected="@(accountTab.ToString().ToLowerInvariant())"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری</button>
                     </nav>
             }
             <div class="modal-body">
                 <div class="@(isEdit ? "tab-content hr-profile-content" : null)">
                 <div id="@(isEdit ? "hrPersonalPane" : "hrCreatePersonalPane")" role="@(isEdit ? "tabpanel" : null)" aria-labelledby="@(isEdit ? "hrPersonalTab" : null)"
-                         class="@(isEdit ? (Context.Request.Query["editor"].ToString() is "employment" or "career" or "organization" ? "tab-pane fade hr-profile-pane" : "tab-pane fade hr-profile-pane show active") : null)">
+                         class="@(isEdit ? (Context.Request.Query["editor"].ToString() is "employment" or "career" or "organization" or "account" ? "tab-pane fade hr-profile-pane" : "tab-pane fade hr-profile-pane show active") : null)">
                 <form asp-controller="HumanResources" asp-action="SaveEmployee" asp-route-sort="@Model.Sort" method="post" enctype="multipart/form-data" data-hr-employee-form>
                 <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
                 @if (!canSave) {
@@ -202,6 +201,7 @@
                 </div>
                 @if (isEdit) {
                     @await Html.PartialAsync("_EmployeeCareerTabs", Model)
+                    @await Html.PartialAsync("_EmployeeAccountTab", Model)
                 }
                 </div>
             </div>

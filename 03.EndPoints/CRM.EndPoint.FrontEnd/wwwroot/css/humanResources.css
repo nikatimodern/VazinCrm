@@ -368,7 +368,7 @@
 
 /* Personnel dossier tabs and independently saved career forms. */
 #hrEmployeeWorkspace .hr-profile-tabs {
-    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); flex-shrink:0;
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); flex-shrink:0;
     gap:4px; margin:8px 12px 0; padding:4px;
     background:var(--color-background,#F0F1F7); border:1px solid var(--hr-border); border-radius:9px;
 }
@@ -455,3 +455,14 @@
 #hrEmployeeWorkspace .ts-wrapper .ts-control .item { min-width:0; overflow-wrap:anywhere; }
 #hrEmployeeWorkspace .ts-dropdown .dropdown-input { direction:rtl; text-align:start; }
 #hrEmployeeWorkspace .ts-dropdown .ts-dropdown-content { max-height:220px; }
+
+/* Linked ERP account details; credentials are never rendered. */
+#hrEmployeeWorkspace #hrAccountPane .hr-account-content { display:block; min-width:0; width:100%; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-fields { grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-fields > div { min-width:0; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-password { letter-spacing:2px; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-block-start:12px; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-actions .hr-account-disable { color:var(--color-danger,#A41350); border-color:currentColor; }
+@media (max-width:767px) {
+    #hrEmployeeWorkspace #hrAccountPane .hr-account-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

@@ -191,7 +191,10 @@
             toastifySuccess(result.message);
             const url = new URL(window.location.href);
             url.searchParams.delete("editor");
-            if (form.hasAttribute("data-hr-career-form")) {
+            if (form.hasAttribute("data-hr-account-form")) {
+                url.searchParams.set("employeeId", data.get("EmployeeId"));
+                url.searchParams.set("editor", "account");
+            } else if (form.hasAttribute("data-hr-career-form")) {
                 url.searchParams.set("employeeId", data.get("EmployeeId"));
                 url.searchParams.set("editor", form.dataset.hrCareerTab || "employment");
                 url.searchParams.delete("historyPage");
@@ -266,7 +269,7 @@
 
     // Each tab saves separately. Do not silently discard unsaved changes in another form.
     for (const editor of root.querySelectorAll("#hrEditEmployee")) {
-        const forms = [...editor.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")];
+        const forms = [...editor.querySelectorAll("[data-hr-employee-form], [data-hr-career-form], [data-hr-account-form]")];
         for (const form of forms) {
             const markDirty = () => { form.dataset.hrDirty = "true"; };
             form.addEventListener("input", markDirty, { signal: pageSignal });
@@ -284,7 +287,7 @@
         }
     }
 
-    for (const form of root.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")) {
+    for (const form of root.querySelectorAll("[data-hr-employee-form], [data-hr-career-form], [data-hr-account-form]")) {
         const editor = form.closest(".modal");
         editor.addEventListener("hidden.bs.modal", () => {
             form.querySelectorAll(".sdate").forEach(input => $(input).data("myPersianDatepicker")?.hide());
@@ -416,7 +419,7 @@
         // The selected record is resolved and authorized by the server, including
         // after contract pagination and the existing post/redirect/get workflow.
         const requestedEditor = dossier.dataset.hrRequestedEditor;
-        const employeeEditor = root.querySelector("#hrCareer") || (["employee", "employment", "organization", "career"].includes(requestedEditor)
+        const employeeEditor = root.querySelector("#hrCareer") || (["employee", "employment", "organization", "career", "account"].includes(requestedEditor)
             ? root.querySelector("#hrEditEmployee")
             : null);
         if (employeeEditor) {

@@ -1,0 +1,35 @@
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
+@{
+    var account = Model.Selected?.Account;
+    var active = Context.Request.Query["editor"].ToString() == "account";
+}
+<div id="hrAccountPane" role="tabpanel" aria-labelledby="hrAccountTab" class="tab-pane fade hr-profile-pane @(active ? "show active" : null)">
+    <div class="hr-account-content">
+        @if (account == null) {
+            <p class="hr-notice mb-0"><i class="fa fa-user-minus" aria-hidden="true"></i> @(Model.Selected?.HasAccount == true ? "حساب کاربری مرتبط یافت نشد." : "برای این پرسنل حساب کاربری ERP ثبت نشده است.")</p>
+        } else {
+            <dl class="hr-fields hr-display-fields hr-account-fields mb-0">
+                <div><dt>نام کاربری</dt><dd><bdi>@(account.UserName ?? "—")</bdi></dd></div>
+                <div><dt>عنوان حساب</dt><dd>@(string.IsNullOrWhiteSpace(account.Title) ? "—" : account.Title)</dd></div>
+                <div><dt>رمز عبور</dt><dd class="hr-account-password" aria-label="@(account.HasPassword ? "رمز عبور تنظیم شده است" : "رمز عبور تنظیم نشده است")">@(account.HasPassword ? "********" : "تنظیم نشده")</dd></div>
+                <div><dt>وضعیت حساب</dt><dd class="@(account.Enabled ? "text-success" : "text-danger")"><i class="fa @(account.Enabled ? "fa-check-circle" : "fa-ban")" aria-hidden="true"></i> @(account.Enabled ? "فعال" : "غیرفعال")</dd></div>
+                @if (!string.IsNullOrWhiteSpace(account.Position)) {
+                    <div><dt>عنوان سمت در ERP</dt><dd>@account.Position</dd></div>
+                }
+            </dl>
+            @if (Model.CanManageLinkedAccount) {
+                <form asp-action="SetAccountStatus" method="post" data-hr-account-form>
+                    <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
+                    <input type="hidden" name="Enabled" value="@((!account.Enabled).ToString().ToLowerInvariant())" />
+                    <p class="hr-notice text-danger mt-2 mb-0" data-hr-save-feedback role="alert" hidden></p>
+                    <div class="hr-account-actions">
+                        <button type="submit" class="hr-action @(account.Enabled ? "hr-account-disable" : "hr-primary")"><i class="fa @(account.Enabled ? "fa-ban" : "fa-check-circle")" aria-hidden="true"></i> @(account.Enabled ? "غیرفعال کردن حساب" : "فعال کردن حساب")</button>
+                        <small class="text-muted">وضعیت حساب ERP مستقل از وضعیت استخدامی است.</small>
+                    </div>
+                </form>
+            } else {
+                <p class="small text-muted mt-2 mb-0">امکان تغییر وضعیت این حساب از این فرم وجود ندارد.</p>
+            }
+        }
+    </div>
+</div>

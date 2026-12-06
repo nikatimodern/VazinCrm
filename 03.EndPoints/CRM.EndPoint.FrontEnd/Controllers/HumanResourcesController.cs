@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveEmployeeProfile;
+using CRM.Core.ApplicationServices.HumanResources.Commands.SetHrAccountStatus;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveEmploymentContract;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrOrganizationItem;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrCareerChange;
@@ -88,6 +89,19 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         var status = result.Status == EmployeeSaveStatus.Saved ? 200 : result.Status == EmployeeSaveStatus.Conflict ? 409 : 400;
         return SaveResponse(status, message, result.Id ?? input.Id, sort);
     }
+    [HttpPost]
+    public async Task<IActionResult> SetAccountStatus(Guid employeeId, bool? enabled, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || employeeId == Guid.Empty || !enabled.HasValue)
+            return SaveResponse(400, "وضعیت حساب کاربری معتبر نیست.", employeeId, null);
+        var result = await dispatcher.CommandAsync(new SetHrAccountStatusCommand(employeeId, enabled.Value), ct);
+        if (result == EmployeeSaveStatus.Denied) return Forbid();
+        if (result == EmployeeSaveStatus.NotFound) return NotFound();
+        return result == EmployeeSaveStatus.Saved
+            ? SaveResponse(200, enabled.Value ? "حساب کاربری فعال شد." : "حساب کاربری غیرفعال شد.", employeeId, null)
+            : SaveResponse(409, "تغییر وضعیت حساب انجام نشد. اطلاعات حساب را دوباره بررسی کنید.", employeeId, null);
+    }
+
     [HttpGet]
     public async Task<IActionResult> DownloadEducationDocument(Guid employeeId, CancellationToken ct)
     {

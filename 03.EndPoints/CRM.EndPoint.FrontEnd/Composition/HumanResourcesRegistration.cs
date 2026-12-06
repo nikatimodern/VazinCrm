@@ -1,6 +1,7 @@
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.HumanResources.Abstractions;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveEmployeeProfile;
+using CRM.Core.ApplicationServices.HumanResources.Commands.SetHrAccountStatus;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveEmploymentContract;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrOrganizationItem;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrCareerChange;
@@ -32,6 +33,7 @@ internal static class HumanResourcesRegistration
         services.AddScoped<IEmploymentContractReadRepository, EmploymentContractReadRepository>();
         services.AddScoped<IQueryHandler<GetEmployeeDirectoryQuery, EmployeeDirectoryPage>, GetEmployeeDirectoryQueryHandler>();
         services.AddScoped<ICommandHandler<SaveEmployeeProfileCommand, EmployeeSaveResult>, SaveEmployeeProfileCommandHandler>();
+        services.AddScoped<ICommandHandler<SetHrAccountStatusCommand, EmployeeSaveStatus>, SetHrAccountStatusCommandHandler>();
         services.AddScoped<IEmploymentContractWriteRepository, EmploymentContractWriteRepository>();
         services.AddScoped<ICommandHandler<SaveEmploymentContractCommand, ContractSaveResult>, SaveEmploymentContractCommandHandler>();
         services.AddScoped<IQueryHandler<GetEducationDocumentQuery, EmployeeEducationDocument>, GetEducationDocumentQueryHandler>();

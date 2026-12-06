@@ -18,6 +18,7 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     bool CanApproveContract, bool CanTerminateContract, DateOnly? BusinessDate, int ContractPage, bool HasNextContractPage,
     bool CanUploadEducationOnCreate, bool CanViewEducationDocument, bool CanEditEducationDocument)
 {
+    public bool CanManageLinkedAccount { get; init; }
     public EmployeeDirectorySort Sort { get; init; }
     public HrOrganizationCatalog? Organization { get; init; }
     public HrCareerState CareerState { get; init; }
@@ -98,6 +99,8 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             selected != null && rights.EducationDocumentViewIds.Contains(selected.Id),
             canEdit && rights.EducationDocumentEditIds.Contains(selected.Id))
         {
+            CanManageLinkedAccount = canEdit && selected?.Account is { IsEmployee: true } account &&
+                rights.ImportAccountIds.Contains(account.Id) && account.Id != rights.ActorId,
             Sort = query.Sort,
             Organization = canEdit ? await organization.GetCatalogAsync(ct) : null,
             Managers = canEdit ? await career.GetPeopleAsync(rights.ViewEmployeeIds, ct) : [],

@@ -77,6 +77,10 @@ public sealed class VerifyOtpCommandHandler(
                 Accounts: accounts.Select(u => new AccountChoice(u.Id, u.UserName, u.FullName)).ToList());
         }
 
+        if (request.Type == "Login" && accounts[0].LockoutEnd.HasValue &&
+            accounts[0].LockoutEnd.Value > DateTimeOffset.UtcNow)
+            return new(403, "حساب کاربری شما غیرفعال شده است.");
+
         return new(200, "موفق",
             await login.CompleteOtpAsync(accounts[0], request.Type, mobile, cancellationToken));
     }

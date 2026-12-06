@@ -112,3 +112,5 @@ Evidence: v0.10 replaces the locked adapter with temporary senior-administrator 
 - [x] Consolidate the six personnel statistics cards into three grouped cards; add unknown employment and assigned organization filters while preserving existing filters and pagination. Source implementation only; Release build, SQL runtime and browser checks remain pending.
 
 - [x] Source implementation: tabbed personnel dossier with separately saved employment and organization forms, scoped current/latest career state, reusable employment type choices, and existing career history command. No migration. Release build, database and browser verification remain pending.
+
+- [x] Add linked ERP account dossier tab and scoped account activation/deactivation; preserve independent HR employment status and enforce account lockout in password and OTP login. Source checks only; build, SQL and browser verification pending.
