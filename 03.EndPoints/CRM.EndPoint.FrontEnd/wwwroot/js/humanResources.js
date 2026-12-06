@@ -599,17 +599,35 @@
     const searchForm = searchInput?.form;
     const searchClear = root.querySelector(".hr-search-clear");
     if (searchForm && searchInput && searchClear) {
-        searchInput.addEventListener("input", () => { searchClear.hidden = !searchInput.value; }, { signal: pageSignal });
+        let hadSearchText = searchInput.value.trim().length > 0;
+        function updateSearchState() {
+            const hasSearchText = searchInput.value.trim().length > 0;
+            const cleared = hadSearchText && !hasSearchText;
+            hadSearchText = hasSearchText;
+            searchClear.hidden = !searchInput.value;
+            if (cleared) {
+                searchInput.value = "";
+                searchClear.hidden = true;
+                searchForm.requestSubmit();
+            }
+        }
+        searchInput.addEventListener("input", event => {
+            if (!event.isComposing) updateSearchState();
+        }, { signal: pageSignal });
+        searchInput.addEventListener("compositionend", updateSearchState, { signal: pageSignal });
+        searchInput.addEventListener("search", updateSearchState, { signal: pageSignal });
         searchInput.addEventListener("keydown", event => {
             if (event.key !== "Enter" || event.isComposing || event.repeat) return;
             event.preventDefault();
             searchForm.requestSubmit();
         }, { signal: pageSignal });
         searchClear.addEventListener("click", () => {
+            const wasNonEmpty = searchInput.value.length > 0;
+            const willAutoSubmit = hadSearchText;
             searchInput.value = "";
-            searchClear.hidden = true;
             searchInput.focus();
-            searchForm.requestSubmit();
+            updateSearchState();
+            if (wasNonEmpty && !willAutoSubmit) searchForm.requestSubmit();
         }, { signal: pageSignal });
     }
 

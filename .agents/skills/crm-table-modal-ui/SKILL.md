@@ -27,6 +27,7 @@ Read crm-frontend, crm-frontend-reusables, crm-responsive, crm-compact-form-ui, 
 - Show a numbered pagination control, previous/next actions, active page and total/range count. With All, use a single page and a correct range count; handle zero records and avoid division by zero.
 - For server-paged data, apply authorization and filters, then sort the complete result set, count and page on the server. Do not sort only the visible page.
 - Changing page size, sorting or filters resets the relevant page to 1; keep unrelated lists and controls independent. Preserve existing filters and scroll/state where meaningful.
+- For explicit-submit search fields, automatically submit when the user clears a previously non-empty search (including keyboard deletion or the clear control). Preserve other active filters and page size; avoid repeated submissions on already-empty input.
 
 ## Local asynchronous loading and stacked modals
 
