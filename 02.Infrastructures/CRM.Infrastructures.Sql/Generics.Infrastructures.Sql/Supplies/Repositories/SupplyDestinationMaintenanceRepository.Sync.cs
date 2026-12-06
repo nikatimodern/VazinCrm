@@ -1,3 +1,4 @@
+using CRM.Core.Domain.Supplies.Rules;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -147,8 +148,8 @@ public sealed partial class SupplyDestinationMaintenanceRepository
             blockers.Add("ابتدا فاکتور خرید را همگام‌سازی کنید.");
         else if (!receiptOnly && !changed)
             blockers.Add("فاکتور خرید با فاکتور تأمین همگام است.");
-        if (source.Items.Count == 0)
-            blockers.Add("فاکتور تأمین قلم فعالی ندارد.");
+        if (SupplyInvoiceAmounts.Validate(source, allowLegacy: true) is { } validationError)
+            blockers.Add(validationError);
         var isRial = await db.Currencies.AsNoTracking().AnyAsync(x => x.CurrencyID == invoice.CurrencyRef &&
             (x.Title.Trim() == "ریال" || x.Title.Trim() == "ريال"), ct);
         if (!isRial || invoice.CurrencyRate != 1m || invoice.TotalDuty.GetValueOrDefault() != 0 || invoice.TotalTransportPrice.GetValueOrDefault() != 0 ||
@@ -298,7 +299,7 @@ public sealed partial class SupplyDestinationMaintenanceRepository
         var tax = rows.Sum(x => x.Tax.GetValueOrDefault());
         if (price < 0m || tax < 0m || price + tax != total ||
             decimal.Round(price, 3) != price || decimal.Round(tax, 3) != tax)
-            throw new InvalidOperationException("جمع مبالغ رسید انبار با فاکتور خرید تطبیق ندارد.");
+            throw new InvalidOperationException("جمع مبالغ رسید انبار با فاکتور خرید تطبیق ندارد یا مبلغ بیش از سه رقم اعشار قابل ثبت در سربرگ رسید سپیدار دارد.");
         receipt.TotalPrice = price;
         receipt.TotalTax = tax;
         receipt.TotalNetPrice = total;

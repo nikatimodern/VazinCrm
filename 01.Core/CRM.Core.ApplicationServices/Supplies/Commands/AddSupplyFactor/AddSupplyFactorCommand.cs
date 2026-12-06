@@ -7,6 +7,7 @@ using CRM.Core.Domain.LogSystems.Entities;
 using CRM.Core.Domain.Supplies.Entities;
 using CRM.Core.Domain.Supplies.Models;
 using CRM.Core.Domain.Supplies.Repositories;
+using CRM.Core.Domain.Supplies.Rules;
 
 namespace CRM.Core.ApplicationServices.Supplies.Commands.AddSupplyFactor;
 public sealed record AddSupplyFactorCommand(SupplyFactor Model) : ICommand<SupplyResult>;
@@ -19,8 +20,10 @@ public sealed class AddSupplyFactorCommandHandler(ISupplyWriteRepository reposit
         if (current == null)
             return SupplyResult.Unauthenticated();
         var user = current.User;
-        if (model?.Items == null || !model.Items.Any() || model.Items.Any(i => i.WeightCount <= 0 || i.IsDeleted))
+        if (model?.Items == null || model.Items.Any(i => i == null || i.IsDeleted))
             return SupplyResult.Invalid("آیتم‌های تامین و مقدار مثبت آن‌ها الزامی است.");
+        if (SupplyInvoiceAmounts.Validate(model) is { } validationError)
+            return SupplyResult.Invalid(validationError);
         await using var transaction = await repository.BeginTransactionAsync(false, cancellationToken);
         try
         {

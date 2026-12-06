@@ -488,8 +488,8 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
                 model.WarehouseProductId.HasValue ? [model.WarehouseProductId.Value] : [], model.WarehouseVoucherId))
             throw new InvalidOperationException(SystemWarehouseMessage);
 
-        if (model.Weight <= 0)
-            throw new ArgumentException("مقدار باید بیشتر از صفر باشد.");
+        if (!SupplyAllocationRules.IsValidWeight(model.Weight))
+            throw new ArgumentException("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
 
         var warehouseProduct = await GetOrCreateWarehouseProduct(model, user);
         if (!User.IsAdmin() && warehouseProduct.WarehouseId == SupplyAllocationRules.CirculationId)
@@ -612,7 +612,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             return BadRequest(SystemWarehouseMessage);
 
         if (model == null) return BadRequest();
-        if (model.Weight <= 0) return BadRequest("مقدار باید بیشتر از صفر باشد.");
+        if (!SupplyAllocationRules.IsValidWeight(model.Weight)) return BadRequest("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
         await using var transaction = await db.Database.BeginTransactionAsync();
         try
         {
@@ -867,7 +867,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
 
         if (model.WarehouseProductVouchers.Any(x => x.Weight <= 0))
-            return BadRequest("مقدار باید بیشتر از صفر باشد.");
+            return BadRequest("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
 
         var user = await userManager.GetUserAsync(HttpContext.User);
 
@@ -940,7 +940,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
 
         if (model.WarehouseProductVouchers.Any(x => x.Weight <= 0))
-            return BadRequest("مقدار باید بیشتر از صفر باشد.");
+            return BadRequest("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
 
         var user = await userManager.GetUserAsync(HttpContext.User);
 

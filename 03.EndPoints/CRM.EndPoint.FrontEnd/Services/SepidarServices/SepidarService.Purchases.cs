@@ -11,6 +11,7 @@ using CRM.Core.Domain.Sepidar.Vouchers.Entites;
 using CRM.Core.Domain.Supplies.Entities;
 using CRM.Core.Domain.Supplies.Models;
 using CRM.Core.Domain.Supplies.Repositories;
+using CRM.Core.Domain.Supplies.Rules;
 using CRM.Framework;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,6 +38,8 @@ public partial class SepidarService
             || selections.Count != source.Items.Count || selections.Any(x => x is null)
             || selections.Select(x => x.SupplyFactorItemId).Distinct().Count() != selections.Count)
             throw new InvalidOperationException("برای هر ردیف فاکتور تأمین یک کالای متناظر انتخاب کنید.");
+        if (SupplyInvoiceAmounts.Validate(source, allowLegacy: true) is { } validationError)
+            throw new InvalidOperationException(validationError);
         if (description?.Length > 400 || selections.Any(x => x.Description?.Length > 500))
             throw new InvalidOperationException("توضیحات فاکتور خرید یا یکی از ردیف‌ها بیش از حد مجاز است.");
 
