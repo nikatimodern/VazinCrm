@@ -45,12 +45,12 @@
                     <div><dt>تاریخ استخدام</dt><dd><bdi>@PersianDate(employment?.HireDate)</bdi></dd></div>
                     <div><dt>نوع همکاری</dt><dd>@(employment?.Type ?? "—")</dd></div>
                     <div><dt>وضعیت اشتغال</dt>
-                        <dd class="hr-personnel-status @(employment == null ? "text-muted" : hasEnded ? "text-danger" : "text-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</dd>
+                        <dd class="hr-personnel-status @(employment == null ? "hr-personnel-neutral" : hasEnded ? "hr-personnel-danger" : "hr-personnel-success")">@(employment == null ? "نامشخص" : hasEnded ? "قطع همکاری" : "شاغل")</dd>
                     </div>
                     @if (Model.ContractGaps.TryGetValue(employee.Id, out var gap)) {
                         <div>
                             <dt>وضعیت قرارداد</dt>
-                            <dd class="text-danger">@(gap switch {
+                            <dd class="hr-personnel-danger">@(gap switch {
                                 HrContractGap.NotRecorded => "ثبت نشده", HrContractGap.Draft => "پیش‌نویس",
                                 HrContractGap.Cancelled => "لغوشده", HrContractGap.Terminated => "فسخ شده",
                                 HrContractGap.Upcoming => "شروع نشده", HrContractGap.Expired => "منقضی شده",
@@ -71,7 +71,7 @@
         }
     </ul>
 } else if (Model.CanView) {
-    <p class="text-center text-muted py-3 mb-0">پرسنلی پیدا نشد.</p>
+    <p class="text-center hr-personnel-empty py-3 mb-0">پرسنلی پیدا نشد.</p>
 }
 </div>
 @if (Model.CanView) {

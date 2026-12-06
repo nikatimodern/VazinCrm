@@ -66,12 +66,13 @@
     min-width:0;
     border:1px solid var(--hr-border);
     border-radius:11px;
-    background:var(--color-surface,#fff);
+    background:var(--color-surface,#FFFFFF);
+    color:var(--color-text,#212529);
     overflow-wrap:anywhere;
 }
 #hrEmployeeWorkspace .hr-personnel-card.hr-selected {
-    border-color:var(--color-primary-action,#00665c);
-    background:var(--color-primary-light,#e7f3f0);
+    border-color:var(--hr-action);
+    background:var(--hr-light);
 }
 #hrEmployeeWorkspace .hr-personnel-identity {
     display:flex; align-items:center; gap:8px; min-width:0;
@@ -81,8 +82,9 @@
     border:1px solid var(--hr-border); border-radius:50%; object-fit:cover;
 }
 #hrEmployeeWorkspace .hr-personnel-identity > div { min-width:0; }
-#hrEmployeeWorkspace .hr-personnel-identity .hr-heading { font-size:14px; line-height:1.5; }
+#hrEmployeeWorkspace .hr-personnel-identity .hr-heading { font-size:14px; line-height:1.5; color:var(--hr-primary); }
 #hrEmployeeWorkspace .hr-personnel-code { color:var(--hr-muted); font-size:11px; line-height:1.4; }
+#hrEmployeeWorkspace .hr-personnel-code strong { color:var(--color-text,#212529); }
 #hrEmployeeWorkspace .hr-personnel-details {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -106,14 +108,33 @@
 }
 #hrEmployeeWorkspace .hr-personnel-details dd {
     min-width:0; margin:0; font-size:12px; font-weight:700; line-height:1.5;
+    color:var(--color-text,#212529);
     overflow-wrap:anywhere;
 }
+#hrEmployeeWorkspace .hr-personnel-details dd.hr-personnel-success { color:var(--hr-primary); }
+#hrEmployeeWorkspace .hr-personnel-details dd.hr-personnel-danger { color:var(--color-danger,#A41350); }
+#hrEmployeeWorkspace .hr-personnel-details dd.hr-personnel-neutral,
+#hrEmployeeWorkspace .hr-personnel-empty { color:var(--hr-muted); }
 #hrEmployeeWorkspace .hr-personnel-actions {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
     min-width:0; gap:4px;
     border-block-start:1px solid var(--hr-border);
     padding-block-start:4px;
+}
+#hrEmployeeWorkspace .hr-personnel-card .hr-personnel-actions .hr-action {
+    color:var(--hr-primary);
+    background:var(--color-surface,#FFFFFF);
+    border-color:var(--hr-border);
+}
+#hrEmployeeWorkspace .hr-personnel-card .hr-personnel-actions .hr-action:hover {
+    color:var(--hr-primary);
+    background:var(--hr-light);
+    border-color:var(--hr-action);
+}
+#hrEmployeeWorkspace .hr-personnel-card .hr-personnel-actions .hr-action:focus-visible {
+    outline:2px solid var(--color-secondary,#5811B4);
+    outline-offset:2px;
 }
 @container hr-personnel-list (min-width:576px) {
     #hrEmployeeWorkspace .hr-personnel-card {
