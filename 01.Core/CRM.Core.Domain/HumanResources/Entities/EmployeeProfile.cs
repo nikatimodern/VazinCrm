@@ -58,6 +58,7 @@ public sealed class EmployeeProfile : BaseEntity
         var father = Optional(details.FatherName, 100, nameof(details.FatherName));
         var national = NormalizeNationalCode(details.NationalCode);
         var certificate = Optional(details.BirthCertificateNumber, 32, nameof(details.BirthCertificateNumber));
+        if (certificate != null) certificate = NormalizeDigits(certificate);
         var mobile = NormalizePhone(details.Mobile, nameof(details.Mobile));
         var telephone = NormalizePhone(details.Telephone, nameof(details.Telephone));
         var email = Optional(details.Email, 254, nameof(details.Email));

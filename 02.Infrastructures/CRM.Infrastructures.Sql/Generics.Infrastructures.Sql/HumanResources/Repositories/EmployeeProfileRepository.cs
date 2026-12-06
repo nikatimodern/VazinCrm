@@ -14,7 +14,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructures.Sql.HumanResources.Repositories;
 
 // Profile writes remain separate from Identity account management.
-// Database uniqueness is the final guard against concurrent duplicate imports.
+// Database uniqueness guards indexed identifiers; serializable profile writes
+// also protect the optional birth certificate number business rule.
 public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb users) : IEmployeeProfileRepository
 {
     public async Task<EmployeeProfileDetail> GetAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct)
@@ -115,6 +116,24 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
         if (input is null || string.IsNullOrWhiteSpace(actorId) || input.RowVersion?.Length != 8)
             return new(EmployeeSaveStatus.Invalid);
         if (allowedIds is null || !allowedIds.Contains(input.Id)) return new(EmployeeSaveStatus.Denied);
+        // Both create and edit must protect the duplicate check until commit,
+        // including identifiers that do not yet have a database unique index.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            var result = await EditWithinTransactionAsync(input, actorId, ct);
+            if (result.Status == EmployeeSaveStatus.Saved)
+                await transaction.CommitAsync(ct);
+            return result;
+        }
+        catch (SqlException ex) when (ex.Number == 1205)
+        {
+            return Conflict(EmployeeConflictField.Retry);
+        }
+    }
+
+    private async Task<EmployeeSaveResult> EditWithinTransactionAsync(EditEmployeeProfileInput input, string actorId, CancellationToken ct)
+    {
         var entity = await db.HrEmployeeProfiles.SingleOrDefaultAsync(x => x.Id == input.Id && !x.IsDeleted, ct);
         if (entity is null) return new(EmployeeSaveStatus.NotFound);
         if (!db.Entry(entity).Property<byte[]>("RowVersion").CurrentValue.SequenceEqual(input.RowVersion))
@@ -141,7 +160,7 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
     {
         try
         {
-            // The unique indexes also reserve values on soft-deleted profiles.
+            // Reserve identifiers on soft-deleted profiles as well.
             var conflict = await FindConflictAsync(entity, ct);
             if (conflict != null)
             {
@@ -192,6 +211,11 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
             var id = await FindIdAsync(others.Where(x => x.NationalCode == entity.NationalCode), ct);
             if (id.HasValue) return Conflict(EmployeeConflictField.NationalCode, id);
         }
+        if (entity.BirthCertificateNumber != null)
+        {
+            var id = await FindBirthCertificateConflictAsync(others, entity.BirthCertificateNumber, ct);
+            if (id.HasValue) return Conflict(EmployeeConflictField.BirthCertificateNumber, id);
+        }
         if (entity.AppUserId != null)
         {
             var id = await FindIdAsync(others.Where(x => x.AppUserId == entity.AppUserId), ct);
@@ -201,8 +225,16 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
         return codeId.HasValue ? Conflict(EmployeeConflictField.PersonnelCode, codeId) : null;
     }
 
+    private static Task<Guid?> FindBirthCertificateConflictAsync(IQueryable<EmployeeProfile> others, string number, CancellationToken ct) =>
+        // Legacy records may contain Persian or Arabic-Indic digits. Keep
+        // comparison server-side and preserve meaningful leading zeroes.
+        FindIdAsync(others.Where(x => x.BirthCertificateNumber != null &&
+            x.BirthCertificateNumber.Trim()
+                .Replace("۰", "0").Replace("۱", "1").Replace("۲", "2").Replace("۳", "3").Replace("۴", "4").Replace("۵", "5").Replace("۶", "6").Replace("۷", "7").Replace("۸", "8").Replace("۹", "9")
+                .Replace("٠", "0").Replace("١", "1").Replace("٢", "2").Replace("٣", "3").Replace("٤", "4").Replace("٥", "5").Replace("٦", "6").Replace("٧", "7").Replace("٨", "8").Replace("٩", "9") == number), ct);
+
     private static Task<Guid?> FindIdAsync(IQueryable<EmployeeProfile> query, CancellationToken ct) =>
-        query.Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        query.OrderBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
 
     private static EmployeeSaveResult Conflict(EmployeeConflictField field, Guid? id = null) =>
         new(EmployeeSaveStatus.Conflict) { ConflictField = field, ConflictingEmployeeId = id };

@@ -190,6 +190,7 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         var field = result.ConflictField switch
         {
             EmployeeConflictField.NationalCode => "کد ملی",
+            EmployeeConflictField.BirthCertificateNumber => "شماره شناسنامه",
             EmployeeConflictField.PersonnelCode => "کد پرسنلی",
             EmployeeConflictField.Account => "حساب کاربری ERP",
             _ => null

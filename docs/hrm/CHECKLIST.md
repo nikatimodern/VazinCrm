@@ -114,3 +114,5 @@ Evidence: v0.10 replaces the locked adapter with temporary senior-administrator 
 - [x] Source implementation: tabbed personnel dossier with separately saved employment and organization forms, scoped current/latest career state, reusable employment type choices, and existing career history command. No migration. Release build, database and browser verification remain pending.
 
 - [x] Add linked ERP account dossier tab and scoped account activation/deactivation; preserve independent HR employment status and enforce account lockout in password and OTP login. Source checks only; build, SQL and browser verification pending.
+
+- [x] Source implementation: optional birth certificate number duplicate validation for create/edit, normalized digit comparison, transactional check, and scoped field-specific conflict message. No migration or data changes. Build, SQL translation and concurrent integration verification pending.

@@ -19,7 +19,7 @@ public sealed record EmployeeAccountCandidate(string Id, string FirstName, strin
 public sealed record CreateEmployeeProfileInput(string FirstName, string LastName, string AppUserId, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public sealed record EditEmployeeProfileInput(Guid Id, string FirstName, string LastName, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public enum EmployeeSaveStatus { Saved, Invalid, Denied, NotFound, Conflict }
-public enum EmployeeConflictField { None, PersonnelCode, NationalCode, Account, ConcurrentChange, Retry }
+public enum EmployeeConflictField { None, PersonnelCode, NationalCode, Account, ConcurrentChange, Retry, BirthCertificateNumber }
 public sealed record EmployeeSaveResult(EmployeeSaveStatus Status, Guid? Id = null)
 {
     public EmployeeConflictField ConflictField { get; init; }
