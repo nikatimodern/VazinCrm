@@ -12,22 +12,28 @@
                 <div><dt>نام کاربری</dt><dd><bdi>@(account.UserName ?? "—")</bdi></dd></div>
                 <div><dt>عنوان حساب</dt><dd>@(string.IsNullOrWhiteSpace(account.Title) ? "—" : account.Title)</dd></div>
                 <div><dt>رمز عبور</dt><dd class="hr-account-password" aria-label="@(account.HasPassword ? "رمز عبور تنظیم شده است" : "رمز عبور تنظیم نشده است")">@(account.HasPassword ? "********" : "تنظیم نشده")</dd></div>
-                <div><dt>وضعیت حساب</dt><dd class="@(account.Enabled ? "text-success" : "text-danger")"><i class="fa @(account.Enabled ? "fa-check-circle" : "fa-ban")" aria-hidden="true"></i> @(account.Enabled ? "فعال" : "غیرفعال")</dd></div>
+                <div><dt>وضعیت حساب</dt><dd>
+                    @if (Model.CanManageLinkedAccount) {
+                        <form asp-action="SetAccountStatus" method="post" data-hr-account-form>
+                            <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
+                            <div class="hr-account-switch-row">
+                                <label class="hr-account-switch">
+                                    <input type="checkbox" role="switch" checked="@account.Enabled" data-hr-account-switch aria-label="فعال بودن حساب کاربری" />
+                                    <span class="hr-account-switch-track" aria-hidden="true"></span>
+                                </label>
+                                <span data-hr-account-state class="@(account.Enabled ? "text-success" : "text-danger")" aria-live="polite">@(account.Enabled ? "فعال" : "غیرفعال")</span>
+                            </div>
+                            <small class="text-danger" data-hr-save-feedback role="alert" hidden></small>
+                        </form>
+                    } else {
+                        <span class="@(account.Enabled ? "text-success" : "text-danger")">@(account.Enabled ? "فعال" : "غیرفعال")</span>
+                    }
+                </dd></div>
                 @if (!string.IsNullOrWhiteSpace(account.Position)) {
                     <div><dt>عنوان سمت در ERP</dt><dd>@account.Position</dd></div>
                 }
             </dl>
-            @if (Model.CanManageLinkedAccount) {
-                <form asp-action="SetAccountStatus" method="post" data-hr-account-form>
-                    <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
-                    <input type="hidden" name="Enabled" value="@((!account.Enabled).ToString().ToLowerInvariant())" />
-                    <p class="hr-notice text-danger mt-2 mb-0" data-hr-save-feedback role="alert" hidden></p>
-                    <div class="hr-account-actions">
-                        <button type="submit" class="hr-action @(account.Enabled ? "hr-account-disable" : "hr-primary")"><i class="fa @(account.Enabled ? "fa-ban" : "fa-check-circle")" aria-hidden="true"></i> @(account.Enabled ? "غیرفعال کردن حساب" : "فعال کردن حساب")</button>
-                        <small class="text-muted">وضعیت حساب ERP مستقل از وضعیت استخدامی است.</small>
-                    </div>
-                </form>
-            } else {
+            @if (!Model.CanManageLinkedAccount) {
                 <p class="small text-muted mt-2 mb-0">امکان تغییر وضعیت این حساب از این فرم وجود ندارد.</p>
             }
         }

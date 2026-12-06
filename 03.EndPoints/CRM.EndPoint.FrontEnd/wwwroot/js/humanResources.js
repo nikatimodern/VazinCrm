@@ -3,7 +3,15 @@
     if (!root) return;
     enableMomentumScrollScope(root);
 
-    const pageSignal = window.PageRuntime?.current?.signal;
+    const runtimeSignal = window.PageRuntime?.current?.signal;
+    let lifecycle;
+    let snapshotUrl = new URL(window.location.href);
+    let operationPending = false;
+    runtimeSignal?.addEventListener("abort", () => lifecycle?.abort(), { once: true });
+
+    function mountHr({ initial = false, catalogData = null, completedContract = false } = {}) {
+    lifecycle = new AbortController();
+    const pageSignal = lifecycle.signal;
 
     // Use the shared TomSelect assets and overflow adapter for every HR select.
     const hrSelects = [...root.querySelectorAll("select")];
@@ -39,7 +47,7 @@
             ownedSelects.add(control);
             // Keep selection changes on the native select; search typing must
             // not mark unrelated forms dirty or trigger a directory submit.
-            control.dropdown_input?.setAttribute("placeholder", "جستجو...");
+            control.control_input?.setAttribute("placeholder", "جستجو...");
             control.control_input?.setAttribute("aria-label", select.labels?.[0]?.textContent.trim() || "جستجو و انتخاب");
             control.dropdown.addEventListener("input", event => event.stopPropagation(), { signal: pageSignal });
             control.dropdown.addEventListener("change", event => event.stopPropagation(), { signal: pageSignal });
@@ -85,13 +93,41 @@
     enhanceHrSelects(root);
     const refresh = root.querySelector("[data-hr-refresh-statistics]");
     refresh?.addEventListener("click", async () => {
+        if (operationPending) return;
+        operationPending = true;
         refresh.disabled = true;
-        const url = new URL(window.location.href);
-        url.searchParams.delete("editor");
-        url.searchParams.delete("employeeId");
-        if (!await window.refreshWorkspacePage(url.href) && !pageSignal?.aborted) {
+        try {
+            if (!await refreshHrFragments(snapshotUrl) && !runtimeSignal?.aborted)
+                toastifyError("به‌روزرسانی آمار انجام نشد.");
+        } finally {
             refresh.disabled = false;
-            toastifyError("به‌روزرسانی آمار انجام نشد.");
+            operationPending = false;
+        }
+    }, { signal: pageSignal });
+
+    root.addEventListener("hide.bs.modal", event => {
+        if (operationPending && event.target.dataset.hrSaving === "true") event.preventDefault();
+    }, { signal: pageSignal });
+    root.addEventListener("click", async event => {
+        const link = event.target.closest("#hrEmployeeDossier a[href], #hrCareer a[href]");
+        if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hasAttribute("download")) return;
+        const url = new URL(link.href);
+        const editor = url.searchParams.get("editor");
+        if (url.origin !== location.origin || url.pathname !== location.pathname ||
+            !(editor === "contracts" && url.searchParams.has("contractPage") || editor === "history" && url.searchParams.has("historyPage"))) return;
+        event.preventDefault();
+        if (operationPending) return;
+        operationPending = true;
+        const modal = link.closest(".modal");
+        modal.dataset.hrSaving = "true";
+        link.setAttribute("aria-busy", "true");
+        try {
+            if (!await refreshHrFragments(url) && !runtimeSignal?.aborted)
+                toastifyError("دریافت اطلاعات انجام نشد.");
+        } finally {
+            delete modal.dataset.hrSaving;
+            link.removeAttribute("aria-busy");
+            operationPending = false;
         }
     }, { signal: pageSignal });
     for (const avatar of root.querySelectorAll("[data-hr-avatar-fallback]")) {
@@ -158,27 +194,37 @@
     async function saveForm(event, form, contract = false) {
         event.preventDefault();
         const submitButton = form.querySelector('button[type="submit"]');
-        if (!submitButton || submitButton.disabled) return;
+        if (operationPending || !submitButton || submitButton.disabled) return;
         const data = new FormData(form);
         const feedback = form.querySelector("[data-hr-save-feedback]");
         feedback.hidden = true;
-        submitButton.disabled = true;
-        let saved = false;
+        const modal = form.closest(".modal");
+        const content = modal?.querySelector(".modal-content");
+        const originalLabel = submitButton.innerHTML;
         const showError = message => {
             feedback.textContent = message;
             feedback.hidden = false;
             feedback.scrollIntoView({ block: "nearest" });
         };
+        operationPending = true;
+        submitButton.disabled = true;
+        submitButton.textContent = "در حال ذخیره...";
+        form.setAttribute("aria-busy", "true");
+        if (modal) modal.dataset.hrSaving = "true";
+        if (content) content.inert = true;
+        let saved = false;
+        let refreshed = false;
         try {
             const result = await sendApiRequest({
                 url: form.action,
                 method: "POST",
                 data,
                 successMsg: null,
+                showLoading: false,
                 showError: false,
                 logError: false,
                 onError: ({ response }) => {
-                    if (pageSignal?.aborted) return;
+                    if (runtimeSignal?.aborted) return;
                     const message = response?.data?.message;
                     showError(message || (response?.status === 403 ? "مجوز انجام این عملیات را ندارید."
                         : response?.status === 404 ? "پرونده یا قرارداد پیدا نشد."
@@ -186,15 +232,21 @@
                         : "نتیجهٔ ذخیره مشخص نیست. وضعیت پرونده را بررسی کنید."));
                 }
             });
-            if (!result?.message || pageSignal?.aborted) return;
+            if (!result?.message || runtimeSignal?.aborted) return;
             saved = true;
+            delete form.dataset.hrDirty;
             toastifySuccess(result.message);
-            const url = new URL(window.location.href);
-            url.searchParams.delete("editor");
-            if (form.hasAttribute("data-hr-account-form")) {
-                url.searchParams.set("employeeId", data.get("EmployeeId"));
-                url.searchParams.set("editor", "account");
-            } else if (form.hasAttribute("data-hr-career-form")) {
+            // Settings have no dependent content on this page.
+            if (form.hasAttribute("data-hr-warning-form")) {
+                const days = form.elements.namedItem("Days");
+                days.defaultValue = days.value;
+                refreshed = true;
+                return;
+            }
+            const url = new URL(snapshotUrl);
+            let createEmployee = false;
+            let catalog = null;
+            if (form.hasAttribute("data-hr-career-form")) {
                 url.searchParams.set("employeeId", data.get("EmployeeId"));
                 url.searchParams.set("editor", form.dataset.hrCareerTab || "employment");
                 url.searchParams.delete("historyPage");
@@ -203,29 +255,86 @@
                 url.searchParams.set("editor", "contracts");
             } else if (form.hasAttribute("data-hr-employee-form")) {
                 const employeeId = data.get("Id") || result.employeeId;
-                if (employeeId) {
-                    url.searchParams.set("lastEmployeeId", employeeId);
-                    url.searchParams.set("employeeId", employeeId);
-                    url.searchParams.set("editor", "employee");
-                } else {
-                    url.searchParams.delete("employeeId");
-                }
+                if (!employeeId) throw new Error("Missing saved personnel identifier.");
+                createEmployee = !data.get("Id");
+                url.searchParams.set("lastEmployeeId", employeeId);
+                url.searchParams.set("employeeId", employeeId);
+                url.searchParams.set("editor", "employee");
                 url.searchParams.delete("contractPage");
+            } else if (form.hasAttribute("data-hr-organization-form")) {
+                catalog = { id: data.get("Id"), name: String(data.get("Name") || "").trim() };
             }
-            if (!await window.refreshWorkspacePage(url.href) && !pageSignal?.aborted)
-                showError("ذخیره انجام شد. نمایش اطلاعات تازه با خطا روبه‌رو شد.");
+            refreshed = await refreshHrFragments(url, { createEmployee, catalog, completedContract: contract });
+            if (!refreshed && !runtimeSignal?.aborted)
+                showError("ذخیره انجام شد. دریافت اطلاعات تازه ناموفق بود. برای جلوگیری از ثبت تکراری، ابتدا اطلاعات را دوباره بازخوانی کنید.");
+        } catch (error) {
+            if (!runtimeSignal?.aborted) showError(saved ? "ذخیره انجام شد، اما دریافت اطلاعات تازه ناموفق بود." : "نتیجهٔ ذخیره مشخص نیست. اطلاعات را بررسی کنید.");
         } finally {
-            if (!saved) submitButton.disabled = false;
+            operationPending = false;
+            if (modal) delete modal.dataset.hrSaving;
+            if (content) content.inert = false;
+            form.removeAttribute("aria-busy");
+            if (submitButton.isConnected) {
+                submitButton.innerHTML = originalLabel;
+                submitButton.disabled = saved && (!refreshed || contract);
+            }
         }
+    }
+
+    // A switch changes only the linked account state, so other tabs are left untouched.
+    for (const form of root.querySelectorAll("[data-hr-account-form]")) {
+        const toggle = form.querySelector("[data-hr-account-switch]");
+        const state = form.querySelector("[data-hr-account-state]");
+        const feedback = form.querySelector("[data-hr-save-feedback]");
+        if (!toggle || !state) continue;
+        let confirmed = toggle.checked;
+        form.addEventListener("submit", event => event.preventDefault(), { signal: pageSignal });
+        toggle.addEventListener("change", async () => {
+            const requested = toggle.checked;
+            toggle.checked = confirmed;
+            if (operationPending || toggle.disabled) return;
+            operationPending = true;
+            toggle.disabled = true;
+            feedback.hidden = true;
+            form.setAttribute("aria-busy", "true");
+            const modal = form.closest(".modal");
+            if (modal) modal.dataset.hrSaving = "true";
+            try {
+                const data = new FormData(form);
+                data.set("Enabled", String(requested));
+                const result = await sendApiRequest({
+                    url: form.action, method: "POST", data, showLoading: false, showError: false,
+                    successMsg: null, logError: false,
+                    onError: ({ response }) => {
+                        if (runtimeSignal?.aborted) return;
+                        feedback.textContent = response?.data?.message || "تغییر وضعیت حساب تأیید نشد. دوباره بررسی کنید.";
+                        feedback.hidden = false;
+                    }
+                });
+                if (result?.message && !runtimeSignal?.aborted) {
+                    confirmed = requested;
+                    toggle.defaultChecked = confirmed;
+                    state.textContent = confirmed ? "فعال" : "غیرفعال";
+                    state.classList.toggle("text-success", confirmed);
+                    state.classList.toggle("text-danger", !confirmed);
+                    toastifySuccess(result.message);
+                }
+            } finally {
+                toggle.checked = confirmed;
+                toggle.disabled = false;
+                form.removeAttribute("aria-busy");
+                if (modal) delete modal.dataset.hrSaving;
+                operationPending = false;
+            }
+        }, { signal: pageSignal });
     }
 
     for (const form of root.querySelectorAll("[data-hr-organization-form]")) {
         const fields = form.elements;
         const editor = form.closest(".modal");
         const title = editor.querySelector(".modal-title");
-        editor.addEventListener("show.bs.modal", event => {
+        const hydrateCatalog = data => {
             form.reset();
-            const data = event.relatedTarget?.dataset || {};
             fields.namedItem("Id").value = data.itemId || "";
             const codeDisplay = form.querySelector("[data-hr-code-display]");
             codeDisplay.textContent = data.itemId
@@ -243,7 +352,9 @@
             fields.namedItem("Version").value = data.version || "";
             title.textContent = data.itemId ? title.dataset.editTitle : title.dataset.addTitle;
             form.querySelector("[data-hr-save-feedback]").hidden = true;
-        }, { signal: pageSignal });
+        };
+        editor.addEventListener("show.bs.modal", event => hydrateCatalog(event.relatedTarget?.dataset || {}), { signal: pageSignal });
+        if (catalogData && editor.classList.contains("show")) hydrateCatalog(catalogData);
         form.addEventListener("submit", event => { void saveForm(event, form); }, { signal: pageSignal });
     }
     root.querySelector("[data-hr-warning-form]")?.addEventListener("submit", event => {
@@ -269,7 +380,7 @@
 
     // Each tab saves separately. Do not silently discard unsaved changes in another form.
     for (const editor of root.querySelectorAll("#hrEditEmployee")) {
-        const forms = [...editor.querySelectorAll("[data-hr-employee-form], [data-hr-career-form], [data-hr-account-form]")];
+        const forms = [...editor.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")];
         for (const form of forms) {
             const markDirty = () => { form.dataset.hrDirty = "true"; };
             form.addEventListener("input", markDirty, { signal: pageSignal });
@@ -287,7 +398,7 @@
         }
     }
 
-    for (const form of root.querySelectorAll("[data-hr-employee-form], [data-hr-career-form], [data-hr-account-form]")) {
+    for (const form of root.querySelectorAll("[data-hr-employee-form], [data-hr-career-form]")) {
         const editor = form.closest(".modal");
         editor.addEventListener("hidden.bs.modal", () => {
             form.querySelectorAll(".sdate").forEach(input => $(input).data("myPersianDatepicker")?.hide());
@@ -395,7 +506,7 @@
         const dossierModal = bootstrap.Modal.getOrCreateInstance(dossier);
         const canRestore = () => root.isConnected && !signal?.aborted &&
             !root.closest('[aria-busy="true"]');
-        let ready = false;
+        let ready = dossier.classList.contains("show");
         dossier.addEventListener("shown.bs.modal", () => { ready = true; }, { signal });
         dossier.addEventListener("hide.bs.modal", () => { ready = false; }, { signal });
         dossier.addEventListener("click", event => {
@@ -422,10 +533,15 @@
         const employeeEditor = root.querySelector("#hrCareer") || (["employee", "employment", "organization", "career", "account"].includes(requestedEditor)
             ? root.querySelector("#hrEditEmployee")
             : null);
-        if (employeeEditor) {
+        if (initial && employeeEditor) {
             bootstrap.Modal.getOrCreateInstance(employeeEditor).show();
-        } else if (requestedEditor === "contracts") {
+        } else if (initial && requestedEditor === "contracts") {
             dossierModal.show();
+        }
+        if (!initial && root.querySelector("#hrContractEditor.show")) {
+            root.querySelector("#hrContractEditor").addEventListener("hidden.bs.modal", () => {
+                if (canRestore()) dossierModal.show();
+            }, { once: true, signal });
         }
     }
 
@@ -520,15 +636,15 @@
     for (const button of modal.querySelectorAll("[data-hr-date-picker]")) {
         button.addEventListener("click", () => {
             openDatePicker(modal.querySelector("#" + button.dataset.hrDatePicker));
-        });
+        }, { signal: pageSignal });
     }
-    endInput.addEventListener("focus", prepareEndPicker);
-    endInput.addEventListener("click", prepareEndPicker);
+    endInput.addEventListener("focus", prepareEndPicker, { signal: pageSignal });
+    endInput.addEventListener("click", prepareEndPicker, { signal: pageSignal });
     startInput.addEventListener("change", event => {
         // The shared picker dispatches a synthetic change after closing.
         if (!event.isTrusted && parseDate(startInput.value) !== null) openDatePicker(endInput);
-    });
-    field("Term").addEventListener("change", updateEndDate);
+    }, { signal: pageSignal });
+    field("Term").addEventListener("change", updateEndDate, { signal: pageSignal });
     for (const input of dateInputs) {
         input.addEventListener("input", () => {
             const value = toEnglishDigits(input.value);
@@ -544,16 +660,20 @@
                 input.setSelectionRange(caret, caret);
             }
             showDateError(null, "");
-        });
-        input.addEventListener("change", validateDates);
+        }, { signal: pageSignal });
+        input.addEventListener("change", validateDates, { signal: pageSignal });
     }
-    field("Term").addEventListener("change", validateDates);
+    field("Term").addEventListener("change", validateDates, { signal: pageSignal });
     modal.addEventListener("show.bs.modal", event => {
         const trigger = event.relatedTarget;
         const operation = Number(trigger?.dataset.operation);
         if (!Object.hasOwn(captions, operation)) { event.preventDefault(); return; }
         form.reset();
-        form.querySelector("[data-hr-save-feedback]").hidden = true;
+        delete form.dataset.hrCompleted;
+        const feedback = form.querySelector("[data-hr-save-feedback]");
+        feedback.classList.remove("text-success");
+        feedback.classList.add("text-danger");
+        feedback.hidden = true;
         showDateError(null, "");
         submit.disabled = false;
         field("Operation").value = String(operation);
@@ -584,7 +704,7 @@
             : operation === 6 ? "قرارداد " + number + " با ثبت تاریخ مؤثر و دلیل فسخ تعیین تکلیف می‌شود." : "";
         note.hidden = !note.textContent;
         updateEndDate();
-    });
+    }, { signal: pageSignal });
     form.addEventListener("submit", event => {
         const invalidDate = validateDates();
         if (invalidDate) {
@@ -593,12 +713,94 @@
             return;
         }
         void saveForm(event, form, true);
-    });
+    }, { signal: pageSignal });
     modal.addEventListener("hidden.bs.modal", () => {
         modal.querySelectorAll(".sdate").forEach(input => {
             $(input).data("myPersianDatepicker")?.hide();
         });
     }, { signal: pageSignal });
     pageSignal?.addEventListener("abort", () => disposeDateTimePickers(modal), { once: true });
-    window.addEventListener("pageshow", () => { submit.disabled = false; }, { signal: pageSignal });
+    window.addEventListener("pageshow", () => { if (!form.dataset.hrCompleted) submit.disabled = false; }, { signal: pageSignal });
+    if (completedContract && modal.classList.contains("show")) {
+        form.dataset.hrCompleted = "true";
+        submit.disabled = true;
+        const message = form.querySelector("[data-hr-save-feedback]");
+        message.classList.remove("text-danger");
+        message.classList.add("text-success");
+        message.textContent = "عملیات ثبت شد و فهرست قراردادها به‌روز شد.";
+        message.hidden = false;
+    }
+    }
+
+    // A server snapshot supplies fresh row versions, permissions, statistics and
+    // form values. Keep live modal/dialog elements (Bootstrap owns their focus
+    // trap/backdrop), replace only their content, then remount scoped handlers.
+    async function refreshHrFragments(url, options = {}) {
+        try {
+            const response = await fetch(url.href, {
+                credentials: "same-origin", cache: "no-store",
+                headers: { Accept: "text/html", "X-Page-Navigation": "true" },
+                signal: runtimeSignal
+            });
+            if (!response.ok || runtimeSignal?.aborted) return false;
+            const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+            const fresh = doc.getElementById("hrEmployeeWorkspace");
+            const section = fresh?.querySelector(":scope > section");
+            const currentSection = root.querySelector(":scope > section");
+            if (!section || !currentSection || !root.isConnected) return false;
+            const active = root.querySelector(":scope > .modal.show");
+            const activeId = options.createEmployee ? "hrEditEmployee" : active?.id;
+            if (activeId && !fresh.querySelector("#" + CSS.escape(activeId))) return false;
+            let catalogData = null;
+            if (options.catalog) {
+                const row = [...section.querySelectorAll("[data-item-id]")].find(button =>
+                    options.catalog.id ? button.dataset.itemId === options.catalog.id : button.dataset.name === options.catalog.name);
+                catalogData = row ? { ...row.dataset } : {};
+            }
+
+            // Dispose controls/listeners before replacing their DOM. No page
+            // navigation, modal hide/show, or global loading is involved.
+            lifecycle?.abort();
+            if (options.createEmployee && active?.id === "hrCreateEmployee") {
+                const previousEdit = root.querySelector("#hrEditEmployee");
+                if (previousEdit) {
+                    bootstrap.Modal.getInstance(previousEdit)?.dispose();
+                    previousEdit.remove();
+                }
+                active.id = "hrEditEmployee";
+                active.setAttribute("aria-labelledby", "hrEditEmployee_title");
+            }
+            currentSection.replaceWith(section);
+            const freshModals = [...fresh.querySelectorAll(":scope > .modal")];
+            const ids = new Set(freshModals.map(item => item.id));
+            for (const existing of root.querySelectorAll(":scope > .modal")) {
+                if (!ids.has(existing.id) && !existing.classList.contains("show")) {
+                    bootstrap.Modal.getInstance(existing)?.dispose();
+                    existing.remove();
+                }
+            }
+            for (const next of freshModals) {
+                const existing = root.querySelector("#" + CSS.escape(next.id));
+                if (!existing) { root.append(next); continue; }
+                delete existing.dataset.initialized;
+                if (existing === active && options.completedContract) continue;
+                const targetContent = existing.querySelector(".modal-dialog > .modal-content");
+                const sourceContent = next.querySelector(".modal-dialog > .modal-content");
+                if (targetContent && sourceContent) targetContent.replaceWith(sourceContent);
+                if (next.hasAttribute("data-hr-requested-editor"))
+                    existing.dataset.hrRequestedEditor = next.dataset.hrRequestedEditor;
+            }
+            snapshotUrl = new URL(url.href);
+            mountHr({ catalogData, completedContract: options.completedContract });
+            if (typeof dateTimePicker === "function") dateTimePicker(root);
+            if (typeof initializeUploadInputs === "function") initializeUploadInputs(root);
+            if (active?.classList.contains("show")) bootstrap.Modal.getInstance(active)?.handleUpdate();
+            return true;
+        } catch (error) {
+            if (!runtimeSignal?.aborted) console.error("HR fragment refresh failed.", error);
+            return false;
+        }
+    }
+
+    mountHr({ initial: true });
 })();
