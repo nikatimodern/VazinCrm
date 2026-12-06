@@ -926,7 +926,7 @@ function exSoftwarePreFactorRenderPreview(data) {
     const software = state.software;
     const mappings = state.mappings;
     
-    const money = value => Number(value ?? 0).toLocaleString();
+    const money = value => Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
     
     const items = (preFactor.items ?? []).map(item => {
         const mapping = mappings.items[String(item.preFactorItemId)];

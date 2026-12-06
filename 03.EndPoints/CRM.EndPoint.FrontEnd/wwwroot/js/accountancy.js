@@ -231,7 +231,7 @@ const ShowVosolCheckInvoiceModal = async (itemId, isTransfered) => {
     const acc = await getAccountancy(itemId);
     checkAccId = itemId;
     
-    document.querySelector("#InvoiceVosolModalId input[name='reciveAmount']").value = acc.accData.credit.toLocaleString();
+    document.querySelector("#InvoiceVosolModalId input[name='reciveAmount']").value = acc.accData.credit.toLocaleString(undefined, { maximumFractionDigits: 4 });
     document.querySelector("#InvoiceVosolModalId input[name='vosolDate']").value = acc.accData.vosolDate;
     
     const vosolModal = document.querySelector("#InvoiceVosolModalId");

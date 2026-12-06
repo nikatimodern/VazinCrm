@@ -83,7 +83,9 @@ public sealed record InvoicePreview(Guid FactorId, Guid? MemoryId, string? Fisca
                 errors.Add(label + "مقدار یا مبلغ خارج از محدوده است.");
                 continue;
             }
-            var baseAmount = InvoiceAmounts.Gross(quantity, item.UnitAmount);
+            var storedGross = item.TotalAmount + item.Discount - item.TaxAmount;
+            var baseAmount = InvoiceAmounts.MatchesGross(quantity, item.UnitAmount, storedGross)
+                ? storedGross : InvoiceAmounts.Gross(quantity, item.UnitAmount);
             if (baseAmount > 999999999999999999m)
             {
                 errors.Add(label + "مبلغ پایه بیش از حد مجاز است.");
@@ -91,7 +93,7 @@ public sealed record InvoicePreview(Guid FactorId, Guid? MemoryId, string? Fisca
             }
             var net = baseAmount - item.Discount;
             if (item.Discount < 0 || net < 0 || item.TaxAmount < 0 || factor.PercentTax < 0 ||
-                item.Discount != Math.Round(item.Discount) || item.TotalAmount != net + item.TaxAmount)
+                !InvoiceAmounts.FitsScale(item.Discount) || item.TotalAmount != net + item.TaxAmount)
                 errors.Add(label + "مبالغ ثبت‌شده در ERP نیازمند تطبیق است.");
             matchesBeforeDiscount &= item.TaxAmount == InvoiceAmounts.Tax(baseAmount, item.Discount, factor.PercentTax, false);
             matchesAfterDiscount &= item.TaxAmount == InvoiceAmounts.Tax(baseAmount, item.Discount, factor.PercentTax, true);

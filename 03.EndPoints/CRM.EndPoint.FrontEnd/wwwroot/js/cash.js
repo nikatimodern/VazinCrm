@@ -560,17 +560,17 @@ const initCashierBalanceUI = (data) => {
                 <div class="cash-summary__meta">
                     <span>
                         موجودی:
-                        <b>${data.totalCredit.toLocaleString()}</b>
+                        <b>${data.totalCredit.toLocaleString(undefined, { maximumFractionDigits: 4 })}</b>
                     </span>
                     <span>
                         هزینه شده:
-                        <b>${data.totalDebit.toLocaleString()}</b>
+                        <b>${data.totalDebit.toLocaleString(undefined, { maximumFractionDigits: 4 })}</b>
                     </span>
                 </div>
                 <div class="cash-summary__balance-row">
                     <span class="cash-balance-badge">
                         مانده:
-                        <span class="direction-ltr">${balance.toLocaleString()}</span>
+                        <span class="direction-ltr">${balance.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
                         <span style="font-size: 11px">ريال</span>
                     </span>
                 </div>
@@ -712,7 +712,7 @@ function cashGroupModal(groupId, groupNumber, userCreator, sendDate, itemsCount,
     cashGroupDetailModal.querySelector("#modalGroupUser").textContent = userCreator || "-";
     cashGroupDetailModal.querySelector("#modalGroupDate").textContent = sendDate ? sendDate.split(" ")[0] : "-";
     cashGroupDetailModal.querySelector("#modalGroupCount").textContent = itemsCount || "-";
-    cashGroupDetailModal.querySelector("#modalGroupTotal").textContent = totalAmount ? totalAmount.toLocaleString() : "0";
+    cashGroupDetailModal.querySelector("#modalGroupTotal").textContent = totalAmount ? totalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "0";
     
     ModalToggle(cashGroupDetailModal);
     

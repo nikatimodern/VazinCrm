@@ -112,9 +112,9 @@ const initPaymentTable = () => {
                 render: (data, type, row) => {
                     return `
                         <span class="d-inline-flex flex-column fbold">
-                            <span dir="ltr">${data ? data.toLocaleString() : "-"}</span>
+                            <span dir="ltr">${data ? data.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "-"}</span>
                            ${row.payment.paymentMode === 1
-                        ? `<span style="font-size: 12px;color: #008077">پرداخت ${row.payment.paymentModeTxt} (<span>${row.payment.amount.toLocaleString()}</span>)</span>` : ""}
+                        ? `<span style="font-size: 12px;color: #008077">پرداخت ${row.payment.paymentModeTxt} (<span>${row.payment.amount.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>)</span>` : ""}
                         </span>
                     `;
                 },
@@ -266,7 +266,7 @@ function createSetAmountPaymentItem(isEdit) {
                     <div class="d-flex align-items-center justify-content-center gap-1">
                         <span class="flex-shrink-0" style="color: #e1e1e1">مبلغ تایید شده: </span>
                         <span class="fMedium text-center" style="white-space: nowrap">
-                            <span>${item.acceptedAmount.toLocaleString()}</span>
+                            <span>${item.acceptedAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
                             <span style="font-size: 11px">ریال</span>
                             <span style="font-size: 16px;color:#ccc">${item.acceptedAmountPercent ? item.acceptedAmountPercent + "%" : ""}</span>
                         </span>
@@ -282,14 +282,14 @@ function createSetAmountPaymentItem(isEdit) {
             
             return i.amount + sum;
             
-        }, 0).toLocaleString()}</span>
+        }, 0).toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
                             <span style="font-size: 11px;">ريال</span>
                             
                         </div>
                     </div>
                     <div class="d-flex align-items-center justify-content-between gap-3 gap-lg-2 col-12 col-lg-auto">
                         <span class="flex-shrink-0" style="color: #535353">مبلغ پرداختی: </span>
-                        <input type="text" inputmode="numeric" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="amount"  value="  ${isEdit && item.requestAmountPayments[0].amount ? item.requestAmountPayments[0].amount.toLocaleString() : ""}" required>
+                        <input type="text" inputmode="decimal" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="amount"  value="  ${isEdit && item.requestAmountPayments[0].amount ? item.requestAmountPayments[0].amount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : ""}" required>
                     </div>
                 </div>
             </div>
@@ -318,7 +318,7 @@ async function goToStepAttachReqAmount() {
     const totalAmount = allInputsAmount.reduce((sum, i) => sum + Number(SeparatedNumberRemove(i.value) || 0), 0);
     const targetInputAmount = reqAmountAttachModal.querySelector("input[name='amount']");
     
-    targetInputAmount.value = totalAmount.toLocaleString();
+    targetInputAmount.value = totalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
     toggleElementsDisabled(targetInputAmount, true);
     ModalToggle(reqAmountPaymentModal, "hide");
     
@@ -614,12 +614,12 @@ async function renderRequestSupplierSummary(supplierId) {
     container.innerHTML = `
         <div class="d-flex flex-column align-items-end justify-content-center gap-1" style="font-size:12px;color:#666">
             <div class="d-flex flex-column flex-sm-row align-items-end justify-content-end column-gap-3 me-1">
-                <span>جمع فاکتورها: <b dir="ltr" style="color:#333">${(summary.totalSupplyAmount ?? 0).toLocaleString()}</b> <span class="fs-small">ریال</span></span>
+                <span>جمع فاکتورها: <b dir="ltr" style="color:#333">${(summary.totalSupplyAmount ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 })}</b> <span class="fs-small">ریال</span></span>
                 <span class="d-none d-sm-inline">|</span>
-                <span>جمع پرداختی‌ها: <b dir="ltr" style="color:#333">${(summary.totalPaidAmount ?? 0).toLocaleString()}</b> <span class="fs-small">ریال</span></span>
+                <span>جمع پرداختی‌ها: <b dir="ltr" style="color:#333">${(summary.totalPaidAmount ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 })}</b> <span class="fs-small">ریال</span></span>
             </div>
             <div class="px-2 py-1 rounded" style="background:${debtBackground};color:${debtColor}">
-                مانده بدهی: <b dir="ltr">${debt.toLocaleString()}</b> <span class="fs-small">ریال</span>
+                مانده بدهی: <b dir="ltr">${debt.toLocaleString(undefined, { maximumFractionDigits: 4 })}</b> <span class="fs-small">ریال</span>
             </div>
         </div>`;
 }
@@ -810,7 +810,7 @@ function changePercentAcceptedRequestAmount(select, amount) {
     const percent = Number(select.value);
     const input = select.parentElement.querySelector("input");
     const acceptAmount = percent * amount / 100;
-    input.value = acceptAmount ? acceptAmount.toLocaleString() : "";
+    input.value = acceptAmount ? acceptAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "";
     updateCurrencyHint(input);
     
     select.style.backgroundColor = acceptAmount ? "#cef5ce" : "";

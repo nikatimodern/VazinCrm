@@ -82,7 +82,7 @@ function initCheckbookTable(id) {
             { data: "sayyadNumber" },
             {
                 data: "amount",
-                render: data => `<span class="direction-ltr">${data.toLocaleString()}</span>`,
+                render: data => `<span class="direction-ltr">${data.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>`,
             },
             { data: "dueDate" },
             { data: "payee" },

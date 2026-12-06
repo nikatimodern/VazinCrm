@@ -131,7 +131,7 @@ async function openDepositFinancial(id) {
         ]) {
             if (!entry) continue;
             const caption = title + " شماره " + entry.number +
-                (entry.amount == null ? "" : " · " + entry.amount.toLocaleString() + " ریال");
+                (entry.amount == null ? "" : " · " + entry.amount.toLocaleString(undefined, { maximumFractionDigits: 4 }) + " ریال");
             entries.push(historyCard.relatedItem({
                 title: caption, fields: [[dateLabel, entry.dateText], [detailLabel, detail]],
                 registration: { date: entry.registeredAt },
@@ -257,7 +257,7 @@ async function openDepositFinancial(id) {
             creditType: draftInput.creditSide?.type, creditAccountId: draftInput.creditSide?.accountId, creditDetailId: draftInput.creditSide?.detailId,
             debitType: draftInput.debitSide?.type, debitAccountId: draftInput.debitSide?.accountId, debitDetailId: draftInput.debitSide?.detailId };
         const body = make("div", null, "d-grid gap-2");
-        const summary = historyCard.fields([["تاریخ سند", data.dateText], ["مبلغ", Number(data.amount).toLocaleString() + " ریال"]]);
+        const summary = historyCard.fields([["تاریخ سند", data.dateText], ["مبلغ", Number(data.amount).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " ریال"]]);
         summary.classList.add("external-pf-record-fields", "border", "rounded", "p-2");
         body.append(summary);
         let selects = [], fields;
