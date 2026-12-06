@@ -82,7 +82,7 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         var message = result.Status switch
         {
             EmployeeSaveStatus.Saved => "اطلاعات پرسنلی ذخیره شد.",
-            EmployeeSaveStatus.Conflict => "کد پرسنلی، کد ملی یا حساب تکراری است، یا اطلاعات هم‌زمان تغییر کرده است. دوباره بررسی کنید.",
+            EmployeeSaveStatus.Conflict => EmployeeConflictMessage(result),
             _ => "اطلاعات پرسنلی معتبر نیست."
         };
         var status = result.Status == EmployeeSaveStatus.Saved ? 200 : result.Status == EmployeeSaveStatus.Conflict ? 409 : 400;
@@ -169,6 +169,29 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         return result == EmployeeSaveStatus.Saved
             ? SaveResponse(200, "بازهٔ هشدار ذخیره شد.", null, null, nameof(Settings))
             : SaveResponse(400, "بازهٔ هشدار باید عددی بین صفر و ۳۶۵ روز باشد.", null, null, nameof(Settings));
+    }
+
+    private static string EmployeeConflictMessage(EmployeeSaveResult result)
+    {
+        var field = result.ConflictField switch
+        {
+            EmployeeConflictField.NationalCode => "کد ملی",
+            EmployeeConflictField.PersonnelCode => "کد پرسنلی",
+            EmployeeConflictField.Account => "حساب کاربری ERP",
+            _ => null
+        };
+        if (field != null)
+        {
+            var profile = string.IsNullOrEmpty(result.ConflictingEmployeeName)
+                ? "پرونده دیگری" : $"پرونده «{result.ConflictingEmployeeName}» با کد پرسنلی {result.ConflictingPersonnelCode}";
+            return $"{field} در {profile} ثبت شده است. لطفاً اطلاعات را بررسی کنید.";
+        }
+        return result.ConflictField switch
+        {
+            EmployeeConflictField.ConcurrentChange => "این پرونده پس از باز شدن فرم تغییر کرده است. فرم را ببندید و دوباره باز کنید.",
+            EmployeeConflictField.Retry => "ذخیره به دلیل عملیات هم‌زمان انجام نشد. دوباره تلاش کنید.",
+            _ => "ذخیره به دلیل تعارض اطلاعات انجام نشد. لطفاً اطلاعات را دوباره بررسی کنید."
+        };
     }
 
     private IActionResult SaveResponse(int status, string message, Guid? employeeId, string sort, string action = nameof(Index))

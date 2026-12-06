@@ -138,8 +138,17 @@
                             <input id="@($"{modalId}_EmergencyContactPhone")" name="EmergencyContactPhone" class="form-control" type="tel" maxlength="24" value="@(details?.EmergencyContactPhone)" dir="ltr" />
                         </div>
                     </div>
-                    @if (!isEdit) {
-                        <h3 class="hr-group-title"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری ERP</h3>
+                    <h3 class="hr-group-title"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری ERP</h3>
+                    @if (isEdit) {
+                        <div class="hr-fields">
+                            <div>
+                                <label for="@($"{modalId}_LinkedAccount")">حساب کاربری مرتبط</label>
+                                <input id="@($"{modalId}_LinkedAccount")" class="form-control" readonly
+                                       value="@(profile?.HasAccount == true ? (string.IsNullOrWhiteSpace(profile.AccountDisplayName) ? "متصل؛ نام حساب در دسترس نیست" : profile.AccountDisplayName) : "بدون حساب کاربری")" />
+                            </div>
+                        </div>
+                        <small class="text-muted">ارتباط حساب کاربری در این فرم صرفاً قابل مشاهده است.</small>
+                    } else {
                         <label for="@($"{modalId}_AppUserId")">انتخاب کاربر موجود (اختیاری)</label>
                         <select id="@($"{modalId}_AppUserId")" name="AppUserId" class="form-select">
                             <option value="">بدون حساب کاربری</option>

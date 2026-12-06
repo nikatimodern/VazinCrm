@@ -27,9 +27,13 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
         if (row is null) return null;
         if (string.IsNullOrWhiteSpace(row.AppUserId)) return row.Detail;
 
-        var imageUrl = await users.Users.AsNoTracking().Where(x => x.Id == row.AppUserId)
-            .Select(x => x.PersonImageUrl).SingleOrDefaultAsync(ct);
-        return row.Detail with { PersonImageUrl = imageUrl };
+        var account = await users.Users.AsNoTracking().Where(x => x.Id == row.AppUserId)
+            .Select(x => new { x.PersonImageUrl, x.FirstName, x.LastName }).SingleOrDefaultAsync(ct);
+        return row.Detail with
+        {
+            PersonImageUrl = account?.PersonImageUrl,
+            AccountDisplayName = account == null ? null : (account.FirstName + " " + account.LastName).Trim()
+        };
     }
 
     public async Task<EmployeeEducationDocument> GetEducationDocumentAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct)
@@ -77,19 +81,20 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
             var maximum = (await db.Database.SqlQueryRaw<long>(
                 "SELECT COALESCE(MAX(TRY_CONVERT(bigint, [PersonnelCode])), CONVERT(bigint, 1000)) AS [Value] FROM [HrEmployeeProfiles] WITH (UPDLOCK, HOLDLOCK)")
                 .ToListAsync(ct)).Single();
-            if (maximum == long.MaxValue) return new(EmployeeSaveStatus.Conflict);
+            if (maximum == long.MaxValue) return Conflict(EmployeeConflictField.PersonnelCode);
             var code = (Math.Max(1000L, maximum) + 1).ToString(CultureInfo.InvariantCulture);
             entity = new EmployeeProfile(code, first, last, accountId);
             entity.SetPersonalDetails(input.PersonalDetails ?? new EmployeePersonalDetails());
             if (input.EducationDocument != null) entity.SetEducationDocument(input.EducationDocument);
         }
         catch (ArgumentException) { return new(EmployeeSaveStatus.Invalid); }
-        catch (SqlException ex) when (ex.Number == 1205) { return new(EmployeeSaveStatus.Conflict); }
+        catch (SqlException ex) when (ex.Number == 1205) { return Conflict(EmployeeConflictField.Retry); }
         entity.UserCreatorID = actorId;
         entity.UserModifyID = actorId;
         db.HrEmployeeProfiles.Add(entity);
         var result = await PersistAsync(entity, ct);
-        if (result.Status == EmployeeSaveStatus.Saved) await transaction.CommitAsync(ct);
+        if (result.Status == EmployeeSaveStatus.Saved)
+            await transaction.CommitAsync(ct);
         return result;
     }
 
@@ -101,6 +106,8 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
         if (allowedIds is null || !allowedIds.Contains(input.Id)) return new(EmployeeSaveStatus.Denied);
         var entity = await db.HrEmployeeProfiles.SingleOrDefaultAsync(x => x.Id == input.Id && !x.IsDeleted, ct);
         if (entity is null) return new(EmployeeSaveStatus.NotFound);
+        if (!db.Entry(entity).Property<byte[]>("RowVersion").CurrentValue.SequenceEqual(input.RowVersion))
+            return Conflict(EmployeeConflictField.ConcurrentChange);
         try
         {
             entity.SetName(input.FirstName, input.LastName);
@@ -123,18 +130,69 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
     {
         try
         {
+            // The unique indexes also reserve values on soft-deleted profiles.
+            var conflict = await FindConflictAsync(entity, ct);
+            if (conflict != null)
+            {
+                db.Entry(entity).State = EntityState.Detached;
+                return conflict;
+            }
             await db.SaveChangesAsync(ct);
             return new(EmployeeSaveStatus.Saved, entity.Id);
         }
         catch (DbUpdateConcurrencyException)
         {
             db.Entry(entity).State = EntityState.Detached;
-            return new(EmployeeSaveStatus.Conflict);
+            return Conflict(EmployeeConflictField.ConcurrentChange);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 or 1205 })
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 } sql)
         {
             db.Entry(entity).State = EntityState.Detached;
-            return new(EmployeeSaveStatus.Conflict);
+            // Do not return raw SQL messages or duplicate key values.
+            var field = sql.Message.Contains("IX_HrEmployeeProfiles_NationalCode", StringComparison.OrdinalIgnoreCase)
+                ? EmployeeConflictField.NationalCode
+                : sql.Message.Contains("IX_HrEmployeeProfiles_AppUserId", StringComparison.OrdinalIgnoreCase)
+                    ? EmployeeConflictField.Account
+                    : sql.Message.Contains("IX_HrEmployeeProfiles_PersonnelCode", StringComparison.OrdinalIgnoreCase)
+                        ? EmployeeConflictField.PersonnelCode : EmployeeConflictField.None;
+            // Edits do not own an explicit transaction, so the committed conflicting
+            // profile can be looked up after a concurrent insert wins the unique index.
+            if (db.Database.CurrentTransaction == null)
+                return await FindConflictAsync(entity, ct) ?? Conflict(field);
+            return Conflict(field);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 1205 })
+        {
+            db.Entry(entity).State = EntityState.Detached;
+            return Conflict(EmployeeConflictField.Retry);
+        }
+        catch (SqlException ex) when (ex.Number == 1205)
+        {
+            db.Entry(entity).State = EntityState.Detached;
+            return Conflict(EmployeeConflictField.Retry);
         }
     }
+
+    private async Task<EmployeeSaveResult> FindConflictAsync(EmployeeProfile entity, CancellationToken ct)
+    {
+        var others = db.HrEmployeeProfiles.AsNoTracking().Where(x => x.Id != entity.Id);
+        if (entity.NationalCode != null)
+        {
+            var id = await FindIdAsync(others.Where(x => x.NationalCode == entity.NationalCode), ct);
+            if (id.HasValue) return Conflict(EmployeeConflictField.NationalCode, id);
+        }
+        if (entity.AppUserId != null)
+        {
+            var id = await FindIdAsync(others.Where(x => x.AppUserId == entity.AppUserId), ct);
+            if (id.HasValue) return Conflict(EmployeeConflictField.Account, id);
+        }
+        var codeId = await FindIdAsync(others.Where(x => x.PersonnelCode == entity.PersonnelCode), ct);
+        return codeId.HasValue ? Conflict(EmployeeConflictField.PersonnelCode, codeId) : null;
+    }
+
+    private static Task<Guid?> FindIdAsync(IQueryable<EmployeeProfile> query, CancellationToken ct) =>
+        query.Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+
+    private static EmployeeSaveResult Conflict(EmployeeConflictField field, Guid? id = null) =>
+        new(EmployeeSaveStatus.Conflict) { ConflictField = field, ConflictingEmployeeId = id };
 }

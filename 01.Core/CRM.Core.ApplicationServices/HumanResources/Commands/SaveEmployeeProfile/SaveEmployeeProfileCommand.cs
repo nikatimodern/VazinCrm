@@ -21,11 +21,25 @@ public sealed class SaveEmployeeProfileCommandHandler(IHrEmployeeAccess access, 
             if (!rights.ViewEmployeeIds.Contains(command.Id.Value) || !rights.EditEmployeeIds.Contains(command.Id.Value) ||
                 (command.EducationDocument != null && !rights.EducationDocumentEditIds.Contains(command.Id.Value)))
                 return new(EmployeeSaveStatus.Denied);
-            return await repository.EditAsync(new(command.Id.Value, command.FirstName, command.LastName, command.RowVersion, command.PersonalDetails, command.EducationDocument),
+            var result = await repository.EditAsync(new(command.Id.Value, command.FirstName, command.LastName, command.RowVersion, command.PersonalDetails, command.EducationDocument),
                 rights.ActorId, rights.EditEmployeeIds, ct);
+            return await DescribeConflictAsync(result, rights, ct);
         }
         if (!rights.CanCreate || (command.EducationDocument != null && !rights.CanUploadEducationOnCreate)) return new(EmployeeSaveStatus.Denied);
-        return await repository.CreateAsync(new(command.FirstName, command.LastName, command.AppUserId, command.PersonalDetails, command.EducationDocument),
+        var created = await repository.CreateAsync(new(command.FirstName, command.LastName, command.AppUserId, command.PersonalDetails, command.EducationDocument),
             rights.ActorId, rights.ImportAccountIds, ct);
+        return await DescribeConflictAsync(created, rights, ct);
+    }
+
+    private async Task<EmployeeSaveResult> DescribeConflictAsync(EmployeeSaveResult result, HrEmployeeAccess rights, CancellationToken ct)
+    {
+        if (result.ConflictingEmployeeId is not Guid id || !rights.ViewEmployeeIds.Contains(id))
+            return result with { ConflictingEmployeeId = null };
+        var profile = await repository.GetAsync(id, rights.ViewEmployeeIds, ct);
+        return profile == null ? result with { ConflictingEmployeeId = null } : result with
+        {
+            ConflictingEmployeeName = (profile.FirstName + " " + profile.LastName).Trim(),
+            ConflictingPersonnelCode = profile.PersonnelCode
+        };
     }
 }

@@ -11,12 +11,20 @@ public sealed record EmployeeProfileDetail(Guid Id, string PersonnelCode, string
     bool HasAccount, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, bool HasEducationDocument = false)
 {
     public string PersonImageUrl { get; init; }
+    public string AccountDisplayName { get; init; }
 }
 public sealed record EmployeeAccountCandidate(string Id, string FirstName, string LastName);
 public sealed record CreateEmployeeProfileInput(string FirstName, string LastName, string AppUserId, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public sealed record EditEmployeeProfileInput(Guid Id, string FirstName, string LastName, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public enum EmployeeSaveStatus { Saved, Invalid, Denied, NotFound, Conflict }
-public sealed record EmployeeSaveResult(EmployeeSaveStatus Status, Guid? Id = null);
+public enum EmployeeConflictField { None, PersonnelCode, NationalCode, Account, ConcurrentChange, Retry }
+public sealed record EmployeeSaveResult(EmployeeSaveStatus Status, Guid? Id = null)
+{
+    public EmployeeConflictField ConflictField { get; init; }
+    public Guid? ConflictingEmployeeId { get; init; }
+    public string ConflictingEmployeeName { get; init; }
+    public string ConflictingPersonnelCode { get; init; }
+}
 
 public sealed record EmployeeEducationDocument(byte[] Content, string ContentType);
 
