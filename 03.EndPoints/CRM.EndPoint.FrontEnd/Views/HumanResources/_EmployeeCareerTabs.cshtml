@@ -21,6 +21,8 @@
     var editor = Context.Request.Query["editor"].ToString();
     var employmentActive = editor is "employment" or "career";
     var organizationActive = editor == "organization";
+    var canEditEmployment = Model.CanEdit && state != null;
+    var scheduledEmployment = latest != null && latest.StartDate > day;
     var canEditAssignment = Model.CanEdit && state != null && Model.Organization != null &&
         latestAssignment?.ManagerRestricted != true && assignment?.ManagerRestricted != true;
     var scheduledAssignment = latestAssignment != null && latestAssignment.EffectiveFrom > day;
@@ -32,6 +34,8 @@
         : new[] { (HrCareerOperation.ChangeType, "تغییر نوع همکاری"), (HrCareerOperation.End, "قطع همکاری") };
 }
 <div id="hrEmploymentPane" role="tabpanel" aria-labelledby="hrEmploymentTab" class="tab-pane fade hr-profile-pane @(employmentActive ? "show active" : null)">
+    <div class="hr-employment-content">
+    @if (!canEditEmployment) {
     <div class="hr-career-summary">
     <h3 class="hr-group-title"><i class="fa fa-briefcase" aria-hidden="true"></i> وضعیت استخدامی فعلی</h3>
     <dl class="hr-fields hr-display-fields hr-career-current mb-0">
@@ -42,22 +46,35 @@
         <div><dt>تاریخ پایان آخرین دوره</dt><dd>@(latest == null ? "—" : latest.EndDate.HasValue ? FormatDate(latest.EndDate) : "بدون تاریخ پایان")</dd></div>
         <div><dt>علت قطع همکاری</dt><dd>@Value(latest?.EndReason)</dd></div>
     </dl>
-    @if (latest != null && latest.StartDate > day) {
-        <p class="small text-muted mb-2">یک دوره همکاری با تاریخ مؤثر آینده ثبت شده است. عملیات بر اساس آخرین دوره ثبت‌شده کنترل می‌شود.</p>
-    }
     </div>
-    @if (Model.CanEdit && state != null) {
-        <p class="small text-muted mt-2 mb-1">تغییرات با تاریخ مؤثر در سوابق ثبت می‌شوند.</p>
+    } else {
+        <div class="hr-employment-meta">
+            <span>وضعیت اشتغال: <strong class="@(current != null ? "text-success" : state.PreviouslyEmployed ? "text-danger" : "text-muted")">@(current != null ? "شاغل" : state.PreviouslyEmployed ? "قطع همکاری" : "نامشخص")</strong></span>
+            @if (state.HireDate.HasValue) {
+                <span>تاریخ استخدام دوره جاری: <strong><bdi>@FormatDate(state.HireDate)</bdi></strong></span>
+            }
+            @if (latest?.EndDate != null) {
+                <span>پایان آخرین دوره: <strong><bdi>@FormatDate(latest.EndDate)</bdi></strong></span>
+                @if (!string.IsNullOrWhiteSpace(latest.EndReason)) {
+                    <span>علت قطع همکاری: <strong>@latest.EndReason</strong></span>
+                }
+            }
+        </div>
+    }
+    @if (scheduledEmployment) {
+        <p class="hr-notice mb-2">دوره‌ای با تاریخ شروع @FormatDate(latest.StartDate) برای آینده ثبت شده است. عملیات بر اساس آخرین دوره ثبت‌شده کنترل می‌شود.@(canEditEmployment && current != null ? $" نوع همکاری جاری: {current.Type}." : "")</p>
+    }
+    @if (canEditEmployment) {
         @foreach (var (operation, title) in actions) {
             var id = $"hrEmployment_{(int)operation}";
             var ending = operation == HrCareerOperation.End;
-            <details class="hr-career-panel" open="@(actions.Length == 1 ? "open" : null)">
+            <details class="hr-career-panel hr-employment-panel" open="@(operation != HrCareerOperation.End ? "open" : null)">
                 <summary>@title</summary>
                 <form asp-action="SaveCareerChange" method="post" data-hr-career-form data-hr-career-tab="employment" data-hr-employment-type-form="@(ending ? null : "true")">
                     <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
                     <input type="hidden" name="Operation" value="@((int)operation)" />
                     <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
-                    <div class="hr-fields">
+                    <div class="hr-fields hr-employment-fields">
                         <div>
                             <label for="@($"{id}_Date")">@(operation == HrCareerOperation.Start || operation == HrCareerOperation.Rehire ? "تاریخ شروع همکاری" : ending ? "تاریخ پایان همکاری (آخرین روز همکاری)" : "تاریخ مؤثر تغییر")</label>
                             <div class="hr-personnel-birth-date">
@@ -67,7 +84,7 @@
                             <small class="text-danger hr-birth-date-error" role="status" hidden></small>
                         </div>
                         @if (ending) {
-                            <div class="hr-field-wide"><label for="@($"{id}_Reason")">علت قطع همکاری</label><textarea id="@($"{id}_Reason")" name="Reason" class="form-control" rows="2" maxlength="1000" required></textarea></div>
+                            <div><label for="@($"{id}_Reason")">علت قطع همکاری</label><textarea id="@($"{id}_Reason")" name="Reason" class="form-control" rows="2" maxlength="1000" required></textarea></div>
                         } else {
                             <div>
                                 <label for="@($"{id}_Type")">نوع همکاری</label>
@@ -79,7 +96,7 @@
                                     <option value="__new__">تعریف نوع جدید…</option>
                                 </select>
                             </div>
-                            <div data-hr-type-custom hidden>
+                            <div class="hr-field-wide" data-hr-type-custom hidden>
                                 <label for="@($"{id}_NewType")">عنوان نوع همکاری جدید</label>
                                 <input id="@($"{id}_NewType")" name="EmploymentType" class="form-control" maxlength="64" disabled />
                             </div>
@@ -93,6 +110,7 @@
             </details>
         }
     }
+    </div>
 </div>
 <div id="hrAssignmentPane" role="tabpanel" aria-labelledby="hrAssignmentTab" class="tab-pane fade hr-profile-pane @(organizationActive ? "show active" : null)">
     @if (!canEditAssignment) {

@@ -427,3 +427,23 @@
 @media (max-width:420px) {
     #hrEmployeeWorkspace #hrAssignmentPane .hr-assignment-fields { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Employment information: compact status metadata and full-width editable controls. */
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-content {
+    display:block; width:100%; min-width:0;
+}
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-meta {
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px;
+    font-size:12px; color:var(--hr-muted); margin-block-end:8px;
+}
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-meta strong { color:var(--hr-primary); }
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-panel {
+    display:block; width:100%; min-width:0; margin-block:6px; padding:8px 10px;
+}
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-fields {
+    grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start;
+}
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-fields :is(.form-control,.form-select) { width:100%; min-width:0; }
+@media (max-width:575px) {
+    #hrEmployeeWorkspace #hrEmploymentPane .hr-employment-fields { grid-template-columns:minmax(0,1fr); }
+}
