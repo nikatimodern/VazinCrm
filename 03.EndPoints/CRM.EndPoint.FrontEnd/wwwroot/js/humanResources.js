@@ -575,7 +575,7 @@
     const searchForm = searchInput?.form;
     const searchClear = root.querySelector(".hr-search-clear");
     if (searchForm && searchInput && searchClear && !searchInput.disabled && searchForm.dataset.hrSearchUrl) {
-        const searchDelay = 1000;
+        const searchDelay = 300;
         const list = root.querySelector(".hr-directory-scroll");
         let appliedSearch = searchInput.value.trim();
         let searchTimer;

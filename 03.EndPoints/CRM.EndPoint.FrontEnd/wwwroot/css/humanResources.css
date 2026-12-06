@@ -603,6 +603,17 @@
     }
 }
 #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll { min-width:0; min-height:0; }
+/* Like the QC queue refresh, keep the previous results visible while only
+   the list is busy. Reuse the request's existing aria-busy lifecycle. */
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll > :is(.hr-personnel-grid, p) {
+    transition:opacity .12s ease;
+}
+#hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll[aria-busy="true"] > :is(.hr-personnel-grid, p) {
+    opacity:.6; pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce) {
+    #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll > :is(.hr-personnel-grid, p) { transition:none; }
+}
 #hrEmployeeWorkspace.hr-directory-workspace .hr-directory-scroll:focus-visible { outline:2px solid var(--hr-action); outline-offset:-2px; }
 @media (min-width:992px) and (min-height:600px) {
     #mainWrapper:has(> #mainContent > [data-page-root] > .hr-directory-workspace) { height:100dvh; }
