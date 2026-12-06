@@ -42,6 +42,12 @@
     color: var(--hr-muted);
 }
 #hrEmployeeWorkspace .hr-search-clear[hidden] { display: none; }
+/* Keep the application's clear control instead of the native Chromium/Safari one. */
+#hrEmployeeWorkspace #hrSearch::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
 #hrEmployeeWorkspace .hr-sort { width: auto; font-size: 13px; }
 #hrEmployeeWorkspace .hr-personnel-grid {
     display: grid;
