@@ -33,7 +33,7 @@
                         </div>
                         <div class="d-flex flex-column align-items-center">
                             <label>تعداد/مقدار </label>
-                            <input class="form-control" type="number" name="weightCount" id="sf-weightCount" required />
+                            <input class="form-control" type="number" step="0.0001" name="weightCount" id="sf-weightCount" required />
                         </div>
                         <div class="d-flex flex-column align-items-center">
                             <label>واحد</label>
@@ -42,12 +42,12 @@
                         </div>
                         <div class="d-flex flex-column align-items-center">
                             <label>مبلغ واحد (ریال)</label>
-                            <input inputmode="numeric" class="currencyNumber form-control inpAmount" type="text" name="unitAmount" id="sf-unitAmount" required data-currency-hint="next" />
+                            <input inputmode="decimal" class="currencyNumber form-control inpAmount" type="text" name="unitAmount" id="sf-unitAmount" required data-currency-hint="next" />
                             <span class="currencyHint"></span>
                         </div>
                         <div class="d-flex flex-column align-items-center">
                             <label for="sf-itemDiscount">تخفیف</label>
-                            <input inputmode="numeric" class="currencyNumber form-control inpAmount" type="text" name="discount" id="sf-itemDiscount" value="0" autocomplete="off" data-currency-hint="next" />
+                            <input inputmode="decimal" class="currencyNumber form-control inpAmount" type="text" name="discount" id="sf-itemDiscount" value="0" autocomplete="off" data-currency-hint="next" />
                             <span class="currencyHint"></span>
                         </div>
                         <div class="d-flex flex-column align-items-center">

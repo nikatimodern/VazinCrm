@@ -33,7 +33,7 @@
                         </div>
                         <div class="d-flex flex-column align-items-center">
                             <label>تعداد/مقدار </label>
-                            <input class="form-control" type="number" name="weightCount" id="weightCount" required />
+                            <input class="form-control" type="number" step="0.0001" name="weightCount" id="weightCount" required />
                         </div>
                         <div class="d-flex flex-column align-items-center">
                             <label>واحد</label>
@@ -42,12 +42,12 @@
                         </div>
                         <div class="unitAmountBoxPrefactorModal d-flex flex-column align-items-center">
                             <label>مبلغ واحد (ریال)</label>
-                            <input inputmode="numeric" class="currencyNumber form-control inpAmount" type="text" name="unitAmount" id="unitAmount" required data-currency-hint="next" />
+                            <input inputmode="decimal" class="currencyNumber form-control inpAmount" type="text" name="unitAmount" id="unitAmount" required data-currency-hint="next" />
                             <span class="currencyHint"></span>
                         </div>
                         <div class="discountBoxPrefactorModal d-flex flex-column align-items-center">
                             <label for="itemDiscount">تخفیف</label>
-                            <input inputmode="numeric" class="currencyNumber form-control inpAmount" type="text" name="discount" id="itemDiscount" value="0" autocomplete="off" data-currency-hint="next" />
+                            <input inputmode="decimal" class="currencyNumber form-control inpAmount" type="text" name="discount" id="itemDiscount" value="0" autocomplete="off" data-currency-hint="next" />
                             <span class="currencyHint"></span>
                         </div>
                         <div class="totalAmountBoxPrefactorModal d-flex flex-column align-items-center">
