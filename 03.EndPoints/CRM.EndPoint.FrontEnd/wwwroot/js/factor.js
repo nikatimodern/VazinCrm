@@ -656,7 +656,7 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
         ...factor,
         id: factor.id || emptyGuid,
         serialNumber: factor.serialNumber ?? 0,
-        factorItems: factorItems.map(({ productGroup, productGroupTxt, isInProduction, prefactorId, supplies, userImage, ...item }) => ({
+        factorItems: factorItems.map(item => ({
             ...item,
             id: item.id || emptyGuid,
             factorId: isNew ? emptyGuid : factor.id,
@@ -665,7 +665,7 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
             pfItemId: item.pfItemId || null,
             supplierId: item.supplierId || null,
         })),
-        descriptions: factorDescriptionItems.map(({ official, type, ...item }) => ({
+        descriptions: factorDescriptionItems.map(item => ({
             ...item,
             id: isNew ? null : item.id ?? null,
             factorId: isNew ? null : factor.id,
