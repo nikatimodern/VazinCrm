@@ -59,11 +59,13 @@
         @if (Model.CanView) {
             @await Html.PartialAsync("_Statistics", Model)
         }
-        <form method="get" action="@Url.Action("Index")" class="hr-directory-toolbar d-flex gap-2 flex-wrap align-items-center mb-2">
+        <form method="get" action="@Url.Action("Index")" class="hr-directory-toolbar d-flex gap-2 flex-wrap align-items-center mb-2" role="search">
             <input type="hidden" name="filter" value="@Model.Filter" />
             <label class="visually-hidden" for="hrSearch">جستجوی پرسنل</label>
             <div class="hr-search-box">
-                <i class="fa fa-search" aria-hidden="true"></i>
+                <button type="submit" class="hr-search-submit crm-mobile-density-exempt" aria-label="جستجوی پرسنل" title="جستجو" disabled="@(!Model.CanView)">
+                    <i class="fa fa-search" aria-hidden="true"></i>
+                </button>
                 <input id="hrSearch" name="search" value="@Model.Search" maxlength="100" class="form-control hr-search"
                     type="search" placeholder="نام، نام خانوادگی یا کد پرسنلی..." disabled="@(!Model.CanView)" />
                 <button type="button" class="hr-search-clear crm-mobile-density-exempt" aria-label="پاک کردن جستجو" title="پاک کردن"

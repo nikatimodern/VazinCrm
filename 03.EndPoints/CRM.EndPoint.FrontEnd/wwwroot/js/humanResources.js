@@ -595,12 +595,16 @@
         }, { signal: pageSignal });
     }
 
-    const searchForm = root.querySelector("form[method='get'][asp-action='Index']")
-        || root.querySelector("#hrSearch")?.form;
     const searchInput = root.querySelector("#hrSearch");
+    const searchForm = searchInput?.form;
     const searchClear = root.querySelector(".hr-search-clear");
     if (searchForm && searchInput && searchClear) {
         searchInput.addEventListener("input", () => { searchClear.hidden = !searchInput.value; }, { signal: pageSignal });
+        searchInput.addEventListener("keydown", event => {
+            if (event.key !== "Enter" || event.isComposing || event.repeat) return;
+            event.preventDefault();
+            searchForm.requestSubmit();
+        }, { signal: pageSignal });
         searchClear.addEventListener("click", () => {
             searchInput.value = "";
             searchClear.hidden = true;

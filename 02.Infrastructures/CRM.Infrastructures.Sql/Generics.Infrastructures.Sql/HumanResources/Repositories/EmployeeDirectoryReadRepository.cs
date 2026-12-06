@@ -58,8 +58,22 @@ public sealed class EmployeeDirectoryReadRepository(CRMContextDb db, UserContext
     {
         var term = search?.Trim();
         var query = db.HrEmployeeProfiles.AsNoTracking().Where(x => !x.IsDeleted && employeeIds.Contains(x.Id));
-        return string.IsNullOrEmpty(term) ? query : query.Where(x =>
-            x.PersonnelCode.Contains(term) || x.FirstName.Contains(term) || x.LastName.Contains(term));
+        if (string.IsNullOrEmpty(term)) return query;
+
+        // Match every word against the permitted searchable fields so a full
+        // name is searchable as well as either individual name or personnel code.
+        foreach (var word in term.Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var codeTerm = string.Concat(word.Select(c => c switch
+            {
+                >= '\u06F0' and <= '\u06F9' => (char)('0' + c - '\u06F0'),
+                >= '\u0660' and <= '\u0669' => (char)('0' + c - '\u0660'),
+                _ => c
+            }));
+            query = query.Where(x => x.PersonnelCode.Contains(word) || x.PersonnelCode.Contains(codeTerm) ||
+                x.FirstName.Contains(word) || x.LastName.Contains(word));
+        }
+        return query;
     }
 
     public async Task<IReadOnlyList<EmployeeDirectoryItem>> SearchAsync(IReadOnlyCollection<Guid> authorizedEmployeeIds,

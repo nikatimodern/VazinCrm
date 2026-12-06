@@ -13,12 +13,23 @@
 #hrEmployeeWorkspace .hr-search-box { position: relative; flex: 1 1 220px; min-width: 180px; }
 #hrEmployeeWorkspace .hr-search-box .hr-search { padding-inline: 32px; }
 #hrEmployeeWorkspace .hr-search-box > .fa-search,
+#hrEmployeeWorkspace .hr-search-submit,
 #hrEmployeeWorkspace .hr-search-clear {
     position: absolute;
     inset-block-start: 50%;
     transform: translateY(-50%);
 }
 #hrEmployeeWorkspace .hr-search-box > .fa-search { inset-inline-start: 11px; color: var(--hr-muted); }
+#hrEmployeeWorkspace .hr-search-submit {
+    inset-inline-start: 4px;
+    display: grid; place-items: center;
+    width: 28px; height: 28px; padding: 0;
+    border: 0; border-radius: 4px; background: transparent;
+    color: var(--hr-primary); cursor: pointer; z-index: 1;
+}
+#hrEmployeeWorkspace .hr-search-submit:hover:not(:disabled) { background: var(--hr-light); }
+#hrEmployeeWorkspace .hr-search-submit:focus-visible { outline: 2px solid var(--hr-action); }
+#hrEmployeeWorkspace .hr-search-submit:disabled { opacity: .55; cursor: default; }
 #hrEmployeeWorkspace .hr-search-clear {
     inset-inline-end: 6px;
     display: grid;
