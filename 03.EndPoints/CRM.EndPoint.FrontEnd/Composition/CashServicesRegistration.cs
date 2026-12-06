@@ -67,7 +67,7 @@ public static class CashServicesRegistration
         services.AddScoped<IQueryHandler<GetCashCentersQuery, List<CashOption<Guid>>>, GetCashCentersQueryHandler>();
         services.AddScoped<IQueryHandler<GetCashTitlesQuery, List<CashOption<Guid>>>, GetCashTitlesQueryHandler>();
         services.AddScoped<IQueryHandler<GetCashierOptionsQuery, List<CashierOption>>, GetCashierOptionsQueryHandler>();
-        services.AddScoped<IQueryHandler<GetCashierBalanceQuery, CashierBalanceDto?>, GetCashierBalanceQueryHandler>();
+        services.AddScoped<IQueryHandler<GetCashierBalanceQuery, List<CashierBalanceDto>>, GetCashierBalanceQueryHandler>();
         services.AddScoped<IQueryHandler<GetCashTableQuery, CashListTable>, GetCashTableQueryHandler>();
         services.AddScoped<IQueryHandler<GetCashGroupTableQuery, CashTable<CashGroupRow>>, GetCashGroupTableQueryHandler>();
         services.AddScoped<IQueryHandler<GetCashierTableQuery, CashTable<CashierRow>>, GetCashierTableQueryHandler>();
