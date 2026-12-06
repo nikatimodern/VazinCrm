@@ -450,8 +450,22 @@
 
 /* Searchable HR selects use the shared TomSelect theme and overflow adapter. */
 #hrEmployeeWorkspace .ts-wrapper { min-width:0; max-width:100%; }
+/* TomSelect copies the native select classes to its wrapper. Only its inner
+   control should carry the input border, background and dropdown arrow. */
+#hrEmployeeWorkspace .ts-wrapper.form-select,
+#hrEmployeeWorkspace .hr-employee-modal .ts-wrapper.form-select {
+    border:0; padding:0; background:none; box-shadow:none; min-height:0;
+}
 #hrEmployeeWorkspace .hr-fields .ts-wrapper { width:100%; }
-#hrEmployeeWorkspace .ts-wrapper .ts-control { min-height:34px; min-width:0; }
+#hrEmployeeWorkspace .ts-wrapper .ts-control {
+    min-height:34px; min-width:0; position:relative; padding-block:4px;
+    padding-inline-start:10px; padding-inline-end:28px;
+}
+#hrEmployeeWorkspace .ts-wrapper.focus .ts-control {
+    border-color:var(--color-secondary,#5811B4);
+    box-shadow:0 0 0 2px var(--color-secondary-light,#F3EDFC);
+}
+#hrEmployeeWorkspace .ts-wrapper .items-placeholder { border:0; box-shadow:none; background:transparent; min-width:0; }
 #hrEmployeeWorkspace .ts-wrapper .ts-control .item { min-width:0; overflow-wrap:anywhere; }
 #hrEmployeeWorkspace .ts-dropdown .dropdown-input { direction:rtl; text-align:start; }
 #hrEmployeeWorkspace .ts-dropdown .ts-dropdown-content { max-height:220px; }
@@ -479,3 +493,10 @@
 #hrEmployeeWorkspace .hr-account-switch input:disabled + .hr-account-switch-track { opacity:.55; cursor:wait; }
 #hrEmployeeWorkspace [data-hr-account-form] { margin:0; min-width:0; }
 #hrEmployeeWorkspace [data-hr-account-form][aria-busy="true"] { cursor:wait; }
+
+/* A single available employment operation needs no repeated heading or card. */
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-panel.hr-employment-single {
+    border:0; padding:0; margin:0;
+}
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-single > summary[hidden] { display:none; }
+#hrEmployeeWorkspace #hrEmploymentPane .hr-employment-single > form { margin-block-start:0; }

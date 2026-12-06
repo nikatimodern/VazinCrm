@@ -47,9 +47,8 @@
         <div><dt>علت قطع همکاری</dt><dd>@Value(latest?.EndReason)</dd></div>
     </dl>
     </div>
-    } else {
+    } else if (state.HireDate.HasValue || latest?.EndDate != null) {
         <div class="hr-employment-meta">
-            <span>وضعیت اشتغال: <strong class="@(current != null ? "text-success" : state.PreviouslyEmployed ? "text-danger" : "text-muted")">@(current != null ? "شاغل" : state.PreviouslyEmployed ? "قطع همکاری" : "نامشخص")</strong></span>
             @if (state.HireDate.HasValue) {
                 <span>تاریخ استخدام دوره جاری: <strong><bdi>@FormatDate(state.HireDate)</bdi></strong></span>
             }
@@ -68,8 +67,8 @@
         @foreach (var (operation, title) in actions) {
             var id = $"hrEmployment_{(int)operation}";
             var ending = operation == HrCareerOperation.End;
-            <details class="hr-career-panel hr-employment-panel" open="@(operation != HrCareerOperation.End ? "open" : null)">
-                <summary>@title</summary>
+            <details class="hr-career-panel hr-employment-panel @(actions.Length == 1 ? "hr-employment-single" : null)" open="@(operation != HrCareerOperation.End ? "open" : null)">
+                <summary hidden="@(actions.Length == 1)">@title</summary>
                 <form asp-action="SaveCareerChange" method="post" data-hr-career-form data-hr-career-tab="employment" data-hr-employment-type-form="@(ending ? null : "true")">
                     <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
                     <input type="hidden" name="Operation" value="@((int)operation)" />

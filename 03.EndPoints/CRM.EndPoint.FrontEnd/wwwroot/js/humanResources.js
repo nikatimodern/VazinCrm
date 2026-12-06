@@ -44,6 +44,8 @@
                     no_results: () => '<div class="no-results">نتیجه‌ای یافت نشد.</div>'
                 }
             });
+            // The shared arrow belongs to the actual TomSelect control, not its wrapper.
+            control.wrapper.classList.add("show-dropdown-arrow");
             ownedSelects.add(control);
             // Keep selection changes on the native select; search typing must
             // not mark unrelated forms dirty or trigger a directory submit.
