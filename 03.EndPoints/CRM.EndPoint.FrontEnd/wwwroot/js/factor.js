@@ -672,16 +672,6 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
         })),
     };
 
-    // Remove pre-factor-only fields, navigation properties and display-only data.
-    [
-        "preFactorItems", "customerEntity", "factors", "deal", "validityDade", "validityDateMiladi",
-        "cus_Juridical", "prePftype", "pftype", "pftypeTxt", "taminStep", "taminStepTxt", "financialStep",
-        "pftypeChangeDate", "pftypeChangeDateTxt", "hasReturned", "returnFromPftype", "accepted", "acceptedDate",
-        "acceptedDateTxt", "acceptedTerms", "acceptedFinancial", "acceptedManagingDirector", "rolCode",
-        "countFactor", "statementCount", "countFactorSepidar", "totalSupplyAmount", "supplyMismatch", "noSupply",
-        "financial", "hasExternalFinancialMapping", "externalTransferCount", "userImage",
-    ].forEach(key => delete payload[key]);
-
     factorSaveInProgress = true;
     let res;
     try {
