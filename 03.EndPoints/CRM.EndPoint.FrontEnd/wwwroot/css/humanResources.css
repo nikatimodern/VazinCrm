@@ -8,6 +8,7 @@
 #hrEmployeeWorkspace .hr-title { font: 700 18px/1.8 IRANSansBold; color: var(--hr-primary); }
 #hrEmployeeWorkspace .hr-heading { font: 500 14px/1.8 IRANSansMedium; color: var(--hr-primary); margin-bottom: 8px; }
 #hrEmployeeWorkspace .hr-notice { border: 1px solid var(--hr-border); border-radius: 6px; padding: 8px; color: var(--hr-muted); }
+#hrEmployeeWorkspace .form-control { padding-block: 4px; padding-inline: 10px; }
 #hrEmployeeWorkspace .hr-search { flex: 1 1 220px; width: auto; }
 #hrEmployeeWorkspace .hr-search-box { position: relative; flex: 1 1 220px; min-width: 180px; }
 #hrEmployeeWorkspace .hr-search-box .hr-search { padding-inline: 32px; }
@@ -204,7 +205,7 @@
 }
 #hrEmployeeWorkspace .hr-group-title:first-child { margin-top: 0; }
 #hrEmployeeWorkspace .hr-employee-modal label { font-size: 12px; margin-bottom: 4px; }
-#hrEmployeeWorkspace .hr-employee-modal .form-control:not(textarea),
+#hrEmployeeWorkspace .hr-employee-modal .form-control:not(textarea) { min-height: 34px; }
 #hrEmployeeWorkspace .hr-employee-modal .form-select { min-height: 34px; padding-block: 4px; }
 #hrContractEditor .hr-contract-date { position: relative; }
 #hrContractEditor .hr-contract-date input,
