@@ -90,12 +90,12 @@ function createSetAmountSalesItem() {
                 <div class="d-flex flex-wrap col-12 justify-content-around p-2">
                     <div class="d-flex align-items-center gap-1 gap-xl-2 col-6 col-xl-auto pe-2">
                         <span class="flex-shrink-0" style="color: #535353">مبلغ واحد: </span>
-                        <input type="text" inputmode="numeric" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="unitAmount" value="${item.unitAmount ? item.unitAmount.toLocaleString() : ""}" required placeholder="به ریال">
+                        <input type="text" inputmode="decimal" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="unitAmount" value="${item.unitAmount ? item.unitAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : ""}" required placeholder="به ریال">
                     </div>
                     <div class="d-flex align-items-center gap-1 gap-xl-2 col-6 col-xl-auto">
 <!--                         <span class="flex-shrink-0" style="color: #535353">${`مبلغ کل${totalLabel}: `}</span> -->
                         <span class="flex-shrink-0" style="color: #535353">مبلغ نهایی: </span>
-                        <input type="text" inputmode="numeric" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="totalAmount" value="${item.totalAmount ? item.totalAmount.toLocaleString() : ""}" disabled>
+                        <input type="text" inputmode="decimal" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="totalAmount" value="${item.totalAmount ? item.totalAmount.toLocaleString(undefined, { maximumFractionDigits: 4 }) : ""}" disabled>
                     </div>
                 </div>
             </div>
@@ -105,7 +105,7 @@ function createSetAmountSalesItem() {
         fieldset.querySelector("input[name='unitAmount']").addEventListener("input", (e) => {
             const totalInput = fieldset.querySelector("input[name='totalAmount']");
             const totalPrice = calculateTotalPrice(item.weightCount, e.target.value);
-            totalInput.value = totalPrice ? totalPrice.toLocaleString() : "";
+            totalInput.value = totalPrice ? totalPrice.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "";
             setAmountSalesModal.querySelector(".btnLeft").textContent = "ثبت و تایید";
         });
         
@@ -251,7 +251,7 @@ function setupSupplyItemModal() {
         
         function updateTotal() {
             const totalPrice = calculateTotalPrice(weightInputSupplyItemModal.value, unitPriceInput.value);
-            totalPriceInput.value = totalPrice ? totalPrice.toLocaleString() : "";
+            totalPriceInput.value = totalPrice ? totalPrice.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "";
             updateCurrencyHint(totalPriceInput);
         }
         
@@ -294,9 +294,9 @@ function initAddItemSupplyModal(supplyIndex, excludeIdx = null) {
         `${pfItem.productSmallName ?? ""} ${pfItem.product ?? ""} ${pfItem.printable ? "(چاپدار)" : ""}`;
     
     addItemSupplyModal.querySelector("#previewItemWeight").innerText =
-        `${Number(pfItem.weightCount)?.toLocaleString() ?? ""} ${pfItem.unitTxt ?? ""}`;
+        `${Number(pfItem.weightCount)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""} ${pfItem.unitTxt ?? ""}`;
     
-    addItemSupplyModal.querySelector("#previewItemUnitAmount").innerText = pfItem.unitAmount.toLocaleString();
+    addItemSupplyModal.querySelector("#previewItemUnitAmount").innerText = pfItem.unitAmount.toLocaleString(undefined, { maximumFractionDigits: 4 });
     
     addItemSupplyModal.querySelector("#weightTxtMobile").textContent = pfItem.unitTxt;
     
@@ -429,10 +429,10 @@ function createInfoItem(divPfItemId, supplyItem, supplyItemIndex) {
     
     infoItem.innerHTML = `
         <td>${supplyItem.supplierTxt ?? ""}</td>
-        <td>${Number(supplyItem.weight)?.toLocaleString() ?? ""}</td>
+        <td>${Number(supplyItem.weight)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""}</td>
         ${hasSupplyAmountSetting ? `
-            <td>${supplyItem.unitAmount?.toLocaleString() ?? "-"}</td>
-            <td>${supplyItem.totalAmount?.toLocaleString() ?? "-"}</td>` : ""}
+            <td>${supplyItem.unitAmount?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? "-"}</td>
+            <td>${supplyItem.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? "-"}</td>` : ""}
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px">
                     <button class="mp" type="button" onclick="handleDeleteSupplyItem('${divPfItemId}', ${supplyItemIndex})" style="display:flex;justify-content:center;align-items:center;color:#333;border:none;background-color:transparent">
@@ -469,7 +469,7 @@ function createSetAmountTaminItems(normalItems) {
                         <div class="flex-center gap-1">
                             <span class="flex-shrink-0" style="color: #e1e1e1">مقدار: </span>
                             <span class="fMedium text-center" style="white-space: nowrap">
-                                <span>${Number(item.weightCount)?.toLocaleString() ?? ""}</span>
+                                <span>${Number(item.weightCount)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""}</span>
                                 <span>${item.unitTxt ?? ""}</span>
                             </span>
                         </div>
@@ -549,7 +549,7 @@ function createSetAmountTaminExtras(extraItems) {
         infoItem.innerHTML = `
             <td>${supplyItemExtra.itemTitle ?? "-"}</td>
             <td>${supplyItemExtra.supplierTxt ?? "-"}</td>
-            <td>${supplyItemExtra.totalAmount?.toLocaleString() ?? 0}</td>
+            <td>${supplyItemExtra.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? 0}</td>
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px">
                     <button class="mp deleteBtnExtra flex-center" type="button" style="color:#333;border:none;background-color:transparent">
@@ -667,8 +667,8 @@ function createSetAmountTaminWaste(wasteItems) {
         
         infoItem.innerHTML = `
             <td>${supplyItem.itemTitle ?? ""}</td>
-            <td>${Number(supplyItem.weight)?.toLocaleString() ?? ""}</td>
-            <td>${supplyItem.totalAmount?.toLocaleString() ?? 0}</td>
+            <td>${Number(supplyItem.weight)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""}</td>
+            <td>${supplyItem.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? 0}</td>
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px;color:#333">
                     <span class="deleteBtnExtra d-inline-flex cursor-pointer">

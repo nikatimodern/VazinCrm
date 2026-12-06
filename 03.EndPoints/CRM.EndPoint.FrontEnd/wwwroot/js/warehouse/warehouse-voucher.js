@@ -112,8 +112,8 @@ function createSetVoucherItem() {
                     
                     <div class="voucher-item-field">
                         <span class="voucher-item-label">مقدار:</span>
-                        <input type="text" inputmode="numeric" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;"                            name="weight"
-                            value="${item.weight ? item.weight.toLocaleString() : ""}" required>
+                        <input type="text" inputmode="decimal" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;"                            name="weight"
+                            value="${item.weight ? item.weight.toLocaleString(undefined, { maximumFractionDigits: 4 }) : ""}" required>
                     </div>
                     
                     <div class="voucher-item-action">

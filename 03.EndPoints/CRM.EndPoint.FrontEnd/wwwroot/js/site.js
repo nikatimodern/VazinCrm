@@ -1355,8 +1355,10 @@ function applyMinMaxValue(el) {
         numValue = maxValue;
     }
     
+    if (numValue === Number(value)) return;
+
     const newValue = el.classList.contains("currencyNumber")
-        ? numValue.toLocaleString()
+        ? numValue.toLocaleString(undefined, { maximumFractionDigits: 4 })
         : String(numValue);
     
     if (el.value !== newValue) {
@@ -1410,16 +1412,16 @@ function handlerIranMobileInput(e) {
 function handlerSeparateCurrencyNumbers(el) {
     const numericValue = getNumericValue(el.value);
     
-    el.value = numericValue
-        ? Number(numericValue).toLocaleString()
-        : "";
+    const [integer, fraction] = numericValue.split(".");
+    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    el.value = fraction === undefined ? grouped : `${grouped || "0"}.${fraction}`;
 }
 
 function getNumericValue(value) {
     if (!value) return "";
     
-    return toEnglishDigits(value)
-        .replace(/\D/g, "");
+    return toEnglishDigits(value).replace(/٫/g, ".")
+        .replace(/[^\d.]/g, "").replace(/(\..*?)\.+/g, "$1");
 }
 
 
@@ -1466,7 +1468,7 @@ function formatAmountHint(rialAmount) {
 
 const SeparatedNumberRemove = (val) => {
     if (typeof val !== "string") return val;
-    return val.replace(/[,\u066C\u060C]/g, "").trim();
+    return toEnglishDigits(val).replace(/[,\u066C\u060C]/g, "").replace(/٫/g, ".").trim();
 };
 
 //////////////////////////////////////////////////
@@ -1730,7 +1732,7 @@ class MyService {
         const allAmounts = form.querySelectorAll(".inpAmount");
         allAmounts.forEach(item => {
             const num = Number(item.value);
-            item.value = num === 0 ? "" : num.toLocaleString();
+            item.value = num === 0 ? "" : num.toLocaleString(undefined, { maximumFractionDigits: 4 });
         });
     }
     
@@ -1878,6 +1880,14 @@ class MyService {
             };
             
             for (const el of elements) {
+                if (!el.disabled && el.value && (el.classList.contains("currencyNumber") || el.step === "0.0001")) {
+                    const value = SeparatedNumberRemove(el.value);
+                    if (!/^-?\d+(?:\.\d{0,4})?$/.test(value) || !Number.isFinite(Number(value))) {
+                        addAlert(el);
+                        isValid = false;
+                        continue;
+                    }
+                }
                 if (el.required) {
                     switch (el.tagName) {
                         case "INPUT":
@@ -2306,11 +2316,20 @@ function createOption(targetSelect, optionItems, addDefault = true, defaultText 
 }
 
 
+function roundDecimal4(value) {
+    return Number(Number(value).toFixed(4));
+}
+
 function calculateTotalPrice(weight, unitPrice) {
-    const w = parseFloat(SeparatedNumberRemove(weight)) || 0;
-    const u = parseFloat(SeparatedNumberRemove(unitPrice)) || 0;
-    
-    return w * u;
+    const w = Number(SeparatedNumberRemove(weight)) || 0;
+    const u = Number(SeparatedNumberRemove(unitPrice)) || 0;
+    const quantity = Math.round(Math.abs(w) * 10000);
+    const fee = Math.round(Math.abs(u) * 10000);
+    if (!Number.isSafeInteger(quantity) || !Number.isSafeInteger(fee))
+        return roundDecimal4(w * u);
+    // Multiply four-place operands exactly, then round the product to four places.
+    const gross = (BigInt(quantity) * BigInt(fee) + 5000n) / 10000n;
+    return Math.sign(w) * Math.sign(u) * Number(gross) / 10000;
 }
 
 function getUrlParams() {
@@ -2744,7 +2763,7 @@ function renderMoneyHtml(value, { currency = "ريال", empty = "-", className 
     
     return `
         <span class="d-inline-flex gap-1 align-items-baseline ${className}">
-            <span dir="ltr">${Number(value).toLocaleString()}</span>
+            <span dir="ltr">${Number(value).toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
             ${currency ? `<span class="fs-small">${currency}</span>` : ""}
         </span>
     `;
