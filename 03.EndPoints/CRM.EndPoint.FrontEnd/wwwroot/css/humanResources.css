@@ -70,7 +70,7 @@
 #hrEmployeeWorkspace .hr-personnel-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
 #hrEmployeeWorkspace .hr-personnel-details dt { color: var(--hr-muted); font-size: 11px; font-weight: normal; line-height: 1.4; }
 #hrEmployeeWorkspace .hr-personnel-details dd { margin: 0; font-size: 12px; line-height: 1.5; }
-#hrEmployeeWorkspace .hr-statistics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); align-items: start; gap: 6px; }
+#hrEmployeeWorkspace .hr-statistics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); grid-auto-rows: 1fr; align-items: stretch; gap: 6px; }
 #hrEmployeeWorkspace .hr-statistics-card { display: flex; flex-direction: column; gap: 3px; padding: 6px 7px; border: 1px solid var(--hr-border); border-radius: 8px; background: var(--color-surface, #fff); }
 #hrEmployeeWorkspace .hr-statistics-card.hr-selected { border-color: var(--hr-action); background: var(--hr-light); }
 #hrEmployeeWorkspace .hr-statistics-card .hr-heading { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.5; }
@@ -82,6 +82,7 @@
     color: var(--hr-action);
 }
 #hrEmployeeWorkspace .hr-statistics-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+#hrEmployeeWorkspace .hr-statistics-card > .hr-statistics-row:last-child { margin-block-start: auto; }
 #hrEmployeeWorkspace .hr-statistics-total { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 4px; white-space: nowrap; }
 #hrEmployeeWorkspace .hr-statistics-total small { font-size: 10px; }
 #hrEmployeeWorkspace .hr-statistics-count { font: 700 20px/1.2 IRANSansBold, IRANSans, sans-serif; color: var(--hr-primary); }
