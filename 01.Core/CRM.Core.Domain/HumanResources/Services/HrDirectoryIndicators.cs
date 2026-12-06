@@ -25,8 +25,8 @@ public sealed record HrDirectoryIndicators(Guid EmployeeId, bool Employed, bool 
         HrDirectoryFilter.UnknownEmployment => !Employed && !PreviouslyEmployed,
         HrDirectoryFilter.MissingContract => ContractGap != HrContractGap.None,
         HrDirectoryFilter.Expiring => Employed && CanViewContracts && ExpiringContract,
-        HrDirectoryFilter.MissingOrganization => Employed && !HasAssignment,
-        HrDirectoryFilter.AssignedOrganization => Employed && HasAssignment,
+        HrDirectoryFilter.MissingOrganization => !HasAssignment,
+        HrDirectoryFilter.AssignedOrganization => HasAssignment,
         HrDirectoryFilter.NoContract => ContractGap is not (HrContractGap.None or HrContractGap.Expired),
         HrDirectoryFilter.Expired => ContractGap == HrContractGap.Expired,
         _ => true
