@@ -5,8 +5,17 @@
 
     const runtimeSignal = window.PageRuntime?.current?.signal;
     let lifecycle;
+    // Request-only state. Never write directory filters or selected records
+    // into the browser URL; the server-rendered links remain fallback routes.
     let snapshotUrl = new URL(window.location.href);
     let operationPending = false;
+
+    function isHrIndexUrl(url) {
+        const form = root.querySelector("[data-hr-search-url]");
+        if (!form || url.origin !== location.origin) return false;
+        const normalize = path => path.toLowerCase().replace(/\/+$/, "").replace(/\/index$/, "");
+        return normalize(url.pathname) === normalize(new URL(form.action, location.href).pathname);
+    }
     runtimeSignal?.addEventListener("abort", () => lifecycle?.abort(), { once: true });
 
     function mountHr({ initial = false, catalogData = null, completedContract = false } = {}) {
@@ -102,7 +111,7 @@
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hasAttribute("download")) return;
         const url = new URL(link.href);
         const editor = url.searchParams.get("editor");
-        if (url.origin !== location.origin || url.pathname !== location.pathname ||
+        if (!isHrIndexUrl(url) ||
             !(editor === "contracts" && url.searchParams.has("contractPage") || editor === "history" && url.searchParams.has("historyPage"))) return;
         event.preventDefault();
         if (operationPending) return;
@@ -138,7 +147,7 @@
         const link = event.target.closest("#hrEditEmployee.show .hr-employment-history-link a[href]");
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         const url = new URL(link.href);
-        if (url.origin !== location.origin || url.pathname !== location.pathname || url.searchParams.get("editor") !== "history") return;
+        if (!isHrIndexUrl(url) || url.searchParams.get("editor") !== "history") return;
         event.preventDefault();
         if (operationPending || root.querySelector("#hrCareerOverlay")) return;
         openCareerHistory(link, url);
@@ -258,7 +267,7 @@
             const link = event.target.closest("a[href]");
             if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             const url = new URL(link.href);
-            if (url.origin !== location.origin || url.pathname !== location.pathname ||
+            if (!isHrIndexUrl(url) ||
                 url.searchParams.get("employeeId") !== initialUrl.searchParams.get("employeeId")) return;
             const editor = url.searchParams.get("editor");
             if (editor !== "history") return;
@@ -577,39 +586,55 @@
     if (searchForm && searchInput && searchClear && !searchInput.disabled && searchForm.dataset.hrSearchUrl) {
         const searchDelay = 300;
         const list = root.querySelector(".hr-directory-scroll");
-        let appliedSearch = searchInput.value.trim();
+        const filterInput = searchForm.elements.namedItem("filter");
+        const pageSizeInput = searchForm.elements.namedItem("pageSize");
+        const sortInput = searchForm.elements.namedItem("sort");
+        const readState = (page = 1, filter = filterInput.value) => ({
+            search: searchInput.value.trim(), filter,
+            pageSize: pageSizeInput.value, sort: sortInput.value, page: String(page)
+        });
+        let applied = readState(list.dataset.hrPage || 1);
+        let requestedFilter = applied.filter;
         let searchTimer;
         let searchRequest;
         let composing = false;
+
+        function rememberState(url, state) {
+            for (const [key, value] of Object.entries(state)) url.searchParams.set(key, value);
+            return url;
+        }
+
+        // Preserve the actual server page (including a clamped page) for
+        // modal operations and post-save refreshes.
+        rememberState(snapshotUrl, applied);
 
         function cancelSearch() {
             clearTimeout(searchTimer);
             searchTimer = undefined;
             searchRequest?.abort();
             searchRequest = undefined;
-            list?.removeAttribute("aria-busy");
+            list.removeAttribute("aria-busy");
         }
 
         function scheduleSearch() {
             cancelSearch();
             searchClear.hidden = !searchInput.value;
-            if (composing || searchInput.value.trim() === appliedSearch) return;
+            if (composing || searchInput.value.trim() === applied.search && requestedFilter === applied.filter) return;
             searchTimer = setTimeout(() => {
                 searchTimer = undefined;
-                if (pageSignal.aborted || !searchForm.isConnected || composing ||
-                    searchInput.value.trim() === appliedSearch) return;
-                searchForm.requestSubmit();
+                if (pageSignal.aborted || !searchForm.isConnected || composing) return;
+                void searchDirectory();
             }, searchDelay);
         }
 
-        async function searchDirectory() {
+        async function searchDirectory(page = 1) {
             cancelSearch();
-            if (pageSignal.aborted || !searchForm.isConnected || !list || composing ||
+            if (pageSignal.aborted || !searchForm.isConnected || composing ||
                 operationPending || root.querySelector(".modal.show")) return;
-            const url = new URL(searchForm.action, location.href);
-            url.search = new URLSearchParams(new FormData(searchForm)).toString();
-            const term = searchInput.value.trim();
-            url.searchParams.set("search", term);
+            const state = readState(page, requestedFilter);
+            // Any changed search/filter/sort/page-size starts on page one.
+            if (["search", "filter", "pageSize", "sort"].some(key => state[key] !== applied[key])) state.page = "1";
+            const url = rememberState(new URL(searchForm.action, location.href), state);
             const endpoint = new URL(searchForm.dataset.hrSearchUrl, location.href);
             endpoint.search = url.search;
             const request = new AbortController();
@@ -621,7 +646,7 @@
                     successMsg: null, signal: request.signal
                 });
                 if (request.signal.aborted || pageSignal.aborted || searchRequest !== request ||
-                    !searchForm.isConnected || searchInput.value.trim() !== term) return;
+                    !searchForm.isConnected || searchInput.value.trim() !== state.search) return;
                 if (typeof html !== "string") throw new Error("Missing personnel search response.");
                 const packet = new DOMParser().parseFromString(html, "text/html").querySelector("[data-hr-directory-search-response]");
                 const stats = root.querySelector(".hr-statistics-panel");
@@ -633,23 +658,24 @@
                 const nextFooter = packet?.querySelector(".hr-directory-paging");
                 if (!stats || !result || !footer || !nextStats || !nextResult || !nextList || !nextFooter)
                     throw new Error("Invalid personnel search response.");
-                // Preserve both the live search input and scroll container. The
-                // user can keep typing while an older request is being cancelled.
-                if (typeof window.replaceWorkspacePageUrl === "function") {
-                    if (!window.replaceWorkspacePageUrl(url.href)) return;
-                } else history.replaceState(history.state, "", url.href);
                 stats.replaceWith(nextStats);
                 result.replaceWith(nextResult);
                 list.replaceChildren(...nextList.childNodes);
                 list.scrollTop = 0;
                 checkHrAvatars(list);
                 footer.replaceWith(nextFooter);
-                snapshotUrl = url;
-                appliedSearch = term;
-                // Do not steal focus if the user intentionally left the input.
-                if (document.activeElement === searchInput) searchInput.focus({ preventScroll: true });
+                state.page = nextList.dataset.hrPage || state.page;
+                list.dataset.hrPage = state.page;
+                filterInput.value = state.filter;
+                applied = state;
+                requestedFilter = state.filter;
+                snapshotUrl = rememberState(url, state);
+                // The input stays mounted; never move focus to the workspace.
             } catch (error) {
                 if (!request.signal.aborted && !pageSignal.aborted) {
+                    requestedFilter = applied.filter;
+                    pageSizeInput.value = applied.pageSize;
+                    sortInput.value = applied.sort;
                     console.error("Personnel search failed.", error);
                     toastifyError("جستجوی پرسنل انجام نشد. دوباره تلاش کنید.");
                 }
@@ -666,6 +692,43 @@
             if (event.submitter?.classList.contains("hr-search-submit")) searchInput.focus({ preventScroll: true });
             void searchDirectory();
         }, { signal: pageSignal });
+
+        // All normal list controls use the same local request pipeline.
+        // Leave modifier-clicks and unrelated navigation links untouched.
+        root.addEventListener("click", async event => {
+            const link = event.target.closest(".hr-statistics-total[href], .hr-statistics-sub[href], .hr-directory-clear-filter[href], .hr-directory-paging a[href], .hr-personnel-actions a[href]");
+            if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            const url = new URL(link.href, location.href);
+            if (!isHrIndexUrl(url)) return;
+            event.preventDefault();
+            if (operationPending || root.querySelector(".modal.show")) return;
+            if (link.closest(".hr-personnel-actions")) {
+                const employeeId = url.searchParams.get("employeeId");
+                const editor = url.searchParams.get("editor");
+                if (!employeeId || !["employee", "contracts"].includes(editor)) return;
+                cancelSearch();
+                operationPending = true;
+                list.setAttribute("aria-busy", "true");
+                try {
+                    // Carry the applied directory state, not the browser URL.
+                    // An employee can be opened even if the next search would exclude them.
+                    rememberState(url, applied);
+                    if (!await refreshHrFragments(url, { openEditor: editor }) && !runtimeSignal?.aborted)
+                        toastifyError("دریافت اطلاعات پرسنل انجام نشد.");
+                } finally {
+                    list.removeAttribute("aria-busy");
+                    operationPending = false;
+                }
+                return;
+            }
+            if (link.closest(".hr-directory-paging")) {
+                void searchDirectory(Number(url.searchParams.get("page")) || 1);
+            } else {
+                requestedFilter = url.searchParams.get("filter") || "All";
+                void searchDirectory();
+            }
+        }, { signal: pageSignal });
+
         pageSignal.addEventListener("abort", cancelSearch, { once: true });
         root.addEventListener("show.bs.modal", cancelSearch, { signal: pageSignal });
         searchInput.addEventListener("compositionstart", () => {
@@ -690,7 +753,7 @@
             searchInput.value = "";
             searchClear.hidden = true;
             searchInput.focus({ preventScroll: true });
-            if (appliedSearch !== "") searchForm.requestSubmit();
+            if (applied.search !== "" || requestedFilter !== applied.filter) searchForm.requestSubmit();
         }, { signal: pageSignal });
     }
 
@@ -1024,6 +1087,7 @@
             const active = root.querySelector(":scope > .modal.show");
             const activeId = options.createEmployee ? "hrEditEmployee" : active?.id;
             if (activeId && !fresh.querySelector("#" + CSS.escape(activeId))) return false;
+            if (options.openEditor && !fresh.querySelector(options.openEditor === "contracts" ? "#hrEmployeeDossier" : "#hrEditEmployee")) return false;
             let catalogData = null;
             if (options.catalog) {
                 const row = [...section.querySelectorAll("[data-item-id]")].find(button =>
@@ -1067,7 +1131,7 @@
                     existing.dataset.hrRequestedEditor = next.dataset.hrRequestedEditor;
             }
             snapshotUrl = new URL(url.href);
-            mountHr({ catalogData, completedContract: options.completedContract });
+            mountHr({ initial: Boolean(options.openEditor), catalogData, completedContract: options.completedContract });
             if (typeof dateTimePicker === "function") dateTimePicker(root);
             if (typeof initializeUploadInputs === "function") initializeUploadInputs(root);
             if (active?.classList.contains("show")) bootstrap.Modal.getInstance(active)?.handleUpdate();

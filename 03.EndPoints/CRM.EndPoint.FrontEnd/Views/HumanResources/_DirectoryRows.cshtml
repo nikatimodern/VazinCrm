@@ -17,7 +17,7 @@
     Guid.TryParse(Context.Request.Query["lastEmployeeId"], out var lastEmployeeId);
     var highlightedEmployeeId = selected?.Id ?? lastEmployeeId;
 }
-<div class="hr-directory-scroll" role="region" aria-label="فهرست پرسنل" tabindex="0">
+<div class="hr-directory-scroll" data-hr-page="@Model.Page" role="region" aria-label="فهرست پرسنل" tabindex="0">
 @if (Model.Employees.Count > 0) {
     <ul class="hr-personnel-grid list-unstyled mb-0" role="list">
         @foreach (var employee in Model.Employees) {

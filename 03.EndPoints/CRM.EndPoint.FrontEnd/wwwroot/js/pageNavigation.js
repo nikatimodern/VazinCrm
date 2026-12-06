@@ -156,17 +156,6 @@
             } else normal(url);
         }
     }
-    // A feature may update its own list without replacing the mounted page.
-    // Keep the shared navigation URL in sync without adding a history entry.
-    window.replaceWorkspacePageUrl = href => {
-        const url = new URL(href, location.href);
-        if (pending || nativeNavigation || !supported(url) || normalize(url) !== normalize(new URL(location.href))) return false;
-        history.replaceState(history.state, "", url.href);
-        currentUrl = url.href;
-        if (content.firstElementChild?.hasAttribute("data-page-root"))
-            content.firstElementChild.dataset.pageKey = url.pathname + url.search;
-        return true;
-    };
     window.refreshWorkspacePage = href => {
         const url = new URL(href, location.href);
         return supported(url) ? navigate(url, url.href !== currentUrl, false, true) : Promise.resolve(false);
