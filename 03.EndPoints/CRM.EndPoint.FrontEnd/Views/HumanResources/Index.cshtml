@@ -131,7 +131,6 @@
                         <dl class="hr-personnel-details mb-0">
                             <div><dt>واحد سازمانی</dt><dd>@(assignment?.Department ?? "—")</dd></div>
                             <div><dt>سمت شغلی</dt><dd>@(assignment?.Position ?? "—")</dd></div>
-                            <div><dt>مدیر مستقیم</dt><dd>@(assignment?.Manager ?? "—")</dd></div>
                             <div><dt>تاریخ استخدام</dt><dd><bdi>@PersianDate(employment?.HireDate)</bdi></dd></div>
                             <div><dt>نوع همکاری</dt><dd>@(employment?.Type ?? "—")</dd></div>
                             @if (Model.ContractGaps.TryGetValue(employee.Id, out var gap)) {
