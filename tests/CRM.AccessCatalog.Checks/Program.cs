@@ -169,4 +169,16 @@ pricing.OfficialType = 0;
 CRM.Core.Domain.PreFactors.Rules.PreFactorAmounts.Recalculate(pricing, 12, true);
 Check(pricing.TotalTax == 0 && pricing.PaymentAmount == 180m && pricing.PercentTax == 0, "Unofficial pre-factor has no tax");
 
+
+Check(typeof(CRM.Core.Domain.PreFactors.Entities.PreFactor).GetProperty("TaminStep") == null &&
+    typeof(CRM.Core.Domain.PreFactors.Entities.PreFactor).GetProperty("TaminStepTxt") == null,
+    "Retired supply sub-stage is absent from the domain model");
+var supplyStage = new CRM.Core.Domain.PreFactors.Entities.PreFactor { Pftype = 1 };
+Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(supplyStage, "ApproveTamin"),
+    "Supply approval depends on the primary workflow stage");
+supplyStage.Pftype = 2;
+Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(supplyStage, "ApproveTamin") &&
+    CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(supplyStage, "UndoTamin"),
+    "Supply approval and undo remain distinct after sub-stage removal");
+
 Console.WriteLine($"{checks} access catalog domain checks passed. Database, endpoints and live revocation require integration tests.");

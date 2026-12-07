@@ -31,15 +31,6 @@ namespace CRM.Core.Domain.PreFactors.Enum
         فاقد_اعتبار = 11,
     }
 
-    public enum TaminStepEnum
-    {
-        تعیین_مبلغ_فروش = 1,
-        تعیین_تامین_کننده = 2,
-        در_انتظار_تایید = 3,
-        تایید_شده = 4
-    }
-
-
 
     public enum FinancialStepEnum
     {

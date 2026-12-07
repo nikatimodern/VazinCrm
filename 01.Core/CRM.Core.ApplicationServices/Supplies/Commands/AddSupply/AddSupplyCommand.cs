@@ -1,10 +1,8 @@
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Supplies.Dtos;
-using CRM.Core.Domain.ASettings.Entities;
 using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.LogSystems.Entities;
-using CRM.Core.Domain.PreFactors.Enum;
 using CRM.Core.Domain.Supplies.Entities;
 using CRM.Core.Domain.Supplies.Models;
 using CRM.Core.Domain.Supplies.Repositories;
@@ -20,11 +18,10 @@ public sealed class AddSupplyCommandHandler(ISupplyWriteRepository repository, I
         if (current == null)
             return SupplyResult.Unauthenticated();
         var user = current.User;
-        if (model == null)
+        if (model == null || model.Count == 0)
             return SupplyResult.Invalid();
         try
         {
-            var setting = await repository.GetSettingsAsync(cancellationToken);
             foreach (var item in model)
             {
                 if (item.Id == Guid.Empty)
@@ -43,21 +40,6 @@ public sealed class AddSupplyCommandHandler(ISupplyWriteRepository repository, I
                     var oldSupply = await repository.GetSupplyForAuditAsync(item.Id, cancellationToken);
                     await integrations.LogChangeAsync(oldSupply, item, LogActionEnum.ویرایش, user, cancellationToken);
                     repository.UpdateSupply(item);
-                }
-            }
-
-            if (setting.SetAmountByRoleType != SetAmountRoleEnum.فروش)
-            {
-                var first = model.FirstOrDefault();
-                if (first == null)
-                    return SupplyResult.Invalid();
-                var pf = await repository.GetPreFactorForUpdateAsync(first.PfId, cancellationToken);
-                if (pf == null)
-                    return SupplyResult.Invalid();
-                if (pf.TaminStep != TaminStepEnum.تایید_شده)
-                {
-                    pf.TaminStep = TaminStepEnum.در_انتظار_تایید;
-                    pf.TaminStepTxt = nameof(TaminStepEnum.در_انتظار_تایید).Replace("_", " ");
                 }
             }
 

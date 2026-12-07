@@ -547,12 +547,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             pf.Pftype = targetPftype;
             pf.PftypeTxt = Service.GetTypeTxtPfactor(pf.Pftype);
 
-            if (set.SetAmountByRoleType != SetAmountRoleEnum.فروش)
-            {
-                pf.TaminStep = TaminStepEnum.تعیین_مبلغ_فروش;
-                pf.TaminStepTxt = nameof(TaminStepEnum.تعیین_مبلغ_فروش).Replace("_", " ");
-            }
-
             if (pf.AcceptedTerms == true) pf.AcceptedTerms = false;
             pf.Accepted = false;
             pf.Signature = null;
@@ -713,7 +707,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!await CanPf("ApproveTamin", id)) return Forbid();
             if (id == Guid.Empty) return null;
 
-            var setting = await db.ASettings.FirstOrDefaultAsync();
             var user = await userManager.GetUserAsync(HttpContext.User);
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == id).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
@@ -726,12 +719,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             pf.ModifyDateTxt = dtService.GetDateTimePersian();
 
             pf.CommentText = null;
-
-            if (setting?.SetAmountByRoleType != SetAmountRoleEnum.فروش)
-            {
-                pf.TaminStep = TaminStepEnum.تایید_شده;
-                pf.TaminStepTxt = nameof(TaminStepEnum.تایید_شده).Replace("_", " ");
-            }
 
             pf = await preFactorService.AcceptOrRejectPreFactor(pf, 1);
 
@@ -770,8 +757,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 await using var tran = await db.Database.BeginTransactionAsync();
                 var user = await userManager.GetUserAsync(HttpContext.User);
 
-                var set = await db.ASettings.FirstOrDefaultAsync();
-
                 var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == model.Id).FirstOrDefaultAsync();
                 var pf = await db.PreFactors.Where(f => f.Id == model.Id).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
                 if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
@@ -780,12 +765,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 /*pf.PrePftype = pf.Pftype;
                 pf.Pftype = (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین;
                 pf.PftypeTxt = Service.GetTypeTxtPfactor(pf.Pftype);*/
-
-                if (set.SetAmountByRoleType != SetAmountRoleEnum.فروش)
-                {
-                    pf.TaminStep = TaminStepEnum.تعیین_مبلغ_فروش;
-                    pf.TaminStepTxt = nameof(TaminStepEnum.تعیین_مبلغ_فروش).Replace("_", " ");
-                }
 
                 pf.UserTaminId = null;
                 pf.UserTaminTxt = null;
@@ -2723,8 +2702,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     model.PrePftype = persisted.PrePftype;
                     model.PftypeChangeDate = persisted.PftypeChangeDate;
                     model.PftypeChangeDateTxt = persisted.PftypeChangeDateTxt;
-                    model.TaminStep = persisted.TaminStep;
-                    model.TaminStepTxt = persisted.TaminStepTxt;
                     model.FinancialStep = persisted.FinancialStep;
                     model.Accepted = persisted.Accepted;
                     model.AcceptedTerms = persisted.AcceptedTerms;
@@ -3225,14 +3202,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
             pf.CommentText = null;
 
-            var setting = await db.ASettings.AsNoTracking().FirstOrDefaultAsync();
-
-            if (setting.SetAmountByRoleType != SetAmountRoleEnum.فروش)
-            {
-                pf.TaminStep = TaminStepEnum.تعیین_مبلغ_فروش;
-                pf.TaminStepTxt = nameof(TaminStepEnum.تعیین_مبلغ_فروش).Replace("_", " ");
-            }
-
             await _logSystemService.LogChange(oldPf, pf, LogActionEnum.تغییر_وضعیت, user);
 
             await db.SaveChangesAsync();
@@ -3661,12 +3630,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 item.ModifyDateTxt = dtService.GetDateTimePersian();
             }
             PreFactorService.UpdateTaxAmountPreFactor(preFactor, setting.TaxPercent, setting.TaxAfterDiscount);
-            if (setting.SetAmountByRoleType != SetAmountRoleEnum.فروش &&
-                preFactor.TaminStep != TaminStepEnum.تایید_شده)
-            {
-                preFactor.TaminStep = TaminStepEnum.تعیین_تامین_کننده;
-                preFactor.TaminStepTxt = nameof(TaminStepEnum.تعیین_تامین_کننده).Replace("_", " ");
-            }
             preFactor.UserModify = user.FullName;
             preFactor.UserModifyID = user.Id;
             preFactor.ModifyDate = DateTime.Now;

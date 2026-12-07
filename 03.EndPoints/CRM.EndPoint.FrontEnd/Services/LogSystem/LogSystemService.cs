@@ -36,7 +36,7 @@ namespace CRM.EndPoint.FrontEnd.Services.LogSystem;
 public class LogSystemService(CRMContextDb db, DateTimeServices dtService) {
     private readonly List<string> _excludedProps = [
         "CreateDate", "CreateDateTxt", "ModifyDate", "ModifyDateTxt", "UserCreatorID", "UserCreator",
-        "UserModifyID", "UserModify", "DateSort", "DateSortTxt", "TaminStep"
+        "UserModifyID", "UserModify", "DateSort", "DateSortTxt"
     ];
 
     public async Task<Core.Domain.LogSystems.Entities.LogSystem> LogChange<T>(T oldEntity, T newEntity, LogActionEnum action, AppUser user,

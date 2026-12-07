@@ -966,11 +966,6 @@
 		margin: 14px auto 26px !important;
 	}
 	
-	#progressiveTrackerTaminModal .progressTracker {
-		width: 97% !important;
-		margin: 10px auto 26px !important;
-	}
-	
 	.nav-pills .nav-link {
 		padding: .25rem .5rem;
 		font-size: 12px;
@@ -1350,8 +1345,6 @@
     white-space: nowrap;
 }
 /* Supply workflow and remaining cartable tables. */
-.supply-card__steps { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.supply-card__steps .completedTrack { display:flex; align-items:center; justify-content:center; font-size:14px; }
 .supply-card__warning { padding:4px 7px; border-radius:5px; background:#FCE8F0; color:#A41350; font-size:12px; }
 .supply-card__controls { border-top:0; padding-top:0; }
 .supply-card__controls button { width:auto; min-height:28px; padding:4px 8px !important; border:1px solid var(--pf-border); border-radius:5px; background:var(--pf-card-background); color:var(--pf-operation-accent); font:500 12px/1.5 IRANSansMedium; }

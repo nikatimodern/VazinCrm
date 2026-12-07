@@ -104,28 +104,6 @@
                         </button>
                     }
                 </div>
-                @if (Model.Setting.SetAmountByRoleType != SetAmountRoleEnum.فروش) {
-                    var steps = new List<(int type, string label)> {
-                        ((int)TaminStepEnum.تعیین_مبلغ_فروش, "تعیین مبلغ فروش"),
-                        ((int)TaminStepEnum.تعیین_تامین_کننده, "تعیین تأمین‌کننده"),
-                        ((int)TaminStepEnum.در_انتظار_تایید, "تأیید")
-                    };
-                    int stepOrder = steps.FindIndex(s => s.type == (int)item.TaminStep);
-                    <div class="pf-accepted-card__progress">
-                        <div class="pf-accepted-card__steps supply-card__steps">
-                            @for (int i = 0; i < steps.Count; i++) {
-                                bool completed = stepOrder > i || item.TaminStep == TaminStepEnum.تایید_شده;
-                                bool active = stepOrder == i && item.TaminStep != TaminStepEnum.تایید_شده;
-                                <div class="pf-accepted-card__step @(completed ? "pf-accepted-card__step--completed" : "")" aria-current="@(active ? "step" : null)">
-                                    <span class="progressTrackerDots @(completed ? "completedTrack" : active ? "activeTrack" : "")">@if (completed) {
-                                            <i class="fa fa-check" aria-hidden="true"></i>
-                                        }</span>
-                                    <span class="pf-accepted-card__step-label">@steps[i].label</span>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                }
                 <div class="pf-accepted-card__actions">
                     <div class="pf-accepted-card__action-list">
 

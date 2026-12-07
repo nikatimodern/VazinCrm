@@ -58,8 +58,6 @@ namespace CRM.Core.Domain.PreFactors.Entities {
         public int? PrePftype { get; set; }
         public int Pftype { get; set; } = 1;
         public string PftypeTxt { get; set; } = "در_دست_تایید";
-        public TaminStepEnum TaminStep { get; set; }
-        public string TaminStepTxt { get; set; }
         public FinancialStepEnum? FinancialStep { get; set; } = null;
         public DateTime? PftypeChangeDate { get; set; }
         public string PftypeChangeDateTxt { get; set; }
