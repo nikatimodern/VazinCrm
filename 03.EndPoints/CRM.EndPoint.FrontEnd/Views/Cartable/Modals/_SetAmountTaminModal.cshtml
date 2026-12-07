@@ -1,3 +1,4 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 <!-- Modal SetAmountTamin -->
 <div class="modal fade" id="setAmountTaminModal" tabindex="-1" data-bs-focus="false" role="dialog" data-bs-backdrop="static" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -32,17 +33,11 @@
                                     <div class="flex-center flex-column gap-2 w-100 p-2 px-1 px-sm-2 px-lg-3">
                                         <div class="infoContainerExtras col-12" style="font-size:clamp(11px,2.5vw,13px)">
                                         </div>
-                                        <button onclick="toggleSupplyExtraItemModal()" class="buttonGray py-1 mx-auto flex-center gap-2" style="width:140px;line-height: 1" type="button">
-                                            افزودن هزینه اضافی
-                                            <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                                        </button>
+                                        <div data-supply-create="extra"></div>
                                     </div>
                                 </div>
                             </div>
-                            <button id="showExtraTaminWrapperBtn" onclick="toggleSupplyExtraItemModal()" class="buttonGray py-1 mx-auto flex-center gap-2" style="width:140px;line-height: 1" type="button">
-                                افزودن هزینه اضافی
-                                <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                            </button>
+                            <div id="showExtraTaminWrapperBtn" data-supply-create="extra"></div>
                             <div id="wasteTaminWrapper" class="w-100 d-flex flex-column gap-2 d-none mt-2">
                                 <div class="d-flex flex-column align-items-center justify-content-around" style="background-color: #851b1d33;border: 1px solid #851b1d;border-radius: 6px;overflow: hidden">
                                     <div class="w-100 fMedium text-center p-1" style="background-color: #851b1d;color: #fff">
@@ -51,24 +46,18 @@
                                     <div class="flex-center flex-column gap-2 w-100 p-2 px-1 px-sm-2 px-lg-3">
                                         <div class="infoContainerWaste col-12" style="font-size:clamp(11px,2.5vw,13px)">
                                         </div>
-                                        <button onclick="toggleSupplyWasteItemModal()" class="buttonCancel3 mt-2 py-1 mx-auto flex-center gap-2" style="width:140px;line-height: 1" type="button">
-                                            افزودن ضایعات
-                                            <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                                        </button>
+                                        <div data-supply-create="waste"></div>
                                     </div>
                                 </div>
                             </div>
-                            <button id="showWasteTaminWrapperBtn" onclick="toggleSupplyWasteItemModal()" class="buttonCancel3 mt-2 py-1 mx-auto flex-center gap-2" style="width:140px;line-height: 1" type="button">
-                                افزودن ضایعات
-                                <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                            </button>
+                            <div id="showWasteTaminWrapperBtn" data-supply-create="waste"></div>
                         </div>
                     </div>
                 </div>
                 <div class="mx-auto my-3" style="width:98%; height:2px; background-color:#1a2d41;"></div>
                 <div class="d-flex justify-content-center gap-1">
                     <button class="btnGroupBase btnRight btnRightRed" type="button" onclick="toggleSupplyModal()">انصراف</button>
-                    <button class="btnGroupBase btnLeft btnLeftGreen fMedium" style="line-height: 1.1" type="button" onclick="submitSupplyModal()">ثبت</button>
+                    <div id="supplySaveAction"></div>
                     @* <button class="btnGroupBase btnLeft btnLeftGreen fMedium" style="line-height: 1.1" type="button" onclick="nextStepTaminModal()">ثبت و بعدی</button> *@
                     @* <button id="submitAndAcceptPreFactorBtn" class="btnGroupBase btnLeftGreen btnLeft fMedium" style="line-height: 1.1" type="button" onclick="submitAndAcceptPreFactor()">ثبت و تایید پیش‌فاکتور</button> *@
                 </div>
@@ -79,6 +68,10 @@
 </div>
 
 
-<partial name="_AddItemSupplyModal.cshtml" />
-<partial name="_AddExtraItemSupplyModal.cshtml" />
-<partial name="_AddWasteItemSupplyModal.cshtml" />
+@if (await DocumentAccess.HasAnyAsync("PreFactor", "EditSupply", Context.RequestAborted) &&
+     (await DocumentAccess.HasAnyAsync("Supply", "Create", Context.RequestAborted) ||
+      await DocumentAccess.HasAnyAsync("Supply", "Edit", Context.RequestAborted))) {
+    <partial name="_AddItemSupplyModal.cshtml" />
+    <partial name="_AddExtraItemSupplyModal.cshtml" />
+    <partial name="_AddWasteItemSupplyModal.cshtml" />
+}

@@ -1,22 +1,28 @@
+(() => {
 /*------------- SALES MODAL -------------*/
 const setAmountSalesModal = document.getElementById("setAmountSalesModal");
 let taminPreFac;
 
 let submitSalesModalWithAcceptPf;
+let canEditSalesPrice = false;
+let salesRequestVersion = 0;
 const showModalSetAmount = async (pfId, withAcceptPf = true) => {
+    if (!setAmountSalesModal || window.AccessLive?.isEditingLocked()) return;
+    const version = ++salesRequestVersion;
+    const result = await sendApiRequest({ url: "/Factor/GetPFactor", params: { id: pfId, includePricingActions: true } });
+    if (version !== salesRequestVersion || !result?.preFactor) return;
+    if (withAcceptPf ? !result.canApproveTamin : !result.canEditSalesAmount) return;
     submitSalesModalWithAcceptPf = withAcceptPf;
-    
-    taminPreFac = await getPreFactor(pfId);
-    if (!taminPreFac) return;
-    
+    canEditSalesPrice = result.canEditSalesAmount === true;
+    taminPreFac = result.preFactor;
+    taminPreFac.preFactorItems = (taminPreFac.preFactorItems || []).filter(item => !item.isDeleted);
     createSetAmountSalesItem();
     initSalesModal();
-    
     toggleSalesModal();
 };
 
 function initSalesModal() {
-    setAmountSalesModal.querySelector(".modal-title").innerText = "تایید پیش‌فاکتور " + taminPreFac.serialNumber;
+    setAmountSalesModal.querySelector(".modal-title").innerText = (submitSalesModalWithAcceptPf ? "تایید پیش‌فاکتور " : "بهای فروش پیش‌فاکتور ") + taminPreFac.serialNumber;
     setAmountSalesModal.querySelector(".pf-official-badge").innerText = taminPreFac.officialType ? "رسمی" : "غیر رسمی";
     setAmountSalesModal.querySelector(".pf-official-badge").style.backgroundColor = taminPreFac.officialType ? "#162636" : "#3f5f80";
     setAmountSalesModal.querySelector(".pf-export-badge").style.display = taminPreFac.export ? "flex" : "none";
@@ -38,13 +44,13 @@ function createSetAmountSalesItem() {
                 <div class="d-flex col-12 justify-content-around p-1 px-2" style="background-color: ${index % 2 ? "rebeccapurple" : "#04857c"};color: #fff">
                     <div class="d-flex align-items-center justify-content-center gap-1 pe-2">
                         <span class="flex-shrink-0" style="color: #e1e1e1">شرح کالا: </span>
-                        <span class="fMedium text-center">${item.productSmallName ?? ""} ${item.product ?? ""} ${item.printable ? "<span class='fbold'>(چاپدار)</span>" : ""}</span>
+                        <span class="fMedium text-center">${escapeHtml(item.productSmallName ?? "")} ${escapeHtml(item.product ?? "")} ${item.printable ? "<span class='fbold'>(چاپدار)</span>" : ""}</span>
                     </div>
                     <div class="d-flex align-items-center justify-content-center gap-1">
                         <span class="flex-shrink-0" style="color: #e1e1e1">مقدار: </span>
                         <span class="fMedium text-center" style="white-space: nowrap">
-                            <span>${item.weightCount} </span>
-                            <span>${item.unitTxt}</span>
+                            <span>${escapeHtml(item.weightCount)} </span>
+                            <span>${escapeHtml(item.unitTxt ?? "")}</span>
                         </span>
                     </div>
                 </div>
@@ -52,7 +58,7 @@ function createSetAmountSalesItem() {
                 <div class="d-flex flex-wrap col-12 justify-content-around p-2">
                     <div class="d-flex align-items-center gap-1 gap-xl-2 col-6 col-xl-auto pe-2">
                         <span class="flex-shrink-0" style="color: #535353">مبلغ واحد: </span>
-                        <input type="text" inputmode="numeric" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="unitAmount" value="${item.unitAmount ? item.unitAmount.toLocaleString() : ""}" required placeholder="به ریال">
+                        ${canEditSalesPrice ? `<input type="text" inputmode="numeric" class="currencyNumber form-control inpAmount fbold" style="border: 1px solid #b5b3b3;height: 26px;" name="unitAmount" value="${item.unitAmount ? item.unitAmount.toLocaleString() : ""}" required placeholder="به ریال">` : `<strong>${item.unitAmount?.toLocaleString() ?? "-"}</strong>`}
                     </div>
                     <div class="d-flex align-items-center gap-1 gap-xl-2 col-6 col-xl-auto">
 <!--                         <span class="flex-shrink-0" style="color: #535353">${`مبلغ کل${totalLabel}: `}</span> -->
@@ -64,11 +70,11 @@ function createSetAmountSalesItem() {
             ${index !== taminPreFac.preFactorItems.length - 1 ? `<div style="width: 95%;height:1px; margin: 10px auto;background-color:darkviolet"></div>` : ""}
         `;
         
-        fieldset.querySelector("input[name='unitAmount']").addEventListener("input", (e) => {
+        fieldset.querySelector("input[name='unitAmount']")?.addEventListener("input", (e) => {
             const totalInput = fieldset.querySelector("input[name='totalAmount']");
             const totalPrice = calculateTotalPrice(item.weightCount, e.target.value);
             totalInput.value = totalPrice ? totalPrice.toLocaleString() : "";
-            setAmountSalesModal.querySelector(".btnLeft").textContent = "ثبت و تایید";
+            setAmountSalesModal.querySelector(".btnLeft").textContent = submitSalesModalWithAcceptPf ? "ثبت و تایید" : "ثبت";
         });
         
         container.appendChild(fieldset);
@@ -77,96 +83,132 @@ function createSetAmountSalesItem() {
 
 const toggleSalesModal = () => {
     ModalToggle(setAmountSalesModal);
-    setAmountSalesModal.querySelector(".btnLeft").textContent = "تایید";
+    setAmountSalesModal.querySelector(".btnLeft").textContent = submitSalesModalWithAcceptPf ? "تایید" : "ثبت";
 };
 
+let salesSubmitting = false;
 const submitSalesModal = async () => {
-    if (!await submitAmountSalesModal()) return;
-    
-    if (submitSalesModalWithAcceptPf) {
-        if (!await acceptTaminExpert(taminPreFac.id)) return;
-    } else {
-        toastifySuccess("با موفقیت ثبت شد");
-    }
-    toggleSalesModal();
-    await GetPreFactorTaminExpert();
+    if (salesSubmitting || !taminPreFac || window.AccessLive?.isEditingLocked()) return;
+    salesSubmitting = true;
+    const id = taminPreFac.id;
+    try {
+        const saved = await submitAmountSalesModal();
+        if (!saved) return;
+        if (submitSalesModalWithAcceptPf) {
+            if (!await acceptTaminExpert(id, false)) {
+                if (saved.changed) await window.PreFactorChanges.publish(id);
+                return;
+            }
+        } else {
+            toastifySuccess("با موفقیت ثبت شد");
+        }
+        toggleSalesModal();
+        if (saved.changed || submitSalesModalWithAcceptPf) await window.PreFactorChanges.publish(id);
+    } finally { salesSubmitting = false; }
 };
 
 async function submitAmountSalesModal() {
-    if (!await mySer.CheckValidForm("setAmountSalesForm")) return false;
-    
+    if (!canEditSalesPrice) return { changed: false };
+    if (window.AccessLive?.can("PreFactor", "EditSalesAmount") === false ||
+        !await mySer.CheckValidForm("setAmountSalesForm")) return null;
     const model = [];
-    let hasChange = false;
     for (let i = 0; i < taminPreFac.preFactorItems.length; i++) {
-        const json = mySer.convertFormToJSON(`setAmountSalesForm-${i}`);
-        const item = { ...taminPreFac.preFactorItems[i], ...json };
         const original = taminPreFac.preFactorItems[i];
-        for (const key in json) {
-            if (json[key] !== original[key]) {
-                hasChange = true;
-                break;
-            }
-        }
-        model.push(item);
+        const json = mySer.convertFormToJSON(`setAmountSalesForm-${i}`);
+        const amount = Number(toEnglishDigits(String(json.unitAmount ?? "")).replace(/[,،]/g, ""));
+        if (!Number.isFinite(amount) || amount < 0 || json.unitAmount === "") return null;
+        if (amount !== Number(original.unitAmount)) model.push({ id: original.id, prefactorId: taminPreFac.id, unitAmount: amount });
     }
-    
-    if (!hasChange) return true;
-    
-    return await sendApiRequest({
-        url: "/Factor/UpdatePrefactorItems",
-        method: "POST",
-        successMsg: null,
-        data: model,
-    });
+    if (!model.length) return { changed: false };
+    const result = await sendApiRequest({ url: "/Factor/UpdatePrefactorItems", method: "POST", successMsg: null, data: model, returnFullResponse: true });
+    if (!result) return null;
+    for (const change of model) {
+        const item = taminPreFac.preFactorItems.find(row => row.id === change.id);
+        if (item) item.unitAmount = change.unitAmount;
+    }
+    return { changed: true };
 }
-
 
 /*------------- SUPPLY MODAL -------------*/
 
 const setAmountTaminModal = document.getElementById("setAmountTaminModal");
 let suppliesData = [];
+let supplyAccess = { canCreate: false, editableIds: new Set(), deletableIds: new Set() };
+let dirtySupplyIds = new Set();
+let supplyRequestVersion = 0;
+let supplySubmitting = false;
+const existingSupply = row => !!row.id && row.id !== "00000000-0000-0000-0000-000000000000";
+const supplyKey = row => String(row.id).toLowerCase();
+const mayEditSupply = row => existingSupply(row) ? supplyAccess.editableIds.has(supplyKey(row)) : supplyAccess.canCreate;
+const mayDeleteSupply = row => existingSupply(row) ? supplyAccess.deletableIds.has(supplyKey(row)) : supplyAccess.canCreate;
+const markSupplyDirty = row => { if (existingSupply(row)) dirtySupplyIds.add(supplyKey(row)); };
 
 const submitSupplyModal = async () => {
-    if (!await submitAmountTaminModal()) return;
-    
-    toggleSupplyModal();
-};
-
-/*const submitAndAcceptPreFactor = async () => {
-    if (hasSupplySetting) {
+    if (supplySubmitting || !taminPreFac || window.AccessLive?.isEditingLocked()) return;
+    supplySubmitting = true;
+    try {
         if (!await submitAmountTaminModal()) return;
-    }
-    if (!await acceptTaminExpert(taminPreFac.id)) return;
-    await GetPreFactorTaminExpert();
-    toggleSupplyModal();
-};*/
-
+        toggleSupplyModal();
+    } finally { supplySubmitting = false; }
+};
 
 let hasSupplyAmountSetting;
 let hasSupplySetting;
 async function showSetSupplyModal(pfId, hasSupplyAmount = true, hasSupply = true) {
-    if (window.AccessLive?.can("Supply", "view") === false) { toastifyError("مجوز مشاهده بهای تأمین را ندارید."); return; }
+    if (!setAmountTaminModal || window.AccessLive?.can("Supply", "view") === false || supplySubmitting) return;
+    const version = ++supplyRequestVersion;
+    const [pf, data] = await Promise.all([
+        getPreFactor(pfId),
+        sendApiRequest({ url: "/Supply/GetSupplies", params: { pfId, includeActions: true } })
+    ]);
+    if (version !== supplyRequestVersion || !pf || !Array.isArray(data?.items)) return;
+    taminPreFac = pf;
     hasSupplyAmountSetting = hasSupplyAmount;
     hasSupplySetting = hasSupply;
-    const [pFactorData, supplyData] = await Promise.all([getPreFactor(pfId), getSuppliesByPfId(pfId)]);
-    taminPreFac = pFactorData;
-    
-    const normalItems = supplyData.filter(x => x.supplyType === 1);
-    const extraItems = supplyData.filter(x => x.supplyType === 2);
-    const wasteItems = supplyData.filter(x => x.supplyType === 3);
-    
-    toggleSupplyModal();
+    supplyAccess = {
+        canCreate: data.canCreate === true && !!addItemSupplyModal,
+        editableIds: new Set(addItemSupplyModal ? (data.editableIds || []).map(id => String(id).toLowerCase()) : []),
+        deletableIds: new Set((data.deletableIds || []).map(id => String(id).toLowerCase()))
+    };
+    dirtySupplyIds.clear();
+    suppliesData = [];
+    supplyItemsExtra = [];
+    supplyItemsWaste = [];
+    const amountInputs = addItemSupplyModal?.querySelector("#supplierAmountInputsWrapper");
+    amountInputs?.classList.toggle("d-none", !hasSupplyAmountSetting);
+    amountInputs?.querySelectorAll("input[name='unitAmount']").forEach(input => { input.disabled = !hasSupplyAmountSetting; });
+    if (data.baseData && addItemSupplyModal) setupSupplyItemModal(data.baseData);
     initSupplyModal();
-    setupSupplyItemModal();
-    createSetAmountTaminItems(normalItems);
-    if (hasSupplyAmountSetting) {
-        createSetAmountTaminExtras(extraItems);
-        createSetAmountTaminWaste(wasteItems);
-    } else {
-        addItemSupplyModal.querySelector("#supplierAmountInputsWrapper")?.remove();
-        setAmountTaminModal.querySelector("#showExtraTaminWrapperBtn").classList.add("d-none");
-        setAmountTaminModal.querySelector("#showWasteTaminWrapperBtn").classList.add("d-none");
+    renderSupplyCreateActions();
+    createSetAmountTaminItems(data.items.filter(x => x.supplyType === 1));
+    createSetAmountTaminExtras(data.items.filter(x => x.supplyType === 2));
+    createSetAmountTaminWaste(data.items.filter(x => x.supplyType === 3));
+    const save = document.getElementById("supplySaveAction");
+    save.replaceChildren();
+    if (supplyAccess.canCreate || supplyAccess.editableIds.size || supplyAccess.deletableIds.size) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btnGroupBase btnLeft btnLeftGreen fMedium";
+        button.textContent = "ثبت";
+        button.addEventListener("click", submitSupplyModal);
+        save.append(button);
     }
+    ModalToggle(setAmountTaminModal, "show");
+}
+
+function renderSupplyCreateActions() {
+    setAmountTaminModal.querySelectorAll("[data-supply-create]").forEach(slot => {
+        slot.replaceChildren();
+        if (!supplyAccess.canCreate || !hasSupplyAmountSetting) return;
+        const extra = slot.dataset.supplyCreate === "extra";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = extra ? "buttonGray py-1 mx-auto flex-center gap-2" : "buttonCancel3 mt-2 py-1 mx-auto flex-center gap-2";
+        button.style.width = "140px";
+        button.textContent = extra ? "افزودن هزینه اضافی" : "افزودن ضایعات";
+        button.addEventListener("click", extra ? toggleSupplyExtraItemModal : toggleSupplyWasteItemModal);
+        slot.append(button);
+    });
 }
 
 function initSupplyModal() {
@@ -188,25 +230,26 @@ const addItemSupplyModal = document.getElementById("addItemSupplyModal");
 const weightInputSupplyItemModal = addItemSupplyModal?.querySelector("#weightMobile");
 
 let isSetupSupplyModal = false;
-function setupSupplyItemModal() {
-    if (isSetupSupplyModal) return;
+function setupSupplyItemModal(data) {
+    if (!addItemSupplyModal || !data) return;
     
     function setupSelectOptions() {
-        sendApiRequest({ url: "/Supply/GetSupplyBaseData" }).then((data) => {
-            ["#supplierIdMobile", "#addExtraItemSupplierId"].forEach(id => {
-                new TomSelect(id, {
-                    options: data.suppliers,
-                    placeholder: "انتخاب تامین کننده",
-                    maxItems: 1,
-                    selectOnTab: true,
-                    // dropdownParent
-                });
-            });
-            
-            createOption("#addExtraItemSupplyTitle", data.extraBaseItems);
+        ["#supplierIdMobile", "#addExtraItemSupplierId"].forEach(id => {
+            const select = document.querySelector(id);
+            if (!select) return;
+            if (select.tomselect) {
+                select.tomselect.clear(true);
+                select.tomselect.clearOptions();
+                select.tomselect.addOptions(data.suppliers || []);
+                select.tomselect.refreshOptions(false);
+            } else {
+                new TomSelect(select, { options: data.suppliers || [], placeholder: "انتخاب تامین کننده", maxItems: 1, selectOnTab: true });
+            }
         });
+        createOption("#addExtraItemSupplyTitle", data.extraBaseItems || []);
     }
-    
+
+
     function setupEventListener() {
         const totalPriceInput = addItemSupplyModal.querySelector("#totalAmountMobile");
         const unitPriceInput = addItemSupplyModal.querySelector("#unitAmountMobile");
@@ -218,11 +261,7 @@ function setupSupplyItemModal() {
             updateCurrencyHint(totalPriceInput);
         }
         
-        if (hasSupplyAmountSetting) {
-            unitPriceInput.addEventListener("input", () => {
-                updateTotal();
-            });
-        }
+        unitPriceInput?.addEventListener("input", () => { if (hasSupplyAmountSetting) updateTotal(); });
         
         weightInputSupplyItemModal.addEventListener("input", () => {
             /*const remain = parseFloat(e.target.max) || 0;
@@ -244,9 +283,10 @@ function setupSupplyItemModal() {
         });
     }
     setupSelectOptions();
-    setupEventListener();
-    
-    isSetupSupplyModal = true;
+    if (!isSetupSupplyModal) {
+        setupEventListener();
+        isSetupSupplyModal = true;
+    }
 }
 
 
@@ -278,6 +318,7 @@ function initAddItemSupplyModal(supplyIndex, excludeIdx = null) {
 
 
 function toggleSupplyItemModal(index = null) {
+    if (!addItemSupplyModal || (index !== null && !supplyAccess.canCreate)) return;
     mySer.emptyForm("addItemSupplyForm");
     //addItemSupplyModal.querySelector("#addItemSupplyForm").reset();
     
@@ -301,7 +342,9 @@ function handleDeleteSupplyItem(divPfItemId, supplyItemIndex) {
     const supplyItems = suppliesData[supplyIndex];
     
     const item = supplyItems[supplyItemIndex];
-    if (item.id) {
+    if (!item || !mayDeleteSupply(item)) return;
+    markSupplyDirty(item);
+    if (existingSupply(item)) {
         item.isDeleted = true;
     } else {
         supplyItems.splice(supplyItemIndex, 1);
@@ -313,6 +356,7 @@ function handleDeleteSupplyItem(divPfItemId, supplyItemIndex) {
 function handleEditSupplyItem(divPfItemId, supplyItemIndex) {
     const supplyIndex = Number(divPfItemId.split("-")[1]);
     const item = suppliesData[supplyIndex][supplyItemIndex];
+    if (!item || !mayEditSupply(item) || !addItemSupplyModal) return;
     
     mySer.convertJsonToForm(item, "addItemSupplyForm");
     
@@ -348,11 +392,15 @@ async function submitTaminItemFromModal() {
     };
     
     if (editIndex !== "") {
+        const original = supplyItems[Number(editIndex)];
+        if (!original || !mayEditSupply(original)) return;
+        markSupplyDirty(original);
         supplyItems[Number(editIndex)] = {
             ...supplyItems[Number(editIndex)],
             ...dataObj,
         };
     } else {
+        if (!supplyAccess.canCreate) return;
         supplyItems.push(dataObj);
     }
     refreshInfoItemsSupplies(divPfItem, supplyItems);
@@ -368,9 +416,7 @@ function refreshInfoItemsSupplies(divPfItem, supplyItems) {
                     <tr>
                         <th>تامین کننده</th>
                         <th>مقدار</th>
-                        ${hasSupplyAmountSetting ? `
-                        <th>بهای تامین واحد</th>
-                        <th>بهای تامین کل</th>` : ""}
+                        <th>بهای تامین واحد</th><th>بهای تامین کل</th>
                         <th>عملیات</th>
                     </tr>
                 </thead>
@@ -391,19 +437,17 @@ function createInfoItem(divPfItemId, supplyItem, supplyItemIndex) {
     infoItem.dataset.index = supplyItemIndex;
     
     infoItem.innerHTML = `
-        <td>${supplyItem.supplierTxt ?? ""}</td>
+        <td>${escapeHtml(supplyItem.supplierTxt ?? "")}</td>
         <td>${Number(supplyItem.weight)?.toLocaleString() ?? ""}</td>
-        ${hasSupplyAmountSetting ? `
-            <td>${supplyItem.unitAmount?.toLocaleString() ?? "-"}</td>
-            <td>${supplyItem.totalAmount?.toLocaleString() ?? "-"}</td>` : ""}
+        <td>${supplyItem.unitAmount?.toLocaleString() ?? "-"}</td><td>${supplyItem.totalAmount?.toLocaleString() ?? "-"}</td>
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px">
-                    <button class="mp" type="button" onclick="handleDeleteSupplyItem('${divPfItemId}', ${supplyItemIndex})" style="display:flex;justify-content:center;align-items:center;color:#333;border:none;background-color:transparent">
+                    ${mayDeleteSupply(supplyItem) ? `<button class="mp" type="button" onclick="handleDeleteSupplyItem('${divPfItemId}', ${supplyItemIndex})" style="display:flex;justify-content:center;align-items:center;color:#333;border:none;background-color:transparent">
                       <i class="mp fa fa-trash"></i>
-                    </button>
-                    <button class="mp" type="button" onclick="handleEditSupplyItem('${divPfItemId}', ${supplyItemIndex})" style="display:flex;justify-content:center;align-items:center;color:#333;border:none;background-color:transparent">
+                    </button>` : ""}
+                    ${mayEditSupply(supplyItem) ? `<button class="mp" type="button" onclick="handleEditSupplyItem('${divPfItemId}', ${supplyItemIndex})" style="display:flex;justify-content:center;align-items:center;color:#333;border:none;background-color:transparent">
                       <i class="mp fa fa-pencil"></i>
-                    </button>
+                    </button>` : ""}
                 </span>
             </td>
         `;
@@ -427,13 +471,13 @@ function createSetAmountTaminItems(normalItems) {
                     <div class="d-flex col-12 justify-content-around p-1 px-2" style="background-color: ${index % 2 ? "rebeccapurple" : "#04857c"};color: #fff">
                         <div class="flex-center gap-1 pe-2">
                             <span class="flex-shrink-0" style="color: #e1e1e1">شرح کالا: </span>
-                            <span class="fMedium text-center">${item.productSmallName ?? ""} ${item.product ?? ""} ${item.printable ? "<span class='fbold'>(چاپدار)</span>" : ""}</span>
+                            <span class="fMedium text-center">${escapeHtml(item.productSmallName ?? "")} ${escapeHtml(item.product ?? "")} ${item.printable ? "<span class='fbold'>(چاپدار)</span>" : ""}</span>
                         </div>
                         <div class="flex-center gap-1">
                             <span class="flex-shrink-0" style="color: #e1e1e1">مقدار: </span>
                             <span class="fMedium text-center" style="white-space: nowrap">
                                 <span>${Number(item.weightCount)?.toLocaleString() ?? ""}</span>
-                                <span>${item.unitTxt ?? ""}</span>
+                                <span>${escapeHtml(item.unitTxt ?? "")}</span>
                             </span>
                         </div>
                     </div>
@@ -441,10 +485,10 @@ function createSetAmountTaminItems(normalItems) {
                 <div class="d-flex flex-column gap-2 align-items-center justify-content-center w-100 p-2 px-1 px-sm-2 px-lg-3">
                     <div class="infoContainerSupply col-12" style="font-size:clamp(11px,2.5vw,13px)">
                     </div>
-                    <button type="button" onclick="toggleSupplyItemModal(${index})" class="flex-center gap-1 ${index % 2 ? "buttonPurple2" : "buttonGreen2"}" style="height: 26px;font-size: 12px;padding-inline: 10px !important;" >
+                    ${supplyAccess.canCreate ? `<button type="button" onclick="toggleSupplyItemModal(${index})" class="flex-center gap-1 ${index % 2 ? "buttonPurple2" : "buttonGreen2"}" style="height: 26px;font-size: 12px;padding-inline: 10px !important;" >
                         افزودن تامین
                         <svg style="width: 16px;height: 16px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path></svg>
-                    </button>
+                    </button>` : ""}
                 </div>
             </div>
             ${index !== taminPreFac.preFactorItems.length - 1 ? `<div style="width: 95%;height:1px; margin: 10px auto;background-color:darkviolet"></div>` : ""}
@@ -468,27 +512,30 @@ function showExtraTaminWrapper(show = true, wrapperSelector, wrapperBtnSelector)
 
 const addExtraItemSupplyModal = document.getElementById("addExtraItemSupplyModal");
 function toggleSupplyExtraItemModal() {
+    if (!addExtraItemSupplyModal) return;
     mySer.emptyForm("addExtraItemSupplyForm");
     addExtraItemSupplyModal.dataset.index = "";
-    $(addExtraItemSupplyModal).modal("toggle");
+    ModalToggle(addExtraItemSupplyModal);
 }
 const addWasteItemSupplyModal = document.getElementById("addWasteItemSupplyModal");
 function toggleSupplyWasteItemModal() {
+    if (!addWasteItemSupplyModal) return;
     mySer.emptyForm("addWasteItemSupplyForm");
     addWasteItemSupplyModal.dataset.index = "";
-    $(addWasteItemSupplyModal).modal("toggle");
+    ModalToggle(addWasteItemSupplyModal);
 }
 
 let supplyItemsExtra = [];
 function createSetAmountTaminExtras(extraItems) {
     supplyItemsExtra = [...extraItems];
     
-    const extraSelect = addExtraItemSupplyModal.querySelector("#addExtraItemSupplyTitle");
-    const supplierSelect = addExtraItemSupplyModal.querySelector("#addExtraItemSupplierId");
+    const extraSelect = addExtraItemSupplyModal?.querySelector("#addExtraItemSupplyTitle");
+    const supplierSelect = addExtraItemSupplyModal?.querySelector("#addExtraItemSupplierId");
     const infoContainerExtras = setAmountTaminModal.querySelector(".infoContainerExtras");
-    const submitBtnExtra = addExtraItemSupplyModal.querySelector("#addExtraItemSupplyForm .addExtraItemSupplySubmitBtn");
+    const submitBtnExtra = addExtraItemSupplyModal?.querySelector("#addExtraItemSupplyForm .addExtraItemSupplySubmitBtn");
     
     function handleEditExtra(idx) {
+        if (!hasSupplyAmountSetting || !supplyItemsExtra[idx] || !mayEditSupply(supplyItemsExtra[idx]) || !addExtraItemSupplyModal) return;
         toggleSupplyExtraItemModal();
         addExtraItemSupplyModal.dataset.index = idx;
         const item = supplyItemsExtra[idx];
@@ -497,7 +544,9 @@ function createSetAmountTaminExtras(extraItems) {
     
     function handleDeleteExtra(idx) {
         const item = supplyItemsExtra[idx];
-        if (item.id) {
+        if (!hasSupplyAmountSetting || !item || !mayDeleteSupply(item)) return;
+        markSupplyDirty(item);
+        if (existingSupply(item)) {
             item.isDeleted = true;
         } else {
             supplyItemsExtra.splice(idx, 1);
@@ -510,23 +559,23 @@ function createSetAmountTaminExtras(extraItems) {
         infoItem.dataset.index = supplyItemExtraIndex;
         
         infoItem.innerHTML = `
-            <td>${supplyItemExtra.itemTitle ?? "-"}</td>
-            <td>${supplyItemExtra.supplierTxt ?? "-"}</td>
+            <td>${escapeHtml(supplyItemExtra.itemTitle ?? "-")}</td>
+            <td>${escapeHtml(supplyItemExtra.supplierTxt ?? "-")}</td>
             <td>${supplyItemExtra.totalAmount?.toLocaleString() ?? 0}</td>
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px">
-                    <button class="mp deleteBtnExtra flex-center" type="button" style="color:#333;border:none;background-color:transparent">
+                    ${hasSupplyAmountSetting && mayDeleteSupply(supplyItemExtra) ? `<button class="mp deleteBtnExtra flex-center" type="button" style="color:#333;border:none;background-color:transparent">
                       <i class="mp fa fa-trash"></i>
-                    </button>
-                    <button class="mp editBtnExtra flex-center" type="button" style="color:#333;border:none;background-color:transparent">
+                    </button>` : ""}
+                    ${hasSupplyAmountSetting && mayEditSupply(supplyItemExtra) ? `<button class="mp editBtnExtra flex-center" type="button" style="color:#333;border:none;background-color:transparent">
                       <i class="mp fa fa-pencil"></i>
-                    </button>
+                    </button>` : ""}
                 </span>
             </td>
         `;
         
-        infoItem.querySelector(".deleteBtnExtra").addEventListener("click", () => handleDeleteExtra(supplyItemExtraIndex));
-        infoItem.querySelector(".editBtnExtra").addEventListener("click", () => handleEditExtra(supplyItemExtraIndex));
+        infoItem.querySelector(".deleteBtnExtra")?.addEventListener("click", () => handleDeleteExtra(supplyItemExtraIndex));
+        infoItem.querySelector(".editBtnExtra")?.addEventListener("click", () => handleEditExtra(supplyItemExtraIndex));
         
         return infoItem;
     }
@@ -577,11 +626,15 @@ function createSetAmountTaminExtras(extraItems) {
         delete data.pfItemId;
         
         if (editIndex !== "") {
+            const original = supplyItemsExtra[editIndex];
+            if (!original || !mayEditSupply(original)) return;
+            markSupplyDirty(original);
             supplyItemsExtra[editIndex] = {
                 ...supplyItemsExtra[editIndex],
                 ...data,
             };
         } else {
+            if (!supplyAccess.canCreate) return;
             supplyItemsExtra.push(data);
         }
         
@@ -592,7 +645,7 @@ function createSetAmountTaminExtras(extraItems) {
         amountTaminContainer.scrollTo({ top: amountTaminContainer.scrollHeight, behavior: "smooth" });
     }
     
-    if (!submitBtnExtra.hasAttribute("data-hasListener")) {
+    if (submitBtnExtra && !submitBtnExtra.hasAttribute("data-hasListener")) {
         submitBtnExtra.addEventListener("click", handleSubmitExtra);
         submitBtnExtra.setAttribute("data-hasListener", "true");
     }
@@ -605,9 +658,10 @@ function createSetAmountTaminWaste(wasteItems) {
     supplyItemsWaste = [...wasteItems];
     
     const infoContainerWaste = setAmountTaminModal.querySelector(".infoContainerWaste");
-    const submitBtnWaste = addWasteItemSupplyModal.querySelector("#addWasteItemSupplyForm .addWasteItemSupplySubmitBtn");
+    const submitBtnWaste = addWasteItemSupplyModal?.querySelector("#addWasteItemSupplyForm .addWasteItemSupplySubmitBtn");
     
     function handleEditWaste(idx) {
+        if (!hasSupplyAmountSetting || !supplyItemsWaste[idx] || !mayEditSupply(supplyItemsWaste[idx]) || !addWasteItemSupplyModal) return;
         toggleSupplyWasteItemModal();
         addWasteItemSupplyModal.dataset.index = idx;
         const item = supplyItemsWaste[idx];
@@ -616,7 +670,9 @@ function createSetAmountTaminWaste(wasteItems) {
     
     function handleDeleteWaste(idx) {
         const item = supplyItemsWaste[idx];
-        if (item.id) {
+        if (!hasSupplyAmountSetting || !item || !mayDeleteSupply(item)) return;
+        markSupplyDirty(item);
+        if (existingSupply(item)) {
             item.isDeleted = true;
         } else {
             supplyItemsWaste.splice(idx, 1);
@@ -629,23 +685,23 @@ function createSetAmountTaminWaste(wasteItems) {
         infoItem.dataset.index = index;
         
         infoItem.innerHTML = `
-            <td>${supplyItem.itemTitle ?? ""}</td>
+            <td>${escapeHtml(supplyItem.itemTitle ?? "")}</td>
             <td>${Number(supplyItem.weight)?.toLocaleString() ?? ""}</td>
             <td>${supplyItem.totalAmount?.toLocaleString() ?? 0}</td>
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px;color:#333">
-                    <span class="deleteBtnExtra d-inline-flex cursor-pointer">
+                    ${hasSupplyAmountSetting && mayDeleteSupply(supplyItem) ? `<span class="deleteBtnExtra d-inline-flex cursor-pointer">
                       <i class="mp fa fa-trash"></i>
-                    </span>
-                    <span class="editBtnExtra d-inline-flex cursor-pointer">
+                    </span>` : ""}
+                    ${hasSupplyAmountSetting && mayEditSupply(supplyItem) ? `<span class="editBtnExtra d-inline-flex cursor-pointer">
                       <i class="mp fa fa-pencil"></i>
-                    </span>
+                    </span>` : ""}
                 </span>
             </td>
         `;
         
-        infoItem.querySelector(".deleteBtnExtra").addEventListener("click", () => handleDeleteWaste(index));
-        infoItem.querySelector(".editBtnExtra").addEventListener("click", () => handleEditWaste(index));
+        infoItem.querySelector(".deleteBtnExtra")?.addEventListener("click", () => handleDeleteWaste(index));
+        infoItem.querySelector(".editBtnExtra")?.addEventListener("click", () => handleEditWaste(index));
         
         return infoItem;
     }
@@ -687,11 +743,15 @@ function createSetAmountTaminWaste(wasteItems) {
         };
         
         if (editIndex !== "") {
+            const original = supplyItemsWaste[editIndex];
+            if (!original || !mayEditSupply(original)) return;
+            markSupplyDirty(original);
             supplyItemsWaste[editIndex] = {
                 ...supplyItemsWaste[editIndex],
                 ...data,
             };
         } else {
+            if (!supplyAccess.canCreate) return;
             supplyItemsWaste.push(data);
         }
         
@@ -702,7 +762,7 @@ function createSetAmountTaminWaste(wasteItems) {
         amountTaminContainer.scrollTo({ top: amountTaminContainer.scrollHeight, behavior: "smooth" });
     }
     
-    if (!submitBtnWaste.hasAttribute("data-hasListener")) {
+    if (submitBtnWaste && !submitBtnWaste.hasAttribute("data-hasListener")) {
         submitBtnWaste.addEventListener("click", handleSubmitWaste);
         submitBtnWaste.setAttribute("data-hasListener", "true");
     }
@@ -711,31 +771,30 @@ function createSetAmountTaminWaste(wasteItems) {
 }
 
 const submitAmountTaminModal = async () => {
-    const model = [...suppliesData.flat(), ...supplyItemsExtra, ...supplyItemsWaste];
-    if (window.AccessLive && model.some(item => !window.AccessLive.can("Supply",
-        item.id && item.id !== "00000000-0000-0000-0000-000000000000" ? (item.isDeleted ? "delete" : "edit") : "create"))) {
+    const model = [...suppliesData.flat(), ...supplyItemsExtra, ...supplyItemsWaste]
+        .filter(row => existingSupply(row) ? dirtySupplyIds.has(supplyKey(row)) : !row.isDeleted);
+    if (!model.length) return true;
+    if (model.some(row => row.isDeleted ? !mayDeleteSupply(row) : !mayEditSupply(row))) {
         toastifyError("مجوز ثبت تغییرات بهای تأمین را ندارید.");
         return false;
     }
-    /*if (!suppliesData.every(arr => arr.some(x => !x.isDeleted))) {
-        toastifyError("لطفا اطلاعات همه آیتم‌ها را وارد کنید.");
-        return false;
-    }*/
-    
-    return await sendApiRequest({
-        url: "/Supply/AddSupply",
-        method: "POST",
-        data: model,
-        successMsg: "بهای تامین با موفقیت ثبت شد",
-        onSuccess: GetPreFactorTaminExpert,
+    const result = await sendApiRequest({
+        url: "/Supply/AddSupply", method: "POST", data: model,
+        successMsg: "بهای تامین با موفقیت ثبت شد", returnFullResponse: true
     });
+    if (!result) return false;
+    await window.PreFactorChanges.publish(taminPreFac.id);
+    return true;
 };
 
-const acceptTaminExpert = async (id) => {
+const acceptTaminExpert = async (id, publish = true) => {
     return await sendApiRequest({
         url: "/Factor/AcceptTaminExpert",
         params: { id },
         successMsg: "پیش فاکتور تایید شد.",
-        onSuccess: GetPreFactorTaminExpert,
+        onSuccess: () => publish ? window.PreFactorChanges.publish(id) : undefined,
     });
 };
+
+Object.assign(window, { showModalSetAmount, toggleSalesModal, submitSalesModal, showSetSupplyModal, toggleSupplyModal, submitSupplyModal, toggleSupplyItemModal, handleDeleteSupplyItem, handleEditSupplyItem, submitTaminItemFromModal, toggleSupplyExtraItemModal, toggleSupplyWasteItemModal, acceptTaminExpert });
+})();

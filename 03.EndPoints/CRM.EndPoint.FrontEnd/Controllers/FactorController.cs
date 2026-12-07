@@ -3444,13 +3444,19 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
         [Authorize]
         [HttpGet]
-        public async Task<IActionResult> GetPFactor(Guid id)
+        public async Task<IActionResult> GetPFactor(Guid id, bool includePricingActions = false)
         {
             if (!await CanPf("View", id)) return Forbid();
             var data = await db.PreFactors
                 .Include(f => f.PreFactorItems)
                 .Include(f => f.Descriptions)
                 .Where(f => f.Id == id).FirstOrDefaultAsync();
+            if (includePricingActions && data != null)
+            {
+                var canEditSalesAmount = await CanPf("EditSalesAmount", id) && PreFactorWorkflowRules.CanPerform(data, "EditSalesAmount");
+                var canApproveTamin = await CanPf("ApproveTamin", id) && PreFactorWorkflowRules.CanPerform(data, "ApproveTamin");
+                return Ok(new { preFactor = data, canEditSalesAmount, canApproveTamin });
+            }
             return Ok(data);
         }
 

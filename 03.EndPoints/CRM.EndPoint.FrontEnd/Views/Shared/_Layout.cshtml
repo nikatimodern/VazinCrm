@@ -156,6 +156,16 @@
      await SharedPriceAccess.HasAnyAsync("PreFactor", "Close", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorExpireDescriptionModal.cshtml" />
 }
+@if (await SharedPriceAccess.HasViewAsync("PreFactor", Context.RequestAborted) &&
+     !await SharedPriceAccess.IsExternalCustomerAsync(Context.RequestAborted)) {
+    @if (await SharedPriceAccess.HasAnyAsync("PreFactor", "EditSalesAmount", Context.RequestAborted) ||
+         await SharedPriceAccess.HasAnyAsync("PreFactor", "ApproveTamin", Context.RequestAborted)) {
+        <partial name="~/Views/Cartable/Modals/_SetAmountSalesModal.cshtml" />
+    }
+    @if (await SharedPriceAccess.HasViewAsync("Supply", Context.RequestAborted)) {
+        <partial name="~/Views/Cartable/Modals/_SetAmountTaminModal.cshtml" />
+    }
+}
 <partial name="Modals/_FilterModal" />
 <partial name="Modals/_LogModal" />
 
@@ -289,6 +299,7 @@
 <script src="~/js/DateValidate.js?release=7.5.6" asp-append-version="true"></script>
 <script src="~/js/preFactorChanges.js?release=7.0.4" asp-append-version="true"></script>
 <script src="~/js/preFactor.js?release=7.5.6" asp-append-version="true"></script>
+<script src="~/js/cartable/cartable-supply.js?release=7.5.6" asp-append-version="true"></script>
 <script src="~/js/preFactorExternalSoftware.js?release=7.0.4" asp-append-version="true"></script>
 <script src="~/js/factor.js?release=7.5.6" asp-append-version="true"></script>
 <script src="~/js/accountancy.js?release=7.5.6" asp-append-version="true"></script>

@@ -272,11 +272,33 @@ public partial class SupplyController(ICqrsDispatcher requests, DocumentAccessPo
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetSupplies(Guid pfId, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetSupplies(Guid pfId, CancellationToken cancellationToken = default, bool includeActions = false)
     {
         if (!await documentAccess.HasViewAsync("Supply", cancellationToken)) return Forbid();
         if (!await documentAccess.CanAsync("PreFactor", "View", pfId, cancellationToken)) return Forbid();
-        return Map(await requests.QueryAsync(new GetSuppliesQuery(pfId), cancellationToken));
+        var result = await requests.QueryAsync(new GetSuppliesQuery(pfId), cancellationToken);
+        if (!includeActions || result.Kind != SupplyResultKind.Succeeded) return Map(result);
+        if (result.Data is not List<Supply> items) return BadRequest();
+
+        var canEditParent = await documentAccess.CanAsync("PreFactor", "EditSupply", pfId, cancellationToken);
+        var ids = items.Where(row => !row.IsDeleted).Select(row => row.Id).ToArray();
+        IReadOnlySet<Guid> editableIds = new HashSet<Guid>(), deletableIds = new HashSet<Guid>();
+        var canCreate = false;
+        object baseData = null;
+        if (canEditParent)
+        {
+            canCreate = await documentAccess.HasAsync("Supply", "Create", cancellationToken);
+            editableIds = await documentAccess.AllowedIdsAsync("Supply", "Edit", ids, cancellationToken);
+            deletableIds = await documentAccess.AllowedIdsAsync("Supply", "Delete", ids, cancellationToken);
+            if (canCreate || editableIds.Count > 0)
+            {
+                var options = await requests.QueryAsync(new GetSupplyBaseDataQuery(), cancellationToken);
+                if (options.Kind != SupplyResultKind.Succeeded) return Map(options);
+                baseData = options.Data;
+            }
+        }
+
+        return Ok(new { items, canCreate, editableIds, deletableIds, baseData });
     }
 
     [HttpPost]
