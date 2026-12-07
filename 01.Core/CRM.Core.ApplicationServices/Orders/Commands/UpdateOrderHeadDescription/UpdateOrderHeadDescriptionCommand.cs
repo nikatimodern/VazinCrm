@@ -19,6 +19,7 @@ public sealed class UpdateOrderHeadDescriptionCommandHandler(IOrderRepository re
         var head = await repository.GetHeadAsync(request.Id, true, ct);
         if (head == null)
             return 404;
+        if (await repository.GetCatalogHeadAccessAsync(head.Id, "Edit", ct) != true) return 403;
         head.Description = request.Description;
         await repository.SaveChangesAsync(ct);
         return 200;

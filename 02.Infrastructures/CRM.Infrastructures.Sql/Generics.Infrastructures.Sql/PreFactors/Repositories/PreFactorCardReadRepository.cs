@@ -153,8 +153,8 @@ public sealed class PreFactorCardReadRepository(
 
     private async Task<Dictionary<Guid, int[]>> ReadOrdersAsync(Guid[] ids, CancellationToken ct)
     {
-        var orders = await (await access.ApplyAsync(db.OrderHeads.AsNoTracking()
-                .Where(o => !o.IsDeleted && o.Prefactor.HasValue && ids.Contains(o.Prefactor.Value)), "View", ct))
+        var orders = await (await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking()
+                .Where(o => !o.IsDeleted && o.Prefactor.HasValue && ids.Contains(o.Prefactor.Value)), ct))
             .Select(o => new { Id = o.Prefactor!.Value, o.OrderNumber })
             .Distinct().OrderBy(o => o.OrderNumber).ToListAsync(ct);
         return orders.GroupBy(o => o.Id).ToDictionary(g => g.Key, g => g.Select(o => o.OrderNumber).ToArray());

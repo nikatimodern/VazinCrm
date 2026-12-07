@@ -32,7 +32,7 @@ const showModalCreateOrder = async (type, pfId, cusId, dealId, dealSerialNumber,
         // With existing vouchers use the same manual item source as the editor's plus tab.
         // On first registration preserve supplier grouping when it yields actual production items.
         const created = await createOrderNewTab(false, {
-            preferManual: (data.orderHeads || []).length > 0,
+            preferManual: (data.existingCount ?? (data.orderHeads || []).length) > 0,
             fallbackToManual: true,
             propagateError: true
         });
@@ -702,8 +702,8 @@ const DelHeadOrderItemOk = async (id, passType) => {
     });
 };
 
-const PreviewOrderPrint = (id) => {
-    window.open("/order/PreviewPrint/" + id);
+const PreviewOrderPrint = (id, pfId = null) => {
+    window.open("/order/PreviewPrint/" + encodeURIComponent(id) + (pfId ? "?pfId=" + encodeURIComponent(pfId) : ""));
 };
 
 // Shared related-production-order modal. Server determines membership, count and create eligibility.
@@ -740,9 +740,9 @@ async function showPreFactorOrderCards(button) {
         const response = await readPreFactorOrderCards(button.dataset.pfId);
         if (version !== preFactorOrderRead || response?.status !== 200 || !button.isConnected) return;
         const data = response.data;
-        enabled = data.registrationAllowed;
+        enabled = data.count > 0 || data.registrationAllowed;
         if (!enabled) {
-            button.title = "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست";
+            button.title = "حواله‌ای وجود ندارد و ثبت در وضعیت فعلی پیش‌فاکتور مجاز نیست";
             return;
         }
         renderPreFactorOrderCards(modal, data);

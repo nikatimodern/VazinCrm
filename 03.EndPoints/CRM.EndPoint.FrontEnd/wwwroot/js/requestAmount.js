@@ -519,11 +519,13 @@ let orderHeadsSelectedIds = [];
 let requestAmountData = {};
 let isFromOrderHead = false;
 let ohReqAmountId;
-async function showAddRequestAmountModal(ohId, ohNumber) {
+let requestRelatedPreFactorId = null;
+async function showAddRequestAmountModal(ohId, ohNumber, pfId = null) {
     if (window.AccessLive?.can("RequestAmount", "create") === false) { toastifyError("مجوز این عملیات را ندارید."); return; }
     // Keep the TomSelect dropdown on native scrolling; modal-wide momentum
     // handlers intercept its wheel events and make the list feel sluggish.
     await setupSelectOptionsReqAmount();
+    requestRelatedPreFactorId = pfId || null;
     if (ohId) {
         ohReqAmountId = ohId;
         isFromOrderHead = true;
@@ -543,10 +545,11 @@ async function showAddRequestAmountModal(ohId, ohNumber) {
     ModalToggle(addReqAmountModal);
 }
 
-async function showAllRequestAmountModal(ohId, ohNumber) {
+async function showAllRequestAmountModal(ohId, ohNumber, pfId = null) {
     const modal = document.getElementById("allRequestAmountsModal");
     modal.querySelector(".modal-title").innerText = ohNumber ? `درخواست های حواله شماره ${ohNumber}` : "درخواست های وجه";
     modal.dataset.orderHeadId = ohId || "";
+    modal.dataset.relatedPreFactorId = pfId || "";
     
     ohReqAmountId = ohId;
     await getAllRequestAmountByOrderHead(ohId);
@@ -556,7 +559,7 @@ async function showAllRequestAmountModal(ohId, ohNumber) {
 async function getAllRequestAmountByOrderHead(ohId) {
     const data = await sendApiRequest({
         url: "/RequestAmount/GetAllRequestAmountsPartial",
-        params: { orderHeadId: ohId },
+        params: { orderHeadId: ohId, pfId: document.getElementById("allRequestAmountsModal")?.dataset.relatedPreFactorId || undefined },
     });
     if (!data) return;
     
@@ -716,7 +719,7 @@ async function submitRequestAmountModal() {
     if (window.AccessLive?.can("RequestAmount", model.id ? "edit" : "create") === false) { toastifyError("مجوز ثبت را ندارید."); return; }
     await sendApiRequest({
         method: "POST",
-        url: model.id ? "/RequestAmount/UpdateRequestAmount" : "/RequestAmount/AddRequestAmount",
+        url: model.id ? "/RequestAmount/UpdateRequestAmount" : "/RequestAmount/AddRequestAmount" + (requestRelatedPreFactorId ? "?pfId=" + encodeURIComponent(requestRelatedPreFactorId) : ""),
         data: model,
         onSuccess: async () => {
             cancelRequestAmountModal();
@@ -737,6 +740,7 @@ function cancelRequestAmountModal() {
     requestAmountData = {};
     isFromOrderHead = false;
     ohReqAmountId = null;
+    requestRelatedPreFactorId = null;
     const ohWrapper = addReqAmountModal.querySelector("#reqAmountOrderHeadWrapper");
     ohWrapper.classList.add("d-none");
     toggleElementsRequired(addReqAmountModal.querySelector("#reqAmountOrderHead"), false);

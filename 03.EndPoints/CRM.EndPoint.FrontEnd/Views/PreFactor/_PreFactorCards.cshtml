@@ -107,7 +107,7 @@
             var showSalesAmount = internalWorkflow && CanWorkflow("EditSalesAmount", "EditSalesAmount");
             var showProductionBalance = internalWorkflow && item.Pftype == 6 && canViewOrders;
             var showOrderButton = !externalCustomer && canViewOrders;
-            var orderButtonEnabled = orderRegistrationAllowed;
+            var orderButtonEnabled = details.OrderNumbers.Count > 0 || orderRegistrationAllowed;
             var showClose = internalWorkflow && CanWorkflow("Close", "Close");
             var showApproveGroup = showApproveTamin || showManual || showApproveSales || showApproveFinancial || showComplete;
             var showReturnGroup = showRejectTamin || showRejectSales || showRejectFinancial || showUndoComplete;
@@ -212,7 +212,7 @@
                                 <button type="button" class="pf-compact-btn @(details.OrderNumbers.Count > 0 ? "pf-compact-btn--positive" : "pf-compact-btn--neutral")"
                                         data-document-permission="OrderHead.View" data-pf-id="@item.Id"
                                         disabled="@(!orderButtonEnabled)"
-                                        title="@(!orderRegistrationAllowed ? "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست" : "حواله‌های تولید")"
+                                        title="@(!orderButtonEnabled ? "حواله‌ای وجود ندارد و ثبت در وضعیت فعلی پیش‌فاکتور مجاز نیست" : "حواله‌های تولید")"
                                         onclick="showPreFactorOrderCards(this)">
                                     <i class="fa fa-industry" aria-hidden="true"></i> حواله تولید
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد حواله‌های تولید"><bdi class="pf-accepted-card__counter-value">@details.OrderNumbers.Count</bdi></span>

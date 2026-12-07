@@ -19,6 +19,8 @@ public sealed class DeleteOrderItemCommandHandler(IOrderRepository repository, C
         var item = await repository.GetItemAsync(request.Id, true, ct);
         if (item == null)
             return 200;
+        if (item.OrderHeadId is not Guid headId ||
+            await repository.GetCatalogHeadAccessAsync(headId, "Edit", ct) != true) return 403;
         var current = await actor.GetAsync(ct);
         await audit.LogAsync(item, (Order? )null, LogActionEnum.حذف, current.User, ct);
         item.IsDeleted = true;

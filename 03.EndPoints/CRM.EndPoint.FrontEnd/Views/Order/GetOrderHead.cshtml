@@ -56,7 +56,7 @@
                     <span style="color: @color" class="fMedium">@item.Status.ToString()?.Replace("_", " ")</span>
                 </div>
                 <div class="order-cell gap-2 flex-wrap">
-                    <button data-title="مشاهده" class="icon-button icon-button--gray" onclick="PreviewOrderPrint('@item.Id')">
+                    <button data-title="مشاهده" class="icon-button icon-button--gray" onclick="PreviewOrderPrint('@item.Id', '@(passType == 1 || passType == 2 ? item.Prefactor : null)')">
                         <i class="fa fa-eye"></i>
                     </button>
                     @if (passType == 2 && canChange) {

@@ -48,7 +48,20 @@ namespace CRM.EndPoint.FrontEnd.Controllers;
 public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy access, CRMContextDb db) : Controller
 {
     private Task<bool> HasOrder(string action, CancellationToken ct) => access.HasAnyAsync("OrderHead", action, ct);
-    private Task<bool> CanOrder(string action, Guid id, CancellationToken ct) => access.CanAsync("OrderHead", action, id, ct);
+    private async Task<bool> CanOrder(string action, Guid id, CancellationToken ct)
+    {
+        if (action != "View" && !await CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.Unlocked(
+            db.OrderHeads.AsNoTracking().Where(row => row.Id == id), db).AnyAsync(ct)) return false;
+        return await access.CanAsync("OrderHead", action, id, ct);
+    }
+
+    private async Task<bool> CanReadOrder(Guid id, Guid? pfId, CancellationToken ct)
+    {
+        if (!pfId.HasValue) return await CanOrder("View", id, ct);
+        var related = await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking()
+            .Where(row => !row.IsDeleted && row.Id == id && row.Prefactor == pfId.Value), ct);
+        return await related.AnyAsync(ct);
+    }
     private async Task<bool> CanItem(string action, Guid id, CancellationToken ct)
     {
         if (!access.IsEnforced("OrderHead")) return true;
@@ -118,6 +131,7 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
                 model.DealId = current.DealId;
                 model.DealSerialNumber = current.DealSerialNumber;
             }
+            if (await CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.IsClosedAsync(db, model.Prefactor, model.DealId, ct)) return false;
             model.Deal = null;
             model.SupplyFactorOrderHeads = null;
             model.RequestAmountOrderHeads = null;
@@ -175,9 +189,9 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         if (!await CanOrder("Edit", Id, ct)) return Forbid();
         return StatusCode(await dispatcher.CommandAsync(new UpdateOrderHeadDescriptionCommand(Id, Description), ct));
     }
-    public async Task<IActionResult> PreviewPrint(Guid id, CancellationToken ct)
+    public async Task<IActionResult> PreviewPrint(Guid id, CancellationToken ct, Guid? pfId = null)
     {
-        if (!await CanOrder("View", id, ct)) return Forbid();
+        if (!await CanReadOrder(id, pfId, ct)) return Forbid();
         var data = await dispatcher.QueryAsync(new GetOrderPrintQuery(id), ct);
         if (data.OrderHead == null)
         {
@@ -187,12 +201,13 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
 
         if (data.PreFactor == null)
             return NotFound("پیش فاکتور حذف شده است");
+        ViewData["RelatedPreFactorId"] = pfId;
         return View(new OrderPrintViewModel { PreFactorSerialNumber = data.PreFactor.SerialNumber, Company = data.Company, OrderHead = data.OrderHead, OfficialType = data.PreFactor.OfficialType, SalesExpert = data.PreFactor.UserCreator, Logo = data.Company?.CompanyFiles?.FirstOrDefault(f => f.Filename == "logo")?.FileUrl });
     }
 
-    public async Task<IActionResult> DownloadOrderPdf(Guid id, CancellationToken ct)
+    public async Task<IActionResult> DownloadOrderPdf(Guid id, CancellationToken ct, Guid? pfId = null)
     {
-        if (!await CanOrder("View", id, ct)) return Forbid();
+        if (!await CanReadOrder(id, pfId, ct)) return Forbid();
         try
         {
             return File(await dispatcher.QueryAsync(new GetOrderDocumentQuery(id, false), ct), "application/pdf", "Order.pdf");
@@ -207,9 +222,9 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         }
     }
 
-    public async Task<IActionResult> DownloadOrderImage(Guid id, CancellationToken ct)
+    public async Task<IActionResult> DownloadOrderImage(Guid id, CancellationToken ct, Guid? pfId = null)
     {
-        if (!await CanOrder("View", id, ct)) return Forbid();
+        if (!await CanReadOrder(id, pfId, ct)) return Forbid();
         try
         {
             return File(await dispatcher.QueryAsync(new GetOrderDocumentQuery(id, true), ct), "image/png", "Order.png");
@@ -277,9 +292,9 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
             row.Id == parent.DealId.Value && row.FinancialStatus == CRM.Core.Domain.Deals.Enums.DealFinancialStausEnum.تایید_شده, ct);
         var setting = await db.ASettings.AsNoTracking().Select(row => new { row.SetAmountByRoleType }).FirstOrDefaultAsync(ct);
         var canCreate = setting != null && !dealClosed && PreFactorWorkflowRules.CanPerform(parent, "CreateOrder")
-            && await access.HasAnyAsync("OrderHead", "Create", ct);
-        var heads = await (await access.ApplyAsync(db.OrderHeads.AsNoTracking()
-            .Where(row => !row.IsDeleted && row.Prefactor == pfId), "View", ct))
+            && await access.HasAsync("OrderHead", "Create", ct);
+        var heads = await (await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking()
+            .Where(row => !row.IsDeleted && row.Prefactor == pfId), ct))
             .Include(row => row.Deal).Include(row => row.RequestAmountOrderHeads)
             .OrderBy(row => row.Status).ThenByDescending(row => row.CreateDate).ToListAsync(ct);
         return Ok(new {
@@ -320,15 +335,18 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         if (!await access.HasViewAsync("OrderHead", ct) || !await access.CanAsync("PreFactor", "View", pfId, ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetMissingOrderItemsQuery(pfId), ct));
     }
-    public async Task<IActionResult> GetHeadOrder(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetHeadOrder(Guid id, CancellationToken ct, Guid? pfId = null)
     {
-        if (!await CanOrder("View", id, ct)) return Forbid();
+        if (!await CanReadOrder(id, pfId, ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetOrderHeadDetailsQuery(id), ct));
     }
     public async Task<IActionResult> GetHeadOrdersByPfId(Guid pfId, CancellationToken ct)
     {
         if (!await access.HasViewAsync("OrderHead", ct) || !await access.CanAsync("PreFactor", "View", pfId, ct)) return Forbid();
-        return Ok(await dispatcher.QueryAsync(new GetOrderPreFactorHeadsQuery(pfId), ct));
+        var data = await dispatcher.QueryAsync(new GetOrderPreFactorHeadsQuery(pfId), ct);
+        var editable = await access.AllowedIdsAsync("OrderHead", "Edit", data.OrderHeads.Select(row => row.Id), ct);
+        return Ok(new { orderHeads = data.OrderHeads.Where(row => editable.Contains(row.Id)).ToList(),
+            existingCount = data.OrderHeads.Count, pfItemsNotInOrders = data.PfItemsNotInOrders });
     }
     [Authorize, HttpGet]
     public async Task<IActionResult> GetUndeliveredOrderHeads(Guid pfId, CancellationToken ct)

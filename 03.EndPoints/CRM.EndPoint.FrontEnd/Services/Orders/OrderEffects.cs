@@ -22,7 +22,9 @@ public sealed class OrderEffects(IViewRenderService views, IDocumentRenderServic
     {
         ct.ThrowIfCancellationRequested();
         var http = context.HttpContext ?? throw new InvalidOperationException("An HTTP request is required.");
-        var url = links.GetUriByAction(http, "PreviewPrint", "Order", new { id }) ?? throw new InvalidOperationException("Order print route not found.");
+        // The download controller has already validated this exact parent/child relation.
+        var pfId = Guid.TryParse(http.Request.Query["pfId"].ToString(), out var parent) ? (Guid?)parent : null;
+        var url = links.GetUriByAction(http, "PreviewPrint", "Order", new { id, pfId }) ?? throw new InvalidOperationException("Order print route not found.");
         return image ? documents.GenerateImageAsync(http.Request, url, new DocumentRenderImageOptions { Viewport = ViewportPresets.A5Landscape, Selectors = [".sheet"] }) : documents.GeneratePdfAsync(http.Request, url, new PagePdfOptions { Landscape = true, Format = PaperFormat.A5 });
     }
 

@@ -28,7 +28,7 @@ public sealed class OrderRepository(CRMContextDb db, CRM.Core.Domain.AccessCatal
 
     public Task<bool> CanCreateHeadAsync(CancellationToken ct) => access.HasAsync("OrderHead", "Create", ct);
 
-    public async Task<List<OrderHead>> GetHeadsByPreFactorAsync(Guid id, bool undelivered, CancellationToken ct) => await (await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct)).Where(h => h.Prefactor == id && (!undelivered || h.Status != OrderHeadStatusEnum.تحویل_شده)).Include(h => h.Orders).ToListAsync(ct);
+    public async Task<List<OrderHead>> GetHeadsByPreFactorAsync(Guid id, bool undelivered, CancellationToken ct) => await (await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking().Where(h => !h.IsDeleted && h.Prefactor == id && (!undelivered || h.Status != OrderHeadStatusEnum.تحویل_شده)), ct)).Include(h => h.Orders).Include(h => h.Deal).ToListAsync(ct);
     public async Task<List<OrderHead>> GetHeadsByDealAsync(Guid id, CancellationToken ct) => await (await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct)).Where(h => h.DealId == id).Include(h => h.Deal).ToListAsync(ct);
     public async Task<List<OrderOption>> GetPreFactorOptionsAsync(Guid id, CancellationToken ct) => await (await access.PreFactorsAsync(db.PreFactors.AsNoTracking(), "View", ct)).Where(p => p.CustomerId == id && !p.IsDeleted &&
         (p.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش || p.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی ||
@@ -130,6 +130,9 @@ public sealed class OrderRepository(CRMContextDb db, CRM.Core.Domain.AccessCatal
 
     public async Task SaveHeadAsync(OrderHead head, bool create, CancellationToken ct)
     {
+        if (create ? await OrderFinancialLock.IsClosedAsync(db, head.Prefactor, head.DealId, ct)
+            : !await OrderFinancialLock.Unlocked(db.OrderHeads.AsNoTracking().Where(row => row.Id == head.Id), db).AnyAsync(ct))
+            throw new InvalidOperationException("The production order is financially locked.");
         if (create)
         {
             db.OrderHeads.Add(head);

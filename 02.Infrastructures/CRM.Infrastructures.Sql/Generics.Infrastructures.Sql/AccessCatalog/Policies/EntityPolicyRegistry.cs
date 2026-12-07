@@ -279,7 +279,8 @@ internal sealed class EntityPolicyRegistry
     {
         await SnapshotAsync(ct);
         var key = new PermissionKey(entity, action);
-        return HasRecordRules(key) || InheritedView(key) is { } view && HasRecordRules(view);
+        return (entity == "OrderHead" && action != "View") ||
+            HasRecordRules(key) || InheritedView(key) is { } view && HasRecordRules(view);
     }
 
     private bool HasRecordRules(PermissionKey key) =>
@@ -398,6 +399,10 @@ internal sealed class EntityPolicyRegistry
         where T : BaseEntity
     {
         var key = new PermissionKey(entity, action);
+        // Financial closure is a mandatory business constraint, outside editable grants/rules.
+        if (typeof(T) == typeof(CRM.Core.Domain.Orders.Entities.OrderHead) && action != "View")
+            query = (IQueryable<T>)CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.Unlocked(
+                (IQueryable<CRM.Core.Domain.Orders.Entities.OrderHead>)query, context.Database);
         var snapshot = await SnapshotAsync(ct);
         if (InheritedView(key) is { } view && snapshot.AssignmentBranches(view.ToString()) == null)
             query = await ApplyRecordRulesAsync(query, view.Entity, view.Action, ct);

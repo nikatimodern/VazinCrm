@@ -35,6 +35,12 @@ public sealed partial class DocumentAccessService
             return (IQueryable<T>)await policies.ApplyLinkedViewAsync(rows, PreFactorsForRelatedRead(), row => (Guid?)row.PfId, ct);
         }
 
+        if (typeof(T) == typeof(CRM.Core.Domain.Orders.Entities.OrderHead))
+        {
+            var rows = ((IQueryable<CRM.Core.Domain.Orders.Entities.OrderHead>)query).Where(row => !row.IsDeleted);
+            return (IQueryable<T>)await policies.ApplyLinkedViewAsync(rows, PreFactorsForRelatedRead(), row => row.Prefactor, ct);
+        }
+
         return query.Where(row => false);
     }
 

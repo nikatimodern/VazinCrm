@@ -67,7 +67,7 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
         return row.TargetPersonId.HasValue && await access.CanAsync("Cashier", "View", row.TargetPersonId.Value, ct);
     }
 
-    private async Task<bool> ValidateRequest(RequestAmount model, bool create, CancellationToken ct)
+    private async Task<bool> ValidateRequest(RequestAmount model, bool create, CancellationToken ct, Guid? pfId = null)
     {
         if (model == null || !await CanReadCashierTarget(model, ct)) return false;
         if (create)
@@ -102,8 +102,17 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
                 model.RequestAmountPayments = null;
             }
         }
-        if (!await access.AllowsEveryAsync("OrderHead", "View", (model.RequestAmountOrderHeads ?? []).Select(link => link.OrderHeadId), ct) ||
-            !await access.AllowsEveryAsync("SupplyFactor", "View", (model.RequestAmountSupplyFactor ?? []).Select(link => link.SupplyFactorId), ct)) return false;
+        var orderIds = (model.RequestAmountOrderHeads ?? []).Select(link => link.OrderHeadId).Distinct().ToArray();
+        if (create && pfId.HasValue)
+        {
+            var related = await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking()
+                .Where(row => !row.IsDeleted && row.Prefactor == pfId.Value && orderIds.Contains(row.Id)), ct);
+            if (orderIds.Length == 0 || await related.CountAsync(ct) != orderIds.Length) return false;
+        }
+        else if (!await access.AllowsEveryAsync("OrderHead", "View", orderIds, ct)) return false;
+        if (!await access.AllowsEveryAsync("SupplyFactor", "View", (model.RequestAmountSupplyFactor ?? []).Select(link => link.SupplyFactorId), ct)) return false;
+        if (create && orderIds.Length > 0 && await CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.Unlocked(
+            db.OrderHeads.AsNoTracking().Where(row => orderIds.Contains(row.Id)), db).CountAsync(ct) != orderIds.Length) return false;
         foreach (var link in model.RequestAmountOrderHeads ?? [])
         {
             link.OrderHead = null;
@@ -176,9 +185,9 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
         return View(await dispatcher.QueryAsync(new GetWorkspacePageQuery("RequestAmount"), ct));
     }
     [HttpPost]
-    public async Task<IActionResult> AddRequestAmount([FromBody] RequestAmount model, CancellationToken ct)
+    public async Task<IActionResult> AddRequestAmount([FromBody] RequestAmount model, CancellationToken ct, Guid? pfId = null)
     {
-        if (!await ValidateRequest(model, true, ct)) return Forbid();
+        if (!await ValidateRequest(model, true, ct, pfId)) return Forbid();
         return Map(await dispatcher.CommandAsync(new AddRequestAmountCommand(model), ct));
     }
     [HttpPost]
@@ -258,10 +267,17 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
             data = result.Data.Select(row => new { row.Payment, row.RequestPaymentAmount,
                 capabilities = new { row.CanEdit, row.CanDelete } }) });
     }
-    public async Task<IActionResult> GetAllRequestAmountsPartial(int type = -1, string search = "", Guid? orderHeadId = null, CancellationToken ct = default)
+    public async Task<IActionResult> GetAllRequestAmountsPartial(int type = -1, string search = "", Guid? orderHeadId = null, CancellationToken ct = default, Guid? pfId = null)
     {
         if (!await access.HasViewAsync("RequestAmount", ct)) return Forbid();
-        if (orderHeadId.HasValue && !await access.CanAsync("OrderHead", "View", orderHeadId.Value, ct)) return Forbid();
+        if (pfId.HasValue)
+        {
+            if (!orderHeadId.HasValue) return Forbid();
+            var related = await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking()
+                .Where(row => !row.IsDeleted && row.Id == orderHeadId.Value && row.Prefactor == pfId.Value), ct);
+            if (!await related.AnyAsync(ct)) return Forbid();
+        }
+        else if (orderHeadId.HasValue && !await access.CanAsync("OrderHead", "View", orderHeadId.Value, ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetRequestAmountListQuery(type, search, orderHeadId), ct));
     }
     public async Task<IActionResult> GetRequestAmount(Guid id, CancellationToken ct)

@@ -16,6 +16,8 @@ public sealed class CreateOrderItemCommandHandler(IOrderRepository repository) :
 {
     public async Task<int> HandleAsync(CreateOrderItemCommand request, CancellationToken ct)
     {
+        if (request.Item.OrderHeadId is not Guid headId ||
+            await repository.GetCatalogHeadAccessAsync(headId, "Edit", ct) != true) return 403;
         request.Item.OrderHead = null !;
         await repository.SaveItemAsync(request.Item, true, ct);
         await repository.SaveChangesAsync(ct);

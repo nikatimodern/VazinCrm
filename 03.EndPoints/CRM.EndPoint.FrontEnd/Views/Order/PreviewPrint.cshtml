@@ -148,11 +148,11 @@
 
     <script>
             async function downloadImage(btn) {
-                await downloadFile(btn, `/Order/DownloadOrderImage/@(Model.OrderHead.Id)`, `دستورتولید-@(Model.OrderHead.OrderNumber).png`);
+                await downloadFile(btn, `/Order/DownloadOrderImage/@(Model.OrderHead.Id)@(ViewData["RelatedPreFactorId"] is Guid pf ? "?pfId=" + pf : "")`, `دستورتولید-@(Model.OrderHead.OrderNumber).png`);
             }
 
             async function downloadPDF(btn) {
-                await downloadFile(btn, `/Order/DownloadOrderPdf/@(Model.OrderHead.Id)`, `دستورتولید-@(Model.OrderHead.OrderNumber).pdf`);
+                await downloadFile(btn, `/Order/DownloadOrderPdf/@(Model.OrderHead.Id)@(ViewData["RelatedPreFactorId"] is Guid pf ? "?pfId=" + pf : "")`, `دستورتولید-@(Model.OrderHead.OrderNumber).pdf`);
             }
     </script>
 

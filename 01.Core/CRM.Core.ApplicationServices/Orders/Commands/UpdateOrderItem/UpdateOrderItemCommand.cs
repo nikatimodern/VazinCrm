@@ -19,6 +19,8 @@ public sealed class UpdateOrderItemCommandHandler(IOrderRepository repository, C
         var old = await repository.GetItemAsync(request.Item.Id, false, ct);
         if (old == null)
             return 404;
+        if (old.OrderHeadId is not Guid headId ||
+            await repository.GetCatalogHeadAccessAsync(headId, "Edit", ct) != true) return 403;
         var current = await actor.GetAsync(ct);
         var item = request.Item;
         item.OrderHead = null !;

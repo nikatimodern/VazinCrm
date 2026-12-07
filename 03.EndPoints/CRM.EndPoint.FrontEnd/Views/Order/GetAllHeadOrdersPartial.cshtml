@@ -22,6 +22,8 @@
         ? item.RequestAmountOrderHeads?.Count(link => visibleRequestIds?.Contains(link.RequestAmountId) == true)
         : item.RequestAmountOrderHeads?.Count;
     var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
+    var canRequest = !isDealClosed && showAddRequestAmountBtn;
+    canChange = canChange && !isDealClosed;
     <div class="orderBox @($"orderBox_col{(int)item.Status}")" data-id="@item.Id" data-order-can-change="@canChange.ToString().ToLowerInvariant()">
         <div class="d-flex flex-column justify-content-between p-2 w-100" style="column-gap:14px">
             <div class="order-card-facts">
@@ -41,7 +43,7 @@
             </div>
             <div class="order-card-actions">
                 <div class="order-card-icon-actions">
-                    <button class="flex-center px-2" data-title="مشاهده" style="color:var(--DarkColor)" onclick="PreviewOrderPrint('@item.Id')">
+                    <button class="flex-center px-2" data-title="مشاهده" style="color:var(--DarkColor)" onclick="PreviewOrderPrint('@item.Id', '@(passType == 5 ? item.Prefactor : null)')">
                         <i class="mp fa fa-eye"></i>
                     </button>
                     @if (!isDealClosed) {
@@ -65,11 +67,11 @@
                 </div>
 
                 <div class="order-card-workflow-actions">
-                    @if (showAddRequestAmountBtn || (showRequestAmountList && requestCount > 0)) {
+                    @if (canRequest || (showRequestAmountList && requestCount > 0) || (passType != 5 && showAddRequestAmountBtn && requestCount > 0)) {
                         <div class="@(requestCount > 0 ? "buttonGroup" : "")">
-                            @if (showAddRequestAmountBtn) { <button class="buttonGray" onclick="showAddRequestAmountModal('@item.Id', '@item.OrderNumber')">درخواست پیش‌پرداخت</button> }
+                            @if (canRequest) { <button class="buttonGray" onclick="showAddRequestAmountModal('@item.Id', '@item.OrderNumber', '@(passType == 5 ? item.Prefactor : null)')">درخواست پیش‌پرداخت</button> }
                             @if (requestCount > 0 && (passType != 5 || showRequestAmountList)) {
-                                <button class="buttonGray d-flex align-content-center gap-1" onclick="showAllRequestAmountModal('@item.Id', '@item.OrderNumber')">
+                                <button class="buttonGray d-flex align-content-center gap-1" onclick="showAllRequestAmountModal('@item.Id', '@item.OrderNumber', '@(passType == 5 ? item.Prefactor : null)')">
                                     <i class="fa fa-eye"></i>
                                     <span>(@requestCount)</span>
                                 </button>
