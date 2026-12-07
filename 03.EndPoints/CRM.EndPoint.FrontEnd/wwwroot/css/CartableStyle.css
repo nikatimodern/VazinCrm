@@ -818,7 +818,8 @@
 	font-size: 12px;
 	overflow-wrap: anywhere;
 }
-.pf-accepted-card__description > div:first-child {
+/* Only the legacy partial starts with a decorative separator; the unified partial starts with actual content. */
+.pf-accepted-card:not(.pf-unified-card) .pf-accepted-card__description > div:first-child {
 	display: none;
 }
 .pf-accepted-card__approval {
