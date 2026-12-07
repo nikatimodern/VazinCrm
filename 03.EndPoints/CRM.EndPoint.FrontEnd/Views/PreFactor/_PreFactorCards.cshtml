@@ -104,14 +104,14 @@
             var showCreateOrder = internalWorkflow && canCreateOrder;
             var showBlockedOrder = internalWorkflow && canShowOrderBlocked;
             var showClose = internalWorkflow && CanWorkflow("Close", "Close");
-            var showPrimary = showAssign || (showSend && item.Pftype == 2) || showManual || showApproveTamin ||
-                (showRejectTamin && item.Pftype == 1) || showApproveSales || showRejectSales || showApproveFinancial ||
-                (showRejectFinancial && item.Pftype == 5) || showComplete || (showCreateOrder && item.Pftype == 6);
-            var showMore = showResendTamin || (showSend && item.Pftype == 3) || showSalesAmount ||
-                (showRejectTamin && item.Pftype != 1) || (showRejectFinancial && item.Pftype != 5) ||
-                showUndoComplete || showProductionBalance || (showCreateOrder && item.Pftype != 6) || showBlockedOrder;
-            var showFixed = canViewStatements || showCombinedFactors || showSupply;
-            var canRenderWorkflow = showPrimary || showMore || showFixed;
+            var showApproveGroup = showApproveTamin || showManual || showApproveSales || showApproveFinancial || showComplete;
+            var showReturnGroup = showRejectTamin || showRejectSales || showRejectFinancial || showUndoComplete;
+            var showAssignmentGroup = showAssign || showResendTamin || showSend;
+            var showPricingGroup = showSupply || showSalesAmount;
+            var showProductionGroup = showCreateOrder || showProductionBalance || showBlockedOrder;
+            var showMore = showApproveGroup || showReturnGroup || showAssignmentGroup || showPricingGroup || showProductionGroup;
+            var showFixed = canViewStatements || showCombinedFactors;
+            var canRenderWorkflow = showMore || showFixed;
             var acceptedDateOnly = card.AcceptedDateText?.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(part => part.Contains('/')) ?? card.AcceptedDateText;
             var canShowCustomer = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value);
@@ -191,58 +191,10 @@
                     </div>
                     }
                     @if (canRenderWorkflow) {
-                        <div class="pf-accepted-card__workflow pf-compact-operations" aria-label="عملیات پیش‌فاکتور">
-                            @if (showPrimary) {
-                                <div class="pf-compact-group pf-compact-group--stage" role="group" aria-label="عملیات مرحله جاری">
-                                    @if (showAssign) {
-                                        <form id="@item.Id" class="pf-compact-assignment">
-                                            <select aria-label="کارشناس تأمین" id="S_@item.Id" name="S_@item.Id" class="test form-select form-select-sm" required>
-                                                @foreach (var i in Model.UserTamin) { <option value="@i.Id">@i.FullName</option> }
-                                            </select>
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id')">واگذاری به تأمین</button>
-                                        </form>
-                                    }
-                                    @if (showSend && item.Pftype == 2) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id')"><i class="fa fa-paper-plane" aria-hidden="true"></i> ارسال به مشتری</button>
-                                    }
-                                    @if (showManual) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveCustomerManual" onclick="HandAccepting('@item.Id')">تأیید به صورت دستی</button>
-                                    }
-                                    @if (showApproveTamin) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveTamin" onclick="showModalSetAmount('@item.Id')">تأیید تأمین</button>
-                                    }
-                                    @if (showRejectTamin && item.Pftype == 1) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" onclick="showModalNotAccept('@item.Id',13)">عدم تأیید تأمین</button>
-                                    }
-                                    @if (showApproveSales) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveSales" disabled="@(!salesReady)" title="@(!salesReady ? "ابتدا صورتحساب واریزی ثبت کنید" : "تأیید مدیر فروش")" onclick="runSharedPreFactorWorkflow('@item.Id','ApproveSales')">تأیید مدیر فروش</button>
-                                    }
-                                    @if (showRejectSales) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectSales" onclick="showModalNotAccept('@item.Id',14)">عدم تأیید مدیر فروش</button>
-                                    }
-                                    @if (showApproveFinancial) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveFinancial" disabled="@(!financialReady)" title="@(!financialReady ? "حداقل یک صورتحساب لازم است و همه باید تأیید شوند" : "تأیید مالی")" onclick="runSharedPreFactorWorkflow('@item.Id','ApproveFinancial')">تأیید مالی</button>
-                                    }
-                                    @if (showRejectFinancial && item.Pftype == 5) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" onclick="showModalNotAccept('@item.Id',12)">عدم تأیید مالی</button>
-                                    }
-                                    @if (showCreateOrder && item.Pftype == 6) { <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="OrderHead.Create" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @(item.DealSerialNumber?.ToString() ?? "null"))">ثبت حواله تولید</button> }
-                                    @if (showComplete) {
-                                        <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.Complete" onclick="delivered('@item.Id')">اتمام کار</button>
-                                    }
-                                    @if (showApproveSales && !salesReady) { <small class="pf-unified-card__blocker">ابتدا صورتحساب واریزی ثبت کنید.</small> }
-                                    @if (showApproveFinancial && !financialReady) { <small class="pf-unified-card__blocker">حداقل یک صورتحساب لازم است و همه باید تأیید شوند.</small> }
-                                </div>
-                            }
+                        <div class="pf-accepted-card__workflow pf-compact-operations @(showMore ? "pf-compact-operations--expandable" : "")" aria-label="عملیات پیش‌فاکتور">
                             @if (showFixed) {
-                                <div class="pf-compact-group pf-compact-group--fixed" role="group" aria-label="اطلاعات و اسناد مرتبط">
-                                    @if (showSupply && details.Supply is { } supplySummary && Model._Setting != null) {
-                                        <button type="button" class="pf-compact-btn @(supplySummary.State == PreFactorSupplyState.Partial ? "pf-compact-btn--outline-danger" : supplySummary.State == PreFactorSupplyState.Complete ? "pf-compact-btn--positive" : "pf-compact-btn--neutral")"
-                                                data-document-permission="Supply.View" onclick="showSetSupplyModal('@item.Id', @Model._Setting.SetSupplyAmountByTamin.ToString().ToLowerInvariant(), @Model._Setting.SetSupplyByTamin.ToString().ToLowerInvariant())">
-                                            @if (supplySummary.State == PreFactorSupplyState.Complete) { <i class="fa fa-check" aria-hidden="true"></i> } بهای تأمین
-                                        </button>
-                                    }
-                            @if (canViewStatements) {
+                                <div class="pf-compact-group pf-compact-group--fixed" role="group" aria-label="اسناد مرتبط">
+@if (canViewStatements) {
                                 <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__deposit-btn @(details.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
                                         disabled="@(!item.CustomerId.HasValue)"
                                         title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : statementTitle)"
@@ -268,40 +220,111 @@
                             }
                             @if (showMore) {
                                 <details class="pf-compact-more">
-                                    <summary class="pf-compact-btn pf-compact-btn--neutral">عملیات بیشتر <i class="fa fa-chevron-down" aria-hidden="true"></i></summary>
-                                    <div class="pf-compact-group pf-compact-more__content" role="group" aria-label="عملیات فرعی">
-                                        @if (showResendTamin) {
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="PreFactor.AssignTamin" onclick="resendRegUtamin('@item.Id', '@item.UserTaminId')">ارسال مجدد به تأمین</button>
-                                        }
-                                        @if (showSend && item.Pftype == 3) {
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id')">ارسال مجدد به مشتری</button>
-                                        }
-                                        @if (showSalesAmount) {
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="PreFactor.EditSalesAmount" onclick="showModalSetAmount('@item.Id', false)">بهای فروش</button>
-                                        }
-                                        @if (showRejectTamin && item.Pftype != 1) {
-                                            @if (PreFactorWorkflowRules.CanPerform(item, "UndoTamin")) {
+                                    <summary class="pf-compact-toggle" aria-label="نمایش یا جمع‌کردن عملیات پیش‌فاکتور" title="عملیات پیش‌فاکتور">
+                                        <i class="fa fa-chevron-down" aria-hidden="true"></i>
+                                    </summary>
+                                    <div class="pf-compact-more__content">
+                                    @if (showApproveGroup) {
+                                        <section class="pf-compact-section pf-compact-section--approve" aria-label="تأیید و تکمیل">
+                                            <h4><i class="fa fa-check-circle" aria-hidden="true"></i>تأیید و تکمیل</h4>
+                                            <div class="pf-compact-group">
+                                                @if (showManual) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveCustomerManual" onclick="HandAccepting('@item.Id')">تأیید به صورت دستی</button>
+                                                }
+                                                @if (showApproveTamin) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveTamin" onclick="showModalSetAmount('@item.Id')">تأیید تأمین</button>
+                                                }
+                                                @if (showApproveSales) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveSales" disabled="@(!salesReady)" title="@(!salesReady ? "ابتدا صورتحساب واریزی ثبت کنید" : "تأیید مدیر فروش")" onclick="runSharedPreFactorWorkflow('@item.Id','ApproveSales')">تأیید مدیر فروش</button>
+                                                }
+                                                @if (showApproveFinancial) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveFinancial" disabled="@(!financialReady)" title="@(!financialReady ? "حداقل یک صورتحساب لازم است و همه باید تأیید شوند" : "تأیید مالی")" onclick="runSharedPreFactorWorkflow('@item.Id','ApproveFinancial')">تأیید مالی</button>
+                                                }
+                                                @if (showComplete) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.Complete" onclick="delivered('@item.Id')">اتمام کار</button>
+                                                }
+                                                @if (showApproveSales && !salesReady) { <small class="pf-unified-card__blocker">ابتدا صورتحساب واریزی ثبت کنید.</small> }
+                                                @if (showApproveFinancial && !financialReady) { <small class="pf-unified-card__blocker">حداقل یک صورتحساب لازم است و همه باید تأیید شوند.</small> }
+                                            </div>
+                                        </section>
+                                    }
+                                    @if (showReturnGroup) {
+                                        <section class="pf-compact-section pf-compact-section--return" aria-label="لغو و ارجاع">
+                                            <h4><i class="fa fa-undo" aria-hidden="true"></i>لغو و ارجاع</h4>
+                                            <div class="pf-compact-group">
+                                                @if (showRejectTamin) {
+                                                @if (PreFactorWorkflowRules.CanPerform(item, "UndoTamin")) {
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" onclick="runSharedPreFactorWorkflow('@item.Id','RejectTaminExpert')">لغو تأیید تأمین</button>
-                                            }
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" onclick="showModalNotAccept('@item.Id',13)">لغو تأیید و بازگشت تأمین</button>
-                                        }
-                                        @if (showRejectFinancial && item.Pftype != 5) {
-                                            @if (PreFactorWorkflowRules.CanPerform(item, "UndoFinancial")) {
+                                                }
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" title="ثبت دلیل و بازگشت به مرحله واگذاری؛ انتساب کارشناس تأمین حذف می‌شود" onclick="showModalNotAccept('@item.Id',13)">ارجاع به واگذاری تأمین</button>
+                                                }
+                                                @if (showRejectSales) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectSales" title="ثبت دلیل و بازگشت به ارسال مشتری؛ تأیید مشتری پاک می‌شود" onclick="showModalNotAccept('@item.Id',14)">ارجاع به ارسال مشتری</button>
+                                                }
+                                                @if (showRejectFinancial) {
+                                                @if (PreFactorWorkflowRules.CanPerform(item, "UndoFinancial")) {
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" onclick="runSharedPreFactorWorkflow('@item.Id','RejectFinancial')">لغو تأیید مالی</button>
-                                            }
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" onclick="showModalNotAccept('@item.Id',12)">لغو تأیید و بازگشت مالی</button>
-                                        }
-                                        @if (showCreateOrder && item.Pftype != 6) { <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="OrderHead.Create" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @(item.DealSerialNumber?.ToString() ?? "null"))">ثبت حواله تولید</button> }
-                                        @if (showProductionBalance) {
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="OrderHead.View" onclick="showModalDeliver('@item.Id',1)">مانده تولید</button>
-                                        }
-                                        @if (showUndoComplete) {
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.UndoComplete" onclick="backDelivered('@item.Id')">لغو اتمام کار</button>
-                                        }
-                                        @if (showBlockedOrder) {
-                                            <button type="button" class="pf-compact-btn pf-compact-btn--neutral" disabled title="ثبت حواله قبل از مرحله تأیید فروش مجاز نیست">ثبت حواله تولید <span>@details.OrderNumbers.Count</span></button>
-                                            <small class="pf-unified-card__blocker">ثبت حواله قبل از مرحله تأیید فروش مجاز نیست.</small>
-                                        }
+                                                }
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" title="ثبت دلیل و بازگشت به مرحله تأیید مدیر فروش" onclick="showModalNotAccept('@item.Id',12)">ارجاع به مدیر فروش</button>
+                                                }
+                                                @if (showUndoComplete) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.UndoComplete" onclick="backDelivered('@item.Id')">لغو اتمام کار</button>
+                                                }
+                                            </div>
+                                        </section>
+                                    }
+                                    @if (showAssignmentGroup) {
+                                        <section class="pf-compact-section pf-compact-section--assignment" aria-label="واگذاری و ارسال">
+                                            <h4><i class="fa fa-paper-plane" aria-hidden="true"></i>واگذاری و ارسال</h4>
+                                            <div class="pf-compact-group">
+                                                @if (showAssign) {
+                                                <form id="@item.Id" class="pf-compact-assignment">
+                                                <select aria-label="کارشناس تأمین" id="S_@item.Id" name="S_@item.Id" class="test form-select form-select-sm" required>
+                                                @foreach (var i in Model.UserTamin) { <option value="@i.Id">@i.FullName</option> }
+                                                </select>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id')">واگذاری به تأمین</button>
+                                                </form>
+                                                }
+                                                @if (showResendTamin) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="PreFactor.AssignTamin" onclick="resendRegUtamin('@item.Id', '@item.UserTaminId')">ارسال مجدد به تأمین</button>
+                                                }
+                                                @if (showSend) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id')"><i class="fa fa-paper-plane" aria-hidden="true"></i> @(item.Pftype == 3 ? "ارسال مجدد به مشتری" : "ارسال به مشتری")</button>
+                                                }
+                                            </div>
+                                        </section>
+                                    }
+                                    @if (showPricingGroup) {
+                                        <section class="pf-compact-section pf-compact-section--pricing" aria-label="بهای فروش و تأمین">
+                                            <h4><i class="fa fa-coins" aria-hidden="true"></i>بهای فروش و تأمین</h4>
+                                            <div class="pf-compact-group">
+                                                @if (showSupply && details.Supply is { } supplySummary && Model._Setting != null) {
+                                                <button type="button" class="pf-compact-btn @(supplySummary.State == PreFactorSupplyState.Partial ? "pf-compact-btn--outline-danger" : supplySummary.State == PreFactorSupplyState.Complete ? "pf-compact-btn--positive" : "pf-compact-btn--neutral")"
+                                                data-document-permission="Supply.View" onclick="showSetSupplyModal('@item.Id', @Model._Setting.SetSupplyAmountByTamin.ToString().ToLowerInvariant(), @Model._Setting.SetSupplyByTamin.ToString().ToLowerInvariant())">
+                                                @if (supplySummary.State == PreFactorSupplyState.Complete) { <i class="fa fa-check" aria-hidden="true"></i> } بهای تأمین
+                                                </button>
+                                                }
+                                                @if (showSalesAmount) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="PreFactor.EditSalesAmount" onclick="showModalSetAmount('@item.Id', false)">بهای فروش</button>
+                                                }
+                                            </div>
+                                        </section>
+                                    }
+                                    @if (showProductionGroup) {
+                                        <section class="pf-compact-section pf-compact-section--production" aria-label="تولید">
+                                            <h4><i class="fa fa-industry" aria-hidden="true"></i>تولید</h4>
+                                            <div class="pf-compact-group">
+                                                @if (showCreateOrder) { <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="OrderHead.Create" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @(item.DealSerialNumber?.ToString() ?? "null"))">ثبت حواله تولید</button> }
+                                                @if (showProductionBalance) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="OrderHead.View" onclick="showModalDeliver('@item.Id',1)">مانده تولید</button>
+                                                }
+                                                @if (showBlockedOrder) {
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral" disabled title="ثبت حواله قبل از مرحله تأیید فروش مجاز نیست">ثبت حواله تولید <span>@details.OrderNumbers.Count</span></button>
+                                                <small class="pf-unified-card__blocker">ثبت حواله قبل از مرحله تأیید فروش مجاز نیست.</small>
+                                                }
+                                            </div>
+                                        </section>
+                                    }
                                     </div>
                                 </details>
                             }

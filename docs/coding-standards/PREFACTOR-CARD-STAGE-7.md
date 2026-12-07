@@ -20,3 +20,8 @@ Design details, spacing and visual composition are the first proposed implementa
 ## User review revision
 
 The first design was rejected after actual screenshot review. Restore base factor-card theme and original icon toolbar, remove all original stage-7 style overrides and replace only compact controls/semantic fields. Close is the historical X icon in the toolbar with existing Close permission and shared handler; sales labels mention the sales manager; ordinary progress badges and serial copy are removed, approval date is date-only. Current actions and fixed document actions are separate compact groups; secondary actions (resends, sale-price editing, prior-stage undo/reject, production creation before production stage, production balance, undo completion) are in a collapsed native details panel. Keep all existing server rules and actions. No stage 8 or database change. Visual acceptance remains pending.
+
+
+## Second UI review
+
+Keep only statement and related invoice buttons visible in the fixed operation row. Use a bare disclosure chevron in the same row, with accessible title, native keyboard behavior, and no label. Group all authorized text operations into approval/completion, cancellation/referral, assignment/sending, pricing, and production. Render no empty groups. Rename referral operations to actual destination (verified in PreFactorService.AcceptOrRejectPreFactor and FactorController); direct undo retains cancellation wording. No backend changes. Browser acceptance pending.
