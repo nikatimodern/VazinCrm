@@ -14,7 +14,7 @@ Remove the domain properties/enum, assignments, obsolete audit exclusion, dead J
 
 ## Schema compatibility
 
-The existing CRMContextDb snapshot maps TaminStep to a required int and TaminStepTxt to a nullable nvarchar(max). Removing these from EF without a coordinated migration could fail new inserts. For now, keep both as shadow properties in PreFactorConfig only, without domain/JSON fields, business use, or updates to historical values. Existing records are not rewritten; new inserts use the normal int default 0. No new migration is generated or applied without explicit approval. When physical removal is approved, remove both temporary shadow mappings and generate a migration dropping the two columns, update the snapshot, and deploy schema and application together. Historical migrations must not be edited.
+The original CRMContextDb snapshot mapped TaminStep to a required int and TaminStepTxt to a nullable nvarchar(max). Following explicit approval, remove both temporary shadow mappings and add migration `20261207074000_RemovePreFactorTaminStep`, dropping only these two columns from PreFactors. Update the CRMContextDb snapshot and include the corresponding target model. Historical migrations remain unchanged. The migration is not applied; deploy schema and application together. Down restores the column definitions (0 and null for existing rows), not historical values.
 
 ## Verification
 

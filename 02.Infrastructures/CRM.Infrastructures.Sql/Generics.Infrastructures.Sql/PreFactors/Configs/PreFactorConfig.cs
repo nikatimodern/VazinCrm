@@ -10,16 +10,6 @@ namespace CRM.Infrastructures.Sql.PreFactors.Configs
         {
             builder.HasKey(f => f.Id);
 
-            // Temporary schema compatibility only. The retired supply sub-stage is no longer
-            // exposed by the domain or used by workflow. Preserve existing database values on
-            // updates and satisfy the existing required int column on inserts until a separately
-            // approved migration removes both columns.
-            builder.Property<int>("TaminStep").Metadata.SetAfterSaveBehavior(
-                Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
-            builder.Property<string>("TaminStepTxt").IsRequired(false).Metadata.SetAfterSaveBehavior(
-                Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
-
-
             builder.HasMany(f => f.PreFactorItems)
                 .WithOne()
                 .HasForeignKey(f => f.PrefactorId)

@@ -3250,12 +3250,6 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasPrecision(20)
                         .HasColumnType("decimal(20,0)");
 
-                    b.Property<int>("TaminStep")
-                        .HasColumnType("int");
-
-                    b.Property<string>("TaminStepTxt")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<decimal>("TotalTax")
                         .HasPrecision(20)
                         .HasColumnType("decimal(20,0)");
