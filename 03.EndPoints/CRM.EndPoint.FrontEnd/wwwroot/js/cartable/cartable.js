@@ -1193,6 +1193,8 @@ window.PreFactorChanges.subscribe("cartable", async () => {
     const { sub } = getUrlParams();
     if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
         await GetPreFactorPartial(false);
+    } else if (activeTab === "TSalesExpertId" && document.getElementById("CSalesExpertId")) {
+        await GetSelesExpertPartial();
     } else if (activeTab === "TSalesAdminId" && document.getElementById("SalesAdminPfactorContentId")) {
         await GetPreFactorSalesAdmin();
     } else if (activeTab === "TTaminExpertId" && sub === "TaminPrefactorTab" && document.getElementById("TContentId")) {

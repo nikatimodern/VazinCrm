@@ -907,8 +907,7 @@ function getFieldRules(formId, customRules = {}) {
 
 let idNotAccept;
 let typeNotAccept;
-let sharedPreFactorRejectContext = null;
-async function showModalNotAccept(id, type, passType = null) { // type: acc= 0 / pf= 12 financial | 13 tamin | 14: SaleAdmin
+async function showModalNotAccept(id, type) { // type: acc= 0 / pf= 12 financial | 13 tamin | 14: SaleAdmin
     const modal = document.getElementById("NotAcceptModal");
     const notAcceptCommentElm = document.getElementById("NotAcceptComment");
     const header = document.getElementById("NotAcceptHeader");
@@ -918,7 +917,6 @@ async function showModalNotAccept(id, type, passType = null) { // type: acc= 0 /
     }
     notAcceptCommentElm.value = "";
     header.textContent = type !== 0 ? "عدم تایید پیش‌فاکتور" : "عدم تایید واریزی";
-    sharedPreFactorRejectContext = passType;
     idNotAccept = id;
     typeNotAccept = type;
     ModalToggle(modal, "show");
@@ -956,22 +954,8 @@ async function submitNotAccept() { // رد تایید و بازگشت | عدم �
             data: model,
             successMsg: "عدم تایید با موفقیت ثبت شد",
             onSuccess: async () => {
-                if (sharedPreFactorRejectContext !== null) {
-                    await refreshSharedPreFactorContext(sharedPreFactorRejectContext);
-                    return;
-                }
-                switch (typeNotAccept) {
-                    case 12:
-                        await GetPreFactorFinancialExpert();
-                        if (isModalOpen("InvoiceListModalId")) ModalToggle("#InvoiceListModalId", "hide");
-                        break;
-                    case 13:
-                        await GetPreFactorTaminExpert();
-                        break;
-                    case 14:
-                        await GetPreFactorSalesAdmin();
-                        break;
-                }
+                await window.PreFactorChanges.publish(model.id);
+                if (typeNotAccept === 12 && isModalOpen("InvoiceListModalId")) ModalToggle("#InvoiceListModalId", "hide");
             },
         });
         if (result === null) return;

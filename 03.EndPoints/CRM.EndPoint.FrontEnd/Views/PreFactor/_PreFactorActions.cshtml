@@ -26,7 +26,7 @@
 
     @if ((canEdit || canDelete) && Model.Pftype != (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) {
         if (canDelete) {
-            <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id', @passType)">
+            <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id')">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="mp fa fa-trash"></i>
                 </span>
@@ -92,7 +92,7 @@
         }
 
         if (canRestoreInvalid && Model.Pftype == (int)PreFactorEnum.فاقد_اعتبار) {
-            <button type="button" class="flex-center" aria-label="بازگشت" data-title-right="بازگشت" style="color:var(--DarkColor)" data-document-permission="PreFactor.RestoreInvalid" onclick="Backward('@Model.Id', @passType)">
+            <button type="button" class="flex-center" aria-label="بازگشت" data-title-right="بازگشت" style="color:var(--DarkColor)" data-document-permission="PreFactor.RestoreInvalid" onclick="Backward('@Model.Id')">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fa fa-forward"></i>
                 </span>

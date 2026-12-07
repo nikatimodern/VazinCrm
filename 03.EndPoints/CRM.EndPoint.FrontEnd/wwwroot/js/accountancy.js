@@ -4,6 +4,7 @@ let Invo_id = null;
 let Invo_type = null;
 let InvoiceType = null;
 let invoicePassType = null;
+let invoiceSharedPreFactor = false;
 let invoiceListRealizedDepositsOnly = false;
 let AccType = null;
 
@@ -104,6 +105,10 @@ const RefreshDataInvoice = async (id = Invo_id, type = Invo_type) => {
             invoiceListRealizedDepositsOnly, invoiceListRealizedDepositsOnly),
     ]);
     
+    if (!paymentData || Invo_id !== id || Invo_type !== type || !document.getElementById("PayContentId")) {
+        FLshowLoading(false);
+        return false;
+    }
     document.getElementById("PayContentId").innerHTML = paymentData.html;
     document.getElementById("PayContentSumId").innerHTML = amountData;
     
@@ -113,6 +118,7 @@ const RefreshDataInvoice = async (id = Invo_id, type = Invo_type) => {
         customerId = paymentData.data.customerId;
     }
     FLshowLoading(false);
+    return true;
 };
 
 const getAllAmountPartial = async (id, type) => { //type{1=prefactor 2=Factor 3=deal 4=customer}
@@ -402,14 +408,19 @@ function closeModalTransferInvoice() {
 }
 
 
-const ShowModalListInvoice = async (id, type, ser, passType, hideAddInvoiceBtns = false, realizedDepositsOnly = false) => {
+const ShowPreFactorInvoiceList = (id, serial, hideAddInvoiceBtns = false) =>
+    ShowModalListInvoice(id, 1, serial, 2, hideAddInvoiceBtns, false, true);
+
+const ShowModalListInvoice = async (id, type, ser, passType, hideAddInvoiceBtns = false, realizedDepositsOnly = false, sharedPreFactor = false) => {
+    if (!document.getElementById("InvoiceListModalId")) return;
+    invoiceSharedPreFactor = sharedPreFactor && type === 1;
     invoicePassType = passType;
     invoiceListRealizedDepositsOnly = realizedDepositsOnly;
     
     Invo_id = id;
     Invo_type = type;
     
-    await RefreshDataInvoice(id, type);
+    if (!await RefreshDataInvoice(id, type)) return;
     if (type === 1) { //PreFactor
         pfactorID = id;
         InvoiceType = 1;
@@ -676,6 +687,7 @@ const submitInvoice = async () => {
 
 
 async function refreshInvoiceSuccess() {
+    const sharedPfId = invoiceSharedPreFactor && Invo_type === 1 ? Invo_id : null;
     await RefreshDataInvoice();
 
     if (Invo_type === 5 && Invo_id) {
@@ -689,6 +701,12 @@ async function refreshInvoiceSuccess() {
         window.refreshSupplyDemandTable();
     }
     
+    if (sharedPfId) {
+        await window.PreFactorChanges.publish(sharedPfId);
+        if (typeof getAllDetailAmount === "function") getAllDetailAmount();
+        return;
+    }
+
     const currentPath = window.location.pathname.toLowerCase();
     if (currentPath.includes("customer")) { //1 پروفایل مشتری
         await getAllPreFactor();
@@ -824,17 +842,16 @@ async function changeStatusAcc(id) {
 }
 
 async function acceptFinancialFromModal() {
-    await acceptFinancial(pfactorID);
-    ModalToggle("#InvoiceListModalId");
+    if (await acceptFinancial(pfactorID)) ModalToggle("#InvoiceListModalId", "hide");
 }
 
 
 async function acceptFinancial(pfId) {
-    await sendApiRequest({
+    return await sendApiRequest({
         url: `/Factor/AcceptFinancial`,
         params: { id: pfId },
         onSuccess: async () => {
-            await GetPreFactorFinancialExpert();
+            await window.PreFactorChanges.publish(pfId);
             showAlert({ icon: "success", title: "پیش‌فاکتور تایید شد." });
         },
     });

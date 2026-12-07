@@ -2905,7 +2905,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 await db.SaveChangesAsync();
                 await transAction.CommitAsync();
-                return Ok();
+                return Ok(new { id = model.Id });
             }
             catch (Exception e)
             {
