@@ -296,11 +296,11 @@
   width:100%;
   flex-shrink:0;
   box-sizing:border-box;
-  padding:2px 8px;
-  min-height:22px;
+  padding:0 8px;
+  min-height:16px;
   border-radius:6px 6px 0 0;
   background:var(--order-accent,#004944);
   color:#fff;
   text-align:right;
-  font:500 11px/1.7 IRANSansMedium;
+  font:500 11px/16px IRANSansMedium;
 }
