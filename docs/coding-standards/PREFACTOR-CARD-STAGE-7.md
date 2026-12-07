@@ -37,3 +37,7 @@ Fix inherited factor-button flex-grow; both fixed actions remain content-sized. 
 ## Fourth UI review
 
 Restore foreground list skeletons (including initial cartable load and manual filter/search reads) with fresh guarded retries; post-mutation refresh remains in-place without skeletons. Add the existing PageSkeleton assets to customer layout and reuse them in customer/deal reads. Replace native details disclosure with Bootstrap collapse using a unique pass-type/record ID, standard accessible header and chevron, smooth height transition, reduced-motion support and open-state preservation on card reconciliation. Remove per-group boxes and use divider separation. Disable the invoice action when both authorized counts are zero even when external lookup is incomplete; preserve external-only invoices and explain ERP/external counts and partial lookup in title. Hide supply action for deleted, invalid, closed and other non-normal stages; no change to backend read or mutation rules. Previous CI was successful; new browser/SQL/connector acceptance pending.
+
+## اصلاح نهایی شرط فعال بودن مشاهده فاکتورها
+
+طبق دستور کاربر، دکمه مشاهده فاکتورها فقط زمانی فعال است که شمارنده فاکتورهای ERP قابل مشاهده بزرگ‌تر از صفر باشد. وجود فاکتور سپیدار یا ناقص بودن بررسی اتصال به‌تنهایی دکمه را فعال نمی‌کند. شمارنده و مجوزهای قبلی و محتوای پنل پس از باز شدن بدون تغییر هستند. این تصمیم جایگزین شرط فعال‌سازی پیشین است.

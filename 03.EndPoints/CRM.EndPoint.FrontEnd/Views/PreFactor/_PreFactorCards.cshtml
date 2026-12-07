@@ -73,10 +73,10 @@
             var showCombinedFactors = showErpInvoices || showExternalInvoices;
             var erpInvoiceCount = showErpInvoices ? details.ErpInvoiceCount : 0;
             var externalInvoiceCount = showExternalInvoices ? details.ExternalInvoiceCount : 0;
-            var hasVisibleInvoices = erpInvoiceCount > 0 || externalInvoiceCount > 0;
+            var hasErpInvoices = erpInvoiceCount > 0;
             var lookupIncomplete = showExternalInvoices && details.ExternalLookupIncomplete;
-            var factorButtonTitle = !hasVisibleInvoices
-                ? (lookupIncomplete ? "فاکتور قابل مشاهده یافت نشد؛ بررسی فاکتورهای خارجی کامل نشده است" : "بدون فاکتور")
+            var factorButtonTitle = !hasErpInvoices
+                ? "بدون فاکتور ERP قابل مشاهده"
                 : $"مشاهده فاکتورها (ERP: {erpInvoiceCount}، سپیدار: {externalInvoiceCount})" +
                     (lookupIncomplete ? "؛ بررسی فاکتورهای خارجی کامل نشده است" : "");
             var approvedDate = item.Accepted && item.AcceptedDate.HasValue && !string.IsNullOrWhiteSpace(card.AcceptedDateText);
@@ -215,9 +215,9 @@
                                 @if (!isDealView && !isCustomerProfile) {
                                     <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 }
-                                <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__factor-button pf-accepted-card__view-factors-btn @(!hasVisibleInvoices ? "pf-accepted-card__view-factors-btn--empty" : "")"
+                                <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__factor-button pf-accepted-card__view-factors-btn @(!hasErpInvoices ? "pf-accepted-card__view-factors-btn--empty" : "")"
                                         aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber" data-pf-pass-type="@passType"
-                                        disabled="@(!hasVisibleInvoices)" title="@factorButtonTitle" onclick="showPreFactorInvoices(this)">
+                                        disabled="@(!hasErpInvoices)" title="@factorButtonTitle" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>
                                     مشاهده فاکتورها
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP"><bdi class="pf-accepted-card__counter-value">@erpInvoiceCount</bdi></span>
