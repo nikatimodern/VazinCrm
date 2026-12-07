@@ -59,3 +59,7 @@ Restore foreground list skeletons (including initial cartable load and manual fi
 ## بازبینی مودال حواله تولید
 
 مودال فهرست Large، هدر مطابق تم و بدون Badge قرمز؛ شمارنده ساده در سمت چپ نوار ثابت و دکمه «ثبت حواله جدید» سمت راست. کارت‌ها همان Partial مشترک در لیست تک‌ستونه. اصلاح ثبت جدید: در صورت وجود حواله قبلی از مسیر دستی (+) دریافت اقلام تولیدی استفاده شود؛ در ثبت اولیه گروه‌بندی تأمین حفظ می‌شود، اما نتیجه خالی گروه‌بندی به مسیر اقلام تولیدی پیش‌فاکتور برمی‌گردد (بدون ایجاد تأمین‌کننده ساختگی). خطای HTTP یا پاسخ نامعتبر به عنوان خطا باقی بماند، نه نتیجه خالی. بدون قلم تولیدی فرم خالی باز نشود. شناسه یکتای تب‌ها و شمارش پس از ایجاد DOM اصلاح شد. قواعد مجوز و مراحل ثابت.
+
+### Related order modal transparency fix
+
+The existing semantic color variables were declared only on #InvoiceListModalId, and --color-surface was absent. Share that palette with #preFactorOrdersModal, declare the white surface, and retain fallback values in the order modal rules. No business or sizing changes.
