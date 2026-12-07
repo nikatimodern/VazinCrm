@@ -26,6 +26,7 @@ public sealed class SaveEmployeeProfileCommandHandler(IHrEmployeeAccess access, 
             return await DescribeConflictAsync(result, rights, ct);
         }
         if (!rights.CanCreate || (command.EducationDocument != null && !rights.CanUploadEducationOnCreate)) return new(EmployeeSaveStatus.Denied);
+        if (!string.IsNullOrWhiteSpace(command.AppUserId)) return new(EmployeeSaveStatus.Invalid);
         var created = await repository.CreateAsync(new(command.FirstName, command.LastName, command.AppUserId, command.PersonalDetails, command.EducationDocument),
             rights.ActorId, rights.ImportAccountIds, ct);
         return await DescribeConflictAsync(created, rights, ct);

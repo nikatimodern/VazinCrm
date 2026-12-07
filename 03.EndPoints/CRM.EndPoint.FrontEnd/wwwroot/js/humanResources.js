@@ -40,7 +40,24 @@
         for (const select of container.querySelectorAll(hrSelectSelector)) {
             if (!container.contains(select) || select.tomselect || !select.getClientRects().length) continue;
             const empty = [...select.options].find(option => option.value === "");
+            const candidateUrl = select.dataset.hrAccountCandidates;
+            const candidateOptions = candidateUrl ? {
+                valueField: "value", labelField: "text", preload: "focus",
+                loadThrottle: 300,
+                load: async (search, callback) => {
+                    try {
+                        const url = new URL(candidateUrl, location.href);
+                        url.searchParams.set("search", search);
+                        const response = await fetch(url.href, { credentials: "same-origin", cache: "no-store", signal });
+                        if (!response.ok) throw new Error("Candidate lookup failed");
+                        const rows = await response.json();
+                        callback(rows.map(x => ({ value: x.id, text: [x.firstName, x.lastName, x.userName ? "(" + x.userName + ")" : ""].filter(Boolean).join(" ") })));
+                    } catch { callback(); }
+                },
+                onType() { this.clearOptions(option => this.items.includes(option.value)); }
+            } : {};
             const control = new window.TomSelect(select, {
+                ...candidateOptions,
                 create: false,
                 maxItems: 1,
                 allowEmptyOption: Boolean(empty && !select.required),
@@ -383,6 +400,10 @@
                 url.searchParams.set("employeeId", employeeId);
                 url.searchParams.set("editor", "employee");
                 url.searchParams.delete("contractPage");
+            } else if (form.hasAttribute("data-hr-account-change")) {
+                url.searchParams.set("employeeId", data.get("EmployeeId"));
+                url.searchParams.set("editor", "account");
+                form.querySelectorAll('input[type="password"]').forEach(input => { input.value = ""; });
             } else if (form.hasAttribute("data-hr-organization-form")) {
                 catalog = { id: data.get("Id"), name: String(data.get("Name") || "").trim() };
             }
@@ -498,6 +519,22 @@
                 input.reportValidity();
             }
         }, { signal: signal });
+    }
+
+    for (const form of container.querySelectorAll("[data-hr-account-change]")) {
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (operationPending || !form.reportValidity()) return;
+            if (form.elements.namedItem("Operation").value === "Unlink") {
+                const result = await Swal.fire({
+                    icon: "warning", title: "قطع ارتباط حساب",
+                    text: "حساب کاربری حذف یا غیرفعال نمی‌شود. ارتباط آن با این پرونده قطع شود؟",
+                    showCancelButton: true, confirmButtonText: "قطع ارتباط", cancelButtonText: "انصراف"
+                });
+                if (!result.isConfirmed || signal.aborted) return;
+            }
+            await saveForm(event, form);
+        }, { signal });
     }
 
     // A switch changes only the linked account state, so other tabs are left untouched.

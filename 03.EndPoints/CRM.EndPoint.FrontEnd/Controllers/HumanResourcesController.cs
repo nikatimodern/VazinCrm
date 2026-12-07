@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveEmployeeProfile;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SetHrAccountStatus;
+using CRM.Core.ApplicationServices.HumanResources.Commands.ManageHrAccount;
+using CRM.Core.ApplicationServices.HumanResources.Queries.GetHrAccountCandidates;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveEmploymentContract;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrOrganizationItem;
 using CRM.Core.ApplicationServices.HumanResources.Commands.SaveHrCareerChange;
@@ -122,7 +124,7 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
             document = buffer.ToArray();
         }
         var result = await dispatcher.CommandAsync(new SaveEmployeeProfileCommand(input.Id,
-            input.FirstName, input.LastName, input.AppUserId, input.RowVersion, details, document), ct);
+            input.FirstName, input.LastName, null, input.RowVersion, details, document), ct);
         if (result.Status == EmployeeSaveStatus.Denied) return Forbid();
         if (result.Status == EmployeeSaveStatus.NotFound) return NotFound();
         var message = result.Status switch
@@ -134,6 +136,36 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         var status = result.Status == EmployeeSaveStatus.Saved ? 200 : result.Status == EmployeeSaveStatus.Conflict ? 409 : 400;
         return SaveResponse(status, message, result.Id ?? input.Id, sort);
     }
+    [HttpGet]
+    public async Task<IActionResult> AccountCandidates(Guid employeeId, string search, CancellationToken ct)
+    {
+        var result = await dispatcher.QueryAsync(new GetHrAccountCandidatesQuery(employeeId, search), ct);
+        return result == null ? Forbid() : Json(result);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ManageAccount(Guid employeeId, HrAccountOperation operation, byte[] rowVersion,
+        string accountId, string userName, string phoneNumber, string email, string password, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return SaveResponse(400, "اطلاعات حساب معتبر نیست.", employeeId, null);
+        var result = await dispatcher.CommandAsync(new ManageHrAccountCommand(new HrAccountChange(employeeId,
+            operation, rowVersion, accountId, userName, phoneNumber, email, password)), ct);
+        return result.Status switch
+        {
+            EmployeeSaveStatus.Saved => SaveResponse(200, operation switch
+            {
+                HrAccountOperation.Create => "حساب کاربری ایجاد و متصل شد. حساب فعلاً غیرفعال است.",
+                HrAccountOperation.Link => "حساب کاربری متصل شد.",
+                _ => "ارتباط حساب قطع شد. حساب کاربری حذف نشده است."
+            }, employeeId, null),
+            EmployeeSaveStatus.Denied => Forbid(),
+            EmployeeSaveStatus.NotFound => NotFound(),
+            EmployeeSaveStatus.Conflict => SaveResponse(409, result.Message ?? "اطلاعات تغییر کرده است. پرونده را دوباره باز کنید.", employeeId, null),
+            _ => SaveResponse(400, result.Message ?? "اطلاعات حساب معتبر نیست.", employeeId, null)
+        };
+    }
+
     [HttpPost]
     public async Task<IActionResult> SetAccountStatus(Guid employeeId, bool? enabled, CancellationToken ct)
     {

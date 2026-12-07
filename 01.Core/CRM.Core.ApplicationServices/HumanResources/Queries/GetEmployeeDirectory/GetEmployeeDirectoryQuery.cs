@@ -21,6 +21,7 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     bool CanUploadEducationOnCreate, bool CanViewEducationDocument, bool CanEditEducationDocument)
 {
     public bool CanManageLinkedAccount { get; init; }
+    public bool CanManageAccountLink { get; init; }
     public EmployeeDirectorySort Sort { get; init; }
     public HrOrganizationCatalog? Organization { get; init; }
     public HrCareerState CareerState { get; init; }
@@ -94,9 +95,7 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var contractRows = canViewContracts && !query.EditorOnly
             ? await contracts.GetEmployeeContractsAsync(selected.Id, rights.ContractViewEmployeeIds, (contractPage - 1) * PageSize, PageSize + 1, ct)
             : Array.Empty<EmploymentContractItem>();
-        var candidates = rights.CanCreate && query.IncludeCreateCandidates && !query.EditorOnly
-            ? await profiles.GetCandidatesAsync(rights.ImportAccountIds, ct)
-            : Array.Empty<EmployeeAccountCandidate>();
+        var candidates = Array.Empty<EmployeeAccountCandidate>();
         var result = new EmployeeDirectoryPage(true, rights.CanCreate, canEdit, canViewContracts, search, page, page < totalPages,
             rows, selected, candidates, contractRows.Take(PageSize).ToArray(),
             canViewContracts && rights.ContractCreateEmployeeIds.Contains(selected.Id),
@@ -108,6 +107,9 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             selected != null && rights.EducationDocumentViewIds.Contains(selected.Id),
             canEdit && rights.EducationDocumentEditIds.Contains(selected.Id))
         {
+            CanManageAccountLink = canEdit && rights.CanCreate && selected != null &&
+                (!selected.HasAccount || (selected.Account is { IsEmployee: true } linked &&
+                    rights.ImportAccountIds.Contains(linked.Id) && linked.Id != rights.ActorId)),
             CanManageLinkedAccount = canEdit && selected?.Account is { IsEmployee: true } account &&
                 rights.ImportAccountIds.Contains(account.Id) && account.Id != rights.ActorId,
             Sort = query.Sort,

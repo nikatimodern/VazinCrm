@@ -10,7 +10,6 @@ public sealed class EmployeeProfileForm
     public Guid? Id { get; set; }
     public string FirstName { get; set; }
     public string LastName { get; set; }
-    public string AppUserId { get; set; }
     public byte[] RowVersion { get; set; }
     public string FatherName { get; set; }
     public string NationalCode { get; set; }

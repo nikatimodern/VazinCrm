@@ -78,11 +78,11 @@
                     <div class="hr-fields hr-personal-fields">
                         <div>
                             <label for="@($"{modalId}_FirstName")">نام</label>
-                            <input id="@($"{modalId}_FirstName")" name="FirstName" class="form-control" maxlength="100" value="@(profile?.FirstName)" />
+                            <input id="@($"{modalId}_FirstName")" name="FirstName" class="form-control" maxlength="100" required value="@(profile?.FirstName)" />
                         </div>
                         <div>
                             <label for="@($"{modalId}_LastName")">نام خانوادگی</label>
-                            <input id="@($"{modalId}_LastName")" name="LastName" class="form-control" maxlength="100" value="@(profile?.LastName)" />
+                            <input id="@($"{modalId}_LastName")" name="LastName" class="form-control" maxlength="100" required value="@(profile?.LastName)" />
                         </div>
                         <div>
                             <label for="@($"{modalId}_FatherName")">نام پدر</label>
@@ -165,18 +165,7 @@
                     @if (isEdit && Model.CanViewEducationDocument && profile?.HasEducationDocument == true) {
                         <a class="hr-action mt-2" asp-action="DownloadEducationDocument" asp-route-employeeId="@profile.Id" download><i class="fa fa-paperclip" aria-hidden="true"></i> دریافت مدرک تحصیلی</a>
                     }
-                    @if (!isEdit) {
-                        <h3 class="hr-group-title"><i class="fa fa-user-circle" aria-hidden="true"></i> حساب کاربری ERP</h3>
-                        <label for="@($"{modalId}_AppUserId")">انتخاب کاربر موجود (اختیاری)</label>
-                        <select id="@($"{modalId}_AppUserId")" name="AppUserId" class="form-select">
-                            <option value="">بدون حساب کاربری</option>
-                            @foreach (var account in Model.Candidates) {
-                                <option value="@account.Id">@account.FirstName @account.LastName</option>
-                            }
-                        </select>
-                        <small class="text-muted">برای کاربر موجود، نام و نام خانوادگی از همان حساب دریافت می‌شود؛ در ثبت دستی وارد کردن هر دو الزامی است.</small>
-                    }
-                    @if (!isEdit) { <p class="small text-muted mt-2 mb-0">پس از ذخیره پرونده می‌توانید اطلاعات استخدامی و سازمانی را تکمیل کنید.</p> }
+                    @if (!isEdit) { <p class="small text-muted mt-2 mb-0">پس از ذخیره پرونده می‌توانید اطلاعات استخدامی، سازمانی و حساب کاربری را تکمیل کنید.</p> }
                 </fieldset>
                 } else if (profile != null) {
                     <dl class="hr-fields hr-display-fields hr-personal-fields mb-0">

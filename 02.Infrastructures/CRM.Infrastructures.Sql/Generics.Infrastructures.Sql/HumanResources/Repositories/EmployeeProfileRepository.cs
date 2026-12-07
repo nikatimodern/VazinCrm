@@ -6,6 +6,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.HumanResources.Entities;
+using CRM.Core.Domain.AppUsers.Entities;
+using CRM.Core.Domain.AppUsers.Repositories;
 using CRM.Core.Domain.HumanResources.Repositories;
 using Generics.Infrastructures.Sql;
 using Microsoft.Data.SqlClient;
@@ -13,10 +15,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.HumanResources.Repositories;
 
-// Profile writes remain separate from Identity account management.
+// Ordinary profile writes remain separate from the dedicated account-link workflow.
 // Database uniqueness guards indexed identifiers; serializable profile writes
 // also protect the optional birth certificate number business rule.
-public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb users) : IEmployeeProfileRepository
+public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb users, IAdminUserRepository adminUsers) : IEmployeeProfileRepository
 {
     public async Task<EmployeeProfileDetail> GetAsync(Guid id, IReadOnlyCollection<Guid> allowedIds, CancellationToken ct)
     {
@@ -57,15 +59,106 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
             .SingleOrDefaultAsync(ct);
     }
 
-    public async Task<IReadOnlyList<EmployeeAccountCandidate>> GetCandidatesAsync(IReadOnlyCollection<string> allowedAccountIds, CancellationToken ct)
+    public async Task<IReadOnlyList<EmployeeAccountCandidate>> GetCandidatesAsync(IReadOnlyCollection<string> allowedAccountIds, CancellationToken ct, string search = null)
     {
         if (allowedAccountIds is null || allowedAccountIds.Count == 0) return Array.Empty<EmployeeAccountCandidate>();
         var ids = allowedAccountIds.Distinct().ToArray();
         var linked = await db.HrEmployeeProfiles.AsNoTracking().Where(x => x.AppUserId != null && ids.Contains(x.AppUserId))
             .Select(x => x.AppUserId).ToListAsync(ct);
-        return await users.Users.AsNoTracking().Where(x => x.IsEmployee && ids.Contains(x.Id) && !linked.Contains(x.Id))
-            .OrderBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id).Take(100)
-            .Select(x => new EmployeeAccountCandidate(x.Id, x.FirstName, x.LastName)).ToListAsync(ct);
+        var query = users.Users.AsNoTracking().Where(x => x.IsEmployee && !x.OrganAdmin && ids.Contains(x.Id) && !linked.Contains(x.Id));
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(x => x.UserName.Contains(search) || x.FirstName.Contains(search) ||
+                x.LastName.Contains(search) || (x.FirstName + " " + x.LastName).Contains(search));
+        return await query.OrderBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id).Take(100)
+            .Select(x => new EmployeeAccountCandidate(x.Id, x.FirstName, x.LastName) { UserName = x.UserName }).ToListAsync(ct);
+    }
+
+    public async Task<HrAccountChangeResult> ChangeAccountAsync(HrAccountChange change, string actorId,
+        IReadOnlyCollection<Guid> allowedEmployeeIds, IReadOnlyCollection<string> allowedAccountIds, CancellationToken ct)
+    {
+        if (change == null || string.IsNullOrWhiteSpace(actorId) || !Enum.IsDefined(change.Operation) ||
+            change.RowVersion?.Length != 8) return new(EmployeeSaveStatus.Invalid);
+        if (!allowedEmployeeIds.Contains(change.EmployeeId)) return new(EmployeeSaveStatus.Denied);
+        // Lock the profile before creating an Identity user, including competing create/link requests.
+        // The two contexts have independent transactions; a newly created account is disabled
+        // and has no roles, so a failed final CRM commit cannot leave an enabled orphan.
+        var identityCommitAttempted = false;
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var profile = await db.HrEmployeeProfiles.FromSqlInterpolated(
+                $"SELECT * FROM [HrEmployeeProfiles] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {change.EmployeeId}")
+                .SingleOrDefaultAsync(x => !x.IsDeleted, ct);
+            if (profile == null) return new(EmployeeSaveStatus.NotFound);
+            var version = db.Entry(profile).Property<byte[]>("RowVersion");
+            if (!version.CurrentValue.SequenceEqual(change.RowVersion))
+                return new(EmployeeSaveStatus.Conflict, "پرونده تغییر کرده است. آن را دوباره باز کنید.");
+            version.OriginalValue = change.RowVersion;
+
+            if (change.Operation == HrAccountOperation.Unlink)
+            {
+                if (profile.AppUserId == null) return new(EmployeeSaveStatus.Conflict);
+                if (profile.AppUserId == actorId || !allowedAccountIds.Contains(profile.AppUserId))
+                    return new(EmployeeSaveStatus.Denied);
+                profile.LinkAccount(null);
+                StampAccountLink(profile, actorId);
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                return new(EmployeeSaveStatus.Saved);
+            }
+            if (profile.AppUserId != null)
+                return new(EmployeeSaveStatus.Conflict, "این پرونده از قبل حساب کاربری دارد.");
+
+            if (change.Operation == HrAccountOperation.Link)
+            {
+                if (string.IsNullOrWhiteSpace(change.AccountId) || !allowedAccountIds.Contains(change.AccountId))
+                    return new(EmployeeSaveStatus.Denied);
+                if (!await users.Users.AsNoTracking().AnyAsync(x => x.Id == change.AccountId && x.IsEmployee && !x.OrganAdmin, ct))
+                    return new(EmployeeSaveStatus.Invalid, "حساب پرسنلی انتخاب‌شده معتبر نیست.");
+                if (await db.HrEmployeeProfiles.AnyAsync(x => x.AppUserId == change.AccountId, ct))
+                    return new(EmployeeSaveStatus.Conflict, "این حساب به پرونده دیگری متصل است.");
+                profile.LinkAccount(change.AccountId);
+                StampAccountLink(profile, actorId);
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                return new(EmployeeSaveStatus.Saved);
+            }
+
+            // Reuse the same Identity creation repository and password validators as Admin/Create.
+            await using var identityTx = await users.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+            var user = new AppUser
+            {
+                UserName = change.UserName.Trim(), FirstName = profile.FirstName, LastName = profile.LastName,
+                PhoneNumber = change.PhoneNumber.Trim(), Email = change.Email.Trim(),
+                IsEmployee = true, LockoutEnabled = true, LockoutEnd = DateTimeOffset.UtcNow.AddYears(300)
+            };
+            var created = await adminUsers.CreateAsync(user, change.Password, ct);
+            if (!created.Succeeded)
+                return new(EmployeeSaveStatus.Invalid, "ایجاد حساب ناموفق بود. نام کاربری، ایمیل و شرایط رمز عبور را بررسی کنید.");
+            profile.LinkAccount(user.Id);
+            StampAccountLink(profile, actorId);
+            await db.SaveChangesAsync(ct);
+            identityCommitAttempted = true;
+            await identityTx.CommitAsync(ct);
+            await tx.CommitAsync(ct);
+            return new(EmployeeSaveStatus.Saved);
+        }
+        catch (Exception ex) when (identityCommitAttempted && ex is not OutOfMemoryException)
+        {
+            // Commit outcome may be uncertain. Never delete or recreate an account blindly.
+            return new(EmployeeSaveStatus.Conflict, "نتیجه اتصال قطعی نیست. پرونده را دوباره باز کنید؛ اگر حساب غیرفعال ایجاد شده ولی متصل نیست، آن را از حساب‌های موجود انتخاب کنید.");
+        }
+        catch (DbUpdateConcurrencyException) { return new(EmployeeSaveStatus.Conflict); }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 or 1205 })
+        { return new(EmployeeSaveStatus.Conflict, "حساب قبلاً تخصیص یافته یا اطلاعات هم‌زمان تغییر کرده است."); }
+        catch (SqlException ex) when (ex.Number == 1205) { return new(EmployeeSaveStatus.Conflict); }
+    }
+
+    private static void StampAccountLink(EmployeeProfile profile, string actorId)
+    {
+        profile.UserModifyID = actorId;
+        profile.ModifyDate = DateTime.Now;
+        profile.ModifyDateTxt = CRM.Framework.BaseServices.GetDateTimePersian();
     }
 
     public async Task<EmployeeSaveResult> CreateAsync(CreateEmployeeProfileInput input, string actorId,
