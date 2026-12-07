@@ -433,7 +433,7 @@ const GetCartable = (tabId, subId) => {
                     }
                     
                     if (!fromWarning && document.getElementById("allPreFactorTab-pane")) {
-                        promises.push(GetPreFactorPartial(false));
+                        promises.push(GetPreFactorPartial());
                     }
                     
 
@@ -500,7 +500,7 @@ const GetPreFactorPartial = async (showLoading = true) => {
     await sendApiRequest({
         url: "/Cartable/PreFactorAcceptedPartial",
         signal: read.signal,
-        skeleton: showLoading && !container.querySelector(".pf-accepted-list") ? { target: "#PfAcceptedList" } : null,
+        skeleton: showLoading !== false ? { target: container, retry: () => GetPreFactorPartial(true) } : null,
         method: "POST",
         data: model,
         successMsg: null,

@@ -131,6 +131,14 @@ window.PreFactorChanges = (() => {
                     card.querySelector(".pf-accepted-card__invoice-selected-label")?.classList.remove("d-none");
                     card.querySelector(".InfoDataItem_Prefactor")?.classList.add("SelectedPf");
                 }
+                const oldToggle = old?.querySelector('.pf-compact-toggle[aria-expanded="true"]');
+                const newToggle = card.querySelector(".pf-compact-toggle");
+                const newPanel = card.querySelector(".pf-compact-more.collapse");
+                if (oldToggle && newToggle && newPanel) {
+                    newPanel.classList.add("show");
+                    newToggle.classList.remove("collapsed");
+                    newToggle.setAttribute("aria-expanded", "true");
+                }
                 if (old) old.replaceWith(card);
             } else {
                 rendered.set(card, newSnapshot[i].markup);

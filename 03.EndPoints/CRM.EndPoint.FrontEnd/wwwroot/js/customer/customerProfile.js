@@ -60,6 +60,7 @@ const getAllPreFactor = async (showDeleted = false, showLoading = true) => {
     if (!read) return;
     await sendApiRequest({
         signal: read.signal, showLoading,
+        skeleton: showLoading !== false ? { target: container, retry: () => getAllPreFactor(showDeleted, true) } : null,
         url: "/Customer/GetAllPreFactorPartial",
         params: { customerId: customerId, showDeleted },
         onSuccess: (res) => {

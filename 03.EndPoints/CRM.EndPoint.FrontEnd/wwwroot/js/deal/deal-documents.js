@@ -103,6 +103,7 @@ const getPreFactorFromDeal = async (dealId, isRefresh = false, showDeleted = fal
     await sendApiRequest({
         url: "/Deal/GetAllPreFactorPartial",
         signal: read.signal, showLoading,
+        skeleton: showLoading !== false ? { target: dealPreFactorsElm, retry: () => getPreFactorFromDeal(dealId, false, showDeleted, true) } : null,
         params: { dealId, showDeleted },
         onSuccess: (res) => {
             if (!read.isCurrent() || dealPreFactorsElm.dataset.dealId !== String(dealId)) return;
