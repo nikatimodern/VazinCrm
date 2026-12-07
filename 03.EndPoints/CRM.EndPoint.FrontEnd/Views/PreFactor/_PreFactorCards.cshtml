@@ -103,7 +103,7 @@
             var showRejectFinancial = internalWorkflow && CanWorkflow("RejectFinancial", "RejectFinancial");
             var showComplete = internalWorkflow && canComplete && item.Pftype == 6;
             var showUndoComplete = internalWorkflow && canUndoComplete && item.Pftype == 7;
-            var showSupply = internalWorkflow && !isInvalid && item.Pftype is >= 0 and <= 7 && details.Supply != null && Model._Setting != null;
+            var showSupply = internalWorkflow && !isInvalid && item.Pftype is >= 1 and <= 7 && details.Supply != null && Model._Setting != null;
             var showSalesAmount = internalWorkflow && CanWorkflow("EditSalesAmount", "EditSalesAmount");
             var showProductionBalance = internalWorkflow && item.Pftype == 6 && canViewOrders;
             var showOrderButton = !externalCustomer && canViewOrders;
