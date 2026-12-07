@@ -1,36 +1,39 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@inject CRM.EndPoint.FrontEnd.Services.PreFactorCardDataService CardData
 @using CRM.Core.Domain.PreFactors.Enum
 @model List<CRM.EndPoint.FrontEnd.Models.PreFactors.PreFactorSalesAdminViewModel>
 @{
     Layout = null;
     var canOpenAttachments = !await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted) && await DocumentAccess.HasViewAsync("Attachment", Context.RequestAborted);
-    var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
-        Model.Select(vm => vm.PreFactor).Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), Context.RequestAborted);
+    var prepared = await CardData.PrepareAsync(Model.Select(vm => vm.PreFactor).ToArray(),
+        new[] { "ApproveSales", "ChangeStatus" }, Array.Empty<string>(), Context.RequestAborted);
+    var visibleCustomerIds = prepared.VisibleCustomerIds;
 }
 <div class="pf-accepted-list">
-@foreach (var item in Model) {
+@foreach (var item in Model.Where(vm => prepared.Cards.ContainsKey(vm.PreFactor.Id))) {
     var pf = item.PreFactor;
-    var canApprove = await DocumentAccess.AllowsPreFactorAsync(pf, "ApproveSales", Context.RequestAborted);
-    var canChange = await DocumentAccess.AllowsPreFactorAsync(pf, "ChangeStatus", Context.RequestAborted);
+    var card = prepared.Cards[pf.Id];
+    var canApprove = prepared.Actions["ApproveSales"].Contains(pf.Id);
+    var canChange = prepared.Actions["ChangeStatus"].Contains(pf.Id);
     var canViewCustomer = pf.CustomerId.HasValue && visibleCustomerIds.Contains(pf.CustomerId.Value);
     <article class="pf-accepted-card @(pf.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
         <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="pf" />
         <div class="InfoDataItem_Prefactor pf-accepted-card__content pf-finance-card">
             <div class="pf-accepted-card__facts" aria-label="مشخصات پیش‌فاکتور">
-                <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong>@pf.SerialNumber</strong></div>
+                <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong>@card.SerialNumber</strong></div>
                 @if (pf.DealSerialNumber != null) {
-                    <div class="pf-accepted-card__fact"><span>سریال سفارش</span><strong>@pf.DealSerialNumber</strong></div>
+                    <div class="pf-accepted-card__fact"><span>سریال سفارش</span><strong>@card.DealSerialNumber</strong></div>
                 }
-                <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@pf.Date</strong></div>
-                <div class="pf-accepted-card__fact"><span>تاریخ تأیید</span><strong>@(string.IsNullOrEmpty(pf.AcceptedDateTxt) ? "-" : pf.AcceptedDateTxt.Substring(0, 10))</strong></div>
+                <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@card.Date</strong></div>
+                <div class="pf-accepted-card__fact"><span>تاریخ تأیید</span><strong>@(string.IsNullOrEmpty(card.AcceptedDateText) ? "-" : card.AcceptedDateText.Substring(0, 10))</strong></div>
             </div>
             <div class="pf-accepted-card__body">
                 <section class="pf-accepted-card__section pf-accepted-card__customer">
                     <h3><span>اطلاعات مشتری</span><i class="fa fa-user" aria-hidden="true"></i></h3>
-                    <div class="pf-accepted-card__row"><span>کد مشتری</span><strong>@(pf.CustomerEntity?.CustomerCode.ToString() ?? pf.CustomerCode?.ToString() ?? "-")</strong></div>
+                    <div class="pf-accepted-card__row"><span>کد مشتری</span><strong>@(card.LinkedCustomerCode ?? card.StoredCustomerCode ?? "-")</strong></div>
                     <div class="pf-accepted-card__row"><span>مشتری</span><strong>@pf.Customer @(string.IsNullOrWhiteSpace(pf.Customer) || string.IsNullOrWhiteSpace(pf.AgentName) ? "" : " | ")@pf.AgentName</strong></div>
-                    <div class="pf-accepted-card__row"><span>کارشناس فروش</span><strong>@pf.UserCreator</strong></div>
-                    <div class="pf-accepted-card__row"><span>کارشناس تأمین</span><strong>@(string.IsNullOrWhiteSpace(pf.UserTaminTxt) ? "-" : pf.UserTaminTxt)</strong></div>
+                    <div class="pf-accepted-card__row"><span>کارشناس فروش</span><strong>@card.SalesExpert</strong></div>
+                    <div class="pf-accepted-card__row"><span>کارشناس تأمین</span><strong>@(string.IsNullOrWhiteSpace(card.SupplyExpert) ? "-" : card.SupplyExpert)</strong></div>
                 </section>
                 <section class="pf-accepted-card__section pf-accepted-card__financial">
                     <h3><span>بررسی مالی</span><i class="fa fa-coins" aria-hidden="true"></i></h3>

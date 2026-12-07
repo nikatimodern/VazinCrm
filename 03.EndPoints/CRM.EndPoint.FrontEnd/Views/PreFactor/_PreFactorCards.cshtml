@@ -1,5 +1,5 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
-@using CRM.Core.Domain.Deals.Enums
+@inject CRM.EndPoint.FrontEnd.Services.PreFactorCardDataService CardData
 @using CRM.Core.Domain.PreFactors.Enum
 @model CRM.EndPoint.FrontEnd.Models.PreFactors.PrefactorViewModel
 
@@ -16,18 +16,12 @@
     @if (Model != null) {
         var source = Model.data?.ToArray() ?? Array.Empty<PreFactor>();
         var ct = Context.RequestAborted;
-        var visible = await DocumentAccess.AllowedMaterializedIdsAsync(source, "View", ct);
-        var rows = source.Where(row => visible.Contains(row.Id)).ToArray();
-        var open = rows.Where(row => row.Deal?.FinancialStatus != DealFinancialStausEnum.تایید_شده).ToArray();
-        var actions = new Dictionary<string, IReadOnlySet<Guid>>(StringComparer.Ordinal);
-        foreach (var action in new[] { "Edit", "Delete", "ChangeStatus", "AssignTamin", "SendToCustomer", "ApproveCustomerManual", "ChangeSalesExpert", "ChangeSupplyExpert" }) {
-            actions[action] = await DocumentAccess.AllowedMaterializedIdsAsync(open, action, ct);
-        }
-        foreach (var action in new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" }) {
-            actions[action] = await DocumentAccess.AllowedMaterializedIdsAsync(rows, action, ct);
-        }
-        var visibleCustomers = await DocumentAccess.AllowedIdsAsync("Customer", "View",
-            rows.Where(row => row.CustomerId.HasValue).Select(row => row.CustomerId.Value), ct);
+        var prepared = await CardData.PrepareAsync(source,
+            new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" },
+            new[] { "Edit", "Delete", "ChangeStatus", "AssignTamin", "SendToCustomer", "ApproveCustomerManual", "ChangeSalesExpert", "ChangeSupplyExpert" }, ct);
+        var rows = prepared.Rows;
+        var actions = prepared.Actions;
+        var visibleCustomers = prepared.VisibleCustomerIds;
         var canOpenAttachments = await DocumentAccess.HasViewAsync("Attachment", ct);
         var canViewStatements = await DocumentAccess.HasViewAsync("Accountancy", ct);
         var canViewAllStatements = canViewStatements && await DocumentAccess.HasAsync("Accountancy", "View", ct);
@@ -39,9 +33,10 @@
         var factorVisible = await DocumentAccess.HasViewAsync("Factor", ct);
         var externalVisible = await DocumentAccess.CanViewExternalInvoicesAsync(ct);
         foreach (var item in rows) {
+            var card = prepared.Cards[item.Id];
             var isInvalid = item.Pftype is (int)PreFactorEnum.فاقد_اعتبار or (int)PreFactorEnum.بسته_شده
                 or (int)PreFactorEnum.حذف_شده or (int)PreFactorEnum.برگشت_خورده_از_طرف_مدیر_فروش;
-            var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
+            var isDealClosed = card.IsDealClosed;
             var canAssign = actions["AssignTamin"].Contains(item.Id);
             var canSend = actions["SendToCustomer"].Contains(item.Id);
             var canManualApprove = actions["ApproveCustomerManual"].Contains(item.Id);
@@ -49,7 +44,7 @@
             var canShowTotals = canViewStatements && (item.CanShowAccountancyTotals || canViewAllStatements);
             var hideAddInvoiceBtns = isInvalid || isDealClosed || !canAddStatements;
             var canCreateOrder = !isDealClosed && canAddOrders;
-            var currency = item.CurrencyTypeTxt ?? "ريال";
+            var currency = card.Currency;
             var showCombinedFactors = (factorVisible || externalVisible) && !isCustomerProfile;
             var showFactors = !showCombinedFactors && ((factorVisible && Model._Setting?.CrmFactors == true)
                 || (externalVisible && Model._Setting?.Sepidar == true && item.CountFactorSepidar != null));
@@ -59,32 +54,32 @@
                 <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="item" />
                 <div data-serialnumber="@item.SerialNumber" class="InfoDataItem_Prefactor pf-accepted-card__content">
                     <div class="pf-accepted-card__facts" aria-label="مشخصات پیش‌فاکتور">
-                        <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong>@item.SerialNumber</strong></div>
+                        <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong>@card.SerialNumber</strong></div>
                         @if (item.DealSerialNumber != null) {
-                            <div class="pf-accepted-card__fact"><span>سریال سفارش</span><strong>@item.DealSerialNumber</strong></div>
+                            <div class="pf-accepted-card__fact"><span>سریال سفارش</span><strong>@card.DealSerialNumber</strong></div>
                         }
-                        <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@item.Date</strong></div>
-                        <div class="pf-accepted-card__fact"><span>اعتبار</span><strong>@item.ValidityDade</strong></div>
+                        <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@card.Date</strong></div>
+                        <div class="pf-accepted-card__fact"><span>اعتبار</span><strong>@card.ValidityDate</strong></div>
                     </div>
 
                     <div class="pf-accepted-card__body @(showFactors ? "pf-accepted-card__body--with-factors" : "")">
                         <section class="pf-accepted-card__section pf-accepted-card__financial" aria-label="اطلاعات مالی">
                             <h3><span>اطلاعات مالی</span><i class="fa fa-coins" aria-hidden="true"></i></h3>
-                            <div class="pf-accepted-card__row"><span>مبلغ کل</span><strong><bdi dir="ltr">@($"{((isDealView || isCustomerProfile) ? item.SumTotalAmountTax : item.SumTotalAmount + item.TotalTax):n0}")</bdi> <small>@currency</small></strong></div>
+                            <div class="pf-accepted-card__row"><span>مبلغ کل</span><strong><bdi dir="ltr">@($"{((isDealView || isCustomerProfile) ? card.SourceAmounts.SumTotalAmountTax : card.SourceAmounts.SumTotalAmount + card.SourceAmounts.TotalTax):n0}")</bdi> <small>@currency</small></strong></div>
                             @if (canShowTotals) {
                             <div class="pf-accepted-card__row">
                                 <span>پرداخت شده</span>
-                                <strong><bdi dir="ltr">@($"{item.ReciveAmount:n0}")</bdi> <small>@currency</small></strong>
+                                <strong><bdi dir="ltr">@($"{card.SourceAmounts.ReceivedAmount:n0}")</bdi> <small>@currency</small></strong>
                             </div>
-                            <div class="pf-accepted-card__row"><span>باقی‌مانده</span><strong><bdi dir="ltr">@($"{item.PaymentAmount:n0}")</bdi> <small>@currency</small></strong></div>
+                            <div class="pf-accepted-card__row"><span>باقی‌مانده</span><strong><bdi dir="ltr">@($"{card.SourceAmounts.PaymentAmount:n0}")</bdi> <small>@currency</small></strong></div>
                             }
                         </section>
 
                         <section class="pf-accepted-card__section pf-accepted-card__customer" aria-label="اطلاعات مشتری">
                             <h3><span>اطلاعات مشتری</span><i class="fa fa-user" aria-hidden="true"></i></h3>
-                            <div class="pf-accepted-card__row"><span>کد مشتری</span><strong>@(item.CustomerEntity?.CustomerCode.ToString() ?? "-")</strong></div>
+                            <div class="pf-accepted-card__row"><span>کد مشتری</span><strong>@(card.LinkedCustomerCode ?? "-")</strong></div>
                             <div class="pf-accepted-card__row"><span>مشتری</span><strong>@item.Customer @(string.IsNullOrWhiteSpace(item.Customer) || string.IsNullOrWhiteSpace(item.AgentName) ? "" : " | ")@item.AgentName</strong></div>
-                            <div class="pf-accepted-card__row"><span>کارشناس فروش</span><strong>@item.UserCreator</strong></div>
+                            <div class="pf-accepted-card__row"><span>کارشناس فروش</span><strong>@card.SalesExpert</strong></div>
                         </section>
 
                         @if (showFactors) {

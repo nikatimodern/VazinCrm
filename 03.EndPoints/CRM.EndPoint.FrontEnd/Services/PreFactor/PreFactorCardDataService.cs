@@ -1,0 +1,84 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CRM.Core.Domain.Deals.Enums;
+using CRM.Core.Domain.PreFactors.Entities;
+using CRM.EndPoint.FrontEnd.Models.PreFactors;
+using CRM.EndPoint.FrontEnd.Security;
+
+namespace CRM.EndPoint.FrontEnd.Services;
+
+/// <summary>Prepares already-loaded card data and batches presentation access checks.
+/// It does not load financial records, mutate entities or authorize writes.</summary>
+public sealed class PreFactorCardDataService(DocumentAccessPolicy access)
+{
+    public async Task<PreFactorCardBatch> PrepareAsync(
+        IReadOnlyList<PreFactor> source,
+        IReadOnlyList<string> actions,
+        IReadOnlyList<string> openDealActions,
+        CancellationToken ct)
+    {
+        var visible = await access.AllowedMaterializedIdsAsync(source, "View", ct);
+        var rows = source.Where(row => visible.Contains(row.Id)).ToArray();
+        var permittedActions = new Dictionary<string, IReadOnlySet<Guid>>(StringComparer.Ordinal);
+
+        // Existing shared-card restrictions are supplied by the caller during the compatibility phase.
+        foreach (var action in actions.Distinct(StringComparer.Ordinal))
+            permittedActions[action] = await access.AllowedMaterializedIdsAsync(rows, action, ct);
+
+        if (openDealActions.Count > 0)
+        {
+            var open = rows.Where(row => !IsDealClosed(row)).ToArray();
+            foreach (var action in openDealActions.Distinct(StringComparer.Ordinal))
+                permittedActions[action] = await access.AllowedMaterializedIdsAsync(open, action, ct);
+        }
+
+        IReadOnlySet<Guid> customers = rows.Length == 0
+            ? new HashSet<Guid>()
+            : await access.AllowedIdsAsync("Customer", "View",
+                rows.Where(row => row.CustomerId.HasValue)
+                    .Select(row => row.CustomerId!.Value).Distinct(), ct);
+
+        var cards = new Dictionary<Guid, PreFactorCardViewModel>(rows.Length);
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            cards.TryAdd(row.Id, CreateCard(row));
+        }
+
+        return new PreFactorCardBatch(rows, cards, permittedActions, customers);
+    }
+
+    private static bool IsDealClosed(PreFactor row) =>
+        row.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
+
+    private static PreFactorCardViewModel CreateCard(PreFactor row) => new(
+        row.Id,
+        row.SerialNumber,
+        row.DealSerialNumber,
+        row.Date,
+        row.ValidityDade,
+        row.AcceptedDateTxt,
+        row.Accepted,
+        row.CustomerId,
+        row.CustomerEntity?.CustomerCode.ToString(),
+        row.CustomerCode?.ToString(),
+        row.Customer,
+        row.AgentName,
+        row.UserCreator,
+        row.UserTaminTxt,
+        row.Pftype,
+        row.PrePftype,
+        row.PftypeTxt,
+        row.HasReturned,
+        row.ReturnFromPftype,
+        row.IsDeleted,
+        IsDealClosed(row),
+        row.CurrencyTypeTxt ?? "ريال",
+        new PreFactorCardSourceAmounts(
+            row.SumTotalAmount, row.TotalTax, row.Discount, row.SumTotalAmountTax,
+            row.PaymentAmount, row.ReciveAmount));
+}
