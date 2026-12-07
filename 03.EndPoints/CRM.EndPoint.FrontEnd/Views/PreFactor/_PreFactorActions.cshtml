@@ -1,4 +1,5 @@
 @using CRM.Core.Domain.PreFactors.Enum
+@using CRM.Core.Domain.PreFactors.Rules
 @model PreFactor
 @{
     var passType = ViewData["PassType"] as int? ?? 0; // 0: Cartable | 1: CustomerProfile | 4: Deal
@@ -16,6 +17,7 @@
     var canAssign = Can("ChangeSalesExpert") || Can("ChangeSupplyExpert");
     var canViewCustomer = ViewData["CanViewCustomer"] is true;
     var canViewOrders = ViewData["CanViewOrders"] is true;
+    var hasOrders = ViewData["HasOrders"] is true;
     var canViewLogs = ViewData["CanViewLogs"] is true;
     var canCreateFactor = ViewData["CanCreateFactor"] is true;
 }
@@ -39,7 +41,7 @@
         }
     }
 
-    @if (Model.Pftype > (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین) {
+    @if (PreFactorWorkflowRules.CanPreview(Model)) {
         <button type="button" class="flex-center" aria-label="نمایش پیش‌فاکتور" data-title-right="نمایش پیش‌فاکتور" style="z-index:25;color:var(--DarkColor)" onclick="ShowPreviewPfactor('@Model.Id')">
             <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                 <i class="mp fa fa-eye"></i>
@@ -72,8 +74,8 @@
             </button>
         }
 
-        if (canViewOrders && Model.Pftype >= (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش) {
-            <button type="button" class="flex-center taminDropdownToggle" aria-label="دستور تولیدها" data-title-right="دستور تولیدها" style="color:var(--DarkColor)" data-pfId="@Model.Id">
+        if (canViewOrders && hasOrders) {
+            <button type="button" class="flex-center taminDropdownToggle" aria-label="حواله‌های تولید" data-title-right="حواله‌های تولید" style="color:var(--DarkColor)" data-pfId="@Model.Id">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fas fa-industry"></i>
                 </span>
@@ -81,7 +83,7 @@
             <div class="taminDropdown"></div>
         }
 
-        if (canCreateFactor && !closed && (Model.Pftype is (int)PreFactorEnum.در_انتظار_تولید or (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد)) {
+        if (canCreateFactor && !closed && PreFactorWorkflowRules.CanPerform(Model, "CreateFactor")) {
             <button type="button" class="flex-center" aria-label="ثبت فاکتور جدید" data-title-right="ثبت فاکتور جدید" style="color:var(--DarkColor)" data-document-permission="Factor.Create" onclick="AddFactor('@Model.Id', @passType)">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fa fa-arrow-left"></i>

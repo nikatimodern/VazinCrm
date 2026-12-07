@@ -7,6 +7,8 @@ using CRM.Core.ApplicationServices.Cartables.Abstractions;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactors;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSupply;
 using CRM.Core.Domain.AppUsers.Entities;
+using CRM.Core.Domain.AppUsers.Repositories;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Cartables.Repositories;
 using CRM.EndPoint.FrontEnd.Models.Cartable;
@@ -28,13 +30,21 @@ public sealed class CartableEffects(Service service, PreFactorService factors, C
     };
 }
 
-public sealed class CartablePresentation(IViewRenderService views) : ICartablePresentation
+public sealed class CartablePresentation(IViewRenderService views, IAccountUserRepository users, CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy access) : ICartablePresentation
 {
-    public async Task<object> PreFactorsAsync(CartablePreFactors data, CancellationToken ct) => new
+    public async Task<object> PreFactorsAsync(CartablePreFactors data, CancellationToken ct)
     {
-        count = data.Data.Count,
-        html = await views.RenderToStringAsync("PreFactorAcceptedPartial", new PrefactorViewModel { data = data.Data, _Setting = data.Setting })
-    };
+        var supplyUsers = new List<AppUser>();
+        if (data.Data.Any(p => PreFactorWorkflowRules.CanPerform(p, "AssignTamin")) &&
+            await access.HasAnyAsync("PreFactor", "AssignTamin", ct))
+            supplyUsers = (await users.GetInRoleAsync("کارشناس تامین", ct)).ToList();
+        return new
+        {
+            count = data.Data.Count,
+            html = await views.RenderToStringAsync("PreFactorAcceptedPartial",
+                new PrefactorViewModel { data = data.Data, _Setting = data.Setting, UserTamin = supplyUsers })
+        };
+    }
     public async Task<object> FactorsAsync(CartableFactorData data, int passType, CancellationToken ct) => new
     {
         count = (data.Factors?.Count ?? 0) + (data.ExternalGroups?.Sum(group => group.Invoices.Count) ?? 0),

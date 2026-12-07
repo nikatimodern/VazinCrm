@@ -8,6 +8,7 @@ using CRM.Core.ApplicationServices.Workspaces.Queries.GetWorkspacePage;
 using CRM.Core.Domain.Orders.Entities;
 using CRM.Core.Domain.Orders.Repositories;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Querying;
 using CRM.EndPoint.FrontEnd.Models;
 using CRM.EndPoint.FrontEnd.Models.Order;
@@ -69,6 +70,7 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
             await (await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "Edit", ct))
                 .Where(row => orderIds.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
         if (existing.Count != orderIds.Length || preFactors.Count != preFactorIds.Length) return false;
+        if (preFactors.Values.Any(p => !PreFactorWorkflowRules.CanPerform(p, "CreateOrder"))) return false;
 
         var items = models.SelectMany(row => row.Orders ?? []).ToArray();
         var itemIds = items.Where(row => row.Id != Guid.Empty).Select(row => row.Id).Distinct().ToArray();

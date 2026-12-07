@@ -7,6 +7,7 @@ using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.LogSystems.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Enum;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.EndPoint.FrontEnd.Services.LogSystem;
 using CRM.EndPoint.FrontEnd.Services.SepidarServices;
 using CRM.EndPoint.FrontEnd.Services.SignalR;
@@ -221,11 +222,6 @@ public class PreFactorService(
         }
     }
 
-    public static PreFactor UpdateTaxAmountPreFactor(PreFactor pf)
-    {
-        pf.PercentTax = pf.OfficialType == 1 ? 10 : 0;
-        pf.TotalTax = pf.OfficialType == 1 ? pf.SumTotalAmount * 10 / 100 : 0;
-        pf.PaymentAmount = pf.SumTotalAmount + pf.TotalTax;
-        return pf;
-    }
+    public static PreFactor UpdateTaxAmountPreFactor(PreFactor pf, int taxPercent, bool taxAfterDiscount) =>
+        PreFactorAmounts.Recalculate(pf, taxPercent, taxAfterDiscount);
 }

@@ -20,6 +20,7 @@ public sealed record PreFactorCardDetails(
     PreFactorSupplySummary? Supply, IReadOnlyList<int> OrderNumbers, int ErpInvoiceCount,
     int ExternalInvoiceCount, int? LegacyFirstConnectorInvoiceCount, bool ExternalLookupIncomplete)
 {
+    public int DepositCount { get; init; }
     public decimal RemainingAmount => FinalAmount - PaidAmount;
     public bool HasInvoices => ErpInvoiceCount > 0 || ExternalInvoiceCount > 0;
 }

@@ -758,15 +758,51 @@ const submitPreFactorOk = async () => {
     });
 };
 
+// Compatibility refresh until the common card event system (stage 6).
+async function refreshSharedPreFactorContext(passType) {
+    if (passType === 0 && typeof GetPreFactorPartial === "function") await GetPreFactorPartial();
+    else if (passType === 1 && typeof getAllPreFactor === "function") await getAllPreFactor();
+    else if (passType === 4 && typeof refreshDealPreFactors === "function") await refreshDealPreFactors();
+}
+
+async function runSharedPreFactorWorkflow(id, operation, passType) {
+    const operations = {
+        ApproveSales: ["ApproveSales", "تأیید فروش"],
+        ApproveFinancial: ["ApproveFinancial", "تأیید مالی"],
+        RejectFinancial: ["RejectFinancial", "لغو تأیید مالی"],
+        RejectTaminExpert: ["RejectTamin", "لغو تأیید تأمین"]
+    };
+    const entry = operations[operation];
+    if (!entry || window.AccessLive?.can("PreFactor", entry[0]) === false) return;
+    const endpoint = operation === "ApproveSales" ? "AcceptSalesAdmin"
+        : operation === "ApproveFinancial" ? "AcceptFinancial" : operation;
+    await confirmAlert({
+        title: entry[1],
+        icon: "question",
+        onConfirm: async () => await sendApiRequest({
+            url: "/Factor/" + endpoint, params: { id },
+            successMsg: "عملیات با موفقیت انجام شد",
+            onSuccess: async () => await refreshSharedPreFactorContext(passType)
+        })
+    });
+}
+
+function showSharedPreFactorClose(button, passType) {
+    const { pfId, pfAmount, pfSerial, pfCustomer } = button.dataset;
+    ShowModalExpireDescription(pfId, pfAmount, pfSerial, pfCustomer, passType, true);
+}
+
 let expirePfModalId = null;
+let expirePfSharedContext = false;
 let expirePfModalPassType = null;
-const ShowModalExpireDescription = (PfId, amount, serial, name, _formCode) => {
+const ShowModalExpireDescription = (PfId, amount, serial, name, _formCode, sharedContext = false) => {
+    expirePfSharedContext = sharedContext;
     expirePfModalPassType = _formCode;
     expirePfModalId = PfId;
     
-    document.getElementById("M_ex_Serial").innerHTML = serial;
-    document.getElementById("M_ex_Name").innerHTML = name;
-    document.getElementById("M_ex_TAmount").innerHTML = amount;
+    document.getElementById("M_ex_Serial").textContent = serial;
+    document.getElementById("M_ex_Name").textContent = name;
+    document.getElementById("M_ex_TAmount").textContent = amount;
     ModalToggle("ModalExpireDescription", "show");
 };
 
@@ -785,8 +821,10 @@ const SubmitDescExpirePreFactor = async () => {
         url: "/Factor/ExpirePreFactor",
         data: { id: expirePfModalId, description },
         successMsg: "پیش‌فاکتور با موفقیت بسته شد",
-        onSuccess: () => {
-            if (expirePfModalPassType === 3) {
+        onSuccess: async () => {
+            if (expirePfSharedContext) {
+                await refreshSharedPreFactorContext(expirePfModalPassType);
+            } else if (expirePfModalPassType === 3) {
                 GetPreFactorSalesAdmin();
             } else if (expirePfModalPassType === 4) {
                 GetSelesExpertPartial();
@@ -812,8 +850,16 @@ document.addEventListener("change", (e) => {
 
 const deletePreFactor = async (id, type) => {
     if (window.AccessLive && !window.AccessLive.can("PreFactor", "delete")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
+    const impact = await sendApiRequest({ url: "/Factor/GetPreFactorDeleteImpact", params: { id } });
+    if (!impact) return;
+    const related = [];
+    if (impact.factors > 0) related.push(impact.factors + " فاکتور");
+    if (impact.orders > 0) related.push(impact.orders + " حواله تولید");
+    if (impact.statements > 0) related.push(impact.statements + " صورتحساب");
     await deleteItem({
         url: `/Factor/DelPreFactor/${id}`,
+        text: related.length ? "این پیش‌فاکتور دارای " + related.join("، ") + " است. آیا با وجود اسناد مرتبط از حذف آن مطمئن هستید؟"
+            : "آیا از حذف پیش‌فاکتور مطمئن هستید؟",
         callback: async () => {
             if (type === 0) { // PreFactor/Factor
                 await GetPreFactorPartial();
@@ -997,7 +1043,12 @@ async function acceptAcc(id, accepted, pfId) {
 const HandAccepting = async (id, type) => {
     if (window.AccessLive && !window.AccessLive.can("PreFactor", "approveCustomerManual")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
     // The approval command checks the attachment requirement on the server without granting file visibility.
-    await acceptPreFactorManual(id, type);
+    await confirmAlert({
+        title: "تأیید دستی پیش‌فاکتور",
+        text: "آیا از تأیید پیش‌فاکتور به نمایندگی از مشتری اطمینان دارید؟",
+        icon: "question",
+        onConfirm: async () => await acceptPreFactorManual(id, type)
+    });
 };
 
 const acceptPreFactorManual = async (id, type) => {
@@ -1007,7 +1058,9 @@ const acceptPreFactorManual = async (id, type) => {
         params: { id },
         successMsg: "پیش‌فاکتور تایید شد",
         onSuccess: async () => {
-            if (type === 1) {
+            if (type === 0) {
+                await refreshSharedPreFactorContext(0);
+            } else if (type === 1) {
                 await getAllPreFactor();
             } else if (type === 3) {
                 await GetSelesExpertPartial();
@@ -1110,7 +1163,9 @@ const regUtamin = async (pfId, type) => {
         url: "/Factor/UtaminReg",
         params: { pfId, usId: el.value },
         onSuccess: async () => {
-            if (type === 1) {
+            if (type === 0) {
+                await refreshSharedPreFactorContext(0);
+            } else if (type === 1) {
                 await getAllPreFactor();
             } else if (type === 4) {
                 await refreshDealPreFactors();
@@ -1125,7 +1180,9 @@ const resendRegUtamin = async (pfId, userTaminId, type) => {
         url: "/Factor/ResendRegUtamin",
         params: { pfId, usId: userTaminId },
         onSuccess: async () => {
-            if (type === 1) {
+            if (type === 0) {
+                await refreshSharedPreFactorContext(0);
+            } else if (type === 1) {
                 await getAllPreFactor();
             } else if (type === 4) {
                 await refreshDealPreFactors();
@@ -1159,7 +1216,9 @@ const SendToCustomer = async () => {
         url: "/Factor/SendToCustomer",
         params: { id: smsSendedPfId, toNumber },
         onSuccess: async () => {
-            if (typeSubmitSmsSendPf === 1) {
+            if (typeSubmitSmsSendPf === 0) {
+                await refreshSharedPreFactorContext(0);
+            } else if (typeSubmitSmsSendPf === 1) {
                 await getAllPreFactor();
             } else if (typeSubmitSmsSendPf === 3) {
                 await GetSelesExpertPartial();
@@ -1214,7 +1273,9 @@ const deliveredOk = async () => {
         confirmText: "بله، به مشتری تحویل داده شد",
         onConfirm: async () => {
             if (await ChangePf(deliveredPfId, 7)) {
-                if (deliveredType === 1) {
+                if (deliveredType === 0) {
+                    await refreshSharedPreFactorContext(0);
+                } else if (deliveredType === 1) {
                     await getAllPreFactor();
                 } else if (deliveredType === 4) {
                     await refreshDealPreFactors();
@@ -1231,7 +1292,9 @@ const deliveredOk = async () => {
 
 const backDelivered = async (pfId, passType) => {
     if (await ChangePf(pfId, 6)) {
-        if (passType === 1) {
+        if (passType === 0) {
+            await refreshSharedPreFactorContext(0);
+        } else if (passType === 1) {
             await getAllPreFactor();
         } else if (passType === 4) {
             await refreshDealPreFactors();

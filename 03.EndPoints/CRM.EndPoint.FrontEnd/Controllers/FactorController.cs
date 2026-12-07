@@ -19,6 +19,7 @@ using CRM.Core.Domain.Orders.Enums;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Enum;
 using CRM.Core.Domain.PreFactors.Repositories;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.EndPoint.FrontEnd.Models;
 using CRM.EndPoint.FrontEnd.Models.Factor;
 using CRM.EndPoint.FrontEnd.Services;
@@ -376,13 +377,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
+            if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+            if (!PreFactorWorkflowRules.CanPerform(pf, "ApproveSales")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
             var set = await db.ASettings.FirstOrDefaultAsync();
 
-            if (set.AccountancyRequired == true)
-            {
-                var isAnyAcc = db.Accountancies.Any(f => f.pfid == id && f.AccType == AcEnum.واریزی);
-                if (!isAnyAcc) return BadRequest("برای این پیش فاکتور هنوز پرداختی ثبت نشده است!");
-            }
+            if (set.AccountancyRequired == true &&
+                !await db.Accountancies.ForPreFactor(id).AnyAsync(f => !f.IsDeleted && f.AccType == AcEnum.واریزی, AccessCt))
+                return BadRequest("برای این پیش فاکتور هنوز پرداختی ثبت نشده است!");
 
             var accS = await db.Accountancies.ForPreFactor(pf.Id).Where(acc => acc.Status != AccStatusEnum.تایید_شده).ToListAsync();
             foreach (var acc in accS)
@@ -456,16 +457,16 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> NotAcceptSalesAdmin([FromBody] DescriptionIdVModel model)
         {
-            if (model == null) return BadRequest();
+            if (model == null || string.IsNullOrWhiteSpace(model.Description)) return BadRequest("دلیل عملیات الزامی است.");
             if (!await CanPf("RejectSales", model.Id)) return Forbid();
-            if (model == null) return BadRequest();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
                 var oldPf = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == model.Id);
                 var pf = await db.PreFactors.Include(f => f.CustomerEntity).FirstOrDefaultAsync(f => f.Id == model.Id);
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, "RejectSales")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
 
-                if (pf == null) return NotFound("خطا! پیش فاکتور یافت نشد.");
                 if (user == null) return Unauthorized();
                 var attachments = await GetDeletablePreFactorAttachmentsAsync(pf.Id, AccessCt);
                 if (attachments == null) return Forbid();
@@ -528,7 +529,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
             if (pf == null) return NotFound();
-            if (pf.Pftype != (int)PreFactorEnum.فاقد_اعتبار) return Conflict("پیش‌فاکتور فاقد اعتبار نیست.");
+            if (!PreFactorWorkflowRules.CanPerform(pf, "RestoreInvalid")) return Conflict("پیش‌فاکتور فاقد اعتبار نیست.");
             if (user == null) return Unauthorized();
             var attachments = await GetDeletablePreFactorAttachmentsAsync(pf.Id, AccessCt);
             if (attachments == null) return Forbid();
@@ -716,6 +717,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var user = await userManager.GetUserAsync(HttpContext.User);
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == id).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
+            if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+            if (!PreFactorWorkflowRules.CanPerform(pf, "ApproveTamin")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
 
             pf.UserModify = user.FullName;
             pf.UserModifyID = user.Id;
@@ -760,9 +763,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> NotAcceptTaminExpert([FromBody] DescriptionIdVModel model)
         {
-            if (model == null) return BadRequest();
+            if (model == null || string.IsNullOrWhiteSpace(model.Description)) return BadRequest("دلیل عملیات الزامی است.");
             if (!await CanPf("RejectTamin", model.Id)) return Forbid();
-            if (model == null) return BadRequest();
             try
             {
                 await using var tran = await db.Database.BeginTransactionAsync();
@@ -772,6 +774,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == model.Id).FirstOrDefaultAsync();
                 var pf = await db.PreFactors.Where(f => f.Id == model.Id).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, "RejectTamin")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
 
                 /*pf.PrePftype = pf.Pftype;
                 pf.Pftype = (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین;
@@ -846,6 +850,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var user = await userManager.GetUserAsync(HttpContext.User);
                 var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
                 var pf = await db.PreFactors.Where(f => f.Id == id).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, "UndoTamin")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
 
                 pf.RecordReturn((int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین);
                 pf.PrePftype = pf.Pftype;
@@ -882,10 +888,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var user = await userManager.GetUserAsync(HttpContext.User);
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
+            if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+            if (!PreFactorWorkflowRules.CanPerform(pf, "ApproveFinancial")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
 
-            var hasNotAcceptedAcc = await db.Accountancies.ForPreFactor(id).AnyAsync(f => f.Status != AccStatusEnum.تایید_شده);
-            if (hasNotAcceptedAcc)
-                return BadRequest("ابتدا واریزی های این پیش فاکتور را تایید نمایید");
+            var statementStatus = await db.Accountancies.ForPreFactor(id).Where(f => !f.IsDeleted)
+                .GroupBy(_ => 1).Select(g => new { Count = g.Count(), Approved = g.Count(f => f.Status == AccStatusEnum.تایید_شده) })
+                .FirstOrDefaultAsync(AccessCt);
+            if (!PreFactorWorkflowRules.AllStatementsApproved(statementStatus?.Count ?? 0, statementStatus?.Approved ?? 0))
+                return BadRequest("حداقل یک صورتحساب لازم است و تمام صورتحساب‌ها باید تایید شده باشند.");
 
 
             pf.AcceptedFinancial = true;
@@ -926,13 +936,15 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> NotAcceptFinancial([FromBody] DescriptionIdVModel model)
         {
-            if (model == null) return BadRequest();
+            if (model == null || string.IsNullOrWhiteSpace(model.Description)) return BadRequest("دلیل عملیات الزامی است.");
             if (!await CanPf("RejectFinancial", model.Id)) return Forbid();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
                 var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == model.Id).FirstOrDefaultAsync();
                 var pf = await db.PreFactors.Where(f => f.Id == model.Id).FirstOrDefaultAsync();
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, "RejectFinancial")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
                 pf.AcceptedFinancial = false;
 
                 pf.CommentText = string.IsNullOrWhiteSpace(pf.CommentText)
@@ -993,6 +1005,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var user = await userManager.GetUserAsync(HttpContext.User);
                 var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
                 var pf = await db.PreFactors.Where(f => f.Id == id).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, "UndoFinancial")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
 
                 pf.AcceptedFinancial = null;
 
@@ -1077,6 +1091,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (key == null) return BadRequest();
             if (!await CanPf("View", key.SourceId)) return Forbid();
+            var row = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == key.SourceId, ct);
+            if (row == null) return NotFound();
+            if (!PreFactorWorkflowRules.CanPreview(row)) return Conflict("پیش‌فاکتور هنوز تایید تامین نشده است.");
             try
             {
                 var document = await repository.GetPrintAsync(key, ct);
@@ -1148,6 +1165,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
 
                 if (pfactor == null) return NotFound();
+                if (!PreFactorWorkflowRules.CanPreview(pfactor)) return Conflict("پیش‌فاکتور هنوز تایید تامین نشده است.");
 
 
                 var set = await db.ASettings.FirstOrDefaultAsync();
@@ -1195,6 +1213,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> DownloadPreFactorPdf(Guid id)
         {
             if (!await CanPf("View", id)) return Forbid();
+            var row = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, AccessCt);
+            if (row == null) return NotFound();
+            if (!PreFactorWorkflowRules.CanPreview(row)) return Conflict("پیش‌فاکتور هنوز تایید تامین نشده است.");
             try
             {
                 var url = Url.Action(nameof(PreviewPfactorPrint), "Factor", new { id }, Request.Scheme);
@@ -1212,6 +1233,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> DownloadPreFactorImage(Guid id)
         {
             if (!await CanPf("View", id)) return Forbid();
+            var row = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, AccessCt);
+            if (row == null) return NotFound();
+            if (!PreFactorWorkflowRules.CanPreview(row)) return Conflict("پیش‌فاکتور هنوز تایید تامین نشده است.");
             try
             {
                 var url = Url.Action(nameof(PreviewPfactorPrint), "Factor", new { id }, Request.Scheme);
@@ -1333,6 +1357,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 }
                 else pf = await db.PreFactors.FirstOrDefaultAsync(f => f.Id.ToString().StartsWith(se));
                 if (pf == null) return NotFound("پیش‌فاکتور یافت نشد!");
+                if (!PreFactorWorkflowRules.CanPreview(pf)) return Conflict("پیش‌فاکتور هنوز تایید تامین نشده است.");
                 if (documentAccess.IsEnforced("PreFactor") && await IsEmployeeSessionAsync() &&
                     !await CanPf("View", pf.Id)) return Forbid();
                 ViewData["PublicPreFactorToken"] = PublicPreFactorToken(pf.Id);
@@ -1367,12 +1392,20 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             {
                 var setting = await db.ASettings.AsNoTracking().FirstOrDefaultAsync();
                 var oldPf = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == model.Id);
-                var pf = await db.PreFactors.FirstOrDefaultAsync(f => f.Id == model.Id);
+                var pf = await db.PreFactors.Include(f => f.PreFactorItems).FirstOrDefaultAsync(f => f.Id == model.Id);
                 if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
-                if (pf.Pftype != (int)PreFactorEnum.در_انتظار_تایید_مشتری)
+                if (!PreFactorWorkflowRules.CanPerform(pf, "ApproveCustomerManual"))
                     return Conflict("پیش‌فاکتور در مرحله تایید مشتری نیست.");
 
                 pf.AgentName = model.AgentName?.Trim();
+
+                // Reprice before the approval path creates/updates the initial debit.
+                if (setting.CustomerCanChooseInvoiceType && pf.OfficialType != model.OfficialType)
+                {
+                    if (model.OfficialType > 1) return BadRequest("نوع فاکتور معتبر نیست.");
+                    pf.OfficialType = model.OfficialType;
+                    PreFactorService.UpdateTaxAmountPreFactor(pf, setting.TaxPercent, setting.TaxAfterDiscount);
+                }
 
                 (pf, var cus) = await AcceptCustomerPreFactor(pf, setting.SmallOffice);
                 var user = await CreateUserForCustomer(cus, pf.Cus_Mobile);
@@ -1381,12 +1414,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 pf.SignatureDes = $"پیش فاکتور شماره {pf.SerialNumber} توسط اینجانب {model.AgentName} مورد تایید می باشد";
                 pf.UserModify = user.FullName;
                 pf.UserModifyID = user.Id;
-
-                if (setting.CustomerCanChooseInvoiceType)
-                {
-                    pf.OfficialType = model.OfficialType;
-                    pf = PreFactorService.UpdateTaxAmountPreFactor(pf);
-                }
 
                 await _logSystemService.LogChange(oldPf, pf, LogActionEnum.تایید_و_تغییر_وضعیت, user, null, "تایید پیش‌فاکتور توسط مشتری");
 
@@ -1449,7 +1476,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var oldPf = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id);
                 var pf = await db.PreFactors.FirstOrDefaultAsync(f => f.Id == id);
                 if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
-                if (pf.Pftype != (int)PreFactorEnum.در_انتظار_تایید_مشتری)
+                if (!PreFactorWorkflowRules.CanPerform(pf, "ApproveCustomerManual"))
                     return Conflict("پیش‌فاکتور در مرحله تایید مشتری نیست.");
                 if (set.AttAcceptHanding && !await db.Attachments.AnyAsync(file => !file.IsDeleted &&
                     file.EntityId == id && file._AttachType == _AttachType.AcceptedCusPreFactor, AccessCt))
@@ -1620,7 +1647,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var pfactor = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
             if (pfactor == null) return NotFound("پیش‌فاکتور یافت نشد.");
 
-            if (pfactor.Pftype != (int)PreFactorEnum.در_انتظار_ارسال_به_مشتری && pfactor.Pftype != (int)PreFactorEnum.در_انتظار_تایید_مشتری)
+            if (!PreFactorWorkflowRules.CanPerform(pfactor, "SendToCustomer"))
                 return Conflict("پیش‌فاکتور در مرحله ارسال یا تایید مشتری نیست.");
 
             pfactor.PrePftype = pfactor.Pftype;
@@ -1651,13 +1678,15 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> ExpirePreFactor([FromBody] DescriptionIdVModel model)
         {
-            if (model == null) return BadRequest();
+            if (model == null || string.IsNullOrWhiteSpace(model.Description)) return BadRequest("دلیل عملیات الزامی است.");
             if (!await CanPf("Close", model.Id)) return Forbid();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
 
                 var pf = await db.PreFactors.FindAsync(model.Id);
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, "Close")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
 
                 pf.PrePftype = pf.Pftype;
                 pf.Pftype = (int)PreFactorEnum.بسته_شده;
@@ -2429,8 +2458,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 if (acou != null)
                 {
-                    acou.debit = model.SumTotalAmount + model.TotalTax - model.Discount;
-                    acou.taxPercent = model.OfficialType == 1 ? 10 : 0;
+                    acou.debit = model.PaymentAmount;
+                    acou.taxPercent = model.PercentTax;
                     acou.tax = model.TotalTax;
                     acou.discount = model.Discount;
                     acou.ModifyDate = DateTime.Now;
@@ -2448,8 +2477,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         CustomerId = model.CustomerId != null ? Guid.Parse(model.CustomerId.ToString()) : null,
                         CustomerCode = cus?.CustomerCode,
                         CustomerName = cus != null ? cus.AgentName + ' ' + cus.CompanyName : model.AgentName,
-                        debit = model.SumTotalAmount + model.TotalTax - model.Discount,
-                        taxPercent = model.OfficialType == 1 ? 10 : 0,
+                        debit = model.PaymentAmount,
+                        taxPercent = model.PercentTax,
                         tax = model.TotalTax,
                         discount = model.Discount,
                         date = DateTime.Now.ToLocalTime(),
@@ -2541,10 +2570,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
                 var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
                 if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
-                var requiredStage = action == "Complete"
-                    ? (int)PreFactorEnum.در_انتظار_تولید
-                    : (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد;
-                if (pf.Pftype != requiredStage) return Conflict("مرحله پیش‌فاکتور تغییر کرده است.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, action)) return Conflict("مرحله پیش‌فاکتور تغییر کرده است.");
                 switch (code)
                 {
                     case (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد: // 7
@@ -2552,7 +2578,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         var orderHeads = await db.OrderHeads.Where(f => f.Prefactor == id && f.Status != OrderHeadStatusEnum.تحویل_شده).ToListAsync();
                         foreach (var oh in orderHeads)
                         {
-                            var oldOh = await db.OrderHeads.AsNoTracking().Where(f => f.Id == oh.Id).FirstOrDefaultAsync();
+                            var oldOh = (CRM.Core.Domain.Orders.Entities.OrderHead)db.Entry(oh).OriginalValues.ToObject();
                             oh.Status = OrderHeadStatusEnum.تحویل_شده;
                             oh.ModifyDate = DateTime.Now;
                             oh.ModifyDateTxt = dtService.GetDateTimePersian();
@@ -2858,11 +2884,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     model.UserModify = user.FullName;
                     model.ModifyDate = DateTime.Now;
                     model.ModifyDateTxt = dtService.GetDateTimePersian();
-                    if (model.Pftype is (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش or (int)PreFactorEnum.در_انتظار_تولید
-                        or (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد)
-                    {
-                        await regAccountancy(model);
-                    }
                 }
 
 
@@ -2872,6 +2893,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 model = await checkPrefactor(model);
                 model = Service.UpdatePaymentAmount(model, setting.TaxPercent, setting.TaxAfterDiscount);
+                if (!isNewPrefactor && (model.Pftype is (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش or (int)PreFactorEnum.در_انتظار_تولید
+                    or (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد))
+                    await regAccountancy(model);
 
                 db.PreFactors.Update(model);
                 db.Entry(model).Property(f => f.SerialNumber).IsModified = false;
@@ -2991,6 +3015,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var cus = await db.Customers.AsTracking().FirstOrDefaultAsync(f => f.Id == model.CustomerId);
                 var pf = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == model.PfactorID);
                 if (documentAccess.IsEnforced("Factor") && pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (model.Id == Guid.Empty && (pf == null || !PreFactorWorkflowRules.CanPerform(pf, "CreateFactor")))
+                    return Conflict("صدور فاکتور پیش از تایید مالی پیش‌فاکتور مجاز نیست.");
                 if (documentAccess.IsEnforced("Factor") && pf != null)
                 {
                     if (model.CustomerId != pf.CustomerId || model.DealId != pf.DealId) return Forbid();
@@ -3181,7 +3207,10 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var user = await userManager.GetUserAsync(HttpContext.User);
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == pfId).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == pfId).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
+            if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+            if (!PreFactorWorkflowRules.CanPerform(pf, "AssignTamin")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
             var userTamin = await udb.Users.AsNoTracking().Where(f => f.Id == usId.ToString()).FirstOrDefaultAsync();
+            if (userTamin == null) return BadRequest("کارشناس تامین یافت نشد.");
 
             pf.PrePftype = pf.Pftype;
             pf.Pftype = (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین;
@@ -3243,7 +3272,11 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             try
             {
                 var pf = await db.PreFactors.AsNoTracking().Where(f => f.Id == pfId).Include(f => f.CustomerEntity).FirstOrDefaultAsync();
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                if (!PreFactorWorkflowRules.CanPerform(pf, "ResendTamin")) return Conflict("مرحله پیش‌فاکتور برای این عملیات مجاز نیست.");
+                if (pf.UserTaminId != usId) return BadRequest("کارشناس تامین با پیش‌فاکتور مطابقت ندارد.");
                 var userTamin = await udb.Users.AsNoTracking().Where(f => f.Id == usId.ToString()).FirstOrDefaultAsync();
+                if (userTamin == null) return BadRequest("کارشناس تامین یافت نشد.");
 
                 //await smsServ.SendAcceptPfactorToTamin(userTamin.PhoneNumber, pf.SerialNumber);
                 await smsQueue.QueueAsync(new SmsJob {
@@ -3406,6 +3439,23 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             return Ok();
         }
 
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> GetPreFactorDeleteImpact(Guid id)
+        {
+            if (!await CanPf("Delete", id)) return Forbid();
+            var impact = await db.PreFactors.AsNoTracking().Where(p => p.Id == id && !p.IsDeleted)
+                .Select(p => new
+                {
+                    factors = db.Factors.Count(f => f.PfactorID == p.Id && !f.IsDeleted),
+                    orders = db.OrderHeads.Count(o => o.Prefactor == p.Id && !o.IsDeleted),
+                    statements = db.Accountancies.Count(a => a.pfid == p.Id && !a.IsDeleted &&
+                        a.InvoiceType == InvoiceTypeEnum.پیش_فاکتور &&
+                        (a.AccType == AcEnum.واریزی || a.AccType == AcEnum.برگشتی))
+                }).FirstOrDefaultAsync(AccessCt);
+            return impact == null ? NotFound() : Ok(impact);
+        }
 
         [Authorize]
         [HttpDelete]
@@ -3577,54 +3627,56 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpPost]
         public async Task<IActionResult> UpdatePrefactorItems([FromBody] List<PreFactorItem> model)
         {
-            if (model == null || model.Count == 0) return BadRequest();
-            if (documentAccess.IsEnforced("PreFactor"))
-            {
-                var pfId = model.First().PrefactorId;
-                if (pfId == Guid.Empty || model.Any(x => x.PrefactorId != pfId)) return BadRequest();
-                if (!await CanPf("EditSalesAmount", pfId)) return Forbid();
-                var ids = model.Select(x => x.Id).Distinct().ToArray();
-                if (ids.Length != model.Count ||
-                    await db.PreFactorItems.AsNoTracking().CountAsync(x => ids.Contains(x.Id) && x.PrefactorId == pfId, AccessCt) != ids.Length)
-                    return Forbid();
-            }
+            if (model == null || model.Count == 0 || model.Any(item => item == null)) return BadRequest();
+            var pfId = model[0].PrefactorId;
+            if (pfId == Guid.Empty || model.Any(x => x.PrefactorId != pfId || x.Id == Guid.Empty || x.UnitAmount < 0))
+                return BadRequest("اطلاعات اقلام معتبر نیست.");
+            if (!await CanPf("EditSalesAmount", pfId)) return Forbid();
+            var prices = model.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().UnitAmount);
+            if (prices.Count != model.Count) return BadRequest("اقلام تکراری هستند.");
+
+            var setting = await db.ASettings.AsNoTracking().FirstOrDefaultAsync(AccessCt);
+            if (setting == null) return BadRequest("تنظیمات مالی یافت نشد.");
             var user = await userManager.GetUserAsync(HttpContext.User);
-            var setting = await db.ASettings.FirstOrDefaultAsync();
+            if (user == null) return Unauthorized();
+            var oldPreFactor = await db.PreFactors.AsNoTracking().Include(p => p.PreFactorItems)
+                .FirstOrDefaultAsync(p => p.Id == pfId, AccessCt);
+            var preFactor = await db.PreFactors.Include(p => p.PreFactorItems)
+                .FirstOrDefaultAsync(p => p.Id == pfId, AccessCt);
+            if (preFactor == null) return NotFound();
+            if (!PreFactorWorkflowRules.CanPerform(preFactor, "EditSalesAmount"))
+                return Conflict("مرحله پیش‌فاکتور برای تعیین بهای فروش مجاز نیست.");
 
-            var preFactorId = model.First()?.PrefactorId;
-            var oldPreFactor = await db.PreFactors.AsNoTracking().Where(f => f.Id == preFactorId)
-                .Include(f => f.PreFactorItems)
-                .FirstOrDefaultAsync();
-            var preFactor = await db.PreFactors.Where(f => f.Id == preFactorId).FirstOrDefaultAsync();
-
-            preFactor.SumTotalAmount = model.Sum(f => f.TotalAmount) - preFactor.Discount;
-            preFactor = PreFactorService.UpdateTaxAmountPreFactor(preFactor);
-
-
-            if (setting.SetAmountByRoleType != SetAmountRoleEnum.فروش)
+            var items = preFactor.PreFactorItems.Where(x => !x.IsDeleted).ToDictionary(x => x.Id);
+            if (prices.Keys.Any(id => !items.ContainsKey(id))) return Forbid();
+            // The modal edits the unit selling price only. Preserve the authoritative quantity,
+            // discount, product and relationship fields rather than attaching the client graph.
+            foreach (var (id, price) in prices)
             {
-                if (preFactor.TaminStep != TaminStepEnum.تایید_شده)
-                {
-                    preFactor.TaminStep = TaminStepEnum.تعیین_تامین_کننده;
-                    preFactor.TaminStepTxt = nameof(TaminStepEnum.تعیین_تامین_کننده).Replace("_", " ");
-                }
-            }
-
-
-            foreach (var item in model)
-            {
+                var item = items[id];
+                item.UnitAmount = price;
                 item.UserModify = user.FullName;
                 item.UserModifyID = user.Id;
                 item.ModifyDate = DateTime.Now;
                 item.ModifyDateTxt = dtService.GetDateTimePersian();
             }
-
-            db.PreFactorItems.UpdateRange(model);
-
+            PreFactorService.UpdateTaxAmountPreFactor(preFactor, setting.TaxPercent, setting.TaxAfterDiscount);
+            if (setting.SetAmountByRoleType != SetAmountRoleEnum.فروش &&
+                preFactor.TaminStep != TaminStepEnum.تایید_شده)
+            {
+                preFactor.TaminStep = TaminStepEnum.تعیین_تامین_کننده;
+                preFactor.TaminStepTxt = nameof(TaminStepEnum.تعیین_تامین_کننده).Replace("_", " ");
+            }
+            preFactor.UserModify = user.FullName;
+            preFactor.UserModifyID = user.Id;
+            preFactor.ModifyDate = DateTime.Now;
+            preFactor.ModifyDateTxt = dtService.GetDateTimePersian();
+            // Do not create a new debit for a draft. Update an existing initial debit consistently.
+            if (await db.Accountancies.AnyAsync(a => a.pfid == pfId && a.FirstAcc && !a.IsDeleted, AccessCt))
+                await regAccountancy(preFactor);
+            if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
             await _logSystemService.LogChange(oldPreFactor, preFactor, LogActionEnum.ویرایش, user, ["PreFactorItems"]);
-            await db.SaveChangesAsync();
-
-            //var updatedPreFactor = await db.PreFactors.Include(f => f.PreFactorItems).FirstOrDefaultAsync(f => f.Id == preFactorId);
+            await db.SaveChangesAsync(AccessCt);
             return Ok(true);
         }
 

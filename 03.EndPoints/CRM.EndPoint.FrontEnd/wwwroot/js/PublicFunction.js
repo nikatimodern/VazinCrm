@@ -907,7 +907,8 @@ function getFieldRules(formId, customRules = {}) {
 
 let idNotAccept;
 let typeNotAccept;
-async function showModalNotAccept(id, type) { // type: acc= 0 / pf= 12 financial | 13 tamin | 14: SaleAdmin
+let sharedPreFactorRejectContext = null;
+async function showModalNotAccept(id, type, passType = null) { // type: acc= 0 / pf= 12 financial | 13 tamin | 14: SaleAdmin
     const modal = document.getElementById("NotAcceptModal");
     const notAcceptCommentElm = document.getElementById("NotAcceptComment");
     const header = document.getElementById("NotAcceptHeader");
@@ -917,6 +918,7 @@ async function showModalNotAccept(id, type) { // type: acc= 0 / pf= 12 financial
     }
     notAcceptCommentElm.value = "";
     header.textContent = type !== 0 ? "عدم تایید پیش‌فاکتور" : "عدم تایید واریزی";
+    sharedPreFactorRejectContext = passType;
     idNotAccept = id;
     typeNotAccept = type;
     ModalToggle(modal, "show");
@@ -948,12 +950,16 @@ async function submitNotAccept() { // رد تایید و بازگشت | عدم �
             14: `/Factor/NotAcceptSalesAdmin`,
         };
         
-        await sendApiRequest({
+        const result = await sendApiRequest({
             url: urlMap[typeNotAccept],
             method: "POST",
             data: model,
             successMsg: "عدم تایید با موفقیت ثبت شد",
             onSuccess: async () => {
+                if (sharedPreFactorRejectContext !== null) {
+                    await refreshSharedPreFactorContext(sharedPreFactorRejectContext);
+                    return;
+                }
                 switch (typeNotAccept) {
                     case 12:
                         await GetPreFactorFinancialExpert();
@@ -968,6 +974,7 @@ async function submitNotAccept() { // رد تایید و بازگشت | عدم �
                 }
             },
         });
+        if (result === null) return;
     }
     notAcceptCommentElm.value = "";
     ModalToggle("#NotAcceptModal", "hide");

@@ -30,7 +30,9 @@ public sealed class OrderRepository(CRMContextDb db, CRM.Core.Domain.AccessCatal
 
     public async Task<List<OrderHead>> GetHeadsByPreFactorAsync(Guid id, bool undelivered, CancellationToken ct) => await (await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct)).Where(h => h.Prefactor == id && (!undelivered || h.Status != OrderHeadStatusEnum.تحویل_شده)).Include(h => h.Orders).ToListAsync(ct);
     public async Task<List<OrderHead>> GetHeadsByDealAsync(Guid id, CancellationToken ct) => await (await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct)).Where(h => h.DealId == id).Include(h => h.Deal).ToListAsync(ct);
-    public async Task<List<OrderOption>> GetPreFactorOptionsAsync(Guid id, CancellationToken ct) => await (await access.PreFactorsAsync(db.PreFactors.AsNoTracking(), "View", ct)).Where(p => p.CustomerId == id && p.Pftype == (int)PreFactorEnum.در_انتظار_تولید).Select(p => new OrderOption(p.Id, p.SerialNumber.ToString())).ToListAsync(ct);
+    public async Task<List<OrderOption>> GetPreFactorOptionsAsync(Guid id, CancellationToken ct) => await (await access.PreFactorsAsync(db.PreFactors.AsNoTracking(), "View", ct)).Where(p => p.CustomerId == id && !p.IsDeleted &&
+        (p.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش || p.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی ||
+         p.Pftype == (int)PreFactorEnum.در_انتظار_تولید)).Select(p => new OrderOption(p.Id, p.SerialNumber.ToString())).ToListAsync(ct);
     public async Task<List<OrderOption>> GetFactorOptionsAsync(Guid id, CancellationToken ct) => await (await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct)).Where(p => p.CustomerId == id).Select(p => new OrderOption(p.Id, p.SerialNumber.ToString())).ToListAsync(ct);
     public async Task<List<OrderOption>> GetCustomerOptionsAsync(CancellationToken ct)
     {

@@ -142,13 +142,19 @@
 <partial name="Modals/_ErrorModal" />
 @{
     var rejectionAccess = await SharedPriceAccess.GetCartableAccessAsync(Context.RequestAborted);
-    var canRejectDocument = rejectionAccess.SalesPreFactor || rejectionAccess.SupplyPreFactor ||
-        rejectionAccess.FinancialPreFactor || rejectionAccess.FinancialInvoice || rejectionAccess.SupplyInvoice ||
+    var canRejectDocument = await SharedPriceAccess.HasAnyAsync("PreFactor", "RejectTamin", Context.RequestAborted) ||
+        await SharedPriceAccess.HasAnyAsync("PreFactor", "RejectSales", Context.RequestAborted) ||
+        await SharedPriceAccess.HasAnyAsync("PreFactor", "RejectFinancial", Context.RequestAborted) ||
+        rejectionAccess.FinancialInvoice || rejectionAccess.SupplyInvoice ||
         (await SharedPriceAccess.HasViewAsync("Accountancy", Context.RequestAborted) &&
          await SharedPriceAccess.HasAnyAsync("Accountancy", "Approve", Context.RequestAborted));
 }
 @if (canRejectDocument) {
     <partial name="~/Views/Shared/Modals/_NotAcceptModal.cshtml" />
+}
+@if (await SharedPriceAccess.HasViewAsync("PreFactor", Context.RequestAborted) &&
+     await SharedPriceAccess.HasAnyAsync("PreFactor", "Close", Context.RequestAborted)) {
+    <partial name="~/Views/PreFactor/Modals/_PreFactorExpireDescriptionModal.cshtml" />
 }
 <partial name="Modals/_FilterModal" />
 <partial name="Modals/_LogModal" />

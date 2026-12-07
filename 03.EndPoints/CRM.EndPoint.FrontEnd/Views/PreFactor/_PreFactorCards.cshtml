@@ -2,6 +2,7 @@
 @inject CRM.EndPoint.FrontEnd.Services.PreFactorCardDataService CardData
 @using CRM.Core.Domain.PreFactors.Enum
 @using CRM.Core.Domain.PreFactors.Repositories
+@using CRM.Core.Domain.PreFactors.Rules
 @model CRM.EndPoint.FrontEnd.Models.PreFactors.PrefactorViewModel
 
 @{
@@ -18,7 +19,8 @@
         var source = Model.data?.ToArray() ?? Array.Empty<PreFactor>();
         var ct = Context.RequestAborted;
         var prepared = await CardData.PrepareAsync(source,
-            new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" },
+            new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal",
+                "ApproveTamin", "RejectTamin", "ApproveSales", "RejectSales", "ApproveFinancial", "RejectFinancial", "EditSalesAmount", "Close" },
             new[] { "Edit", "Delete", "Complete", "UndoComplete", "RestoreInvalid", "AssignTamin", "SendToCustomer", "ApproveCustomerManual", "ChangeSalesExpert", "ChangeSupplyExpert" }, ct,
             loadDetails: true, includeExternal: !isCustomerProfile || Model._Setting?.Sepidar == true);
         var rows = prepared.Rows;
@@ -59,7 +61,12 @@
             var canComplete = actions["Complete"].Contains(item.Id);
             var canUndoComplete = actions["UndoComplete"].Contains(item.Id);
             var hideAddInvoiceBtns = isInvalid || isDealClosed || !canAddStatements;
-            var canCreateOrder = !isDealClosed && canAddOrders;
+            var canCreateOrder = !isDealClosed && canAddOrders && canViewOrders && PreFactorWorkflowRules.CanPerform(item, "CreateOrder");
+            bool CanWorkflow(string permission, string operation) =>
+                actions[permission].Contains(item.Id) && PreFactorWorkflowRules.CanPerform(item, operation);
+            var financialReady = PreFactorWorkflowRules.AllStatementsApproved(details.StatementCount,
+                details.StatementState == PreFactorStatementState.Approved ? details.StatementCount : 0);
+            var salesReady = PreFactorWorkflowRules.SalesPaymentSatisfied(Model._Setting?.AccountancyRequired == true, details.DepositCount);
             var currency = card.Currency;
             var showCombinedFactors = (factorVisible || externalVisible) && !isCustomerProfile;
             var showFactors = !showCombinedFactors && ((factorVisible && Model._Setting?.CrmFactors == true)
@@ -126,18 +133,15 @@
                         <partial name="~/Views/PreFactor/_PreFactorActions.cshtml"
                                  model="item"
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["AcceptedCard"] = true, ["PreFactorActions"] = actions, ["DealClosed"] = isDealClosed,
-                                             ["CanViewOrders"] = canViewOrders, ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
+                                             ["CanViewOrders"] = canViewOrders, ["HasOrders"] = details.OrderNumbers.Count > 0, ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
                                              ["ExternalCustomer"] = externalCustomer, ["CanOpenAttachments"] = canOpenAttachments,
                                              ["CanViewCustomer"] = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value) }' />
                     </div>
                         <div class="pf-accepted-card__workflow pf-card-operation-bar" aria-label="عملیات پیش‌فاکتور">
-                            @if (isDealView || isCustomerProfile) {
-                                if (isCustomerProfile || !isInvalid) {
-                                    <span class="pf-accepted-card__workflow-status">@item.PftypeTxt</span>
-                                }
+                            @if (!item.IsDeleted) {
                                 switch (item.Pftype) {
                                     case (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین:
-                                        if (canAssign) {
+                                        if (canAssign && Model.UserTamin?.Count > 0) {
                                             <div class="flex-center flex-row flex-md-column gap-2">
                                                 <form id="@item.Id">
                                                     <select aria-label="کارشناس تأمین" style="width:100%;" id="S_@item.Id" name="S_@item.Id" class="test form-select form-select-sm" required>
@@ -146,16 +150,16 @@
                                                         }
                                                     </select>
                                                 </form>
-                                                <button type="button" style="border-radius:4px;height:auto;width:80px " class="buttonGreen px-2" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id', @passType)">ثبت</button>
+                                                <button type="button" style="border-radius:4px;height:auto;width:80px " class="buttonGreen px-2" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id', @passType)">واگذاری به تأمین</button>
                                             </div>
                                         }
     
                                         break;
                                     case (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین:
-                                        if (canAssign) {
+                                        if (canAssign && PreFactorWorkflowRules.CanPerform(item, "ResendTamin")) {
                                             <button type="button" style="font-size: 13px;transition: all 0.3s;" class="ToSend w-auto h-auto flex-center gap-1 px-2 py-1" data-document-permission="PreFactor.AssignTamin" onclick="resendRegUtamin('@item.Id', '@item.UserTaminId', @passType)">
                                                 <i class="mp fa fa-paper-plane" aria-hidden="true"></i>
-                                                <span>ارسال مجدد به تامین</span>
+                                                <span>ارسال مجدد به تأمین</span>
                                             </button>
                                         }
     
@@ -163,7 +167,7 @@
                                     case (int)PreFactorEnum.در_انتظار_ارسال_به_مشتری:
                                         if (canSend) {
                                             <button type="button" style="font-size: 13px;transition: all 0.3s" class="ToSend w-auto h-auto d-flex align-items-center gap-1 px-2 py-1" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id', @passType)">
-                                                <i class="mp fa fa-paper-plane" aria-hidden="true"></i> ارسال شود
+                                                <i class="mp fa fa-paper-plane" aria-hidden="true"></i> ارسال به مشتری
                                             </button>
                                         }
     
@@ -171,7 +175,7 @@
                                     case (int)PreFactorEnum.در_انتظار_تایید_مشتری:
                                         if (canSend || canManualApprove) {
                                             <div class="flex-center flex-wrap flex-row flex-md-column gap-2">
-                                                @if (canSend) { <button type="button" style="font-size: 13px;transition: all 0.3s;" class="ToSend w-auto h-auto flex-center gap-1 px-2 py-1" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id')">
+                                                @if (canSend) { <button type="button" style="font-size: 13px;transition: all 0.3s;" class="ToSend w-auto h-auto flex-center gap-1 px-2 py-1" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id', @passType)">
                                                     <i class="mp fa fa-paper-plane" aria-hidden="true"></i>
                                                     <span>ارسال مجدد به مشتری</span>
                                                 </button> }
@@ -210,7 +214,9 @@
                                                 </div>
                                             }
                                             <div class="flex-center flex-wrap gap-2">
+                                                @if (canViewOrders) {
                                                 <button type="button" style="border-radius:4px;height:auto;width:80px " class="buttonGreen px-2" onclick="showModalDeliver('@item.Id',1 )">مانده تولید</button>
+                                            }
                                                 @if (canComplete) {
                                                     <button type="button" style="border-radius:4px;height:auto;width:80px" class="buttonGreen px-2" data-document-permission="PreFactor.Complete" onclick="delivered('@item.Id', @passType)">اتمام کار</button>
                                                 }
@@ -224,6 +230,47 @@
     
                                         break;
                                 }
+                            }
+                            @if (CanWorkflow("ApproveSales", "ApproveSales")) {
+                                <button type="button" class="buttonGreen px-2" data-document-permission="PreFactor.ApproveSales"
+                                        disabled="@(!salesReady)" title="@(!salesReady ? "ابتدا صورتحساب واریزی ثبت کنید" : "تأیید فروش")"
+                                        onclick="runSharedPreFactorWorkflow('@item.Id','ApproveSales',@passType)">تأیید فروش</button>
+                            }
+                            @if (CanWorkflow("RejectSales", "RejectSales")) {
+                                <button type="button" class="btn btn-outline-danger px-2 py-0" data-document-permission="PreFactor.RejectSales"
+                                        onclick="showModalNotAccept('@item.Id',14,@passType)">عدم تأیید فروش</button>
+                            }
+                            @if (CanWorkflow("ApproveFinancial", "ApproveFinancial")) {
+                                <button type="button" class="buttonGreen px-2" data-document-permission="PreFactor.ApproveFinancial"
+                                        disabled="@(!financialReady)" title="@(!financialReady ? "حداقل یک صورتحساب لازم است و همه باید تأیید شوند" : "تأیید مالی")"
+                                        onclick="runSharedPreFactorWorkflow('@item.Id','ApproveFinancial',@passType)">تأیید مالی</button>
+                            }
+                            @if (CanWorkflow("RejectFinancial", "RejectFinancial")) {
+                                @if (PreFactorWorkflowRules.CanPerform(item, "UndoFinancial")) {
+                                    <button type="button" class="btn btn-outline-danger px-2 py-0" data-document-permission="PreFactor.RejectFinancial"
+                                            onclick="runSharedPreFactorWorkflow('@item.Id','RejectFinancial',@passType)">لغو تأیید مالی</button>
+                                }
+                                <button type="button" class="btn btn-outline-danger px-2 py-0" data-document-permission="PreFactor.RejectFinancial"
+                                        onclick="showModalNotAccept('@item.Id',12,@passType)">@(item.Pftype == 6 ? "لغو تأیید و بازگشت مالی" : "عدم تأیید مالی")</button>
+                            }
+                            @if (CanWorkflow("RejectTamin", "RejectTamin")) {
+                                @if (PreFactorWorkflowRules.CanPerform(item, "UndoTamin")) {
+                                    <button type="button" class="btn btn-outline-danger px-2 py-0" data-document-permission="PreFactor.RejectTamin"
+                                            onclick="runSharedPreFactorWorkflow('@item.Id','RejectTaminExpert',@passType)">لغو تأیید تأمین</button>
+                                }
+                                <button type="button" class="btn btn-outline-danger px-2 py-0" data-document-permission="PreFactor.RejectTamin"
+                                        onclick="showModalNotAccept('@item.Id',13,@passType)">@(item.Pftype == 1 ? "عدم تأیید تأمین" : "لغو تأیید و بازگشت تأمین")</button>
+                            }
+                            @if (CanWorkflow("Close", "Close")) {
+                                <button type="button" class="btn btn-outline-danger px-2 py-0" data-document-permission="PreFactor.Close"
+                                        data-pf-id="@item.Id" data-pf-amount="@details.FinalAmount.ToString("n0")" data-pf-serial="@item.SerialNumber"
+                                        data-pf-customer="@($"{item.Customer} {item.AgentName}")"
+                                        onclick="showSharedPreFactorClose(this,@passType)">بستن پیش‌فاکتور</button>
+                            }
+                            @if (canAddOrders && !isDealClosed && !item.IsDeleted && item.Pftype < 4 && details.OrderNumbers.Count > 0) {
+                                <button type="button" class="btn btn-outline-secondary px-2 py-0" disabled title="ثبت حواله قبل از مرحله تأیید فروش مجاز نیست">
+                                    حواله تولید <span>@details.OrderNumbers.Count</span>
+                                </button>
                             }
                             @if (canViewStatements) {
                                 <button type="button" class="pf-accepted-card__deposit-btn @(details.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"

@@ -16,6 +16,7 @@ using CRM.Core.Domain.Factors;
 using CRM.Core.Domain.Factors.Enum;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Enum;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Reports.Enum;
 using CRM.Core.Domain.RequestAmounts.Enums;
 using CRM.Core.Domain.SystemWarnings.Entities;
@@ -323,51 +324,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
                 factor.PaymentAmount = Math.Round(paymentAmount);
             } else if (model is PreFactor preFactor)
             {
-                var items = preFactor.PreFactorItems.Where(x => !x.IsDeleted);
-
-                var isOfficial = preFactor.OfficialType == 1;
-
-                decimal sumTotalAmount = 0;
-                decimal totalDiscount = 0;
-                decimal totalTax = 0;
-                decimal paymentAmount = 0;
-
-                foreach (var item in items)
-                {
-                    var weightCount = decimal.Parse(item.WeightCount);
-
-                    // مبلغ قبل از تخفیف و مالیات
-                    var amountBeforeDiscount = InvoiceAmounts.Gross(weightCount, item.UnitAmount);
-
-                    // تخفیف آیتم
-                    item.Discount = Math.Min(Math.Max(0, Math.Round(item.Discount)), amountBeforeDiscount);
-
-                    // مبلغ بعد از تخفیف
-                    var amountAfterDiscount = Math.Max(0, amountBeforeDiscount - item.Discount);
-
-                    // مالیات آیتم
-                    if (isOfficial)
-                    {
-                        item.TaxAmount = InvoiceAmounts.Tax(amountBeforeDiscount, item.Discount, taxPercent, taxAfterDiscount);
-                    } else
-                    {
-                        item.TaxAmount = 0;
-                    }
-
-                    // مبلغ نهایی آیتم = بعد از تخفیف + مالیات
-                    item.TotalAmount = Math.Max(0, amountAfterDiscount + item.TaxAmount);
-
-                    sumTotalAmount += amountBeforeDiscount;
-                    totalDiscount += item.Discount;
-                    totalTax += item.TaxAmount;
-                    paymentAmount += item.TotalAmount;
-                }
-
-                preFactor.SumTotalAmount = Math.Round(sumTotalAmount);
-                preFactor.Discount = Math.Round(totalDiscount);
-                preFactor.PercentTax = isOfficial ? taxPercent : 0;
-                preFactor.TotalTax = Math.Round(totalTax);
-                preFactor.PaymentAmount = Math.Round(paymentAmount);
+                PreFactorAmounts.Recalculate(preFactor, taxPercent, taxAfterDiscount);
             }
 
             return model;

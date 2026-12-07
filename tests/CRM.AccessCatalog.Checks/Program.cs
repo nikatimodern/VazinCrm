@@ -126,4 +126,47 @@ Check(new CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplySummary(10, 3, 
 Check(new CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplySummary(10, 3, 3, 4).State ==
     CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplyState.Complete, "Complete supply state");
 
+
+var wf = new CRM.Core.Domain.PreFactors.Entities.PreFactor();
+var allowedStages = new Dictionary<string, int[]>
+{
+    ["AssignTamin"] = [0], ["ApproveTamin"] = [1], ["RejectTamin"] = [1,2,3], ["UndoTamin"] = [2,3],
+    ["SendToCustomer"] = [2,3], ["ApproveCustomerManual"] = [3], ["ApproveSales"] = [4],
+    ["RejectSales"] = [4], ["ApproveFinancial"] = [5], ["RejectFinancial"] = [5],
+    ["Complete"] = [6], ["UndoComplete"] = [7], ["Close"] = [4,11], ["RestoreInvalid"] = [11],
+    ["CreateOrder"] = [4,5,6], ["CreateFactor"] = [6,7]
+};
+foreach (var (operation, stages) in allowedStages)
+    foreach (var stage in Enumerable.Range(0,12))
+    {
+        wf.Pftype = stage;
+        Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(wf, operation) == stages.Contains(stage),
+            $"PreFactor workflow {operation}/{stage}");
+    }
+wf.Pftype = 6; wf.AcceptedFinancial = true;
+Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(wf, "UndoFinancial"), "Undo financial only after approval");
+wf.IsDeleted = true;
+Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(wf, "CreateFactor"), "Deleted parent cannot issue");
+Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.AllStatementsApproved(0,0), "No statements cannot approve");
+Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.AllStatementsApproved(3,2), "Pending statement prevents approval");
+Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.AllStatementsApproved(3,3), "All statements approved");
+var pricing = new CRM.Core.Domain.PreFactors.Entities.PreFactor
+{
+    OfficialType = 1,
+    PreFactorItems =
+    [
+        new() { WeightCount = "2", UnitAmount = 100m, Discount = 20m },
+        new() { WeightCount = "1", UnitAmount = 999m, IsDeleted = true }
+    ]
+};
+CRM.Core.Domain.PreFactors.Rules.PreFactorAmounts.Recalculate(pricing, 12, true);
+Check(pricing.SumTotalAmount == 200m && pricing.Discount == 20m && pricing.TotalTax == 21m &&
+    pricing.PaymentAmount == 201m && pricing.SumTotalAmountTax == 201m && pricing.PercentTax == 12,
+    "PreFactor tax after discount uses configured rate, ignores deleted items");
+CRM.Core.Domain.PreFactors.Rules.PreFactorAmounts.Recalculate(pricing, 12, false);
+Check(pricing.TotalTax == 24m && pricing.PaymentAmount == 204m, "PreFactor tax before discount");
+pricing.OfficialType = 0;
+CRM.Core.Domain.PreFactors.Rules.PreFactorAmounts.Recalculate(pricing, 12, true);
+Check(pricing.TotalTax == 0 && pricing.PaymentAmount == 180m && pricing.PercentTax == 0, "Unofficial pre-factor has no tax");
+
 Console.WriteLine($"{checks} access catalog domain checks passed. Database, endpoints and live revocation require integration tests.");

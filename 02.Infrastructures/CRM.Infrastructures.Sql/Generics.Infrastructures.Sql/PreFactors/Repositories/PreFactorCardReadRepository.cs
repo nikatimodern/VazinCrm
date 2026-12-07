@@ -57,6 +57,7 @@ public sealed class PreFactorCardReadRepository(
                     Id = g.Key!.Value,
                     Paid = g.Sum(row => row.IsReturn ? -row.Amount : row.Amount),
                     Count = g.Count(),
+                    Deposits = g.Count(row => !row.IsReturn),
                     Rejected = g.Count(row => row.Status == AccStatusEnum.رد_شده),
                     Approved = g.Count(row => row.Status == AccStatusEnum.تایید_شده)
                 }).ToDictionaryAsync(x => x.Id, ct);
@@ -85,7 +86,7 @@ public sealed class PreFactorCardReadRepository(
                     parent.FinalAmount, payment?.Paid ?? 0m, payment?.Count ?? 0, state,
                     supplies.GetValueOrDefault(parent.Id), orders.GetValueOrDefault(parent.Id) ?? [],
                     factors.GetValueOrDefault(parent.Id), externalSummary?.Count ?? 0,
-                    externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true);
+                    externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true) { DepositCount = payment?.Deposits ?? 0 };
             }
         }
         return result;

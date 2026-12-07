@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CRM.Core.Domain.Deals.Enums;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Repositories;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.EndPoint.FrontEnd.Models.PreFactors;
 using CRM.EndPoint.FrontEnd.Security;
 
@@ -36,13 +37,21 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFa
 
         // Existing shared-card restrictions are supplied by the caller during the compatibility phase.
         foreach (var action in actions.Distinct(StringComparer.Ordinal))
-            permittedActions[action] = await access.AllowedMaterializedIdsAsync(rows, action, ct);
+        {
+            var candidates = loadDetails ? WorkflowCandidates(rows, action) : rows;
+            permittedActions[action] = candidates.Length == 0 ? new HashSet<Guid>()
+                : await access.AllowedMaterializedIdsAsync(candidates, action, ct);
+        }
 
         if (openDealActions.Count > 0)
         {
             var open = rows.Where(row => !IsDealClosed(row)).ToArray();
             foreach (var action in openDealActions.Distinct(StringComparer.Ordinal))
-                permittedActions[action] = await access.AllowedMaterializedIdsAsync(open, action, ct);
+            {
+                var candidates = loadDetails ? WorkflowCandidates(open, action) : open;
+                permittedActions[action] = candidates.Length == 0 ? new HashSet<Guid>()
+                    : await access.AllowedMaterializedIdsAsync(candidates, action, ct);
+            }
         }
 
         IReadOnlySet<Guid> customers = rows.Length == 0
@@ -60,6 +69,17 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFa
 
         return new PreFactorCardBatch(rows, cards, permittedActions, customers);
     }
+
+    private static PreFactor[] WorkflowCandidates(PreFactor[] rows, string action) => action switch
+    {
+        "AssignTamin" => rows.Where(row => PreFactorWorkflowRules.CanPerform(row, action) ||
+            PreFactorWorkflowRules.CanPerform(row, "ResendTamin")).ToArray(),
+        "ApproveTamin" or "RejectTamin" or "ApproveSales" or "RejectSales" or
+        "ApproveFinancial" or "RejectFinancial" or "EditSalesAmount" or "Close" or
+        "Complete" or "UndoComplete" or "RestoreInvalid" or "SendToCustomer" or
+        "ApproveCustomerManual" => rows.Where(row => PreFactorWorkflowRules.CanPerform(row, action)).ToArray(),
+        _ => rows
+    };
 
     private static bool IsDealClosed(PreFactor row) =>
         row.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
