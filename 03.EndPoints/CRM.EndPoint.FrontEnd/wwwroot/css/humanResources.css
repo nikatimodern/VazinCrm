@@ -178,7 +178,7 @@
     --hr-stat-accent:var(--color-secondary,#5811B4);
     --hr-stat-surface:var(--color-secondary-light,#F3EDFC);
     --hr-stat-control-bg:color-mix(in srgb,var(--color-background,#F0F1F7) 50%,var(--color-surface,#FFFFFF));
-    display:grid; grid-template-columns:minmax(0,1fr) 42px;
+    display:grid; grid-template-columns:42px minmax(0,1fr);
     grid-template-rows:auto auto 1fr auto; direction:rtl;
     align-items:center; column-gap:8px; row-gap:6px; min-width:0; padding:9px 10px;
     border:1px solid var(--hr-border); border-radius:8px; background:var(--color-surface,#FFFFFF);
@@ -197,24 +197,24 @@
 #hrEmployeeWorkspace .hr-statistics-card > .hr-statistics-banner,
 #hrEmployeeWorkspace .hr-statistics-banner > .hr-statistics-banner-content { display:contents; }
 #hrEmployeeWorkspace .hr-statistics-title {
-    grid-column:1; grid-row:1;
-    display:flex; align-items:center; justify-content:flex-start; gap:7px; min-width:0;
+    grid-column:2; grid-row:1;
+    display:flex; align-items:center; justify-content:space-between; gap:7px; min-width:0;
 }
 #hrEmployeeWorkspace .hr-statistics-title .hr-heading {
     font:700 14px/1.5 IRANSansBold,IRANSans,sans-serif;
     color:var(--color-text,#212529); margin:0;
 }
 #hrEmployeeWorkspace .hr-statistics-arrow {
-    order:-1; display:inline-flex; align-items:center; justify-content:center;
-    width:25px; height:25px; flex:0 0 25px; border-radius:50%;
-    border:1px solid var(--hr-border); color:var(--hr-muted);
-    background:var(--color-surface,#FFFFFF); font-size:12px; text-decoration:none; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+    width:25px; height:25px; flex:0 0 25px;
+    border:0; border-radius:0; color:var(--hr-muted);
+    background:transparent; font-size:14px; text-decoration:none; cursor:pointer;
 }
 #hrEmployeeWorkspace .hr-statistics-arrow:hover {
-    color:var(--hr-stat-accent); background:var(--hr-stat-control-bg); border-color:var(--hr-stat-accent);
+    color:var(--hr-stat-accent); background:transparent;
 }
 #hrEmployeeWorkspace .hr-statistics-icon {
-    grid-column:2; grid-row:1; align-self:center;
+    grid-column:1; grid-row:1; align-self:center;
     display:grid; place-items:center; width:42px; height:42px;
     font-size:21px; border-radius:50%;
     border:1px solid color-mix(in srgb,var(--hr-stat-accent) 15%,var(--hr-border));
