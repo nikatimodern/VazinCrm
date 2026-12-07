@@ -63,21 +63,21 @@
     }
 
     @if (acceptedCard && canExport) {
-        <button type="button" class="flex-center @(unified ? "pf-unified-card__count-action" : "")" aria-label="ارتباط مالی" data-title-right="ارتباط مالی"  onclick="showPreFactorExternalSotwaresModal('@Model.Id', '@Model.SerialNumber')">
+        <button type="button" class="flex-center @(unified ? "icon-action-counted" : "")" aria-label="@(unified ? $"ارتباط مالی، {externalTransferCount} انتقال" : "ارتباط مالی")" data-title-right="@(unified ? $"ارتباط مالی ({externalTransferCount})" : "ارتباط مالی")"  onclick="showPreFactorExternalSotwaresModal('@Model.Id', '@Model.SerialNumber')">
             <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                 <i class="fa fa-link" aria-hidden="true"></i>
             </span>
-            @if (unified && externalTransferCount > 0) { <span class="pf-unified-card__icon-count" aria-label="تعداد ارتباط مالی">@externalTransferCount</span> }
+            @if (unified) { <span class="icon-action-count @(externalTransferCount == 0 ? "d-none" : "")" aria-hidden="true">@externalTransferCount</span> }
         </button>
     }
 
     @if (!externalCustomer) {
         if (canOpenAttachments && (!unified || !Model.IsDeleted)) {
-            <button type="button" class="flex-center @(unified ? "pf-unified-card__count-action" : "")" aria-label="پیوست ها" data-title-right="پیوست ها" style="color:var(--DarkColor)" data-document-permission="Attachment.View" onclick="AttachDoc('@Model.Id')">
+            <button type="button" class="flex-center @(unified ? "icon-action-counted" : "")" aria-label="@(unified ? $"پیوست‌ها، {attachmentCount} مورد" : "پیوست ها")" data-title-right="@(unified ? $"پیوست‌ها ({attachmentCount})" : "پیوست ها")" style="color:var(--DarkColor)" data-document-permission="Attachment.View" onclick="AttachDoc('@Model.Id')">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fa fa-paperclip"></i>
                 </span>
-                @if (unified && attachmentCount > 0) { <span class="pf-unified-card__icon-count" aria-label="تعداد پیوست‌ها">@attachmentCount</span> }
+                @if (unified) { <span class="icon-action-count @(attachmentCount == 0 ? "d-none" : "")" aria-hidden="true">@attachmentCount</span> }
             </button>
         }
 

@@ -93,3 +93,7 @@ Use `PreFactorChanges.beginRead(container, PageRuntime.current?.signal)` before 
 ### Unified pre-factor card presentation
 
 The shared card list keeps the `.pf-accepted-list` wrapper and `data-prefactor-id` reconciliation contract. `.pf-unified-card` scopes stage-7 styles to existing shared-card consumers. Responsive layouts use the named accepted-prefactor container, not viewport width. Customer profile reuses the related-factor modal shell and the existing scope-aware combined invoice endpoint, with the original CrmFactors/Sepidar presentation settings enforced. General actions and descriptions remain shared partials. Do not copy role-specific card markup into new consumers.
+
+### Public counted icon action
+
+Use `button.icon-action-counted[data-title-right]` with the existing icon wrapper and a direct child `span.icon-action-count` (aria-hidden, d-none when zero). Set `data-title-right` to the action label followed by the count in parentheses and include count in the button's accessible label. CSS in site.css is extracted from the invoice financial-link action, not an alternate badge design; card-specific compact container sizing remains in CartableStyle.css. When updating a count dynamically, update text, d-none, aria-label and data-title-right together. Factor financial-link refresh uses the common count class. Do not duplicate badge styles for other entities.

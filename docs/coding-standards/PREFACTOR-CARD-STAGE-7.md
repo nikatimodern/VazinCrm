@@ -29,3 +29,7 @@ Keep only statement and related invoice buttons visible in the fixed operation r
 ## مصوبه نهایی نام‌گذاری عملیات برگشتی ـ 2026-12-07
 
 جایگزین نام‌گذاری «ارجاع به...» و «لغو» در بازبینی‌های قبلی: مرحله ۱ «عدم تأیید تأمین»؛ مراحل ۲ و ۳ «رد تأیید تأمین» و «رد تأیید تأمین و بازگشت»؛ مرحله ۴ «عدم تأیید مدیر فروش»؛ مرحله ۵ «عدم تأیید مالی»؛ مرحله ۶ «رد تأیید مالی» و «رد تأیید مالی و بازگشت»؛ مرحله ۷ «رد اتمام کار». عنوان گروه «عدم تأیید و رد». فقط متن و عنوان گروه تغییر می‌کنند؛ رفتار، مجوز، مرحله و مسیر اکشن‌ها ثابت هستند.
+
+## Third UI review
+
+Fix inherited factor-button flex-grow; both fixed actions remain content-sized. Use compact Operations disclosure with rotating chevron and accessible tooltip, hide visual group headings (retain accessible section names), and wrap compact bordered groups without labels. Only the two explicit reject-and-return actions receive the solid danger style; ordinary reject/non-approval remains outline. Rename production action to حواله تولید. Extract the existing factor counted-action CSS to public site.css classes, reuse exact icon wrapper, zero-count behavior, and numeric data-title-right in factor and pre-factor cards; update the factor count refresh selector. No changes to handlers, permissions, or stage conditions.

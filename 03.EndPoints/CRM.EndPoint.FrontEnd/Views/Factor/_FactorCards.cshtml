@@ -155,7 +155,7 @@
                     }
 
                     @if (passType != 8 && canExport) {
-                        <button type="button" class="flex-center factor-transfer-action"
+                        <button type="button" class="flex-center icon-action-counted"
                                 data-factor-transfer-id="@item.Id"
                                 aria-label="ارتباط مالی، @item.ExternalTransferCount انتقال"
                                 data-title-right="ارتباط مالی (@item.ExternalTransferCount)"
@@ -163,7 +163,7 @@
                             <span class="pf-accepted-card__action-icon" aria-hidden="true">
                                 <i class="fa fa-link"></i>
                             </span>
-                            <span class="factor-transfer-count @(item.ExternalTransferCount == 0 ? "d-none" : "")" aria-hidden="true">@item.ExternalTransferCount</span>
+                            <span class="icon-action-count @(item.ExternalTransferCount == 0 ? "d-none" : "")" aria-hidden="true">@item.ExternalTransferCount</span>
                         </button>
                     }
 

@@ -43,7 +43,7 @@ function updateFactorTransferCount(factorId, items) {
     const count = new Set(items.map(item => item.mappingId).filter(Boolean)).size;
     document.querySelectorAll("[data-factor-transfer-id]").forEach(button => {
         if (button.dataset.factorTransferId !== factorId) return;
-        const badge = button.querySelector(".factor-transfer-count");
+        const badge = button.querySelector(".icon-action-count");
         if (!badge) return;
         badge.textContent = count;
         badge.classList.toggle("d-none", count === 0);

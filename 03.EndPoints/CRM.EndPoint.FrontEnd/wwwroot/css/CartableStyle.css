@@ -2118,40 +2118,16 @@
 }
 
 
-/* Compact transfer count on the existing financial-link action. */
-.pf-accepted-card__action-list > .factor-transfer-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 30px;
-}
-.pf-accepted-card__action-list .factor-transfer-count {
-    position: static;
-    flex-shrink: 0;
-    min-width: 19px;
-    height: 18px;
-    padding: 0 4px;
-    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-    border-radius: 6px;
-    background: color-mix(in srgb, currentColor 8%, white);
-    color: inherit;
-    font: 500 12px/16px IRANSansMedium;
-    text-align: center;
-    pointer-events: none;
-}
 @container accepted-prefactor (min-width: 992px) {
-    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) {
+    .pf-accepted-card__action-list > .icon-action-counted:has(.icon-action-count:not(.d-none)) {
         width: auto;
         max-width: 100%;
         gap: 0;
     }
-    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) .pf-accepted-card__action-icon {
+    .pf-accepted-card__action-list > .icon-action-counted:has(.icon-action-count:not(.d-none)) .pf-accepted-card__action-icon {
         width: 16px;
     }
-    .pf-accepted-card__action-list > .factor-transfer-action:has(.factor-transfer-count:not(.d-none)) .factor-transfer-count {
+    .pf-accepted-card__action-list > .icon-action-counted:has(.icon-action-count:not(.d-none)) .icon-action-count {
         min-width: 13px;
         padding-inline: 1px;
     }
@@ -2396,8 +2372,6 @@
 .pf-unified-card__state { display:inline-flex; gap:4px; align-items:center; border:1px solid currentColor; border-radius:5px; padding:1px 5px; font-size:11px; }
 .pf-unified-card__state--deleted { color:#545961; background:#F0F1F7; }
 .pf-unified-card__state--returned { color:#A41350; background:#FCE8F0; }
-.pf-unified-card .pf-accepted-card__action-list > .pf-unified-card__count-action:has(.pf-unified-card__icon-count) { gap:3px; }
-.pf-unified-card__icon-count { min-width:15px; padding:0 2px; border:1px solid var(--pf-border); border-radius:4px; font:10px/1.4 IRANSansMedium; }
 .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor { gap:5px; padding:7px; }
 .pf-unified-card .pf-accepted-card__section { padding-block:5px; }
 .pf-unified-card .pf-accepted-card__section h3 { margin-bottom:2px; padding-bottom:4px; }
@@ -2407,28 +2381,29 @@
 .pf-unified-card .pf-compact-operations {
     position:relative; display:block; min-width:0; min-height:27px; padding:0;
 }
-.pf-unified-card .pf-compact-operations--expandable { padding-inline-end:39px; }
+.pf-unified-card .pf-compact-operations--expandable { --pf-disclosure-space:84px; padding-inline-end:var(--pf-disclosure-space); }
 .pf-unified-card .pf-compact-group { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
 .pf-unified-card .pf-compact-group--fixed { justify-content:flex-start; min-height:27px; }
 .pf-unified-card .pf-compact-assignment { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
 .pf-unified-card .pf-compact-assignment select { width:auto; max-width:100%; min-height:27px; }
 .pf-unified-card .pf-compact-operations .pf-compact-btn {
     display:inline-flex; align-items:center; justify-content:center; gap:4px;
-    box-sizing:border-box; width:auto !important; height:27px; min-height:27px;
+    box-sizing:border-box; flex:0 0 auto; flex-wrap:nowrap; width:auto !important; height:27px; min-height:27px;
     padding:3px 7px !important; margin:0; border:1px solid var(--pf-btn-border,#DDE1E8);
     border-radius:5px !important; background:var(--pf-btn-bg,#fff); color:var(--pf-btn-color,#545961);
     box-shadow:none; font:11px/1.4 IRANSansMedium !important; white-space:nowrap;
     cursor:pointer; transition:background-color .15s, border-color .15s, color .15s;
 }
 .pf-unified-card .pf-compact-btn--positive { --pf-btn-bg:#00665C; --pf-btn-border:#00665C; --pf-btn-color:#fff; --pf-btn-hover:#004944; }
-.pf-unified-card .pf-compact-btn--reject { --pf-btn-bg:#FCE8F0; --pf-btn-border:#A41350; --pf-btn-color:#A41350; --pf-btn-hover:#F8D1E2; }
+.pf-unified-card .pf-compact-btn--reject { --pf-btn-bg:var(--color-surface,#fff); --pf-btn-border:var(--color-danger,#A41350); --pf-btn-color:var(--color-danger,#A41350); --pf-btn-hover:var(--color-danger-light,#FCE8F0); }
+.pf-unified-card .pf-compact-btn--return { --pf-btn-bg:var(--color-danger,#A41350); --pf-btn-border:var(--color-danger,#A41350); --pf-btn-color:#fff; --pf-btn-hover:color-mix(in srgb,var(--color-danger,#A41350) 83%,#000); }
 .pf-unified-card .pf-compact-btn--neutral { --pf-btn-bg:#fff; --pf-btn-border:#AEB5BF; --pf-btn-color:#545961; --pf-btn-hover:#F0F1F7; }
 .pf-unified-card .pf-compact-btn--outline-danger { --pf-btn-bg:#fff; --pf-btn-border:#A41350; --pf-btn-color:#A41350; --pf-btn-hover:#FCE8F0; }
 .pf-unified-card .pf-compact-operations .pf-accepted-card__deposit-btn--empty,
 .pf-unified-card .pf-compact-operations .pf-accepted-card__view-factors-btn--empty {
     --pf-btn-bg:#fff; --pf-btn-border:#AEB5BF; --pf-btn-color:#545961; --pf-btn-hover:#F0F1F7;
 }
-.pf-unified-card .pf-compact-operations .pf-compact-btn:hover:not(:disabled) { background:var(--pf-btn-hover,#F0F1F7); border-color:var(--pf-btn-color,#545961); }
+.pf-unified-card .pf-compact-operations .pf-compact-btn:hover:not(:disabled) { background:var(--pf-btn-hover,#F0F1F7); border-color:var(--pf-btn-border,#DDE1E8); }
 .pf-unified-card .pf-compact-operations .pf-compact-btn:focus-visible { outline:2px solid #5811B4; outline-offset:2px; }
 .pf-unified-card .pf-compact-operations .pf-compact-btn:disabled {
     background:#F0F1F7; border-color:#C9CED6; color:#838E98; cursor:not-allowed; opacity:1; box-shadow:none;
@@ -2444,34 +2419,31 @@
 .pf-unified-card .pf-compact-more { min-width:0; }
 .pf-unified-card .pf-compact-operations--expandable:not(:has(> .pf-compact-group--fixed)) > .pf-compact-more[open] { padding-top:27px; }
 .pf-unified-card .pf-compact-toggle {
-    position:absolute; inset-inline-end:0; top:0; display:grid; place-items:center;
-    width:32px; height:27px; border-radius:6px; list-style:none; user-select:none;
-    cursor:pointer; color:var(--pf-operation-accent); background:transparent;
-    transition:background-color .15s, color .15s;
+    position:absolute; inset-inline-end:0; top:0; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    box-sizing:border-box; width:76px; height:27px; padding:2px 6px; border:1px solid var(--pf-border);
+    border-radius:5px; list-style:none; user-select:none;
+    cursor:pointer; color:var(--pf-operation-accent); background:var(--color-surface,#fff);
+    font:11px/1.4 IRANSansMedium; transition:background-color .15s, color .15s, border-color .15s;
 }
 .pf-unified-card .pf-compact-toggle::-webkit-details-marker { display:none; }
 .pf-unified-card .pf-compact-toggle::marker { content:""; }
-.pf-unified-card .pf-compact-toggle:hover { background:#fff; }
+.pf-unified-card .pf-compact-toggle:hover { background:color-mix(in srgb,var(--pf-operation-accent) 8%,#fff); border-color:var(--pf-operation-accent); }
 .pf-unified-card .pf-compact-toggle:focus-visible { outline:2px solid #5811B4; outline-offset:2px; }
 .pf-unified-card .pf-compact-toggle i { font-size:12px; transition:transform .18s ease; }
-.pf-unified-card .pf-compact-more[open] > .pf-compact-toggle { background:#fff; }
+.pf-unified-card .pf-compact-more[open] > .pf-compact-toggle { background:color-mix(in srgb,var(--pf-operation-accent) 8%,#fff); border-color:var(--pf-operation-accent); }
 .pf-unified-card .pf-compact-more[open] > .pf-compact-toggle i { transform:rotate(180deg); }
 .pf-unified-card .pf-compact-more__content {
-    display:grid; grid-template-columns: minmax(0,1fr); gap:5px;
-    margin-top:5px; margin-inline-end:-39px; padding:6px;
-    border:1px solid var(--pf-border); border-radius:7px; background:#fff;
+    display:flex; flex-wrap:wrap; align-items:flex-start; gap:5px;
+    margin-top:5px; margin-inline-end:calc(-1 * var(--pf-disclosure-space)); padding:5px;
+    border:1px solid var(--pf-border); border-radius:7px; background:var(--color-surface,#fff);
 }
 .pf-unified-card .pf-compact-more:not([open]) > .pf-compact-more__content { display:none; }
-.pf-unified-card .pf-compact-section { min-width:0; display:grid; grid-template-columns:112px minmax(0,1fr); align-items:start; gap:6px; padding:5px 6px; border-radius:5px; background:#F8F9FB; }
-.pf-unified-card .pf-compact-section h4 { display:flex; align-items:center; gap:5px; font:11px/27px IRANSansMedium; margin:0; color:#545961; white-space:nowrap; }
-.pf-unified-card .pf-compact-section h4 i { font-size:12px; width:15px; text-align:center; }
-.pf-unified-card .pf-compact-section--approve h4 { color:#00665C; }
-.pf-unified-card .pf-compact-section--return h4 { color:#A41350; }
-.pf-unified-card .pf-compact-section--return { background:#FFF7FA; }
-@container accepted-prefactor (max-width:480px) {
-    .pf-unified-card .pf-compact-section { grid-template-columns:minmax(0,1fr); gap:2px; }
-    .pf-unified-card .pf-compact-section h4 { line-height:1.6; }
+.pf-unified-card .pf-compact-section {
+    flex:0 1 auto; min-width:0; max-width:100%;
+    padding:3px; border:1px solid var(--pf-border);
+    border-radius:5px; background:var(--color-surface,#fff);
 }
+.pf-unified-card .pf-compact-section .pf-compact-group { justify-content:flex-start; }
 .pf-unified-card .pf-unified-card__blocker { flex:1 0 100%; color:#A41350; font-size:10px; line-height:1.5; }
 .pf-unified-card__note { font-size:12px; line-height:1.65; overflow-wrap:anywhere; }
 .pf-unified-card__note > span { color:var(--pf-muted); font-weight:600; }
