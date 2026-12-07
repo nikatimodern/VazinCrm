@@ -7237,133 +7237,91 @@ table tr.payment-vosoled > td {
 }
 
 
-/* Compact cashier balance card (Cash/Index). */
-#cashBalanceContainer {
-	min-width: 0;
-}
-
 .cash-summary {
 	display: flex;
 	flex-direction: column;
-	align-self: center;
-	gap: 2px;
-	padding: 4px 10px;
-	width: 510px;
-	max-width: 100%;
-	min-width: 0;
-	box-sizing: border-box;
-	border: 1px solid #d5e0df;
-	border-radius: 9px;
+	gap: 4px;
+	padding: 6px 10px;
+	border: 1px solid #00a13b;
+	border-radius: 10px;
 	background: #fff;
-	box-shadow: 0 1px 3px rgba(15, 60, 55, .06);
-	color: #23323a;
+	max-width: 100%;
 }
 
-.cash-summary .cash-summary__select {
-	width: 100%;
-	min-width: 0;
-	height: 23px;
-	min-height: 23px;
-	padding-block: 0;
-	font-size: 13px;
-	line-height: 21px;
-	border-color: #dce5e5;
-	text-overflow: ellipsis;
+
+.cash-summary.cash-summary--pending {
+	border-color: #bb7600;
 }
+
+
+.cash-summary.cash-summary--negative {
+	border-color: #dc2626;
+}
+
 
 .cash-summary__header {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.18fr);
-	align-items: stretch;
-	gap: 8px;
-	min-width: 0;
-}
-
-.cash-summary__metric {
 	display: flex;
-	flex-direction: column;
 	align-items: center;
-	justify-content: center;
-	min-width: 0;
-	min-height: 34px;
-	gap: 0;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	width: 100%;
+	column-gap: 24px;
+	row-gap: 8px;
 }
 
-.cash-summary__metric--spent {
-	border-inline-start: 1px solid #e6ebed;
-}
 
-.cash-summary__label {
-	display: inline-flex;
+.cash-summary__meta {
+	display: flex;
 	align-items: center;
-	justify-content: center;
-	gap: 4px;
+	gap: 14px;
+	
 	font-size: 12px;
-	color: #536171;
-	white-space: nowrap;
-	line-height: 15px;
+	color: #525865;
+	flex-grow: 1;
+	flex-wrap: wrap;
+	justify-content: space-around;
 }
 
-.cash-summary__amount {
-	font-family: IRANSansBold;
-	font-size: 15px;
-	font-variant-numeric: tabular-nums;
-	overflow-wrap: anywhere;
-	text-align: center;
-	line-height: 19px;
-	max-width: 100%;
-	color: #27343d;
+
+.cash-summary__meta b {
+	color: #111827;
 }
 
-.cash-summary__info {
-	display: inline-flex;
-	align-items: center;
+
+.cash-summary__balance-row {
+	flex-grow: 1;
+	display: flex;
 	justify-content: center;
-	border: 0;
-	padding: 0;
-	width: 25px;
-	height: 25px;
-	margin-block: -5px;
-	border-radius: 50%;
-	background: transparent;
-	color: #64748b;
-	font-size: 15px;
-	cursor: pointer;
-	touch-action: manipulation;
 }
 
-.cash-summary__info:hover,
-.cash-summary__info:focus-visible {
-	color: #08756d;
-	background: #e6f3f0;
-}
 
-.cash-summary .cash-balance-badge {
-	border-radius: 6px;
-	background: #e7f4e9;
+.cash-balance-badge {
+	display: inline-flex;
+	align-items: baseline;
+	gap: .25rem;
+	padding: 3px 10px;
+	
+	border-radius: 999px;
+	
+	font-size: 14px;
+	font-family: IRANSansBold;
+	
+	background: #dcfce7;
 	color: #166534;
-	padding: 0 4px;
 }
 
-.cash-summary .cash-balance-badge .cash-summary__label,
-.cash-summary .cash-balance-badge .cash-summary__amount {
-	color: inherit;
+
+.cash-summary.cash-summary--pending .cash-balance-badge {
+	background: #fef3c7;
+	color: #92400e;
 }
 
-.cash-summary .cash-balance-badge .cash-summary__amount {
-	font-size: 18px;
-	line-height: 19px;
+
+.cash-summary.cash-summary--negative .cash-balance-badge {
+	background: #fee2e2;
+	color: #991b1b;
 }
 
-.cash-summary--negative .cash-balance-badge {
-	background: #fce8e7;
-	color: #b42318;
-}
-
-.cash-summary--zero .cash-balance-badge {
-	background: #eef1f4;
-	color: #526170;
-}
 
 .cash-summary__progress {
 	display: flex;
@@ -7382,9 +7340,10 @@ table tr.payment-vosoled > td {
 	align-items: center;
 	overflow: hidden;
 	white-space: nowrap;
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 14px;
-	font-family: IRANSansBold;
+	font-family: IRANSansMedium;
+	font-weight: normal;
 }
 
 .cash-summary__segment--spent { background: #dce3e8; color: #435361; }
@@ -7419,8 +7378,11 @@ table tr.payment-vosoled > td {
 	border-top: 1px solid #e9edf0;
 }
 
-.cash-summary-popover__row i {
+.cash-summary-popover__row i,
+.cash-summary-popover__row svg {
 	font-size: 15px;
+	width: 15px;
+	height: 15px;
 	text-align: center;
 }
 
@@ -7435,22 +7397,6 @@ table tr.payment-vosoled > td {
 .cash-summary-popover__pending { color: #b77912; }
 .cash-summary-popover__balance { color: #08756d; }
 .cash-summary-popover__deficit { color: #b42318; }
-
-@media (max-width: 575.98px) {
-	#cashBalanceContainer {
-		flex-basis: 100%;
-	}
-
-	.cash-summary {
-		width: 100%;
-		padding-inline: 7px;
-	}
-
-	.cash-summary__header { gap: 4px; }
-	.cash-summary__label { font-size: 11px; }
-	.cash-summary__amount { font-size: clamp(13px, 3.6vw, 15px); }
-	.cash-summary .cash-balance-badge .cash-summary__amount { font-size: clamp(15px, 4.2vw, 18px); }
-}
 
 .currencyHint {
 	display: block;

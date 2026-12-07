@@ -570,20 +570,24 @@ const callBackCashFilter = () => {
 const initCashierBalanceUI = (data) => {
     const container = document.getElementById("cashBalanceContainer");
     if (!container) return;
-    const selectedId = container.querySelector("select")?.value;
     container.querySelectorAll("[data-bs-toggle='popover']").forEach(el => bootstrap.Popover.getInstance(el)?.dispose());
     if (!Array.isArray(data) || !data.length) {
         container.replaceChildren();
         return;
     }
-
-    const individualAccounts = data.filter(x => x.cashierId !== "00000000-0000-0000-0000-000000000000");
-    const accounts = individualAccounts.length ? individualAccounts : data;
+    const selectedId = container.querySelector("select")?.value;
+    const accounts = data;
     const selected = accounts.find(x => x.cashierId === selectedId) ?? accounts[0];
-    const { totalCredit, totalDebit, balance, approvedDebit, pendingDebit, approvedBalance } = selected;
-    const format = value => value.toLocaleString();
-    const statusClass = balance < 0 ? "cash-summary--negative" : balance === 0 ? "cash-summary--zero" : "";
-
+    const balance = selected.balance;
+    data = selected;
+    let statusClass = "";
+    if (balance < 0) {
+        statusClass = "cash-summary--negative";
+    } else if (!data.isAccepted) {
+        statusClass = "cash-summary--pending";
+    }
+    
+    const { totalCredit, totalDebit } = data;
     const usedPercent = totalCredit > 0 ? Math.max(0, Math.min(100, totalDebit / totalCredit * 100)) : 0;
     const remainingPercent = 100 - usedPercent;
     const hasFunds = totalCredit > 0;
@@ -599,47 +603,54 @@ const initCashierBalanceUI = (data) => {
                <span class="cash-summary__segment cash-summary__segment--remaining" style="width:${remainingPercent}%">${remainingPercent >= 25 ? Math.round(remainingPercent) + "٪ مانده" : ""}</span>`;
 
     container.innerHTML = `
-        <div class="cash-summary ${statusClass}" dir="rtl" aria-label="بالانس تنخواه، مبالغ به ریال">
-            ${accounts.length > 1 ? '<select class="form-select form-select-sm cash-summary__select" aria-label="انتخاب تنخواه"></select>' : ""}
+        <div class="cash-summary ${statusClass}">
+            ${accounts.length > 1 ? `<select class="form-select form-select-sm mb-1" aria-label="انتخاب تنخواه"></select>` : ""}
+
             <div class="cash-summary__header">
-                <div class="cash-summary__metric">
-                    <span class="cash-summary__label">موجودی</span>
-                    <b class="cash-summary__amount" dir="ltr">${format(totalCredit)}</b>
-                </div>
-                <div class="cash-summary__metric cash-summary__metric--spent">
-                    <span class="cash-summary__label">
-                        هزینه شده
-                        <button type="button" class="cash-summary__info" aria-label="جزئیات هزینه‌ها"
-                                data-bs-toggle="popover" data-bs-placement="bottom" data-bs-html="true"
-                                data-bs-custom-class="cash-summary-popover">
-                            <i class="fa fa-info-circle" aria-hidden="true"></i>
-                        </button>
+
+                <div class="cash-summary__meta">
+                    <span>
+                        موجودی:
+                        <b>${data.totalCredit.toLocaleString()}</b>
                     </span>
-                    <b class="cash-summary__amount" dir="ltr">${format(totalDebit)}</b>
+                    <span>
+                        هزینه شده:
+                        <b>${data.totalDebit.toLocaleString()}</b>
+                        <span class="info-icon-popover" tabindex="0" role="button" aria-label="جزئیات هزینه‌ها"
+                              data-bs-toggle="popover" data-bs-placement="top" data-bs-html="true"
+                              data-bs-custom-class="cash-summary-popover">
+                            <i class="fa fa-info-circle"></i>
+                        </span>
+                    </span>
                 </div>
-                <div class="cash-summary__metric cash-balance-badge">
-                    <span class="cash-summary__label">مانده (ریال)</span>
-                    <b class="cash-summary__amount" dir="ltr">${format(balance)}</b>
+                <div class="cash-summary__balance-row">
+                    <span class="cash-balance-badge">
+                        مانده:
+                        <span class="direction-ltr">${balance.toLocaleString()}</span>
+                        <span style="font-size: 11px">ريال</span>
+                    </span>
                 </div>
+
             </div>
+
             <div class="cash-summary__progress" role="img" aria-label="${progressLabel}" title="${progressLabel}">
                 ${segments}
             </div>
+
         </div>
     `;
-
-    container.querySelector(".cash-summary__info").dataset.bsContent = `
+    container.querySelector("[data-bs-toggle=\'popover\']").dataset.bsContent = `
         <div class="cash-summary-popover__row">
-            <i class="fa fa-check-circle cash-summary-popover__approved" aria-hidden="true"></i>
-            <span>هزینه تأییدشده</span><b dir="ltr">${format(approvedDebit)}</b>
+            <i class="fas fa-check-circle cash-summary-popover__approved" aria-hidden="true"></i>
+            <span>هزینه تأییدشده</span><b dir="ltr">${data.approvedDebit.toLocaleString()}</b>
         </div>
         <div class="cash-summary-popover__row">
-            <i class="fa fa-clock-o cash-summary-popover__pending" aria-hidden="true"></i>
-            <span>هزینه تأییدنشده</span><b dir="ltr">${format(pendingDebit)}</b>
+            <i class="fas fa-clock cash-summary-popover__pending" aria-hidden="true"></i>
+            <span>هزینه تأییدنشده</span><b dir="ltr">${data.pendingDebit.toLocaleString()}</b>
         </div>
         <div class="cash-summary-popover__row">
-            <i class="fa fa-money cash-summary-popover__balance" aria-hidden="true"></i>
-            <span>مانده تأییدشده</span><b dir="ltr" class="${approvedBalance < 0 ? "cash-summary-popover__deficit" : ""}">${format(approvedBalance)}</b>
+            <i class="fas fa-wallet cash-summary-popover__balance" aria-hidden="true"></i>
+            <span>مانده تأییدشده</span><b dir="ltr" class="${data.approvedBalance < 0 ? "cash-summary-popover__deficit" : ""}">${data.approvedBalance.toLocaleString()}</b>
         </div>
     `;
 
