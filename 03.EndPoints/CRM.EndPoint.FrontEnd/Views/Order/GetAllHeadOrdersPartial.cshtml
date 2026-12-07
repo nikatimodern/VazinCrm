@@ -34,6 +34,16 @@
     var canRequest = !isDealClosed && showAddRequestAmountBtn;
     canChange = canChange && !isDealClosed;
     <div class="orderBox @($"orderBox_col{(int)item.Status}")" data-id="@item.Id" data-order-can-change="@canChange.ToString().ToLowerInvariant()">
+        @if (passType == 5) {
+            var statusText = item.Status switch {
+                OrderHeadStatusEnum.ثبت_اولیه => "ثبت اولیه",
+                OrderHeadStatusEnum.تولید => "طراحی و تولید",
+                OrderHeadStatusEnum.آماده_تحویل => "آماده تحویل",
+                OrderHeadStatusEnum.تحویل_شده => "تحویل شده",
+                _ => "نامشخص"
+            };
+            <div class="pf-related-order-status">@statusText</div>
+        }
         <div class="d-flex flex-column justify-content-between p-2 w-100" style="column-gap:14px">
             <div class="order-card-facts">
                 <div><span>شماره حواله</span><strong>@item.OrderNumber</strong></div>
@@ -52,16 +62,6 @@
             </div>
             <div class="order-card-actions">
                 <div class="order-card-icon-actions">
-                    @if (passType == 5) {
-                        var statusText = item.Status switch {
-                            OrderHeadStatusEnum.ثبت_اولیه => "ثبت اولیه",
-                            OrderHeadStatusEnum.تولید => "طراحی و تولید",
-                            OrderHeadStatusEnum.آماده_تحویل => "آماده تحویل",
-                            OrderHeadStatusEnum.تحویل_شده => "تحویل شده",
-                            _ => "نامشخص"
-                        };
-                        <span class="pf-related-order-status">وضعیت: <strong>@statusText</strong></span>
-                    }
                     <button class="flex-center px-2" data-title="مشاهده" style="color:var(--DarkColor)" onclick="PreviewOrderPrint('@item.Id', '@(passType == 5 ? item.Prefactor : null)')">
                         <i class="mp fa fa-eye"></i>
                     </button>

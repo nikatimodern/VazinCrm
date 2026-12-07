@@ -286,5 +286,21 @@
 #preFactorOrdersModal .pf-order-modal-empty[hidden] { display:none !important; }
 #preFactorOrdersModal .pf-order-modal-empty-icon { font-size:30px; color:var(--color-primary,#004944); opacity:.65; }
 #preFactorOrdersModal .pf-order-modal-empty-title { margin:0; color:var(--color-text-muted,#545961); font:400 13px/1.8 IRANSans; }
-.pre-factor-order-workspace .pf-related-order-status { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; color:#545961; font:11px/1.7 IRANSans; }
-.pre-factor-order-workspace .pf-related-order-status strong { color:var(--order-accent,#004944); font-family:IRANSansMedium; }
+/* In the related-order modal only, replace the top border with a compact status header. */
+#preFactorOrdersModal .pre-factor-order-workspace .orderBox {
+  flex-direction:column;
+  border-top:0;
+}
+#preFactorOrdersModal .pre-factor-order-workspace .orderBox > .pf-related-order-status {
+  display:block;
+  width:100%;
+  flex-shrink:0;
+  box-sizing:border-box;
+  padding:2px 8px;
+  min-height:22px;
+  border-radius:6px 6px 0 0;
+  background:var(--order-accent,#004944);
+  color:#fff;
+  text-align:right;
+  font:500 11px/1.7 IRANSansMedium;
+}
