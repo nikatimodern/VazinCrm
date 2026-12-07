@@ -18,7 +18,7 @@ public sealed class GetCartablePreFactorsHtmlQueryHandler(ICqrsDispatcher dispat
 {
     public async Task<object> HandleAsync(GetCartablePreFactorsHtmlQuery request, CancellationToken ct)
     {
-        var data = await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(request.Filter), ct);
+        var data = await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(request.Filter, PrepareLegacyDetails: false), ct);
         return await presentation.PreFactorsAsync(data, ct);
     }
 }

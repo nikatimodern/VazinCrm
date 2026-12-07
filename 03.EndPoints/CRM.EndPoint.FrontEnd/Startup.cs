@@ -226,6 +226,7 @@ namespace CRM.EndPoint.FrontEnd {
             services.AddScoped<IMenuService, MenuService>();
             services.AddScoped<PreFactorService>();
             services.AddScoped<PreFactorCardDataService>();
+            services.AddScoped<IPreFactorCardReadRepository, PreFactorCardReadRepository>();
             services.AddScoped<ExternalMappingService>();
             services.AddScoped<ExternalTransferOptionsService>();
             services.AddSingleton<ExcelExportService>();

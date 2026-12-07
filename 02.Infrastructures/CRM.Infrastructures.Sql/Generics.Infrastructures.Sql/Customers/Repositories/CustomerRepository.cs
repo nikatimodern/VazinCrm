@@ -187,12 +187,6 @@ public sealed class CustomerRepository(CRMContextDb db, UserContextDb users, CRM
         if (includeDeleted) query = query.IgnoreQueryFilters();
         query = dealId.HasValue ? query.Where(p => p.DealId == dealId) : query.Where(p => p.CustomerId == customerId);
         var data = await query.OrderByDescending(p => p.DateMiladi).ThenByDescending(p => p.CreateDate).ToListAsync(ct);
-        var ids = data.Select(p => p.Id).ToArray();
-        var amounts = await db.Accountancies.AsNoTracking().ForPreFactor().NotVosoled().Where(a => a.pfid.HasValue && ids.Contains(a.pfid.Value)).GroupBy(a => a.pfid)
-            .Select(g => new { Id = g.Key!.Value, Amount = g.Sum(a => a.AccType == AcEnum.واریزی ? a.credit : -a.BackWard) ?? 0 }).ToDictionaryAsync(g => g.Id, g => g.Amount, ct);
-        var settings = await GetSettingsAsync(ct); var counts = new Dictionary<Guid, int>();
-        if (settings?.CrmFactors == true) counts = await (await documentAccess.FactorsAsync(db.Factors.AsNoTracking().Where(f => ids.Contains(f.PfactorID)), "View", ct)).GroupBy(f => f.PfactorID).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Id, g => g.Count, ct);
-        foreach (var p in data) { p.ReciveAmount = amounts.GetValueOrDefault(p.Id); p.PaymentAmount = p.SumTotalAmount + p.TotalTax - p.Discount - p.ReciveAmount; p.SumTotalAmountTax = p.SumTotalAmount + p.TotalTax - p.Discount; if (settings?.CrmFactors == true) p.CountFactor = counts.GetValueOrDefault(p.Id); }
         return data;
     }
     public Task<PreFactor?> GetPreFactorAsync(Guid id, CancellationToken ct) => db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);

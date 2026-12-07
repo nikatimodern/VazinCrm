@@ -24,9 +24,9 @@ public sealed class GetInvoiceTotalsQueryHandler(IAccountancyRepository reposito
         var data = await repository.GetTotalsAsync(request.Type, request.Id, ct);
         if (data == null)
             return null;
-        var total = data.TotalAmount + data.Tax - data.Discount;
+        var total = data.FinalAmount ?? (data.TotalAmount + data.Tax - data.Discount);
         var payable = total - data.Received + data.Returned;
-        if (request.Type != 2)
+        if (request.Type != 2 && data.FinalAmount == null)
             payable = Math.Max(0, payable);
         return new()
         {

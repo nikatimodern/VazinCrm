@@ -2,10 +2,11 @@
 using System;
 using System.Collections.Generic;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.PreFactors.Repositories;
 
 namespace CRM.EndPoint.FrontEnd.Models.PreFactors;
 
-/// <summary>Presentation snapshot; financial projections remain legacy values until their reconciliation.</summary>
+/// <summary>Presentation snapshot with optional shared financial and document details.</summary>
 public sealed record PreFactorCardViewModel(
     Guid Id,
     int SerialNumber,
@@ -29,7 +30,10 @@ public sealed record PreFactorCardViewModel(
     bool IsDeleted,
     bool IsDealClosed,
     string Currency,
-    PreFactorCardSourceAmounts SourceAmounts);
+    PreFactorCardSourceAmounts SourceAmounts)
+{
+    public PreFactorCardDetails? Details { get; init; }
+}
 
 /// <summary>Raw entity values, not a canonical financial calculation or an authorization decision.</summary>
 public sealed record PreFactorCardSourceAmounts(

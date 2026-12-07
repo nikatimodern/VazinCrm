@@ -17,7 +17,11 @@ public sealed record AccountancyCartable(List<Accountancy> Items, Dictionary<int
 public sealed record AccountancyPayments(List<Accountancy> Items, PreFactor? PreFactor, Deal? Deal);
 public sealed record AccountancyTable(string? Draw, int RecordsFiltered, int RecordsTotal, List<Accountancy> Data);
 public sealed record BankAccountTable(string? Draw, int RecordsFiltered, int RecordsTotal, List<BankAccount> Data);
-public sealed record InvoiceTotals(decimal Discount, decimal TotalAmount, decimal Tax, decimal Received, decimal Returned);
+public sealed record InvoiceTotals(decimal Discount, decimal TotalAmount, decimal Tax, decimal Received, decimal Returned)
+{
+    // Pre-factor persisted total; other document types retain their existing calculation.
+    public decimal? FinalAmount { get; init; }
+}
 public interface IAccountancyRepository
 {
     Task<Accountancy?> GetAsync(Guid id, bool parent, bool tracking, CancellationToken ct);

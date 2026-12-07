@@ -16,7 +16,7 @@ public sealed record GetRelatedPreFactorsQuery(Guid ParentId, PreFactorListSourc
 /// <summary>Separate parent permissions, one scoped document query and rendering path.</summary>
 public sealed class GetRelatedPreFactorsQueryHandler(
     ICustomerRepository repository, IDocumentAccess documents, IAccountUserRepository users,
-    IAccountRequestContext context, ICustomerExternalRepository external, ICustomerPresentation presentation)
+    IAccountRequestContext context, ICustomerPresentation presentation)
     : IQueryHandler<GetRelatedPreFactorsQuery, CustomerHtmlResult>
 {
     public async Task<CustomerHtmlResult> HandleAsync(GetRelatedPreFactorsQuery request, CancellationToken ct)
@@ -37,12 +37,6 @@ public sealed class GetRelatedPreFactorsQueryHandler(
         var data = await repository.GetPreFactorsAsync(
             fromDeal ? null : request.ParentId, fromDeal ? request.ParentId : null,
             request.ShowDeleted && !(!user.IsEmployee && user.IsCustomer), ct);
-        if (setting?.Sepidar == true)
-        {
-            var counts = await external.GetInvoiceCountsAsync(data, ct);
-            if (counts != null)
-                foreach (var item in data) item.CountFactorSepidar = counts.GetValueOrDefault(item.Id);
-        }
         var supplyUsers = await users.GetInRoleAsync("کارشناس تامین", ct);
         return new(200, data.Count,
             await presentation.RenderPreFactorsAsync(data, supplyUsers, setting, fromDeal ? 4 : 1, ct));

@@ -1,0 +1,193 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.Accountancies.Enum;
+using CRM.Core.Domain.ExternalSoftwares;
+using CRM.Core.Domain.ExternalSoftwares.Enums;
+using CRM.Core.Domain.Factors.Entities;
+using CRM.Core.Domain.PreFactors.Repositories;
+using CRM.Core.Domain.PreFactors.Rules;
+using CRM.Core.Domain.Sepidar.Invoices.Entities;
+using CRM.Core.Domain.Supplies.Enums;
+using CRM.Infrastructures.Sql.Accountancies.QueryExtensions;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace CRM.Infrastructures.Sql.PreFactors.Repositories;
+
+public sealed class PreFactorCardReadRepository(
+    CRMContextDb db, IDocumentAccess access, Sepidar1ContextDb first, Sepidar2ContextDb second)
+    : IPreFactorCardReadRepository
+{
+    private sealed record Parent(Guid Id, int Serial, DateTime Created, decimal FinalAmount, bool Deleted);
+    private sealed record ExternalSummary(int Count, int? FirstDirectCount, bool Incomplete);
+
+    public async Task<IReadOnlyDictionary<Guid, PreFactorCardDetails>> GetAsync(
+        IReadOnlyCollection<Guid> ids, bool includeExternal, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, PreFactorCardDetails>();
+        if (ids.Count == 0) return result;
+        var viewSupply = await access.HasViewAsync("Supply", ct);
+        var viewOrders = await access.HasViewAsync("OrderHead", ct);
+        var viewExternal = includeExternal && await access.CanViewExternalInvoicesAsync(ct);
+
+        // Bound parameter counts and result size; query count depends on pages/connectors, never individual cards.
+        foreach (var page in ids.Where(id => id != Guid.Empty).Distinct().Chunk(500))
+        {
+            var parents = await (await access.PreFactorsAsync(db.PreFactors.IgnoreQueryFilters().AsNoTracking()
+                    .Where(p => page.Contains(p.Id)), "View", ct))
+                .Select(p => new Parent(p.Id, p.SerialNumber, p.CreateDate, p.PaymentAmount, p.IsDeleted))
+                .ToListAsync(ct);
+            if (parents.Count == 0) continue;
+            var visibleIds = parents.Select(p => p.Id).ToArray();
+
+            // Monetary aggregates are authorized by PreFactor.View, not the Accountancy owner scope.
+            var payments = await db.Accountancies.AsNoTracking().ForPreFactor()
+                .Where(row => !row.IsDeleted && row.pfid.HasValue && visibleIds.Contains(row.pfid.Value))
+                .Select(PreFactorPaymentRules.Contribution)
+                .GroupBy(row => row.PreFactorId)
+                .Select(g => new
+                {
+                    Id = g.Key!.Value,
+                    Paid = g.Sum(row => row.IsReturn ? -row.Amount : row.Amount),
+                    Count = g.Count(),
+                    Rejected = g.Count(row => row.Status == AccStatusEnum.رد_شده),
+                    Approved = g.Count(row => row.Status == AccStatusEnum.تایید_شده)
+                }).ToDictionaryAsync(x => x.Id, ct);
+
+            var supplies = viewSupply
+                ? await ReadSuppliesAsync(parents.Where(p => !p.Deleted).Select(p => p.Id).ToArray(), ct)
+                : new Dictionary<Guid, PreFactorSupplySummary>();
+            var orders = viewOrders ? await ReadOrdersAsync(visibleIds, ct) : new Dictionary<Guid, int[]>();
+
+            var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking()
+                .Where(f => !f.IsDeleted && visibleIds.Contains(f.PfactorID)), "View", ct);
+            var factors = await visibleFactors.GroupBy(f => f.PfactorID)
+                .Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+            var external = viewExternal
+                ? await ReadExternalAsync(parents, visibleFactors, ct)
+                : new Dictionary<Guid, ExternalSummary>();
+
+            foreach (var parent in parents)
+            {
+                payments.TryGetValue(parent.Id, out var payment);
+                var state = payment == null ? PreFactorStatementState.Empty
+                    : payment.Rejected > 0 ? PreFactorStatementState.Rejected
+                    : payment.Approved == payment.Count ? PreFactorStatementState.Approved : PreFactorStatementState.Pending;
+                external.TryGetValue(parent.Id, out var externalSummary);
+                result[parent.Id] = new(
+                    parent.FinalAmount, payment?.Paid ?? 0m, payment?.Count ?? 0, state,
+                    supplies.GetValueOrDefault(parent.Id), orders.GetValueOrDefault(parent.Id) ?? [],
+                    factors.GetValueOrDefault(parent.Id), externalSummary?.Count ?? 0,
+                    externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true);
+            }
+        }
+        return result;
+    }
+
+    private async Task<Dictionary<Guid, PreFactorSupplySummary>> ReadSuppliesAsync(Guid[] ids, CancellationToken ct)
+    {
+        if (ids.Length == 0) return [];
+        var supplies = await access.ApplyPreFactorRelatedViewAsync(db.Supplies.AsNoTracking()
+            .Where(s => !s.IsDeleted && ids.Contains(s.PfId)), ct);
+        var totals = await supplies.GroupBy(s => s.PfId)
+            .Select(g => new { Id = g.Key, Count = g.Count(), Total = g.Sum(s => s.TotalAmount) })
+            .ToDictionaryAsync(x => x.Id, ct);
+        var items = db.PreFactorItems.AsNoTracking().Where(p => !p.IsDeleted && ids.Contains(p.PrefactorId));
+        var required = await items.GroupBy(p => p.PrefactorId)
+            .Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        // Only a production-cost row attached to a real item of the same pre-factor covers an item.
+        var coveredItems = (from supply in supplies
+            where supply.SupplyType == SupplyTypeEnum.هزینه_تولید && supply.PfItemId.HasValue
+            join item in items on new { supply.PfId, ItemId = supply.PfItemId.Value }
+                equals new { PfId = item.PrefactorId, ItemId = item.Id }
+            select new { supply.PfId, ItemId = item.Id }).Distinct();
+        var covered = await coveredItems.GroupBy(p => p.PfId)
+            .Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        return ids.ToDictionary(id => id, id =>
+        {
+            totals.TryGetValue(id, out var total);
+            return new PreFactorSupplySummary(total?.Total ?? 0m, required.GetValueOrDefault(id),
+                covered.GetValueOrDefault(id), total?.Count ?? 0);
+        });
+    }
+
+    private async Task<Dictionary<Guid, int[]>> ReadOrdersAsync(Guid[] ids, CancellationToken ct)
+    {
+        var orders = await (await access.ApplyAsync(db.OrderHeads.AsNoTracking()
+                .Where(o => !o.IsDeleted && o.Prefactor.HasValue && ids.Contains(o.Prefactor.Value)), "View", ct))
+            .Select(o => new { Id = o.Prefactor!.Value, o.OrderNumber })
+            .Distinct().OrderBy(o => o.OrderNumber).ToListAsync(ct);
+        return orders.GroupBy(o => o.Id).ToDictionary(g => g.Key, g => g.Select(o => o.OrderNumber).ToArray());
+    }
+
+    private async Task<Dictionary<Guid, ExternalSummary>> ReadExternalAsync(
+        IReadOnlyList<Parent> parents, IQueryable<Factor> visibleFactors, CancellationToken ct)
+    {
+        var softwares = await db.ExternalSoftwares.AsNoTracking().Where(s => s.SoftwareType == SoftwareTypeEnum.حسابداری)
+            .Select(s => s.Id).ToListAsync(ct);
+        var mappings = await (from mapping in db.ExternalMappings.AsNoTracking()
+            join factor in visibleFactors on mapping.EntityId equals factor.Id
+            where mapping.EntityName == nameof(Factor) && mapping.MapType == ExternalMappingTypeEnum.فاکتور &&
+                  mapping.ExEntityName == nameof(Invoice)
+            select new { factor.PfactorID, mapping.ExternalSoftwareId, mapping.ExEntityId }).ToListAsync(ct);
+        var serials = parents.Select(p => p.Serial).Distinct().ToArray();
+        var bySerial = parents.ToLookup(p => p.Serial);
+        var totals = parents.ToDictionary(p => p.Id, _ => 0);
+        var firstDirect = new Dictionary<Guid, int>();
+        var incomplete = false;
+        var firstAvailable = false;
+        foreach (var software in softwares)
+        {
+            SepidarContextDbBase? context = software == ExternalSoftwareIds.Sepidar1SoftwareId ? first
+                : software == ExternalSoftwareIds.Sepidar2SoftwareId ? second : null;
+            if (context == null) { incomplete = true; continue; }
+
+            try
+            {
+                var links = mappings.Where(m => m.ExternalSoftwareId == software)
+                    .Select(m => (m.PfactorID, InvoiceId: int.TryParse(m.ExEntityId, NumberStyles.None,
+                        CultureInfo.InvariantCulture, out var id) ? id : 0))
+                    .Where(m => m.InvoiceId > 0).ToLookup(m => m.InvoiceId);
+                var hits = parents.ToDictionary(p => p.Id, _ => new HashSet<int>());
+                var direct = await context.vwInvoice.AsNoTracking()
+                    .Where(x => x.QuotationNumber.HasValue && serials.Contains(x.QuotationNumber.Value))
+                    .Select(x => new { x.InvoiceId, x.QuotationNumber, x.CreationDate }).ToListAsync(ct);
+                foreach (var invoice in direct)
+                    foreach (var parent in bySerial[invoice.QuotationNumber!.Value])
+                    {
+                        // Same creation-date safeguard as the old quotation-count projection.
+                        if (!invoice.CreationDate.HasValue || invoice.CreationDate.Value < parent.Created) continue;
+                        if (hits[parent.Id].Add(invoice.InvoiceId) && software == ExternalSoftwareIds.Sepidar1SoftwareId)
+                            firstDirect[parent.Id] = firstDirect.GetValueOrDefault(parent.Id) + 1;
+                    }
+
+                var directIds = direct.Select(x => x.InvoiceId).ToHashSet();
+                foreach (var id in directIds)
+                    foreach (var link in links[id]) hits[link.PfactorID].Add(id);
+                foreach (var batch in links.Select(g => g.Key).Where(id => !directIds.Contains(id)).Chunk(350))
+                {
+                    var existing = await context.vwInvoice.AsNoTracking().Where(x => batch.Contains(x.InvoiceId))
+                        .Select(x => x.InvoiceId).ToListAsync(ct);
+                    foreach (var id in existing)
+                        foreach (var link in links[id]) hits[link.PfactorID].Add(id);
+                }
+                foreach (var (parentId, matches) in hits) totals[parentId] += matches.Count;
+                if (software == ExternalSoftwareIds.Sepidar1SoftwareId) firstAvailable = true;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested &&
+                ex is SqlException or TimeoutException or RetryLimitExceededException)
+            {
+                incomplete = true;
+            }
+        }
+        return parents.ToDictionary(p => p.Id, p => new ExternalSummary(totals[p.Id],
+            firstAvailable ? firstDirect.GetValueOrDefault(p.Id) : null, incomplete));
+    }
+}

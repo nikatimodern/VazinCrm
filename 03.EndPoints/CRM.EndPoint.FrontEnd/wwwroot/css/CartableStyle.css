@@ -2367,3 +2367,27 @@
         grid-template-areas: "facts actions" "body actions" "workflow workflow" "description description";
     }
 }
+
+/* Shared pre-factor financial state; keep the existing operation layout. */
+.pf-accepted-card .pf-card-balance--credit { color: var(--color-primary-action, #00665C); }
+.pf-accepted-card .pf-card-balance--debt,
+.pf-accepted-card .pf-card-balance--debt > span { color: var(--color-danger, #A41350); }
+.pf-accepted-card .pf-accepted-card__facts > .pf-card-order-numbers { grid-column: 1 / -1; }
+.pf-accepted-card .pf-card-order-numbers > strong { white-space: normal; overflow-wrap: anywhere; }
+/* Match the existing workspace-specific counter rule's specificity. */
+:is(#cartableWorkspace, #dealPreFactorsModal, .customer-profile-page) .pf-accepted-card__workflow .pf-accepted-card__view-factors-count.pf-card-statement--empty,
+.pf-accepted-card .pf-accepted-card__workflow .pf-card-statement--empty {
+    background: var(--color-background, #F0F1F7); color: var(--color-gray-dark, #545961); border-color: var(--color-gray, #6C757D);
+}
+:is(#cartableWorkspace, #dealPreFactorsModal, .customer-profile-page) .pf-accepted-card__workflow .pf-accepted-card__view-factors-count.pf-card-statement--approved,
+.pf-accepted-card .pf-accepted-card__workflow .pf-card-statement--approved {
+    background: var(--color-primary-light, #E7F3F0); color: var(--color-primary, #004944); border-color: var(--color-primary-action, #00665C);
+}
+:is(#cartableWorkspace, #dealPreFactorsModal, .customer-profile-page) .pf-accepted-card__workflow .pf-accepted-card__view-factors-count.pf-card-statement--pending,
+.pf-accepted-card .pf-accepted-card__workflow .pf-card-statement--pending {
+    background: #fff3d4; color: #805c12; border-color: #805c12;
+}
+:is(#cartableWorkspace, #dealPreFactorsModal, .customer-profile-page) .pf-accepted-card__workflow .pf-accepted-card__view-factors-count.pf-card-statement--rejected,
+.pf-accepted-card .pf-accepted-card__workflow .pf-card-statement--rejected {
+    background: var(--color-danger-light, #FCE8F0); color: var(--color-danger, #A41350); border-color: var(--color-danger, #A41350);
+}

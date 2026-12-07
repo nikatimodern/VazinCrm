@@ -14,7 +14,7 @@ namespace CRM.Core.Domain.PreFactors.Entities {
         public int PercentTax { get; set; } //درصد مالیات
         public decimal TotalTax { get; set; } //مبلغ مالیات
         public decimal ReciveAmount { get; set; } // مبلغ دریافتی 
-        public decimal PaymentAmount { get; set; } //باقیمانده
+        public decimal PaymentAmount { get; set; } //مبلغ نهایی پس از تخفیف و مالیات (مبلغ ذخیره‌شده، نه مانده پرداخت)
         public string Date { get; set; }
         public DateTime? DateMiladi { get; set; }
         public string ValidityDade { get; set; }

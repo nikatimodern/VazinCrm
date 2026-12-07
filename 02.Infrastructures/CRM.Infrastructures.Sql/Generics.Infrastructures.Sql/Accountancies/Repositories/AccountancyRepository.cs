@@ -9,6 +9,7 @@ using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.Attachments.Entities;
 using CRM.Core.Domain.Cartables.Enums;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Deals.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.Domain.Accountancies.Repositories;
@@ -93,10 +94,13 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
             var pf = await GetPreFactorAsync(id, ct);
             if (pf == null)
                 return null;
-            discount = pf.Discount;
-            total = pf.SumTotalAmount;
-            tax = pf.TotalTax;
-            acc = acc.ForPreFactor(pf.Id).NotVosoled();
+            var sums = await acc.ForPreFactor(pf.Id).Where(row => !row.IsDeleted)
+                .Select(PreFactorPaymentRules.Contribution).GroupBy(_ => 1)
+                .Select(g => new { Received = g.Sum(row => row.IsReturn ? 0m : row.Amount),
+                    Returned = g.Sum(row => row.IsReturn ? row.Amount : 0m) })
+                .FirstOrDefaultAsync(ct);
+            return new InvoiceTotals(pf.Discount, pf.SumTotalAmount, pf.TotalTax, sums?.Received ?? 0m, sums?.Returned ?? 0m)
+                { FinalAmount = pf.PaymentAmount };
         }
         else if (type == 2)
         {

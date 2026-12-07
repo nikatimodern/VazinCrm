@@ -87,4 +87,43 @@ foreach (var (action, stage) in workflowStages)
         Check(filter(scopedPreFactor) == ((int)current == stage), action + " stage " + current);
     }
 }
+
+var contribution = CRM.Core.Domain.PreFactors.Rules.PreFactorPaymentRules.Contribution.Compile();
+foreach (var (payType, settled, expected) in new[]
+{
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.نقدی, false, 100m),
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.نقدی, true, 100m),
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.تهاتری, false, 100m),
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.تهاتری, true, 100m),
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.چکی, false, 0m),
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.چکی, true, 100m),
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.اعتباری, false, 100m),
+    (CRM.Core.Domain.Accountancies.Enum.PayTypeEnum.اعتباری, true, 0m)
+})
+{
+    foreach (var status in Enum.GetValues<CRM.Core.Domain.Accountancies.Enum.AccStatusEnum>())
+    {
+        var payment = new CRM.Core.Domain.Accountancies.Entities.Accountancy
+        {
+            PayType = payType, Vosoled = settled, credit = 100m, BackWard = 100m,
+            AccType = CRM.Core.Domain.Accountancies.Enum.AcEnum.واریزی, Status = status
+        };
+        Check(contribution(payment).Amount == expected && !contribution(payment).IsReturn,
+            $"PreFactor deposit {payType}/{settled}/{status}");
+        payment.AccType = CRM.Core.Domain.Accountancies.Enum.AcEnum.برگشتی;
+        Check(contribution(payment).Amount == expected && contribution(payment).IsReturn,
+            $"PreFactor return {payType}/{settled}/{status}");
+    }
+}
+var cardDetails = new CRM.Core.Domain.PreFactors.Repositories.PreFactorCardDetails(100m, 120m, 1,
+    CRM.Core.Domain.PreFactors.Repositories.PreFactorStatementState.Approved, null, [], 0, 1, null, false);
+Check(cardDetails.RemainingAmount == -20m, "PreFactor negative balance is preserved");
+Check(cardDetails.HasInvoices && cardDetails.ErpInvoiceCount == 0, "External-only invoices enable the card without incrementing ERP count");
+Check(new CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplySummary(0, 3, 0, 0).State ==
+    CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplyState.Unregistered, "Missing supply state");
+Check(new CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplySummary(10, 3, 2, 4).State ==
+    CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplyState.Partial, "Partial supply state");
+Check(new CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplySummary(10, 3, 3, 4).State ==
+    CRM.Core.Domain.PreFactors.Repositories.PreFactorSupplyState.Complete, "Complete supply state");
+
 Console.WriteLine($"{checks} access catalog domain checks passed. Database, endpoints and live revocation require integration tests.");

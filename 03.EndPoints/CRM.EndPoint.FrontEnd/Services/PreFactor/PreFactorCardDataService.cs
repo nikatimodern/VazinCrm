@@ -6,23 +6,32 @@ using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.Deals.Enums;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.PreFactors.Repositories;
 using CRM.EndPoint.FrontEnd.Models.PreFactors;
 using CRM.EndPoint.FrontEnd.Security;
 
 namespace CRM.EndPoint.FrontEnd.Services;
 
 /// <summary>Prepares already-loaded card data and batches presentation access checks.
-/// It does not load financial records, mutate entities or authorize writes.</summary>
-public sealed class PreFactorCardDataService(DocumentAccessPolicy access)
+/// Uses batched read projections; does not mutate entities or authorize writes.</summary>
+public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFactorCardReadRepository detailsRepository)
 {
     public async Task<PreFactorCardBatch> PrepareAsync(
         IReadOnlyList<PreFactor> source,
         IReadOnlyList<string> actions,
         IReadOnlyList<string> openDealActions,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool loadDetails = false,
+        bool includeExternal = false)
     {
         var visible = await access.AllowedMaterializedIdsAsync(source, "View", ct);
         var rows = source.Where(row => visible.Contains(row.Id)).ToArray();
+        IReadOnlyDictionary<Guid, PreFactorCardDetails> details = new Dictionary<Guid, PreFactorCardDetails>();
+        if (loadDetails)
+        {
+            details = await detailsRepository.GetAsync(rows.Select(row => row.Id).ToArray(), includeExternal, ct);
+            rows = rows.Where(row => details.ContainsKey(row.Id)).ToArray();
+        }
         var permittedActions = new Dictionary<string, IReadOnlySet<Guid>>(StringComparer.Ordinal);
 
         // Existing shared-card restrictions are supplied by the caller during the compatibility phase.
@@ -46,7 +55,7 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access)
         foreach (var row in rows)
         {
             ct.ThrowIfCancellationRequested();
-            cards.TryAdd(row.Id, CreateCard(row));
+            cards.TryAdd(row.Id, CreateCard(row) with { Details = details.GetValueOrDefault(row.Id) });
         }
 
         return new PreFactorCardBatch(rows, cards, permittedActions, customers);

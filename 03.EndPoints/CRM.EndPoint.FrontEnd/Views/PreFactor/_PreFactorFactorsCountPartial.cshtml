@@ -9,10 +9,12 @@
     if (Model == null) return;
 
     var canExport = ViewData["CanExportPreFactor"] is true;
+    var erpCount = ViewData["ErpInvoiceCount"] as int? ?? Model.CountFactor;
+    var externalCount = ViewData.ContainsKey("LegacyExternalInvoiceCount") ? ViewData["LegacyExternalInvoiceCount"] as int? : Model.CountFactorSepidar;
     var showInternal = ViewData["CanViewFactor"] is true && setting?.CrmFactors == true;
     var showSepidar = ViewData["CanViewExternalFactor"] is true
                       && setting?.Sepidar == true
-                      && Model.CountFactorSepidar != null;
+                      && externalCount != null;
 }
 
 @if (!acceptedCard) {
@@ -92,11 +94,11 @@
                 {
                     <button type="button"
                             class="@(acceptedCard ? "pf-accepted-card__factor-button" : "factor-group-btn")"
-                            disabled="@(Model.CountFactor == 0)"
+                            disabled="@(erpCount == 0)"
                             onclick="GetFactorPartial({id: '@Model.Id', element: this, serialNumber: '@Model.SerialNumber', passType: @passType})">
                         <span>داخلی</span>
                         <span class="@(acceptedCard ? "pf-accepted-card__factor-count" : "factor-group-count")">
-                            @Model.CountFactor عدد
+                            @erpCount عدد
                         </span>
                     </button>
                 }
@@ -105,11 +107,11 @@
                 {
                     <button type="button"
                             class="@(acceptedCard ? "pf-accepted-card__factor-button" : "factor-group-btn")"
-                            disabled="@(Model.CountFactorSepidar == 0)"
+                            disabled="@(externalCount == 0)"
                             onclick="showSepidarFactors('@Model.SerialNumber', this, @passType)">
                         <span>سپیدار</span>
                         <span class="@(acceptedCard ? "pf-accepted-card__factor-count" : "factor-group-count")">
-                            @Model.CountFactorSepidar عدد
+                            @externalCount عدد
                         </span>
                     </button>
                 }

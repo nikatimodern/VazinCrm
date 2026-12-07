@@ -87,7 +87,9 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         {
             var ser = filter.Search;
             int? serNum = searchNumber;
-            pListQ = pListQ.Where(s => EF.Functions.Like(s.AgentName, "%" + ser + "%") || EF.Functions.Like(s.Customer, "%" + ser + "%") || s.SerialNumber == serNum || s.CustomerEntity.CustomerCode == serNum);
+            var visibleOrders = await access.ApplyAsync(db.OrderHeads.AsNoTracking().Where(o => !o.IsDeleted), "View", ct);
+            pListQ = pListQ.Where(s => EF.Functions.Like(s.AgentName, "%" + ser + "%") || EF.Functions.Like(s.Customer, "%" + ser + "%") || s.SerialNumber == serNum || s.CustomerEntity.CustomerCode == serNum ||
+                (searchNumber > 0 && visibleOrders.Any(order => order.Prefactor == s.Id && order.OrderNumber == searchNumber)));
         }
 
         if (filter.HasFilter)
