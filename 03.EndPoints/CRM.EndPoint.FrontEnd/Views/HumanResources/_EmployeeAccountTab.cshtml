@@ -8,7 +8,7 @@
     @if (loaded) {
     <div class="hr-account-content">
         @if (account == null) {
-            <p class="hr-notice mb-2" data-hr-account-empty-notice><i class="fa fa-user" aria-hidden="true"></i> @(Model.Selected?.HasAccount == true ? "حساب کاربری مرتبط یافت نشد؛ ارتباط موجود نیاز به بررسی مدیر دارد." : "برای این پرسنل حساب کاربری وجود ندارد")</p>
+            <p class="hr-notice mb-2" data-hr-account-empty-notice><i class="fa fa-user" aria-hidden="true"></i> @(Model.Selected?.HasAccount == true ? "حساب کاربری مرتبط یافت نشد؛ ارتباط موجود نیاز به بررسی مدیر دارد." : "برای این فرد حساب کاربری وجود ندارد")</p>
             @if (Model.CanManageAccountLink && Model.Selected?.HasAccount == false) {
                 <div data-hr-account-mode="empty" class="hr-account-empty">
                     <button type="button" class="hr-action hr-primary" data-hr-account-mode-target="select"><i class="fa fa-link" aria-hidden="true"></i> اتصال به حساب کاربری</button>
