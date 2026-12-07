@@ -124,7 +124,7 @@
             var canShowActions = showClose || PreFactorWorkflowRules.CanPreview(item) || (!isCustomerProfile && canShowCustomer) ||
                 (!item.IsDeleted && new[] { "Edit", "Delete", "RestoreInvalid", "ChangeSalesExpert", "ChangeSupplyExpert", "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" }
                     .Any(action => actions[action].Contains(item.Id))) ||
-                (!externalCustomer && ((canOpenAttachments && !item.IsDeleted) || (canViewOrders && details.OrderNumbers.Count > 0) ||
+                (!externalCustomer && ((canOpenAttachments && !item.IsDeleted) ||
                     canViewLogs || (canCreateFactor && !isDealClosed && PreFactorWorkflowRules.CanPerform(item, "CreateFactor"))));
 
             <article data-prefactor-id="@item.Id" class="pf-accepted-card pf-unified-card @(item.IsDeleted ? "pf-unified-card--deleted" : "") @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
@@ -191,7 +191,7 @@
                         <partial name="~/Views/PreFactor/_PreFactorActions.cshtml"
                                  model="item"
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["AcceptedCard"] = true, ["PreFactorActions"] = actions, ["DealClosed"] = isDealClosed,
-                                             ["CanViewOrders"] = canViewOrders, ["HasOrders"] = details.OrderNumbers.Count > 0, ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
+                                             ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
                                              ["ExternalCustomer"] = externalCustomer, ["CanOpenAttachments"] = canOpenAttachments,
                                              ["CanViewCustomer"] = canShowCustomer, ["UnifiedCard"] = true, ["AttachmentCount"] = details.AttachmentCount, ["ExternalTransferCount"] = details.ExternalTransferCount, ["CanClosePreFactor"] = showClose, ["CloseAmount"] = details.FinalAmount.ToString("n0") }' />
                     </div>
@@ -203,7 +203,7 @@
                                 <button type="button" class="pf-compact-btn pf-compact-btn--neutral pf-compact-toggle collapsed"
                                         onclick="window.PreFactorChanges.toggleOperations(this)"
                                         aria-expanded="false" aria-controls="@operationsId">
-                                    <span>عملیات</span><i class="fa fa-chevron-down" aria-hidden="true"></i>
+                                    <span>عملیات</span><svg class="pf-compact-toggle__chevron" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg>
                                 </button>
                             }
                             @if (showFixed) {

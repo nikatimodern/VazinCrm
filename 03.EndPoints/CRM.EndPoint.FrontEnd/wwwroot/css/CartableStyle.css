@@ -2386,16 +2386,25 @@
 }
 .pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed { flex:0 1 auto; margin-inline-start:auto; }
 .pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.pf-compact-btn {
-    flex:0 0 auto; min-width:76px; gap:7px; color:var(--pf-operation-accent);
-    border-color:var(--pf-operation-accent); background:var(--color-surface,#fff);
-    transition:none;
+    flex:0 0 auto; min-width:76px; gap:7px;
+    transition:background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.pf-compact-btn:is(:hover,[aria-expanded="true"]) {
-    background:color-mix(in srgb,var(--pf-operation-accent) 9%,#fff);
-    border-color:var(--pf-operation-accent);
+.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.pf-compact-btn[aria-expanded="true"] {
+    --pf-btn-bg:color-mix(in srgb,var(--pf-operation-accent) 9%,#fff);
+    --pf-btn-hover:var(--pf-btn-bg);
+    --pf-btn-border:var(--pf-operation-accent);
+    --pf-btn-color:var(--pf-operation-accent);
 }
-.pf-unified-card .pf-compact-toggle i { font-size:10px; transition:none; }
-.pf-unified-card .pf-compact-toggle[aria-expanded="true"] i { transform:rotate(180deg); }
+.pf-unified-card .pf-compact-toggle__chevron {
+    display:block; flex:0 0 12px; width:12px; height:12px;
+    transform:rotate(0deg); transform-origin:center; transform-box:fill-box;
+    transition:transform .15s ease;
+}
+.pf-unified-card .pf-compact-toggle[aria-expanded="true"] .pf-compact-toggle__chevron { transform:rotate(180deg); }
+@media (prefers-reduced-motion:reduce) {
+    .pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.pf-compact-btn,
+    .pf-unified-card .pf-compact-toggle__chevron { transition:none; }
+}
 .pf-unified-card .pf-compact-group { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
 .pf-unified-card .pf-compact-group--fixed { justify-content:flex-start; min-height:27px; }
 .pf-unified-card .pf-compact-assignment { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }

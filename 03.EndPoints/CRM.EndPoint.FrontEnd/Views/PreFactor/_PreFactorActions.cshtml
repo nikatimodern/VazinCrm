@@ -81,7 +81,7 @@
             </button>
         }
 
-        if (canViewOrders && hasOrders) {
+        if (!unified && canViewOrders && hasOrders) {
             <button type="button" class="flex-center taminDropdownToggle" aria-label="حواله‌های تولید" data-title-right="حواله‌های تولید" style="color:var(--DarkColor)" data-pfId="@Model.Id">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fas fa-industry"></i>

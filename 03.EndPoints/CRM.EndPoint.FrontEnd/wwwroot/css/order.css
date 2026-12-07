@@ -286,3 +286,5 @@
 #preFactorOrdersModal .pf-order-modal-empty[hidden] { display:none !important; }
 #preFactorOrdersModal .pf-order-modal-empty-icon { font-size:30px; color:var(--color-primary,#004944); opacity:.65; }
 #preFactorOrdersModal .pf-order-modal-empty-title { margin:0; color:var(--color-text-muted,#545961); font:400 13px/1.8 IRANSans; }
+.pre-factor-order-workspace .pf-related-order-status { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; color:#545961; font:11px/1.7 IRANSans; }
+.pre-factor-order-workspace .pf-related-order-status strong { color:var(--order-accent,#004944); font-family:IRANSansMedium; }
