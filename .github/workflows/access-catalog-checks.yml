@@ -30,6 +30,9 @@ jobs:
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/PublicFunction.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/Layout.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/preFactor.js
+          node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/preFactorChanges.js
+          node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/customer/customerProfile.js
+          node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/deal/deal-documents.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/depositFinancial.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable-supply.js
@@ -37,6 +40,8 @@ jobs:
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/chat.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/report.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/TaskSignalR.js
+      - name: Pre-factor presentation invalidation checks
+        run: node --test tests/frontend/preFactorChanges.test.cjs
       - name: Build solution and Razor views
         run: dotnet build VazinProject.sln -p:MvcRazorCompileOnBuild=true
       - name: Access scope checks

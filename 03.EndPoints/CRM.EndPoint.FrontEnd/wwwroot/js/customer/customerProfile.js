@@ -77,3 +77,8 @@ const deletedToggleIcon = initEyeToggle({
     hideTitle: "مخفی کردن حذف‌شده‌ها",
     titlePosition: "left",
 });
+
+window.PreFactorChanges.subscribe("customer-profile", async () => {
+    if (!document.getElementById("PreFactorDivList") || window.AccessLive?.can("PreFactor", "View") === false) return;
+    await getAllPreFactor(deletedToggleIcon?.isVisible === true);
+}, { signal: window.PageRuntime?.current?.signal });

@@ -1185,3 +1185,19 @@ window.addEventListener("resize", removeSalesExpertsTabsDesktop);
 //     }
 // });
 // if(document.querySelector('.dropdown-pFactor-filterList #pfFilterAll').checked)
+
+// Refresh only the currently active pre-factor list; the server applies the current filters and Scope.
+window.PreFactorChanges.subscribe("cartable", async () => {
+    if (window.AccessLive?.can("PreFactor", "View") === false) return;
+    const activeTab = document.querySelector(".TCar.TCarActive")?.id;
+    const { sub } = getUrlParams();
+    if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
+        await GetPreFactorPartial(false);
+    } else if (activeTab === "TSalesAdminId" && document.getElementById("SalesAdminPfactorContentId")) {
+        await GetPreFactorSalesAdmin();
+    } else if (activeTab === "TTaminExpertId" && sub === "TaminPrefactorTab" && document.getElementById("TContentId")) {
+        await GetPreFactorTaminExpert();
+    } else if (activeTab === "TFinancialExpertId" && sub === "FinancialPrefactorTab" && document.getElementById("FinancialExpertPfContentId")) {
+        await GetPreFactorFinancialExpert();
+    }
+}, { signal: window.PageRuntime?.current?.signal });

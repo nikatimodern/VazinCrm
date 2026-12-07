@@ -93,12 +93,15 @@ const showModalDealInvoices = async (deal) => {
 const getPreFactorFromDeal = async (dealId, isRefresh = false, showDeleted = false) => {
     if (!dealId) return;
     const dealPreFactorsElm = document.getElementById("dealPreFactors");
+    if (!dealPreFactorsElm) return;
+    dealPreFactorsElm.dataset.dealId = String(dealId);
     if (isRefresh) dealPreFactorsElm.innerHTML = "";
     
     await sendApiRequest({
         url: "/Deal/GetAllPreFactorPartial",
         params: { dealId, showDeleted },
         onSuccess: (res) => {
+            if (!dealPreFactorsElm.isConnected || dealPreFactorsElm.dataset.dealId !== String(dealId)) return;
             if (res.data.count === 0) {
                 dealPreFactorsElm.innerHTML = `
                     <div class="d-flex flex-column align-items-center pb-4">
@@ -208,4 +211,14 @@ const deletedPrefactorToggle = initEyeToggle({
 document.getElementById("dealPreFactorsModal")?.addEventListener("hidden.bs.modal", () => {
     deletedPrefactorToggle.isVisible = false;
 });
- 
+
+window.PreFactorChanges.subscribe("deal-prefactors", async ids => {
+    const list = document.getElementById("dealPreFactors");
+    const modal = document.getElementById("dealPreFactorsModal");
+    if (!list?.dataset.dealId || !modal || window.AccessLive?.can("PreFactor", "View") === false) return;
+    // A nested action modal may temporarily hide its parent.
+    const containsChangedCard = [...list.querySelectorAll("[data-prefactor-id]")]
+        .some(card => ids.includes(card.dataset.prefactorId.toLowerCase()));
+    if (!modal.classList.contains("show") && !containsChangedCard) return;
+    await getPreFactorFromDeal(list.dataset.dealId, false, deletedPrefactorToggle?.isVisible === true);
+}, { signal: window.PageRuntime?.current?.signal });
