@@ -623,7 +623,7 @@ const initCashierBalanceUI = (data) => {
                     <b class="cash-summary__amount" dir="ltr">${format(totalDebit)}</b>
                 </div>
                 <div class="cash-summary__metric cash-balance-badge">
-                    <span class="cash-summary__label">مانده</span>
+                    <span class="cash-summary__label">مانده (ریال)</span>
                     <b class="cash-summary__amount" dir="ltr">${format(balance)}</b>
                 </div>
             </div>
@@ -634,7 +634,7 @@ const initCashierBalanceUI = (data) => {
     `;
 
     const title = container.querySelector(".cash-summary__title-text");
-    title.textContent = accounts.length > 1 ? "بالانس تنخواه" : selected.title;
+    title.textContent = accounts.length > 1 && selected.cashierId !== "00000000-0000-0000-0000-000000000000" ? "بالانس تنخواه" : selected.title;
     title.title = selected.title;
     container.querySelector(".cash-summary__info").dataset.bsContent = `
         <div class="cash-summary-popover__unit">مبالغ به ریال</div>
@@ -654,7 +654,7 @@ const initCashierBalanceUI = (data) => {
 
     const selector = container.querySelector("select");
     if (selector) {
-        accounts.forEach(account => selector.add(new Option(account.title, account.cashierId)));
+        accounts.forEach(account => selector.add(new Option(account.cashierId === "00000000-0000-0000-0000-000000000000" ? "همه تنخواه‌ها" : account.title, account.cashierId)));
         selector.value = selected.cashierId;
         selector.addEventListener("change", () => initCashierBalanceUI(accounts));
     }
