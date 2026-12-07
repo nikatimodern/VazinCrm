@@ -7,6 +7,7 @@ let pfItemsGroupedData = [];
 let totalStepCreateOrderModal;
 let currentStepCreateOrderModal = 1;
 let newTabCount = 1;
+let relatedOrderEditor = false;
 
 const showModalCreateOrder = async (type, pfId, cusId, dealId, dealSerialNumber, newOnly = false) => {
     if (window.AccessLive?.can("OrderHead", "create") === false) { toastifyError("مجوز این عملیات روی حواله را ندارید."); return; }
@@ -15,8 +16,10 @@ const showModalCreateOrder = async (type, pfId, cusId, dealId, dealSerialNumber,
     submitOrderDealId = dealId;
     submitOrderDealSerialNumber = dealSerialNumber;
     submitOrderType = type;
+    relatedOrderEditor = newOnly;
     
     FLshowLoading();
+    try {
     const data = (await axios(`/Order/GetHeadOrdersByPfId?pfId=${pfId}`)).data;
     
     pfItemsGroupedData = newOnly ? [] : data.orderHeads;
@@ -26,11 +29,18 @@ const showModalCreateOrder = async (type, pfId, cusId, dealId, dealSerialNumber,
     newTabCount = 1;
     generateCreateOrderTabs();
     await goToStepCreateOrderModal(1);
+    if (newOnly && !pfItemsGroupedData.length) {
+        toastifyError("اطلاعات لازم برای ثبت حواله تولید دریافت نشد.");
+        return;
+    }
     
     document.querySelectorAll(".addFromPreFactorBtn").forEach(elm => elm.style.display = pfItemsNotInOrders.length ? "flex" : "none");
     FLshowLoading(false);
     
     $("#CreateOrderModal").modal("show");
+    } catch (error) {
+        toastifyError("خطا در دریافت اطلاعات حواله تولید.");
+    } finally { FLshowLoading(false); }
 };
 
 const cancelModalCreateOrder = () => {
@@ -472,6 +482,7 @@ const submitOrder = async () => {
         return;
     }
     const preFactorIds = model.map(row => row.prefactor).filter(Boolean);
+    const fromRelatedEditor = relatedOrderEditor;
     axios.post(`/Order/AddHeadOrder`, model).then(async (res) => {
         if (res.status === 200) {
             toastifySuccess("حواله تولید با موفقیت ثبت شد");
@@ -482,6 +493,11 @@ const submitOrder = async () => {
         }
     }).catch((err) => {
         console.log(err);
+        if (fromRelatedEditor) {
+            FLshowLoading(false);
+            toastifyError("ثبت حواله انجام نشد یا نتیجه مشخص نیست؛ پیش از تلاش مجدد فهرست حواله‌ها را بررسی کنید.");
+            return;
+        }
         setTimeout(async () => await submitOrder(), 3000);
     });
 };
@@ -491,6 +507,7 @@ let pfItemsNotInOrders;
 const ShowUpdateHeadOrder = async (id, passType, dealId) => {
     if (window.AccessLive?.can("OrderHead", "edit") === false) { toastifyError("مجوز این عملیات روی حواله را ندارید."); return; }
     submitOrderDealId = dealId;
+    relatedOrderEditor = passType === 5;
     FLshowLoading();
     const data = (await axios(`/Order/GetHeadOrder/${id}`)).data;
     
@@ -612,6 +629,7 @@ async function changeStatusHd(id, status, sourceStatus, passType, fromDrop = fal
         
     }).catch((err) => {
         console.log(err);
+        if (passType === 5) { FLshowLoading(false); toastifyError("خطا در تغییر وضعیت حواله."); return; }
         setTimeout(async () => await changeStatusHd(id, status, sourceStatus, passType, fromDrop, draggedItem, sourceColumn), 3000);
     });
     
@@ -657,6 +675,7 @@ const DelHeadOrderItemOk = async (id, passType) => {
         $("#FLshowLoading").css("display", "none");
         
     }).catch(() => {
+        if (passType === 5) { FLshowLoading(false); toastifyError("خطا در حذف حواله."); return; }
         setTimeout(async () => await DelHeadOrderItemOk(id, passType), 3000);
     });
 };
@@ -677,7 +696,8 @@ async function readPreFactorOrderCards(pfId) {
 function renderPreFactorOrderCards(modal, data) {
     preFactorOrderContext = data;
     modal.querySelector("[data-order-title]").textContent = "حواله‌های تولید پیش‌فاکتور " + data.serial;
-    modal.querySelector("[data-order-create]").hidden = !data.canCreate;
+    const create = modal.querySelector("[data-order-create]");
+    if (create) create.hidden = !data.canCreate;
     modal.querySelector("[data-order-count]").textContent = data.count;
     const body = modal.querySelector("[data-order-list]");
     body.innerHTML = data.html || "";
@@ -695,12 +715,14 @@ async function showPreFactorOrderCards(button) {
     const version = ++preFactorOrderRead;
     button.dataset.loading = "true";
     button.disabled = true;
+    let enabled = true;
     try {
         const response = await readPreFactorOrderCards(button.dataset.pfId);
         if (version !== preFactorOrderRead || response?.status !== 200 || !button.isConnected) return;
         const data = response.data;
-        if (!data.registrationAllowed) {
-            button.title = "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست";
+        enabled = data.registrationAllowed && (data.canCreate || data.count > 0);
+        if (!enabled) {
+            button.title = !data.registrationAllowed ? "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست" : "مجوز ثبت حواله تولید ندارید";
             return;
         }
         if (!data.count) {
@@ -711,7 +733,7 @@ async function showPreFactorOrderCards(button) {
         ModalToggle(modal, "show");
     } finally {
         delete button.dataset.loading;
-        if (button.isConnected) button.disabled = false;
+        if (button.isConnected) button.disabled = !enabled;
     }
 }
 async function refreshPreFactorOrderCards() {
@@ -723,7 +745,8 @@ async function refreshPreFactorOrderCards() {
     if (version !== preFactorOrderRead || !modal.classList.contains("show")) return;
     if (response?.status !== 200) {
         modal.querySelector("[data-order-list]").replaceChildren();
-        modal.querySelector("[data-order-create]").hidden = true;
+        const create = modal.querySelector("[data-order-create]");
+        if (create) create.hidden = true;
         preFactorOrderContext = null;
         return;
     }

@@ -7,8 +7,10 @@
                 <span class="badge-count" data-order-count>0</span>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
-            <div class="px-3 py-2 d-flex justify-content-start border-bottom">
-                <button type="button" class="buttonGreen2" data-order-create hidden data-document-permission="OrderHead.Create" onclick="createPreFactorOrderFromList(this)"><i class="fa fa-plus"></i> ثبت</button>
+            <div class="px-3 py-2 d-flex justify-content-start border-bottom" data-order-toolbar dir="rtl">
+                @if (await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted)) {
+                    <button type="button" class="buttonGreen2" data-order-create hidden data-document-permission="OrderHead.Create" onclick="createPreFactorOrderFromList(this)"><i class="fa fa-plus"></i> ثبت</button>
+                }
             </div>
             <div class="modal-body pre-factor-order-workspace">
                 <div data-order-list class="pre-factor-order-list"></div>

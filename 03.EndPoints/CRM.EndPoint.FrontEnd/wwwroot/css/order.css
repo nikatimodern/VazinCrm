@@ -272,3 +272,5 @@
 #preFactorOrdersModal [data-order-create][hidden] { display:none !important; }
 #preFactorOrdersModal .modal-header { direction:rtl; }
 #preFactorOrdersModal .modal-header .btn-close { margin-inline-start:auto; margin-inline-end:0; }
+
+#preFactorOrdersModal [data-order-toolbar]:not(:has([data-order-create]:not([hidden]))) { display:none !important; }

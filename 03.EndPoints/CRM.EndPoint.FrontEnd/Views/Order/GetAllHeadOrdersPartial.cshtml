@@ -6,15 +6,21 @@
     Layout = null;
     var passType = ViewBag.PassType;
 
-    var showAddRequestAmountBtn = passType != 4 && await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted);
+    var showAddRequestAmountBtn = passType != 4 && await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted)
+        && (passType != 5 || await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted));
     var showRequestAmountList = passType == 5 && await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted);
+    var visibleRequestIds = showRequestAmountList
+        ? await DocumentAccess.AllowedIdsAsync("RequestAmount", "View", (Model ?? []).SelectMany(row => row.RequestAmountOrderHeads ?? []).Select(link => link.RequestAmountId).Distinct(), Context.RequestAborted)
+        : null;
 }
 
 @foreach (var item in Model ?? []) {
     var canEdit = await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
     var canDelete = await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
     var canChange = await DocumentAccess.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
-    var requestCount = item.RequestAmountOrderHeads?.Count;
+    var requestCount = passType == 5
+        ? item.RequestAmountOrderHeads?.Count(link => visibleRequestIds?.Contains(link.RequestAmountId) == true)
+        : item.RequestAmountOrderHeads?.Count;
     var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
     <div class="orderBox @($"orderBox_col{(int)item.Status}")" data-id="@item.Id" data-order-can-change="@canChange.ToString().ToLowerInvariant()">
         <div class="d-flex flex-column justify-content-between p-2 w-100" style="column-gap:14px">
@@ -59,7 +65,7 @@
                 </div>
 
                 <div class="order-card-workflow-actions">
-                    @if (showAddRequestAmountBtn || showRequestAmountList) {
+                    @if (showAddRequestAmountBtn || (showRequestAmountList && requestCount > 0)) {
                         <div class="@(requestCount > 0 ? "buttonGroup" : "")">
                             @if (showAddRequestAmountBtn) { <button class="buttonGray" onclick="showAddRequestAmountModal('@item.Id', '@item.OrderNumber')">درخواست پیش‌پرداخت</button> }
                             @if (requestCount > 0 && (passType != 5 || showRequestAmountList)) {

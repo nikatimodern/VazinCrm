@@ -546,6 +546,7 @@ async function showAddRequestAmountModal(ohId, ohNumber) {
 async function showAllRequestAmountModal(ohId, ohNumber) {
     const modal = document.getElementById("allRequestAmountsModal");
     modal.querySelector(".modal-title").innerText = ohNumber ? `درخواست های حواله شماره ${ohNumber}` : "درخواست های وجه";
+    modal.dataset.orderHeadId = ohId || "";
     
     ohReqAmountId = ohId;
     await getAllRequestAmountByOrderHead(ohId);
@@ -872,8 +873,9 @@ async function submitAcceptedRequestAmount(btn, id) {
 
 async function refreshRequestAmountDom(orderHeadId = ohReqAmountId) {
     if (document.getElementById("preFactorOrdersModal")?.classList.contains("show")) {
-        if (orderHeadId && document.getElementById("allRequestAmountsModal")?.classList.contains("show"))
-            await getAllRequestAmountByOrderHead(orderHeadId);
+        const requestList = document.getElementById("allRequestAmountsModal");
+        if (requestList?.classList.contains("show") && requestList.dataset.orderHeadId)
+            await getAllRequestAmountByOrderHead(requestList.dataset.orderHeadId);
         await refreshPreFactorOrderCards();
         return;
     }
