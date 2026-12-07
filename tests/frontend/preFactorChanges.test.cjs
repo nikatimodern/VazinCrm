@@ -13,7 +13,7 @@ function setup() {
         constructor(type, options) { this.type = type; this.detail = options.detail; }
     }
     vm.runInNewContext(source, {
-        window, CustomEvent,
+        window, CustomEvent, AbortController, AbortSignal,
         document: { dispatchEvent: event => events.push(event) },
         console: { error: message => errors.push(message) }
     });
@@ -80,4 +80,54 @@ test("a failed refresh cannot block other consumers or fail a completed mutation
     await changes.publish(first);
     assert.equal(called, 1);
     assert.deepEqual(errors, ["Pre-factor presentation refresh failed."]);
+});
+
+test("latest list request supersedes older reads for the same host only", () => {
+    const { changes } = setup();
+    const host = { isConnected: true }, other = { isConnected: true };
+    const firstRead = changes.beginRead(host);
+    const otherRead = changes.beginRead(other);
+    const nextRead = changes.beginRead(host);
+    assert.equal(firstRead.signal.aborted, true);
+    assert.equal(firstRead.isCurrent(), false);
+    assert.equal(nextRead.isCurrent(), true);
+    assert.equal(otherRead.isCurrent(), true);
+    host.isConnected = false;
+    assert.equal(nextRead.isCurrent(), false);
+});
+
+test("page abort prevents stale list response from rendering", () => {
+    const { changes } = setup();
+    const page = new AbortController();
+    const host = { isConnected: true };
+    const read = changes.beginRead(host, page.signal);
+    assert.equal(read.isCurrent(), true);
+    page.abort();
+    assert.equal(read.signal.aborted, true);
+    assert.equal(read.isCurrent(), false);
+});
+
+test("list reconciliation retains unchanged cards, removes missing IDs and follows server order", () => {
+    const { changes } = setup();
+    const previous = [{ id: first, markup: "unchanged" }, { id: second, markup: "old action" }, { id: "removed", markup: "old" }];
+    const next = [{ id: second, markup: "new action" }, { id: first, markup: "unchanged" }, { id: "new", markup: "new" }];
+    const decisions = changes.planCards(previous, next);
+    assert.deepEqual(Array.from(decisions, x => [x.id, x.reuse]), [[second, false], [first, true], ["new", false]]);
+});
+
+test("removed or changed permission controls cannot be retained from previous server markup", () => {
+    const { changes } = setup();
+    const previous = [{ id: first, markup: "<button>edit</button>" }, { id: second, markup: "<button>delete</button>" }];
+    const next = [{ id: first, markup: "<span>view only</span>" }];
+    assert.deepEqual(Array.from(changes.planCards(previous, next), x => [x.id, x.reuse]), [[first, false]]);
+});
+
+test("multiple active hosts reconcile independently", () => {
+    const { changes } = setup();
+    const old = [{ id: first, markup: "a" }, { id: second, markup: "b" }];
+    const next = [{ id: first, markup: "changed" }];
+    const firstHost = changes.planCards(old, next);
+    const secondHost = changes.planCards(old.slice(0, 1), next);
+    assert.deepEqual(Array.from(firstHost, x => [x.id, x.reuse]), [[first, false]]);
+    assert.deepEqual(Array.from(secondHost, x => [x.id, x.reuse]), [[first, false]]);
 });

@@ -374,7 +374,7 @@ function handleEditSupplyItem(divPfItemId, supplyItemIndex) {
 }
 
 async function submitTaminItemFromModal() {
-    if (!addItemSupplyModal || !taminPreFac || window.AccessLive?.isEditingLocked() || !await mySer.CheckValidForm("addItemSupplyForm")) return;
+    if (!addItemSupplyModal || !taminPreFac || supplySubmitting || window.AccessLive?.isEditingLocked() || !await mySer.CheckValidForm("addItemSupplyForm")) return;
     
     const index = addItemSupplyModal.dataset.index;
     const editIndex = addItemSupplyModal.dataset.editIndex;

@@ -854,6 +854,7 @@ async function acceptFinancial(pfId) {
     return await sendApiRequest({
         url: `/Factor/AcceptFinancial`,
         params: { id: pfId },
+        returnFullResponse: true,
         onSuccess: async () => {
             await window.PreFactorChanges.publish(pfId);
             showAlert({ icon: "success", title: "پیش‌فاکتور تایید شد." });

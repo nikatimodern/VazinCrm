@@ -1,0 +1,18 @@
+# PreFactor card consolidation — stage 6.3
+
+Baseline: 477b6ef50718177155a6760825bfa52bd70415b4. Stage 6.2 Access catalog checks succeeded. User authorized stage 6.3 only. No grant changes, migration execution, main merge, or stage 7.
+
+## Implementation
+
+- Shared card reconciliation: existing scoped and filtered endpoints remain the source of truth for ordering, membership, authorized card markup and counters. The common list (cartable, customer profile, deal pre-factor modal) reconciles by record ID and compares authoritative markup, preserving unchanged DOM nodes, removing excluded records and inserting new records. Changed permission markup forces replacement; selected invoice state is restored only if the corresponding action is still enabled. Each host reconciles independently. Legacy lists retain full rendering until stage 8; no new unconditional card-read endpoint.
+- Per-host latest-read protection: abort previous reads, reject stale responses and detached hosts, associate with PageRuntime lifetime. Background invalidations do not deliberately reopen inactive cartable tabs or replace populated common lists with loading skeletons. Deal reads clear a different parent's old list before requesting the new parent. Payment modal guards same-record request revisions; selected invoice panel is refreshed using existing authorized endpoints for matching invalidations. Redundant explicit refresh avoided for the selected cartable combined panel after factor save/delete.
+- Supply modal: update extra/waste submit handlers on each opening instead of keeping closures from first opening; restore required/disabled amount fields when switching settings; filter deleted pre-factor items. Successful nested item save explicitly hides its modal. Parent write permission and per-row grant checks continue to come from the server and existing AddSupply command. No scope or financial rule change.
+- Financial approval: the endpoint returns 200 without a body; use the full successful HTTP response, and close only the modal for the same record. SMS recipient response and completion operations use the captured record ID.
+- Order status/delete: existing command/status semantics retained; successful response includes the related pre-factor ID only after parent View authorization. Both callers invalidate that card after success. No grant expansion.
+- Existing event subscription regression coverage supplemented with tests for latest reads, page abort, membership/order, changed authorization markup and independent hosts.
+
+## Acceptance and limitations
+
+The current changes optimize DOM replacement, not the database query or server-side HTML rendering; the full filtered response is still fetched. This deliberately avoids unscoped card requests and unverified membership. True batched delta transport/SQL reduction requires measurements and an explicit membership contract after the common card is finalized. Legacy role-shaped lists still render their whole list. Counters use existing authorized responses, not a separate counters-only endpoint. Selected panel and nested modal cases require real-browser verification. Test actual keyboard/focus, pagination/filter and grant revocation, standalone order mutation, supply read-only/create/edit/delete scope, multiple modal openings, sales save + approval partial success, all payment types and external connector failure paths. Run SQL/performance baseline and compare before broad migration in stage 8. Static/V8 tests and CI do not replace runtime SQL/browser acceptance.
+
+Stage 7 has not started. Retain all 93 decisions; user will configure permissions themselves. Build/CI status must be read from the final commit, not assumed from the baseline.
