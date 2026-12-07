@@ -2442,6 +2442,7 @@
 }
 .pf-unified-card .pf-compact-operations .pf-accepted-card__invoice-selected-label:not(.d-none) { color:var(--pf-operation-accent); font-size:10px; }
 .pf-unified-card .pf-compact-more { min-width:0; }
+.pf-unified-card .pf-compact-operations--expandable:not(:has(> .pf-compact-group--fixed)) > .pf-compact-more[open] { padding-top:27px; }
 .pf-unified-card .pf-compact-toggle {
     position:absolute; inset-inline-end:0; top:0; display:grid; place-items:center;
     width:32px; height:27px; border-radius:6px; list-style:none; user-select:none;
