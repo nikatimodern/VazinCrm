@@ -89,3 +89,7 @@ Feature-specific shared invalidation contract, loaded before `preFactor.js` in t
 ### In-place shared pre-factor list refresh
 
 Use `PreFactorChanges.beginRead(container, PageRuntime.current?.signal)` before fetching a shared list and pass its signal to sendApiRequest. Check isCurrent() before using the response. `renderList(container, html)` reconciles direct shared-card children by `data-prefactor-id` against the server's authorized filtered markup: it retains identical nodes, replaces changed markup, removes excluded records, inserts new ones and uses the returned order. Counters remain based on the same response. Do not fetch an unrestricted card to bypass a list filter. Legacy markup falls back to existing whole-list rendering. This is DOM reconciliation, not a server-side delta API; full list query/render remains until measured optimization.
+
+### Unified pre-factor card presentation
+
+The shared card list keeps the `.pf-accepted-list` wrapper and `data-prefactor-id` reconciliation contract. `.pf-unified-card` scopes stage-7 styles to existing shared-card consumers. Responsive layouts use the named accepted-prefactor container, not viewport width. Customer profile reuses the related-factor modal shell and the existing scope-aware combined invoice endpoint, with the original CrmFactors/Sepidar presentation settings enforced. General actions and descriptions remain shared partials. Do not copy role-specific card markup into new consumers.

@@ -223,3 +223,7 @@ Catalog-wide endpoint and UI acceptance, remaining owner-only paths, system acto
 ## PreFactor stage 6.3 checkpoint (2026-12-07)
 
 Stage 6.2 CI succeeded. Stage 6.3 implementation and regression checks: [stage 6.3](PREFACTOR-CARD-STAGE-6.3.md), [93 decisions](PREFACTOR-CARD-DECISIONS.md). Read the current HEAD CI result before stage 7. The existing scoped filtered list response drives in-place reconciliation; legacy lists remain compatibility paths. Browser/SQL acceptance and measured server-side performance are outstanding. User will configure grants manually; no grant deployment, migration execution, main merge, or stage 7 without explicit instruction.
+
+## PreFactor stage 7 checkpoint (2026-12-07)
+
+Stage 6.3 Access catalog checks succeeded. The first unified-card design is implemented in the existing shared partial, used by the general cartable, customer profile and deal modal. See [stage 7](PREFACTOR-CARD-STAGE-7.md). Before migration of role-specific consumers (stage 8), obtain user acceptance of the actual layout and complete runtime verification; no migration execution, grant change or main merge.

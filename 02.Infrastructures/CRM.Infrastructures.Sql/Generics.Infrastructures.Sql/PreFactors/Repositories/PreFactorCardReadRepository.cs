@@ -37,7 +37,10 @@ public sealed class PreFactorCardReadRepository(
         if (ids.Count == 0) return result;
         var viewSupply = await access.HasViewAsync("Supply", ct);
         var viewOrders = await access.HasViewAsync("OrderHead", ct);
-        var viewAttachments = await access.HasViewAsync("Attachment", ct);
+        var viewAttachments = await access.HasViewAsync("Attachment", ct) && !await access.IsExternalCustomerAsync(ct);
+        var transferActions = new List<string>();
+        foreach (var action in new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" })
+            if (await access.HasAnyAsync("PreFactor", action, ct)) transferActions.Add(action);
         var viewExternal = includeExternal && await access.CanViewExternalInvoicesAsync(ct);
 
         // Bound parameter counts and result size; query count depends on pages/connectors, never individual cards.
@@ -70,7 +73,7 @@ public sealed class PreFactorCardReadRepository(
                 : new Dictionary<Guid, PreFactorSupplySummary>();
             var orders = viewOrders ? await ReadOrdersAsync(visibleIds, ct) : new Dictionary<Guid, int[]>();
             var attachmentCounts = viewAttachments ? await ReadAttachmentCountsAsync(visibleIds, ct) : new Dictionary<Guid, int>();
-            var transferCounts = await ReadTransferCountsAsync(visibleIds, ct);
+            var transferCounts = transferActions.Count > 0 ? await ReadTransferCountsAsync(visibleIds, transferActions, ct) : new Dictionary<Guid, int>();
 
             var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking()
                 .Where(f => !f.IsDeleted && visibleIds.Contains(f.PfactorID)), "View", ct);
@@ -102,15 +105,16 @@ public sealed class PreFactorCardReadRepository(
         var candidates = await db.Attachments.AsNoTracking().Where(file => !file.IsDeleted &&
             file.EntityId.HasValue && ids.Contains(file.EntityId.Value) && file._AttachType == _AttachType.AcceptedCusPreFactor)
             .Select(file => new { file.Id, ParentId = file.EntityId!.Value }).ToListAsync(ct);
+        if (candidates.Count == 0) return [];
         var allowed = await access.AllowedIdsAsync("Attachment", "View", candidates.Select(file => file.Id), ct);
         return candidates.Where(file => allowed.Contains(file.Id)).GroupBy(file => file.ParentId)
             .ToDictionary(group => group.Key, group => group.Count());
     }
 
-    private async Task<Dictionary<Guid, int>> ReadTransferCountsAsync(Guid[] ids, CancellationToken ct)
+    private async Task<Dictionary<Guid, int>> ReadTransferCountsAsync(Guid[] ids, IReadOnlyList<string> actions, CancellationToken ct)
     {
         var permitted = new HashSet<Guid>();
-        foreach (var action in new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" })
+        foreach (var action in actions)
             permitted.UnionWith(await access.AllowedIdsAsync("PreFactor", action, ids, ct));
         if (permitted.Count == 0) return [];
         return await db.ExternalMappings.AsNoTracking().Where(mapping => mapping.EntityName == nameof(PreFactor) &&

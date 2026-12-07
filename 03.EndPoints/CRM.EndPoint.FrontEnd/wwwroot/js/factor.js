@@ -668,7 +668,7 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
                 await refreshFactorPartial();
                 getAllDetailAmount();
             } else if (type === 4) {
-                if (isModalOpen("FactorsModal")) {
+                if (isModalOpen("FactorsModal") && !modalPreFactorInvoiceContext) {
                     await refreshDealFactors();
                 }
             } else if (type === 5) {
@@ -750,7 +750,7 @@ const deleteFactor = async (id, type) => {
                 
                 getAllDetailAmount();
             } else if (type === 4) {
-                await refreshDealFactors();
+                if (!modalPreFactorInvoiceContext) await refreshDealFactors();
             } else if (type === 5 || type === 6) {
                 await getAllFactorsModal(id, type);
             }

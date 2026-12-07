@@ -2492,3 +2492,13 @@
 .pf-unified-card .pf-unified-card__blocker { flex:0 0 100%; color:var(--pf-danger); font-size:11px; line-height:1.55; }
 :is(#cartableWorkspace,#dealPreFactorsModal,.customer-profile-page) .pf-unified-card .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty { background:transparent; color:var(--pf-muted); border-color:var(--color-gray,#6C757D); }
 .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor > .pf-card-operation-bar:not(:has(button,select)) { display:none; }
+
+.pf-unified-card .pf-accepted-card__workflow .pf-accepted-card__view-factors-count { display:inline-grid; place-items:center; min-width:20px; min-height:19px; border:1px solid currentColor; border-radius:4px; padding-inline:3px; }
+.pf-unified-card .pf-accepted-card__workflow .pf-accepted-card__invoice-selected-label:not(.d-none) { color:var(--pf-primary); font-size:11px; }
+.pf-unified-card .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn:not(.pf-accepted-card__deposit-btn--empty):not(:disabled) { background:var(--pf-action); color:#fff; border-color:var(--pf-action); }
+.pf-unified-card .pf-accepted-card__action-list > button:focus-visible { outline:2px solid var(--pf-action); outline-offset:2px; }
+.pf-unified-card .pf-accepted-card__workflow select { min-width:0; max-width:100%; }
+@container accepted-prefactor (min-width: 850px) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) > .pf-card-operation-bar { align-items:flex-start; }
+    .pf-unified-card .pf-accepted-card__workflow > button { flex:1 1 auto; }
+}
