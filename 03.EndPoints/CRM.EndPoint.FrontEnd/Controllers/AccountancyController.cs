@@ -125,7 +125,11 @@ public class AccountancyController(ICqrsDispatcher dispatcher) : Controller
     [HttpPost, Authorize(Roles = "مدیر مالی, کارشناس مالی, مدیر ارشد, مدیر عامل")]
     public async Task<IActionResult> UpBankAccount([FromBody] BankAccount model, CancellationToken ct) => Map(await dispatcher.CommandAsync(new UpBankAccountCommand(model), ct));
     [HttpPost, Authorize(Roles = "مدیر مالی, کارشناس مالی, مدیر ارشد, مدیر عامل")]
-    public async Task<IActionResult> AddBankAccount([FromBody] BankAccount model, CancellationToken ct) => Map(await dispatcher.CommandAsync(new AddBankAccountCommand(model), ct));
+    public async Task<IActionResult> AddBankAccount([FromBody] BankAccount model, CancellationToken ct)
+    {
+        var result = await dispatcher.CommandAsync(new AddBankAccountCommand(model), ct);
+        return result.Status == 200 ? Ok(new { id = model.Id }) : Map(result);
+    }
     [HttpPost, Authorize(Roles = "مدیر مالی, کارشناس مالی, مدیر ارشد, مدیر عامل")]
     public async Task<IActionResult> ChangeActiveBankAccount([FromBody] BankAccount model, CancellationToken ct) => Map(await dispatcher.CommandAsync(new ChangeActiveBankAccountCommand(model), ct));
     [Authorize(Roles = "مدیر مالی, کارشناس مالی, مدیر ارشد, مدیر عامل")]

@@ -2061,6 +2061,7 @@ const getAllBankAccounts = async (selects, rerender = false) => {
     
     try {
         const data = await getAllBankAccountsJson(rerender);
+        if (!Array.isArray(data)) return false;
         
         resolvedSelects.forEach(x => {
             const preferredPersonId = x.preferredCustomerId
@@ -2099,9 +2100,11 @@ const getAllBankAccounts = async (selects, rerender = false) => {
                 "انتخاب کنید",
             );
         });
+        return true;
         
     } catch (err) {
         console.log(err);
+        return false;
     } finally {
         toggleElementsDisabled(elementsToToggleDisable, false);
     }
@@ -2450,7 +2453,7 @@ async function submitAddBankAccount() {
         ModalToggle(modal, "hide");
         if (onSaved) {
             try {
-                await onSaved(model);
+                await onSaved({ ...model, id: isEdit ? model.id : response.data?.id });
             } catch (error) {
                 console.error("Unable to refresh bank account options:", error);
             }
