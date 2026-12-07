@@ -2385,19 +2385,19 @@
     display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-height:27px;
     --bs-accordion-btn-icon-width:12px;
 }
-.pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed { flex:0 1 auto; }
+.pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed { flex:0 1 auto; margin-inline-start:auto; }
 .pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button {
     flex:1 1 88px; width:auto !important; min-width:80px; min-height:27px; height:27px;
-    justify-content:flex-end; gap:7px; padding:3px 8px !important; margin:0;
+    justify-content:flex-start; gap:7px; padding:3px 8px !important; margin:0;
     background:transparent; color:var(--pf-operation-accent); border:0;
     border-radius:5px !important; box-shadow:none; cursor:pointer;
     font:11px/1.4 IRANSansMedium !important;
-    transition:background-color .18s ease, color .18s ease;
+    transition:background-color .12s ease, color .12s ease;
 }
 .pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button::after {
     flex:0 0 7px; width:7px; height:7px; margin:0 3px 3px;
     background-image:none; border:solid currentColor; border-width:0 1.6px 1.6px 0;
-    transform:rotate(45deg); transition:transform .22s ease;
+    transform:rotate(45deg); transition:transform .14s ease-out;
 }
 .pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button:not(.collapsed)::after {
     transform:rotate(225deg); margin-block-start:5px; margin-block-end:0;
@@ -2442,10 +2442,12 @@
     padding-inline:2px; border:1px solid currentColor; border-radius:4px; font-size:10px;
 }
 .pf-unified-card .pf-compact-operations .pf-accepted-card__invoice-selected-label:not(.d-none) { color:var(--pf-operation-accent); font-size:10px; }
-.pf-unified-card .pf-compact-more { min-width:0; }
-.pf-unified-card .pf-compact-more.collapsing {
-    overflow:hidden; transition:height .25s ease-in-out;
+.pf-unified-card .pf-compact-more {
+    display:grid; grid-template-rows:0fr; min-width:0;
+    transition:grid-template-rows .14s ease-out;
 }
+.pf-unified-card .pf-compact-more.is-open { grid-template-rows:1fr; }
+.pf-unified-card .pf-compact-more__clip { min-height:0; overflow:hidden; }
 .pf-unified-card .pf-compact-more__content {
     display:flex; flex-wrap:wrap; align-items:center; gap:4px 0;
     padding:6px 0 2px; margin-top:4px; border-top:1px solid var(--pf-border);
@@ -2461,7 +2463,7 @@
 }
 .pf-unified-card .pf-compact-section .pf-compact-group { justify-content:flex-start; }
 @media (prefers-reduced-motion: reduce) {
-    .pf-unified-card .pf-compact-more.collapsing,
+    .pf-unified-card .pf-compact-more,
     .pf-unified-card .pf-compact-toggle.accordion-button,
     .pf-unified-card .pf-compact-toggle.accordion-button::after { transition:none; }
 }
@@ -2472,3 +2474,23 @@
 .pf-unified-card__note:has(.pf-unified-card__note-toggle):not(.pf-unified-card__note--expanded) .pf-unified-card__note-text { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .pf-unified-card__note-toggle { background:none; color:var(--pf-operation-accent); border:0; padding:0; text-decoration:underline; font-size:11px; }
 
+/* A single semantic color per statement button; no yellow/red badge on a green surface. */
+.pf-unified-card .pf-compact-operations .pf-accepted-card__deposit-btn.pf-card-statement--pending:not(:disabled) {
+    --pf-btn-bg:#fff3d4; --pf-btn-border:#a47b28; --pf-btn-color:#76530e; --pf-btn-hover:#ffe8b0;
+    background:var(--pf-btn-bg); color:var(--pf-btn-color); border-color:var(--pf-btn-border);
+}
+.pf-unified-card .pf-compact-operations .pf-accepted-card__deposit-btn.pf-card-statement--rejected:not(:disabled) {
+    --pf-btn-bg:var(--color-danger-light,#FCE8F0); --pf-btn-border:var(--color-danger,#A41350);
+    --pf-btn-color:var(--color-danger,#A41350); --pf-btn-hover:#F8D1E2;
+    background:var(--pf-btn-bg); color:var(--pf-btn-color); border-color:var(--pf-btn-border);
+}
+.pf-unified-card .pf-compact-operations .pf-accepted-card__deposit-btn:is(.pf-card-statement--pending,.pf-card-statement--rejected):hover:not(:disabled) {
+    background:var(--pf-btn-hover);
+}
+:is(#cartableWorkspace,#dealPreFactorsModal,.customer-profile-page) .pf-unified-card .pf-compact-operations .pf-accepted-card__deposit-btn > .pf-accepted-card__view-factors-count,
+.pf-unified-card .pf-compact-operations .pf-accepted-card__deposit-btn > .pf-accepted-card__view-factors-count {
+    color:inherit; border-color:currentColor; background:transparent;
+}
+.pf-unified-card .pf-compact-operations .pf-accepted-card__deposit-btn:disabled {
+    background:#F0F1F7; border-color:#C9CED6; color:#838E98;
+}

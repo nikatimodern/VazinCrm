@@ -90,6 +90,23 @@ window.PreFactorChanges = (() => {
         }));
     }
 
+    // Local disclosure: no Bootstrap data API scan, scrollHeight read or transition lock.
+    function setOperationsOpen(toggle, panel, open) {
+        if (!toggle || !panel) return false;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.classList.toggle("collapsed", !open);
+        panel.classList.toggle("is-open", open);
+        panel.inert = !open;
+        return true;
+    }
+
+    function toggleOperations(toggle) {
+        const operations = toggle?.closest(".pf-compact-operations");
+        const panel = operations?.querySelector(".pf-compact-more");
+        if (!panel || toggle.getAttribute("aria-controls") !== panel.id) return;
+        setOperationsOpen(toggle, panel, toggle.getAttribute("aria-expanded") !== "true");
+    }
+
     function renderList(container, html) {
         if (!container || typeof html !== "string") return false;
         const template = document.createElement("template");
@@ -133,12 +150,8 @@ window.PreFactorChanges = (() => {
                 }
                 const oldToggle = old?.querySelector('.pf-compact-toggle[aria-expanded="true"]');
                 const newToggle = card.querySelector(".pf-compact-toggle");
-                const newPanel = card.querySelector(".pf-compact-more.collapse");
-                if (oldToggle && newToggle && newPanel) {
-                    newPanel.classList.add("show");
-                    newToggle.classList.remove("collapsed");
-                    newToggle.setAttribute("aria-expanded", "true");
-                }
+                const newPanel = card.querySelector(".pf-compact-more");
+                if (oldToggle) setOperationsOpen(newToggle, newPanel, true);
                 if (old) old.replaceWith(card);
             } else {
                 rendered.set(card, newSnapshot[i].markup);
@@ -148,5 +161,5 @@ window.PreFactorChanges = (() => {
         return true;
     }
 
-    return Object.freeze({ eventName, publish, subscribe, beginRead, renderList, planCards });
+    return Object.freeze({ eventName, publish, subscribe, beginRead, renderList, planCards, toggleOperations });
 })();

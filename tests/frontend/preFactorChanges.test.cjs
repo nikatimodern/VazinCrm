@@ -131,3 +131,30 @@ test("multiple active hosts reconcile independently", () => {
     assert.deepEqual(Array.from(firstHost, x => [x.id, x.reuse]), [[first, false]]);
     assert.deepEqual(Array.from(secondHost, x => [x.id, x.reuse]), [[first, false]]);
 });
+
+test("operation disclosure toggles immediately, stays local and supports rapid reversal", () => {
+    const { changes } = setup();
+    const classList = () => {
+        const values = new Set();
+        return { toggle: (key, enabled) => enabled ? values.add(key) : values.delete(key), contains: key => values.has(key) };
+    };
+    const panel = { id: "local-operations", inert: true, classList: classList() };
+    const attributes = new Map([["aria-controls", panel.id], ["aria-expanded", "false"]]);
+    const toggle = {
+        classList: classList(),
+        getAttribute: name => attributes.get(name),
+        setAttribute: (name, value) => attributes.set(name, value),
+        closest: () => ({ querySelector: () => panel })
+    };
+    changes.toggleOperations(toggle);
+    assert.equal(attributes.get("aria-expanded"), "true");
+    assert.equal(panel.classList.contains("is-open"), true);
+    assert.equal(panel.inert, false);
+    changes.toggleOperations(toggle);
+    assert.equal(attributes.get("aria-expanded"), "false");
+    assert.equal(panel.classList.contains("is-open"), false);
+    assert.equal(panel.inert, true);
+    attributes.set("aria-controls", "another-card");
+    changes.toggleOperations(toggle);
+    assert.equal(panel.inert, true);
+});

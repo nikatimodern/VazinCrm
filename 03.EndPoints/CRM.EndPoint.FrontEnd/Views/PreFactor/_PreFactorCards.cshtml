@@ -199,10 +199,17 @@
                     @if (canRenderWorkflow) {
                         <div class="pf-accepted-card__workflow pf-compact-operations" aria-label="عملیات پیش‌فاکتور">
                             <div class="pf-compact-operations__header accordion">
+                            @if (showMore) {
+                                <button type="button" class="accordion-button collapsed pf-compact-toggle"
+                                        onclick="window.PreFactorChanges.toggleOperations(this)"
+                                        aria-expanded="false" aria-controls="@operationsId">
+                                    <span>عملیات</span>
+                                </button>
+                            }
                             @if (showFixed) {
                                 <div class="pf-compact-group pf-compact-group--fixed" role="group" aria-label="اسناد مرتبط">
 @if (canViewStatements) {
-                                <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__deposit-btn @(details.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
+                                <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__deposit-btn @statementClass @(details.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
                                         disabled="@(!item.CustomerId.HasValue)"
                                         title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : statementTitle)"
                                         onclick="@(item.CustomerId.HasValue ? $"ShowPreFactorInvoiceList('{item.Id}', '{item.SerialNumber}', {hideAddInvoiceBtns.ToString().ToLower()})" : null)">
@@ -225,16 +232,10 @@
                             }
                                 </div>
                             }
-                            @if (showMore) {
-                                <button type="button" class="accordion-button collapsed pf-compact-toggle"
-                                        data-bs-toggle="collapse" data-bs-target="#@operationsId"
-                                        aria-expanded="false" aria-controls="@operationsId">
-                                    <span>عملیات</span>
-                                </button>
-                            }
                             </div>
                             @if (showMore) {
-                                <div id="@operationsId" class="collapse pf-compact-more">
+                                <div id="@operationsId" class="pf-compact-more" inert>
+                                    <div class="pf-compact-more__clip">
                                     <div class="pf-compact-more__content">
                                     @if (showApproveGroup) {
                                         <section class="pf-compact-section pf-compact-section--approve" aria-label="تأیید و تکمیل">
@@ -332,6 +333,7 @@
                                             </div>
                                         </section>
                                     }
+                                    </div>
                                     </div>
                                 </div>
                             }
