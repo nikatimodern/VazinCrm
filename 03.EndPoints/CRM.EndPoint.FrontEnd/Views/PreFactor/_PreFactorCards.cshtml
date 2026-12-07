@@ -62,7 +62,6 @@
             var canUndoComplete = actions["UndoComplete"].Contains(item.Id);
             var hideAddInvoiceBtns = item.IsDeleted || isInvalid || isDealClosed || !canAddStatements;
             var orderRegistrationAllowed = Model._Setting != null && !isDealClosed && PreFactorWorkflowRules.CanPerform(item, "CreateOrder");
-            var canCreateOrder = orderRegistrationAllowed && canAddOrders && canViewOrders;
             bool CanWorkflow(string permission, string operation) =>
                 actions[permission].Contains(item.Id) && PreFactorWorkflowRules.CanPerform(item, operation);
             var financialReady = PreFactorWorkflowRules.AllStatementsApproved(details.StatementCount,
@@ -108,7 +107,7 @@
             var showSalesAmount = internalWorkflow && CanWorkflow("EditSalesAmount", "EditSalesAmount");
             var showProductionBalance = internalWorkflow && item.Pftype == 6 && canViewOrders;
             var showOrderButton = !externalCustomer && canViewOrders;
-            var orderButtonEnabled = orderRegistrationAllowed && (canCreateOrder || details.OrderNumbers.Count > 0);
+            var orderButtonEnabled = orderRegistrationAllowed;
             var showClose = internalWorkflow && CanWorkflow("Close", "Close");
             var showApproveGroup = showApproveTamin || showManual || showApproveSales || showApproveFinancial || showComplete;
             var showReturnGroup = showRejectTamin || showRejectSales || showRejectFinancial || showUndoComplete;
@@ -213,7 +212,7 @@
                                 <button type="button" class="pf-compact-btn @(details.OrderNumbers.Count > 0 ? "pf-compact-btn--positive" : "pf-compact-btn--neutral")"
                                         data-document-permission="OrderHead.View" data-pf-id="@item.Id"
                                         disabled="@(!orderButtonEnabled)"
-                                        title="@(!orderRegistrationAllowed ? "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست" : !orderButtonEnabled ? "مجوز ثبت حواله تولید ندارید" : "حواله‌های تولید")"
+                                        title="@(!orderRegistrationAllowed ? "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست" : "حواله‌های تولید")"
                                         onclick="showPreFactorOrderCards(this)">
                                     <i class="fa fa-industry" aria-hidden="true"></i> حواله تولید
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد حواله‌های تولید"><bdi class="pf-accepted-card__counter-value">@details.OrderNumbers.Count</bdi></span>

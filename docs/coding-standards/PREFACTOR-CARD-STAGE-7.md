@@ -63,3 +63,7 @@ Restore foreground list skeletons (including initial cartable load and manual fi
 ### Related order modal transparency fix
 
 The existing semantic color variables were declared only on #InvoiceListModalId, and --color-surface was absent. Share that palette with #preFactorOrdersModal, declare the white surface, and retain fallback values in the order modal rules. No business or sizing changes.
+
+## بازبینی مسیر ورود به مودال حواله تولید
+
+در مراحل مجاز قبلی و با مجوز مشاهده، دکمه حواله تولید همیشه مودال فهرست را باز کند؛ تعداد صفر هرگز ثبت را خودکار باز نمی‌کند. شمارنده سمت راست و ثبت حواله جدید سمت چپ نوار مودال. در فهرست خالی پیام «حواله تولیدی برای این پیش‌فاکتور یافت نشد.» و دکمه ثبت زیر آن فقط با مجوز و شرط ثبت. کاربر فقط دارای View نیز فهرست خالی را می‌بیند. هر دو دکمه ثبت از یک تابع با بازخوانی مجوز/شرط سرور استفاده کنند و هنگام دریافت اطلاعات هر دو موقتاً غیرفعال شوند. پس از ثبت یا حذف آخرین حواله، وضعیت خالی و شمارنده همگام شوند. مراحل ثبت قبلی و Backend بدون تغییر.

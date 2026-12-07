@@ -274,7 +274,7 @@
 #preFactorOrdersModal .pf-order-modal-header .modal-title { margin:0; font:700 15px/1.8 IRANSansBold; color:var(--color-primary, #004944); overflow-wrap:anywhere; }
 #preFactorOrdersModal .pf-order-modal-header .btn-close { margin:0; margin-inline-start:auto; flex-shrink:0; }
 #preFactorOrdersModal .pf-order-modal-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 14px; border-bottom:1px solid var(--color-border, #DDE1E8); }
-#preFactorOrdersModal .pf-order-modal-count { margin-inline-start:auto; color:var(--color-text-muted, #545961); font:400 12px/1.7 IRANSans; white-space:nowrap; }
+#preFactorOrdersModal .pf-order-modal-count { margin-inline-end:auto; color:var(--color-text-muted, #545961); font:400 12px/1.7 IRANSans; white-space:nowrap; }
 #preFactorOrdersModal .pf-order-modal-count strong { color:var(--color-primary, #004944); font-family:IRANSansBold; }
 #preFactorOrdersModal .pf-order-modal-create { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:5px 12px; min-height:32px; border:1px solid var(--color-primary-action, #00665C); border-radius:6px; background:var(--color-primary-action, #00665C); color:var(--color-surface, #FFFFFF); font:500 13px/1.6 IRANSansMedium; box-shadow:none; }
 #preFactorOrdersModal .pf-order-modal-create:hover:not(:disabled) { background:var(--color-primary, #004944); border-color:var(--color-primary, #004944); }
@@ -282,3 +282,7 @@
 #preFactorOrdersModal [data-order-create][hidden] { display:none !important; }
 #preFactorOrdersModal .pf-order-modal-create:focus-visible { outline:2px solid var(--color-secondary, #5811B4); outline-offset:2px; }
 #preFactorOrdersModal .pre-factor-order-workspace { padding:12px 14px; min-width:0; scrollbar-color:var(--color-primary-action, #00665C) transparent; }
+#preFactorOrdersModal .pf-order-modal-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; min-height:170px; padding:24px 12px; }
+#preFactorOrdersModal .pf-order-modal-empty[hidden] { display:none !important; }
+#preFactorOrdersModal .pf-order-modal-empty-icon { font-size:30px; color:var(--color-primary,#004944); opacity:.65; }
+#preFactorOrdersModal .pf-order-modal-empty-title { margin:0; color:var(--color-text-muted,#545961); font:400 13px/1.8 IRANSans; }

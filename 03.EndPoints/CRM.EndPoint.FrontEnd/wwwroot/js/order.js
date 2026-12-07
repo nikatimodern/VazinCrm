@@ -709,6 +709,7 @@ const PreviewOrderPrint = (id) => {
 // Shared related-production-order modal. Server determines membership, count and create eligibility.
 let preFactorOrderContext = null;
 let preFactorOrderRead = 0;
+let preFactorOrderCreating = false;
 async function readPreFactorOrderCards(pfId) {
     return await sendApiRequest({
         url: "/Order/GetPreFactorOrderCards", params: { pfId },
@@ -718,17 +719,14 @@ async function readPreFactorOrderCards(pfId) {
 function renderPreFactorOrderCards(modal, data) {
     preFactorOrderContext = data;
     modal.querySelector("[data-order-title]").textContent = "حواله‌های تولید پیش‌فاکتور " + data.serial;
-    const create = modal.querySelector("[data-order-create]");
-    if (create) create.hidden = !data.canCreate;
+    modal.querySelectorAll("[data-order-create]").forEach(create => {
+        create.hidden = !data.canCreate;
+        create.disabled = preFactorOrderCreating;
+    });
     modal.querySelector("[data-order-count]").textContent = data.count;
     const body = modal.querySelector("[data-order-list]");
-    body.innerHTML = data.html || "";
-    if (!data.count) {
-        const empty = document.createElement("p");
-        empty.className = "text-muted text-center my-3";
-        empty.textContent = "حواله تولیدی ثبت نشده است.";
-        body.append(empty);
-    }
+    body.innerHTML = data.count > 0 ? (data.html || "") : "";
+    modal.querySelector("[data-order-empty]").hidden = data.count > 0;
 }
 async function showPreFactorOrderCards(button) {
     if (!button || button.disabled || button.dataset.loading === "true") return;
@@ -742,13 +740,9 @@ async function showPreFactorOrderCards(button) {
         const response = await readPreFactorOrderCards(button.dataset.pfId);
         if (version !== preFactorOrderRead || response?.status !== 200 || !button.isConnected) return;
         const data = response.data;
-        enabled = data.registrationAllowed && (data.canCreate || data.count > 0);
+        enabled = data.registrationAllowed;
         if (!enabled) {
-            button.title = !data.registrationAllowed ? "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست" : "مجوز ثبت حواله تولید ندارید";
-            return;
-        }
-        if (!data.count) {
-            if (data.canCreate) await showModalCreateOrder(data.type, data.pfId, data.customerId, data.dealId, data.dealSerialNumber, true);
+            button.title = "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست";
             return;
         }
         renderPreFactorOrderCards(modal, data);
@@ -767,8 +761,8 @@ async function refreshPreFactorOrderCards() {
     if (version !== preFactorOrderRead || !modal.classList.contains("show")) return;
     if (response?.status !== 200) {
         modal.querySelector("[data-order-list]").replaceChildren();
-        const create = modal.querySelector("[data-order-create]");
-        if (create) create.hidden = true;
+        modal.querySelectorAll("[data-order-create]").forEach(create => { create.hidden = true; });
+        modal.querySelector("[data-order-empty]").hidden = true;
         preFactorOrderContext = null;
         return;
     }
@@ -776,14 +770,24 @@ async function refreshPreFactorOrderCards() {
 }
 async function createPreFactorOrderFromList(button) {
     const context = preFactorOrderContext;
-    if (!context?.canCreate || button.disabled) return;
-    button.disabled = true;
+    const modal = document.getElementById("preFactorOrdersModal");
+    if (!context?.canCreate || !modal?.classList.contains("show") || button.disabled || preFactorOrderCreating) return;
+    preFactorOrderCreating = true;
+    modal.querySelectorAll("[data-order-create]").forEach(create => { create.disabled = true; });
     try {
         const response = await readPreFactorOrderCards(context.pfId);
-        if (response?.status !== 200 || preFactorOrderContext !== context) return;
+        if (preFactorOrderContext !== context || !modal.classList.contains("show")) return;
+        if (response?.status !== 200) {
+            modal.querySelectorAll("[data-order-create]").forEach(create => { create.hidden = true; });
+            preFactorOrderContext = null;
+            return;
+        }
         const data = response.data;
-        renderPreFactorOrderCards(document.getElementById("preFactorOrdersModal"), data);
+        renderPreFactorOrderCards(modal, data);
         if (data.canCreate) await showModalCreateOrder(data.type, data.pfId, data.customerId, data.dealId, data.dealSerialNumber, true);
-    } finally { button.disabled = false; }
+    } finally {
+        preFactorOrderCreating = false;
+        modal.querySelectorAll("[data-order-create]").forEach(create => { create.disabled = false; });
+    }
 }
 
