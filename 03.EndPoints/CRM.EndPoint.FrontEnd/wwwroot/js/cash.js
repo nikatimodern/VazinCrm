@@ -212,7 +212,7 @@ async function submitCashModal() {
             ? Number(cashData.amount || 0) + Number(cashData.fee || 0) : 0;
         const increase = Number(model.amount || 0) + Number(model.fee || 0) - oldAmount;
         if (account?.preventOverdraft && increase > 0 && increase > account.balance) {
-            toastifyError("مبلغ هزینه بیشتر از مانده تنخواه است.");
+            toastifyError("موجودی تنخواه برای ثبت این هزینه کافی نیست.");
             return;
         }
         const res = await axios.post("/Cash/AddCash", model);

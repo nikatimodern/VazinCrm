@@ -67,7 +67,7 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
             var existingDebit = oldCash == null ? null : await repository.GetDebitAsync(oldCash.Id, ct);
             var previous = existingDebit?.CashierId == cashierId ? existingDebit.debit ?? 0m : 0m;
             if (balance == null || !balance.AllowsExpense(model.TotalAmount, previous))
-                return new(400, "مبلغ هزینه بیشتر از مانده تنخواه است.");
+                return new(400, "موجودی تنخواه برای ثبت این هزینه کافی نیست.");
 
             // Status and owner are determined on the server, never from the browser.
             model.Status = CashStatusEnum.ثبت_موقت;
