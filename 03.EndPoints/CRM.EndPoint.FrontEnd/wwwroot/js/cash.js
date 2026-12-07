@@ -642,15 +642,15 @@ const initCashierBalanceUI = (data) => {
     container.querySelector("[data-bs-toggle=\'popover\']").dataset.bsContent = `
         <div class="cash-summary-popover__row">
             <i class="fas fa-check-circle cash-summary-popover__approved" aria-hidden="true"></i>
-            <span>هزینه تأییدشده</span><b dir="ltr">${data.approvedDebit.toLocaleString()}</b>
+            <span class="fMedium">هزینه تأییدشده</span><b dir="ltr">${data.approvedDebit.toLocaleString()}</b>
         </div>
         <div class="cash-summary-popover__row">
             <i class="fas fa-clock cash-summary-popover__pending" aria-hidden="true"></i>
-            <span>هزینه تأییدنشده</span><b dir="ltr">${data.pendingDebit.toLocaleString()}</b>
+            <span class="fMedium">هزینه تأییدنشده</span><b dir="ltr">${data.pendingDebit.toLocaleString()}</b>
         </div>
         <div class="cash-summary-popover__row">
             <i class="fas fa-wallet cash-summary-popover__balance" aria-hidden="true"></i>
-            <span>مانده تأییدشده</span><b dir="ltr" class="${data.approvedBalance < 0 ? "cash-summary-popover__deficit" : ""}">${data.approvedBalance.toLocaleString()}</b>
+            <span class="fMedium">مانده تأییدشده</span><b dir="ltr" class="${data.approvedBalance < 0 ? "cash-summary-popover__deficit" : ""}">${data.approvedBalance.toLocaleString()}</b>
         </div>
     `;
 

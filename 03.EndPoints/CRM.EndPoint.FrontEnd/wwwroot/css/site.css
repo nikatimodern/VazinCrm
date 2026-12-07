@@ -7340,7 +7340,7 @@ table tr.payment-vosoled > td {
 	align-items: center;
 	overflow: hidden;
 	white-space: nowrap;
-	font-size: 12px;
+	font-size: 10px;
 	line-height: 14px;
 	font-family: IRANSansMedium;
 	font-weight: normal;
@@ -7368,7 +7368,7 @@ table tr.payment-vosoled > td {
 	grid-template-columns: 17px minmax(0, 1fr) auto;
 	align-items: center;
 	gap: 8px;
-	padding: 10px 0;
+	padding: 5px 0;
 	font-size: 12px;
 	line-height: 1.6;
 	color: #344253;
