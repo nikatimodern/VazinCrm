@@ -54,12 +54,17 @@ const getAllDetailAmount = () => {
 };
 
 
-const getAllPreFactor = async (showDeleted = false) => {
+const getAllPreFactor = async (showDeleted = false, showLoading = true) => {
+    const container = document.getElementById("PreFactorDivList");
+    const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
+    if (!read) return;
     await sendApiRequest({
+        signal: read.signal, showLoading,
         url: "/Customer/GetAllPreFactorPartial",
         params: { customerId: customerId, showDeleted },
         onSuccess: (res) => {
-            document.getElementById("PreFactorDivList").innerHTML = res.data.html;
+            if (!read.isCurrent()) return;
+            window.PreFactorChanges.renderList(container, res.data.html);
             document.getElementById("preFactorCount").innerHTML = res.data.count;
             if (deletedToggleIcon?.isVisible && !showDeleted) {
                 deletedToggleIcon.isVisible = false;
@@ -80,5 +85,5 @@ const deletedToggleIcon = initEyeToggle({
 
 window.PreFactorChanges.subscribe("customer-profile", async () => {
     if (!document.getElementById("PreFactorDivList") || window.AccessLive?.can("PreFactor", "View") === false) return;
-    await getAllPreFactor(deletedToggleIcon?.isVisible === true);
+    await getAllPreFactor(deletedToggleIcon?.isVisible === true, false);
 }, { signal: window.PageRuntime?.current?.signal });

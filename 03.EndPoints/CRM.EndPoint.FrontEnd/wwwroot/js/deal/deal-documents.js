@@ -90,18 +90,22 @@ const showModalDealInvoices = async (deal) => {
 };
 
 //get
-const getPreFactorFromDeal = async (dealId, isRefresh = false, showDeleted = false) => {
+const getPreFactorFromDeal = async (dealId, isRefresh = false, showDeleted = false, showLoading = true) => {
     if (!dealId) return;
     const dealPreFactorsElm = document.getElementById("dealPreFactors");
     if (!dealPreFactorsElm) return;
+    const read = window.PreFactorChanges.beginRead(dealPreFactorsElm, window.PageRuntime?.current?.signal);
+    if (!read) return;
+    if (dealPreFactorsElm.dataset.dealId !== String(dealId)) dealPreFactorsElm.replaceChildren();
     dealPreFactorsElm.dataset.dealId = String(dealId);
     if (isRefresh) dealPreFactorsElm.innerHTML = "";
     
     await sendApiRequest({
         url: "/Deal/GetAllPreFactorPartial",
+        signal: read.signal, showLoading,
         params: { dealId, showDeleted },
         onSuccess: (res) => {
-            if (!dealPreFactorsElm.isConnected || dealPreFactorsElm.dataset.dealId !== String(dealId)) return;
+            if (!read.isCurrent() || dealPreFactorsElm.dataset.dealId !== String(dealId)) return;
             if (res.data.count === 0) {
                 dealPreFactorsElm.innerHTML = `
                     <div class="d-flex flex-column align-items-center pb-4">
@@ -114,7 +118,7 @@ const getPreFactorFromDeal = async (dealId, isRefresh = false, showDeleted = fal
             }
             
             
-            dealPreFactorsElm.innerHTML = res.data.html;
+            window.PreFactorChanges.renderList(dealPreFactorsElm, res.data.html);
         },
     });
 };
@@ -220,5 +224,6 @@ window.PreFactorChanges.subscribe("deal-prefactors", async ids => {
     const containsChangedCard = [...list.querySelectorAll("[data-prefactor-id]")]
         .some(card => ids.includes(card.dataset.prefactorId.toLowerCase()));
     if (!modal.classList.contains("show") && !containsChangedCard) return;
-    await getPreFactorFromDeal(list.dataset.dealId, false, deletedPrefactorToggle?.isVisible === true);
+    await getPreFactorFromDeal(list.dataset.dealId, false, deletedPrefactorToggle?.isVisible === true, false);
+    if (typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
 }, { signal: window.PageRuntime?.current?.signal });

@@ -660,9 +660,10 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
         if (res.status === 200) {
             toastifySuccess("فاکتور با موفقیت ثبت شد.");
             cancelFactor();
+            const combinedRefresh = !!linkedPreFactorId && currentFactorContext.combined && currentFactorContext.id === linkedPreFactorId && document.querySelector(".TCar.TCarActive")?.id === "TPrefactorFactorId";
             if (linkedPreFactorId) await window.PreFactorChanges.publish(linkedPreFactorId);
             if (type === 0) {
-                await refreshFactorPartial();
+                if (!combinedRefresh) await refreshFactorPartial();
             } else if (type === 1) {
                 await refreshFactorPartial();
                 getAllDetailAmount();
@@ -738,9 +739,11 @@ const deleteFactor = async (id, type) => {
     await deleteItem({
         url: `/Factor/DelFactor/${id}`,
         callback: async response => {
-            if (response.data?.preFactorId) await window.PreFactorChanges.publish(response.data.preFactorId);
+            const linkedId = response.data?.preFactorId;
+            const combinedRefresh = !!linkedId && currentFactorContext.combined && currentFactorContext.id === linkedId && document.querySelector(".TCar.TCarActive")?.id === "TPrefactorFactorId";
+            if (linkedId) await window.PreFactorChanges.publish(linkedId);
             if (type === 0) {
-                await refreshFactorPartial();
+                if (!combinedRefresh) await refreshFactorPartial();
                 
             } else if (type === 1) {
                 await refreshFactorPartial();
@@ -1133,4 +1136,22 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true, openEx
         }
         if (openExternalMatch) openMatchedExternalFactor(response.data, search);
     }
+}
+
+async function refreshChangedPreFactorInvoices(ids) {
+    const changed = id => typeof id === "string" && ids.includes(id.toLowerCase());
+    if (modalPreFactorInvoiceContext && changed(modalPreFactorInvoiceContext.id) &&
+        document.getElementById("FactorsModal")?.classList.contains("show")) {
+        await loadDealPreFactorInvoices(modalPreFactorInvoiceContext, false);
+        return;
+    }
+    const context = currentFactorContext;
+    if (!context.combined || !changed(context.id) || !document.getElementById("fAcceptedList")) return;
+    const button = [...document.querySelectorAll("#PfAcceptedList .pf-accepted-card__view-factors-btn")]
+        .find(element => element.dataset.pfId?.toLowerCase() === context.id.toLowerCase());
+    if (!button || button.disabled) {
+        await hideSelectedFactor();
+        return;
+    }
+    await loadCombinedPreFactorInvoices(context, false);
 }

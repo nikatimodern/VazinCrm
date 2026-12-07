@@ -62,5 +62,83 @@ window.PreFactorChanges = (() => {
         await Promise.all(jobs);
     }
 
-    return Object.freeze({ eventName, publish, subscribe });
+    // The full filtered response remains authoritative for membership and ordering.
+    const reads = new WeakMap();
+    const rendered = new WeakMap();
+
+    function beginRead(container, pageSignal) {
+        if (!container) return null;
+        reads.get(container)?.abort();
+        const controller = new AbortController();
+        reads.set(container, controller);
+        const signal = pageSignal ? AbortSignal.any([controller.signal, pageSignal]) : controller.signal;
+        return {
+            signal,
+            isCurrent: () => container.isConnected && reads.get(container) === controller && !signal.aborted
+        };
+    }
+
+    function cardKey(card) {
+        return card?.dataset?.prefactorId?.toLowerCase() || "";
+    }
+
+    function planCards(previous, next) {
+        const old = new Map(previous.map(card => [card.id, card]));
+        return next.map(card => ({
+            id: card.id,
+            reuse: old.has(card.id) && old.get(card.id).markup === card.markup
+        }));
+    }
+
+    function renderList(container, html) {
+        if (!container || typeof html !== "string") return false;
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        const next = template.content.firstElementChild;
+        const current = container.firstElementChild;
+        const valid = wrapper => wrapper?.classList.contains("pf-accepted-list") &&
+            [...wrapper.children].every(card => cardKey(card)) &&
+            new Set([...wrapper.children].map(cardKey)).size === wrapper.children.length;
+        const snapshot = wrapper => [...wrapper.children].map(card => ({
+            id: cardKey(card), markup: rendered.get(card) ?? card.outerHTML
+        }));
+        if (template.content.children.length !== 1 || !valid(next)) {
+            container.innerHTML = html;
+            return false;
+        }
+        const incoming = [...next.children];
+        const newSnapshot = snapshot(next);
+        if (container.children.length !== 1 || !valid(current)) {
+            incoming.forEach((card, i) => rendered.set(card, newSnapshot[i].markup));
+            container.replaceChildren(next);
+            return true;
+        }
+        const oldCards = new Map([...current.children].map(card => [cardKey(card), card]));
+        const decisions = planCards(snapshot(current), newSnapshot);
+        const wanted = new Set(decisions.map(card => card.id));
+        for (const [id, card] of oldCards) if (!wanted.has(id)) card.remove();
+
+        decisions.forEach((decision, i) => {
+            const old = oldCards.get(decision.id);
+            let card = old;
+            if (!decision.reuse) {
+                card = incoming[i];
+                rendered.set(card, newSnapshot[i].markup);
+                const selected = old?.querySelector('.pf-accepted-card__view-factors-btn[aria-pressed="true"]');
+                const button = card.querySelector(".pf-accepted-card__view-factors-btn");
+                if (selected && button && !button.disabled) {
+                    button.setAttribute("aria-pressed", "true");
+                    card.querySelector(".pf-accepted-card__invoice-selected-label")?.classList.remove("d-none");
+                    card.querySelector(".InfoDataItem_Prefactor")?.classList.add("SelectedPf");
+                }
+                if (old) old.replaceWith(card);
+            } else {
+                rendered.set(card, newSnapshot[i].markup);
+            }
+            if (current.children[i] !== card) current.insertBefore(card, current.children[i] ?? null);
+        });
+        return true;
+    }
+
+    return Object.freeze({ eventName, publish, subscribe, beginRead, renderList, planCards });
 })();

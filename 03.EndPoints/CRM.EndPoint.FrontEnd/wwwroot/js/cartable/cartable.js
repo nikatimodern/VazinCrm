@@ -488,6 +488,9 @@ const GetCartable = (tabId, subId) => {
 
 const GetPreFactorPartial = async (showLoading = true) => {
     if (document.getElementById("cartableWorkspace")?.dataset.pfView === "false" || window.AccessLive?.can("PreFactor", "View") === false) return;
+    const container = document.getElementById("PfAcceptedList");
+    const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
+    if (!read) return;
     const model = {
         serVal: document.getElementById("searchId")?.value.trim() ?? "",
         _type: Number(document.querySelector("input[type='radio'][name='financeFilter']:checked")?.value ?? 0),
@@ -496,13 +499,15 @@ const GetPreFactorPartial = async (showLoading = true) => {
     
     await sendApiRequest({
         url: "/Cartable/PreFactorAcceptedPartial",
-        skeleton: { target: "#PfAcceptedList" },
+        signal: read.signal,
+        skeleton: showLoading && !container.querySelector(".pf-accepted-list") ? { target: "#PfAcceptedList" } : null,
         method: "POST",
         data: model,
         successMsg: null,
         showLoading,
         onSuccess: (res) => {
-            document.getElementById("PfAcceptedList").innerHTML = res.data.html;
+            if (!read.isCurrent()) return;
+            window.PreFactorChanges.renderList(container, res.data.html);
             document.getElementById("CountId").innerText = res.data.count;
             document.getElementById("CountMobileId").innerText = res.data.count;
         },
@@ -520,17 +525,22 @@ const GetSelesExpertPartial = async () => {
     });
 };
 
-const GetPreFactorSalesAdmin = async () => {
+const GetPreFactorSalesAdmin = async (showLoading = true) => {
     if (!document.getElementById("TSalesAdminId")) return;
     const val = document.getElementById("SalesAdminSearchId").value.trim() ?? "";
     const type = document.querySelector("input[type='radio'][name='SalesAdminFilter']:checked").value;
     if (type === undefined) return;
     
+    const read = window.PreFactorChanges.beginRead(document.getElementById("SalesAdminPfactorContentId"), window.PageRuntime?.current?.signal);
+    if (!read) return;
     await sendApiRequest({
         url: "/Cartable/GetPreFactorSalesAdmin",
-        skeleton: { target: "#SalesAdminPfactorContentId" },
+        signal: read.signal,
+        skeleton: showLoading ? { target: "#SalesAdminPfactorContentId" } : null,
+        showLoading: showLoading !== false,
         params: { serVal: val, type },
         onSuccess: (res) => {
+            if (!read.isCurrent()) return;
             document.getElementById("SalesAdminPfactorContentId").innerHTML = res.data.html;
             document.getElementById("S_CountId").textContent = res.data.count;
             document.getElementById("SalesAdminFooterId").classList.toggle("d-none", !res.data.count);
@@ -548,7 +558,7 @@ const GetPreFactorSalesAdmin = async () => {
 };
 
 
-const GetPreFactorTaminExpert = async () => {
+const GetPreFactorTaminExpert = async (showLoading = true) => {
     if (!canCartableSubTab("TaminPrefactorTab")) return;
     if (document.getElementById("cartableWorkspace")?.dataset.pfTamin === "false") return;
     const val = document.getElementById("TSearchId")?.value.trim() ?? "";
@@ -558,11 +568,16 @@ const GetPreFactorTaminExpert = async () => {
     setUrlParams({ sub: "TaminPrefactorTab" });
     ShowTab("#TaminPrefactorTab");
     
+    const read = window.PreFactorChanges.beginRead(document.getElementById("TContentId"), window.PageRuntime?.current?.signal);
+    if (!read) return;
     await sendApiRequest({
         url: "/Cartable/GetPreFactorTaminExpert",
-        skeleton: { target: "#TContentId" },
+        signal: read.signal,
+        skeleton: showLoading ? { target: "#TContentId" } : null,
+        showLoading: showLoading !== false,
         params: { serVal: val, type },
         onSuccess: (res) => {
+            if (!read.isCurrent()) return;
             const container = document.getElementById("TContentId");
             const isEmpty = Number(res.data.count) === 0;
             container.classList.toggle("cartable-supply-empty", isEmpty);
@@ -684,7 +699,7 @@ const GetTransferManagingDirector = async () => {
 };
 
 
-const GetPreFactorFinancialExpert = async () => {
+const GetPreFactorFinancialExpert = async (showLoading = true) => {
     if (!canCartableSubTab("FinancialPrefactorTab")) return;
     if (document.getElementById("cartableWorkspace")?.dataset.pfFinancial === "false") return;
     const val = document.getElementById("FinancialExpertSearchId")?.value.trim() ?? "";
@@ -694,11 +709,16 @@ const GetPreFactorFinancialExpert = async () => {
     setUrlParams({ sub: "FinancialPrefactorTab" });
     ShowTab("#FinancialPrefactorTab");
     
+    const read = window.PreFactorChanges.beginRead(document.getElementById("FinancialExpertPfContentId"), window.PageRuntime?.current?.signal);
+    if (!read) return;
     await sendApiRequest({
         url: "/Cartable/GetPreFactorFinancialExpert",
-        skeleton: { target: "#FinancialExpertPfContentId" },
+        signal: read.signal,
+        skeleton: showLoading ? { target: "#FinancialExpertPfContentId" } : null,
+        showLoading: showLoading !== false,
         params: { serVal: val, type },
         onSuccess: (res) => {
+            if (!read.isCurrent()) return;
             document.getElementById("FinancialExpertPfContentId").innerHTML = res.data.html || "";
             document.getElementById("FinancialExpertCount").textContent = res.data.count;
             updateFilterSwitchState({
@@ -1187,19 +1207,20 @@ window.addEventListener("resize", removeSalesExpertsTabsDesktop);
 // if(document.querySelector('.dropdown-pFactor-filterList #pfFilterAll').checked)
 
 // Refresh only the currently active pre-factor list; the server applies the current filters and Scope.
-window.PreFactorChanges.subscribe("cartable", async () => {
+window.PreFactorChanges.subscribe("cartable", async ids => {
     if (window.AccessLive?.can("PreFactor", "View") === false) return;
     const activeTab = document.querySelector(".TCar.TCarActive")?.id;
     const { sub } = getUrlParams();
     if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
         await GetPreFactorPartial(false);
+        if (typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
     } else if (activeTab === "TSalesExpertId" && document.getElementById("CSalesExpertId")) {
         await GetSelesExpertPartial();
     } else if (activeTab === "TSalesAdminId" && document.getElementById("SalesAdminPfactorContentId")) {
-        await GetPreFactorSalesAdmin();
+        await GetPreFactorSalesAdmin(false);
     } else if (activeTab === "TTaminExpertId" && sub === "TaminPrefactorTab" && document.getElementById("TContentId")) {
-        await GetPreFactorTaminExpert();
+        await GetPreFactorTaminExpert(false);
     } else if (activeTab === "TFinancialExpertId" && sub === "FinancialPrefactorTab" && document.getElementById("FinancialExpertPfContentId")) {
-        await GetPreFactorFinancialExpert();
+        await GetPreFactorFinancialExpert(false);
     }
 }, { signal: window.PageRuntime?.current?.signal });
