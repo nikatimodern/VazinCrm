@@ -860,7 +860,7 @@
         modal.dir = "rtl";
         modal.setAttribute("aria-hidden", "true");
         modal.setAttribute("aria-labelledby", "hrEditEmployee_title");
-        modal.innerHTML = '<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title hr-heading mb-0" id="hrEditEmployee_title"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button></div><div class="modal-body"></div><div class="modal-footer"><button type="button" class="hr-action" data-bs-dismiss="modal">بستن</button></div></div></div>';
+        modal.innerHTML = '<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title hr-heading mb-0" id="hrEditEmployee_title"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button></div><div class="modal-body"></div></div></div>';
         modal.querySelector("h2").textContent = trigger.closest(".hr-personnel-card")?.querySelector(".hr-personnel-name")?.textContent.trim() || "پرونده پرسنلی";
         root.append(modal);
         const load = wireLazyEditor(modal, url, trigger);
