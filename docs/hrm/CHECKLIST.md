@@ -116,3 +116,6 @@ Evidence: v0.10 replaces the locked adapter with temporary senior-administrator 
 - [x] Add linked ERP account dossier tab and scoped account activation/deactivation; preserve independent HR employment status and enforce account lockout in password and OTP login. Source checks only; build, SQL and browser verification pending.
 
 - [x] Source implementation: optional birth certificate number duplicate validation for create/edit, normalized digit comparison, transactional check, and scoped field-specific conflict message. No migration or data changes. Build, SQL translation and concurrent integration verification pending.
+
+- [x] Defer ERP position mapping to a dedicated future workflow. Remove the mapping field and column from job-position maintenance; reject mapping input in the catalog command and preserve existing LegacyPositionId values. Reuse the HR status switch for position create/edit; department hierarchy and controls remain unchanged. No migration. Source and JavaScript syntax checks only; build and browser verification pending.
+- [ ] Design and implement independent position mapping, including the proposed many-to-one relationship and review of existing uniqueness constraints, after explicit approval.

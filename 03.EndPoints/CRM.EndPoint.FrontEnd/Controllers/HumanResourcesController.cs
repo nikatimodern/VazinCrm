@@ -192,7 +192,7 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
         return result switch
         {
             EmployeeSaveStatus.Saved => SaveResponse(200, "اطلاعات ساختار سازمانی ذخیره شد.", null, null, redirect),
-            EmployeeSaveStatus.Conflict => SaveResponse(409, "اطلاعات تغییر کرده، کد یا سمت متناظر تکراری است یا مورد انتخابی انتساب فعال دارد.", null, null, redirect),
+            EmployeeSaveStatus.Conflict => SaveResponse(409, "اطلاعات تغییر کرده، کد تکراری است یا مورد انتخابی انتساب فعال دارد.", null, null, redirect),
             EmployeeSaveStatus.NotFound => NotFound(),
             EmployeeSaveStatus.Denied => Forbid(),
             _ => SaveResponse(400, "نام یا رابطهٔ انتخاب‌شده معتبر نیست.", null, null, redirect)

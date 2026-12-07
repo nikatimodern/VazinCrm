@@ -8,10 +8,7 @@
     var itemLabel = departments ? "واحد" : "سمت";
     var pageIcon = departments ? "fa-sitemap" : "fa-briefcase";
     var description = departments ? "مدیریت واحدها و سلسله‌مراتب سازمانی شرکت" : "مدیریت عنوان‌ها و سمت‌های شغلی پرسنل";
-    var relatedLabel = departments ? "واحد بالادست" : "سمت متناظر در ERP";
-    var relatedOptions = departments
-        ? Model.Catalog.Departments.Select(x => (x.Id, x.Name)).ToArray()
-        : Model.Catalog.LegacyPositions.Select(x => (x.Id, x.Name)).ToArray();
+    var relatedOptions = Model.Catalog.Departments.Select(x => (x.Id, x.Name)).ToArray();
     var relatedNames = relatedOptions.ToDictionary(x => x.Id, x => x.Name);
     ViewData["Title"] = title;
 }
@@ -51,25 +48,27 @@
         </div>
         <div class="table-responsive hr-catalog-table">
             <table class="table table-sm hr-table align-middle mb-0">
-                <thead><tr><th scope="col">کد</th><th scope="col">نام</th><th scope="col">@relatedLabel</th><th scope="col">وضعیت</th><th scope="col">تعداد پرسنل</th><th scope="col">عملیات</th></tr></thead>
+                <thead><tr><th scope="col">کد</th><th scope="col">نام</th>@if (departments) { <th scope="col">واحد بالادست</th> }<th scope="col">وضعیت</th><th scope="col">تعداد پرسنل</th><th scope="col">عملیات</th></tr></thead>
                 <tbody>
                 @foreach (var item in Model.Items) {
                     <tr>
                         <td><bdi class="hr-catalog-code">@item.Code</bdi></td>
                         <th scope="row"><i class="fa @pageIcon hr-catalog-row-icon" aria-hidden="true"></i> @item.Name</th>
-                        <td>@(item.RelatedId.HasValue ? relatedNames.GetValueOrDefault(item.RelatedId.Value, "در دسترس نیست") : "—")</td>
+                        @if (departments) {
+                            <td>@(item.RelatedId.HasValue ? relatedNames.GetValueOrDefault(item.RelatedId.Value, "در دسترس نیست") : "—")</td>
+                        }
                         <td><span class="hr-catalog-status @(item.Enabled ? "is-enabled" : "is-disabled")"><i class="fa @(item.Enabled ? "fa-check-circle" : "fa-minus-circle")" aria-hidden="true"></i> @(item.Enabled ? "فعال" : "غیرفعال")</span></td>
                         <td><span class="hr-catalog-count">@Model.AssignedPeople.GetValueOrDefault(item.Id)</span></td>
                         <td>
                             <button type="button" class="hr-action" data-bs-toggle="modal" data-bs-target="#hrCatalogEditor"
                                     data-item-id="@item.Id" data-code="@item.Code" data-name="@item.Name"
-                                    data-related="@item.RelatedId" data-enabled="@item.Enabled.ToString().ToLowerInvariant()"
+                                    data-related="@(departments ? item.RelatedId : null)" data-enabled="@item.Enabled.ToString().ToLowerInvariant()"
                                     data-version="@Convert.ToBase64String(item.Version)"><i class="fa fa-edit" aria-hidden="true"></i> ویرایش</button>
                         </td>
                     </tr>
                 }
                 @if (Model.Items.Count == 0) {
-                    <tr><td colspan="6">
+                    <tr><td colspan="@(departments ? 6 : 5)">
                         <div class="hr-catalog-empty">
                             <i class="fa @pageIcon" aria-hidden="true"></i>
                             <strong>@(string.IsNullOrEmpty(Model.Search) ? "هنوز اطلاعاتی ثبت نشده است." : "نتیجه‌ای برای جستجو پیدا نشد.")</strong>
@@ -105,22 +104,36 @@
                             <label for="hrOrganizationName">نام @itemLabel <span class="text-danger">*</span></label>
                             <input id="hrOrganizationName" name="Name" maxlength="150" class="form-control" placeholder="@(departments ? "مثال: فروش" : "مثال: کارشناس فروش")" required />
                         </div>
-                        <div class="col-sm-6">
-                            <label for="hrOrganizationRelated">@relatedLabel</label>
-                            <select id="hrOrganizationRelated" name="RelatedId" class="form-select">
-                                <option value="">@(departments ? "بدون واحد بالادست" : "بدون سمت متناظر")</option>
-                                @foreach (var option in relatedOptions) {
-                                    <option value="@option.Id">@option.Name</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-sm-6">
-                            <label for="hrOrganizationEnabled">وضعیت</label>
-                            <select id="hrOrganizationEnabled" name="Enabled" class="form-select">
-                                <option value="true">فعال</option>
-                                <option value="false">غیرفعال</option>
-                            </select>
-                        </div>
+                        @if (departments) {
+                            <div class="col-sm-6">
+                                <label for="hrOrganizationRelated">واحد بالادست</label>
+                                <select id="hrOrganizationRelated" name="RelatedId" class="form-select">
+                                    <option value="">بدون واحد بالادست</option>
+                                    @foreach (var option in relatedOptions) {
+                                        <option value="@option.Id">@option.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="hrOrganizationEnabled">وضعیت</label>
+                                <select id="hrOrganizationEnabled" name="Enabled" class="form-select">
+                                    <option value="true">فعال</option>
+                                    <option value="false">غیرفعال</option>
+                                </select>
+                            </div>
+                        } else {
+                            <div class="col-12">
+                                <label for="hrPositionEnabled">وضعیت</label>
+                                <input type="hidden" name="Enabled" value="true" />
+                                <div class="hr-account-switch-row">
+                                    <label class="hr-account-switch">
+                                        <input id="hrPositionEnabled" type="checkbox" role="switch" checked data-hr-position-switch aria-label="فعال بودن سمت شغلی" />
+                                        <span class="hr-account-switch-track" aria-hidden="true"></span>
+                                    </label>
+                                    <span data-hr-position-state class="text-success" aria-live="polite">فعال</span>
+                                </div>
+                            </div>
+                        }
                     </div>
                 </div>
                 <div class="modal-footer">

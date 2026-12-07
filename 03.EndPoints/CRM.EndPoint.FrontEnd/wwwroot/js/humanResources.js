@@ -408,6 +408,17 @@
         const fields = form.elements;
         const editor = form.closest(".modal");
         const title = editor.querySelector(".modal-title");
+        const positionSwitch = form.querySelector("[data-hr-position-switch]");
+        const positionState = form.querySelector("[data-hr-position-state]");
+        const setCatalogEnabled = enabled => {
+            fields.namedItem("Enabled").value = String(enabled);
+            if (!positionSwitch) return;
+            positionSwitch.checked = enabled;
+            positionState.textContent = enabled ? "فعال" : "غیرفعال";
+            positionState.classList.toggle("text-success", enabled);
+            positionState.classList.toggle("text-danger", !enabled);
+        };
+        positionSwitch?.addEventListener("change", () => setCatalogEnabled(positionSwitch.checked), { signal: pageSignal });
         const hydrateCatalog = data => {
             form.reset();
             fields.namedItem("Id").value = data.itemId || "";
@@ -417,12 +428,12 @@
                 : "پس از ثبت به‌صورت خودکار تعیین می‌شود.";
             fields.namedItem("Name").value = data.name || "";
             const related = fields.namedItem("RelatedId");
-            if (fields.namedItem("Kind").value === "Department") {
+            if (related) {
                 for (const option of related.options) option.disabled = option.value === data.itemId;
+                related.value = data.related || "";
+                if (related.selectedIndex < 0) related.value = "";
             }
-            related.value = data.related || "";
-            if (related.selectedIndex < 0) related.value = "";
-            fields.namedItem("Enabled").value = data.enabled || "true";
+            setCatalogEnabled(data.enabled !== "false");
             syncHrFormSelects(form);
             fields.namedItem("Version").value = data.version || "";
             title.textContent = data.itemId ? title.dataset.editTitle : title.dataset.addTitle;

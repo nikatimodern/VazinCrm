@@ -126,17 +126,10 @@ public sealed class HrOrganizationRepository(CRMContextDb db, UserContextDb user
             : new JobPosition(code, change.Name);
         if (position is null) return EmployeeSaveStatus.NotFound;
         if (!SetVersion(position, change)) return EmployeeSaveStatus.Conflict;
-        if (change.RelatedId.HasValue)
-        {
-            if (!await users.BaseAdmins.AnyAsync(x => x.Id == change.RelatedId && !x.IsDeleted, ct))
-                return EmployeeSaveStatus.Invalid;
-            if (await db.HrJobPositions.AnyAsync(x => x.Id != position.Id && !x.IsDeleted &&
-                x.LegacyPositionId == change.RelatedId, ct)) return EmployeeSaveStatus.Conflict;
-        }
         if (!change.Enabled && await db.HrEmployeeAssignments.AnyAsync(x => x.PositionId == position.Id && !x.IsDeleted &&
             (x.EffectiveTo == null || x.EffectiveTo >= day), ct)) return EmployeeSaveStatus.Conflict;
         position.Rename(change.Name);
-        position.LinkLegacyPosition(change.RelatedId);
+        // Legacy mappings belong to a separate future mapping workflow. Preserve existing links.
         position.SetEnabled(change.Enabled);
         if (!change.Id.HasValue) db.HrJobPositions.Add(position);
         Stamp(position, change, actor);
