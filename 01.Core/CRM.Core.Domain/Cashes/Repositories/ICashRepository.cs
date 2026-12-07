@@ -85,6 +85,8 @@ public interface ICashRepository
     Task<CashierBalanceDto?> GetBalanceAsync(Guid cashierId, CancellationToken ct);
     Task<List<CashierBalanceDto>> GetBalancesAsync(Guid userId, CancellationToken ct);
     Task<bool> HasCashierHistoryAsync(Guid cashierId, CancellationToken ct);
+    Task<bool> HasCashierActiveTransactionsAsync(Guid cashierId, CancellationToken ct);
+    Task<bool> HasCashierActiveRequestsAsync(Guid cashierId, CancellationToken ct);
     Task<bool> IsMappedAsync(Guid cashId, CancellationToken ct);
     Task<CashListTable> GetTableAsync(TableRequest table, QueryFilter filter, string userId, bool readAll, int searchNumber, CancellationToken ct);
     Task<CashTable<CashGroupRow>> GetGroupTableAsync(TableRequest table, string userId, bool readAll, int searchNumber, CancellationToken ct);

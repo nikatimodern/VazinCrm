@@ -82,6 +82,14 @@ public sealed class CashRepository(CRMContextDb db) : ICashRepository, IAsyncDis
         || await db.Cashes.IgnoreQueryFilters().AnyAsync(c => c.CashierId == cashierId, ct)
         || await db.RequestAmounts.IgnoreQueryFilters().AnyAsync(r => r.TargetPersonId == cashierId && r.RequestAmountType == CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum.تنخواه, ct);
 
+    // Deletion is a soft delete; historical deleted records remain linked for audit.
+    public async Task<bool> HasCashierActiveTransactionsAsync(Guid cashierId, CancellationToken ct) =>
+        await db.Accountancies.AnyAsync(a => a.CashierId == cashierId, ct)
+        || await db.Cashes.AnyAsync(c => c.CashierId == cashierId, ct);
+
+    public Task<bool> HasCashierActiveRequestsAsync(Guid cashierId, CancellationToken ct) =>
+        db.RequestAmounts.AnyAsync(r => r.TargetPersonId == cashierId && r.RequestAmountType == CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum.تنخواه, ct);
+
     public Task<bool> IsMappedAsync(Guid cashId, CancellationToken ct) =>
         db.ExternalMappings.AnyAsync(x => x.EntityId == cashId && x.EntityName == nameof(Cash) && x.MapType == ExternalMappingTypeEnum.تنخواه, ct);
 
