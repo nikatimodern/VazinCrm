@@ -70,7 +70,7 @@
         }
     </div>
 
-    @if (unified || !acceptedCard || isInvalid || stepOrder < 0) {
+    @if ((!unified && (!acceptedCard || isInvalid)) || stepOrder < 0) {
         <div class="@(acceptedCard ? "pf-accepted-card__status" : $"mt-3 {(isInvalid ? "d-md-inline-flex" : "d-md-none")} flex-center position-absolute")" style="@(acceptedCard ? null : "top: 0; left: 0; right: 0")">
             <label class="fbold" style="@(acceptedCard ? null : "font-size: 13px")">
                 @Model.PftypeTxt @(!unified && Model.Pftype == (int)PreFactorEnum.بسته_شده ? $"({Model.ExpireValidateDesc})" : "")

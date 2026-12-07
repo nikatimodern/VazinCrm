@@ -23,6 +23,8 @@
     var hasOrders = ViewData["HasOrders"] is true;
     var canViewLogs = ViewData["CanViewLogs"] is true;
     var canCreateFactor = ViewData["CanCreateFactor"] is true;
+    var canClose = unified && ViewData["CanClosePreFactor"] is true;
+    var closeAmount = ViewData["CloseAmount"] as string;
 }
 
 <div class="@(acceptedCard ? "pf-accepted-card__action-list" : "d-flex flex-row flex-sm-column mt-2 mt-sm-0 mx-0 mx-sm-2 align-items-center justify-content-evenly")" style="@(acceptedCard ? null : "row-gap:8px;font-size:15px")">
@@ -112,6 +114,12 @@
             </button>
         }
 
+        if (canClose) {
+            <button type="button" class="flex-center" data-document-permission="PreFactor.Close" aria-label="بستن پیش‌فاکتور" data-title-right="بستن پیش‌فاکتور"
+                    data-pf-id="@Model.Id" data-pf-amount="@closeAmount" data-pf-serial="@Model.SerialNumber" data-pf-customer="@($"{Model.Customer} {Model.AgentName}")" onclick="showSharedPreFactorClose(this)">
+                <span class="pf-accepted-card__action-icon" aria-hidden="true"><i class="mp fa fa-times" style="font-size:18px"></i></span>
+            </button>
+        }
         if (canViewLogs) {
         <button type="button" class="flex-center" aria-label="تاریخچه" data-title-right="تاریخچه" style="color:var(--DarkColor)" onclick="showLogEntity('@nameof(PreFactor)', '@Model.Id')">
             <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
