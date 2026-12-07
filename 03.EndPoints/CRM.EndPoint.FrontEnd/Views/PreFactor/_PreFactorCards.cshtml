@@ -198,12 +198,12 @@
                     }
                     @if (canRenderWorkflow) {
                         <div class="pf-accepted-card__workflow pf-compact-operations" aria-label="عملیات پیش‌فاکتور">
-                            <div class="pf-compact-operations__header accordion">
+                            <div class="pf-compact-operations__header">
                             @if (showMore) {
-                                <button type="button" class="accordion-button collapsed pf-compact-toggle"
+                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral pf-compact-toggle collapsed"
                                         onclick="window.PreFactorChanges.toggleOperations(this)"
                                         aria-expanded="false" aria-controls="@operationsId">
-                                    <span>عملیات</span>
+                                    <span>عملیات</span><i class="fa fa-chevron-down" aria-hidden="true"></i>
                                 </button>
                             }
                             @if (showFixed) {
@@ -234,11 +234,10 @@
                             }
                             </div>
                             @if (showMore) {
-                                <div id="@operationsId" class="pf-compact-more" inert>
-                                    <div class="pf-compact-more__clip">
+                                <div id="@operationsId" class="pf-compact-more" hidden inert>
                                     <div class="pf-compact-more__content">
-                                    @if (showApproveGroup) {
-                                        <section class="pf-compact-section pf-compact-section--approve" aria-label="تأیید و تکمیل">
+                                    @if (showApproveGroup || showReturnGroup) {
+                                        <section class="pf-compact-section pf-compact-section--decision" aria-label="تأیید و عدم تأیید">
                                             <div class="pf-compact-group">
                                                 @if (showManual) {
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveCustomerManual" onclick="HandAccepting('@item.Id')">تأیید به صورت دستی</button>
@@ -255,14 +254,7 @@
                                                 @if (showComplete) {
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.Complete" onclick="delivered('@item.Id')">اتمام کار</button>
                                                 }
-                                                @if (showApproveSales && !salesReady) { <small class="pf-unified-card__blocker">ابتدا صورتحساب واریزی ثبت کنید.</small> }
-                                                @if (showApproveFinancial && !financialReady) { <small class="pf-unified-card__blocker">حداقل یک صورتحساب لازم است و همه باید تأیید شوند.</small> }
-                                            </div>
-                                        </section>
-                                    }
-                                    @if (showReturnGroup) {
-                                        <section class="pf-compact-section pf-compact-section--return" aria-label="عدم تأیید و رد">
-                                            <div class="pf-compact-group">
+
                                                 @if (showRejectTamin) {
                                                 @if (PreFactorWorkflowRules.CanPerform(item, "UndoTamin")) {
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" onclick="runSharedPreFactorWorkflow('@item.Id','RejectTaminExpert')">رد تأیید تأمین</button>
@@ -284,6 +276,8 @@
                                             </div>
                                         </section>
                                     }
+                                    @if (showAssignmentGroup || showPricingGroup || showProductionGroup) {
+                                    <div class="pf-compact-secondary" role="group" aria-label="سایر عملیات">
                                     @if (showAssignmentGroup) {
                                         <section class="pf-compact-section pf-compact-section--assignment" aria-label="واگذاری و ارسال">
                                             <div class="pf-compact-group">
@@ -328,12 +322,12 @@
                                                 }
                                                 @if (showBlockedOrder) {
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--neutral" disabled title="ثبت حواله قبل از مرحله تأیید فروش مجاز نیست">حواله تولید <span>@details.OrderNumbers.Count</span></button>
-                                                <small class="pf-unified-card__blocker">ثبت حواله قبل از مرحله تأیید فروش مجاز نیست.</small>
                                                 }
                                             </div>
                                         </section>
                                     }
                                     </div>
+                                    }
                                     </div>
                                 </div>
                             }

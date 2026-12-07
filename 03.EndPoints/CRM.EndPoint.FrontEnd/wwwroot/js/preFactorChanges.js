@@ -90,12 +90,12 @@ window.PreFactorChanges = (() => {
         }));
     }
 
-    // Local disclosure: no Bootstrap data API scan, scrollHeight read or transition lock.
+    // Immediate local disclosure: hidden toggles display once, with no layout animation.
     function setOperationsOpen(toggle, panel, open) {
         if (!toggle || !panel) return false;
         toggle.setAttribute("aria-expanded", String(open));
         toggle.classList.toggle("collapsed", !open);
-        panel.classList.toggle("is-open", open);
+        panel.hidden = !open;
         panel.inert = !open;
         return true;
     }

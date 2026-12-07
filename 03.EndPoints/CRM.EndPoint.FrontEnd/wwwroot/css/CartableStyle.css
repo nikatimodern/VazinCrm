@@ -2382,32 +2382,20 @@
     position:relative; display:block; min-width:0; min-height:27px; padding:0;
 }
 .pf-unified-card .pf-compact-operations__header {
-    display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-height:27px;
-    --bs-accordion-btn-icon-width:12px;
+    direction:rtl; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-height:27px;
 }
 .pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed { flex:0 1 auto; margin-inline-start:auto; }
-.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button {
-    flex:1 1 88px; width:auto !important; min-width:80px; min-height:27px; height:27px;
-    justify-content:flex-start; gap:7px; padding:3px 8px !important; margin:0;
-    background:transparent; color:var(--pf-operation-accent); border:0;
-    border-radius:5px !important; box-shadow:none; cursor:pointer;
-    font:11px/1.4 IRANSansMedium !important;
-    transition:background-color .12s ease, color .12s ease;
+.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.pf-compact-btn {
+    flex:0 0 auto; min-width:76px; gap:7px; color:var(--pf-operation-accent);
+    border-color:var(--pf-operation-accent); background:var(--color-surface,#fff);
+    transition:none;
 }
-.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button::after {
-    flex:0 0 7px; width:7px; height:7px; margin:0 3px 3px;
-    background-image:none; border:solid currentColor; border-width:0 1.6px 1.6px 0;
-    transform:rotate(45deg); transition:transform .14s ease-out;
+.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.pf-compact-btn:is(:hover,[aria-expanded="true"]) {
+    background:color-mix(in srgb,var(--pf-operation-accent) 9%,#fff);
+    border-color:var(--pf-operation-accent);
 }
-.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button:not(.collapsed)::after {
-    transform:rotate(225deg); margin-block-start:5px; margin-block-end:0;
-}
-.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button:is(:hover,:not(.collapsed)) {
-    background:color-mix(in srgb,var(--pf-operation-accent) 7%,transparent);
-}
-.pf-unified-card .pf-compact-operations__header > .pf-compact-toggle.accordion-button:focus-visible {
-    outline:2px solid var(--color-secondary,#5811B4); outline-offset:1px;
-}
+.pf-unified-card .pf-compact-toggle i { font-size:10px; transition:none; }
+.pf-unified-card .pf-compact-toggle[aria-expanded="true"] i { transform:rotate(180deg); }
 .pf-unified-card .pf-compact-group { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
 .pf-unified-card .pf-compact-group--fixed { justify-content:flex-start; min-height:27px; }
 .pf-unified-card .pf-compact-assignment { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
@@ -2442,32 +2430,30 @@
     padding-inline:2px; border:1px solid currentColor; border-radius:4px; font-size:10px;
 }
 .pf-unified-card .pf-compact-operations .pf-accepted-card__invoice-selected-label:not(.d-none) { color:var(--pf-operation-accent); font-size:10px; }
-.pf-unified-card .pf-compact-more {
-    display:grid; grid-template-rows:0fr; min-width:0;
-    transition:grid-template-rows .14s ease-out;
-}
-.pf-unified-card .pf-compact-more.is-open { grid-template-rows:1fr; }
-.pf-unified-card .pf-compact-more__clip { min-height:0; overflow:hidden; }
+.pf-unified-card .pf-compact-more { display:block; min-width:0; transition:none; animation:none; }
+.pf-unified-card .pf-compact-more[hidden] { display:none !important; }
 .pf-unified-card .pf-compact-more__content {
-    display:flex; flex-wrap:wrap; align-items:center; gap:4px 0;
+    direction:rtl; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
     padding:6px 0 2px; margin-top:4px; border-top:1px solid var(--pf-border);
 }
-.pf-unified-card .pf-compact-section {
-    flex:0 1 auto; min-width:0; max-width:100%;
-    padding-inline:7px; position:relative;
+.pf-unified-card .pf-compact-section { flex:0 1 auto; min-width:0; max-width:100%; }
+.pf-unified-card .pf-compact-section--decision { flex:0 1 auto; }
+.pf-unified-card .pf-compact-secondary {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; min-width:0; max-width:100%; gap:4px 0; margin-inline-start:auto;
 }
-.pf-unified-card .pf-compact-section:first-child { padding-inline-start:0; }
-.pf-unified-card .pf-compact-section:last-child { padding-inline-end:0; }
-.pf-unified-card .pf-compact-section + .pf-compact-section {
-    border-inline-start:1px solid var(--pf-border);
+.pf-unified-card .pf-compact-section--decision + .pf-compact-secondary {
+    border-inline-start:1px solid var(--pf-border); padding-inline-start:8px;
 }
+.pf-unified-card .pf-compact-secondary > .pf-compact-section { padding-inline:7px; }
+.pf-unified-card .pf-compact-secondary > .pf-compact-section:first-child { padding-inline-start:0; }
+.pf-unified-card .pf-compact-secondary > .pf-compact-section:last-child { padding-inline-end:0; }
+.pf-unified-card .pf-compact-secondary > .pf-compact-section + .pf-compact-section { border-inline-start:1px solid var(--pf-border); }
 .pf-unified-card .pf-compact-section .pf-compact-group { justify-content:flex-start; }
-@media (prefers-reduced-motion: reduce) {
-    .pf-unified-card .pf-compact-more,
-    .pf-unified-card .pf-compact-toggle.accordion-button,
-    .pf-unified-card .pf-compact-toggle.accordion-button::after { transition:none; }
+@container accepted-prefactor (max-width:480px) {
+    .pf-unified-card .pf-compact-section--decision + .pf-compact-secondary {
+        flex-basis:100%; border-inline-start:0; padding-inline-start:0; border-top:1px solid var(--pf-border); padding-top:5px;
+    }
 }
-.pf-unified-card .pf-unified-card__blocker { flex:1 0 100%; color:#A41350; font-size:10px; line-height:1.5; }
 .pf-unified-card__note { font-size:12px; line-height:1.65; overflow-wrap:anywhere; }
 .pf-unified-card__note > span { color:var(--pf-muted); font-weight:600; }
 .pf-unified-card__note-text { white-space:pre-wrap; overflow-wrap:anywhere; }
