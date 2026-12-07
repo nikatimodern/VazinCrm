@@ -653,29 +653,27 @@ const submitFactorOK = async (type, unlinkSepidar = false) => {
     factor.currencyType = Number(currencyTypeElm.value);
     factor.currencyTypeTxt = currencyTypeElm.options[currencyTypeElm.selectedIndex].text.trim();
     
+    const linkedPreFactorId = factor.pfactorID;
+    const savedFactorId = factor.id;
     $.post(`/Factor/AddFactor?unlinkSepidar=${unlinkSepidar}`, factor, async (res) => {
         FLshowLoading(false);
         if (res.status === 200) {
             toastifySuccess("فاکتور با موفقیت ثبت شد.");
             cancelFactor();
+            if (linkedPreFactorId) await window.PreFactorChanges.publish(linkedPreFactorId);
             if (type === 0) {
                 await refreshFactorPartial();
-                await GetPreFactorPartial();
             } else if (type === 1) {
-                await getAllPreFactor();
                 await refreshFactorPartial();
                 getAllDetailAmount();
             } else if (type === 4) {
-                if (isModalOpen("dealPreFactorsModal")) {
-                    await refreshDealPreFactors();
-                }
                 if (isModalOpen("FactorsModal")) {
                     await refreshDealFactors();
                 }
             } else if (type === 5) {
-                await getAllFactorsModal(factor.pfactorID, 5);
+                await getAllFactorsModal(linkedPreFactorId, 5);
             } else if (type === 6) {
-                await getAllFactorsModal(factor.id, 6);
+                await getAllFactorsModal(savedFactorId, 6);
             }
             FLshowLoading(false);
         } else if (res.status === 201) {
@@ -739,13 +737,12 @@ const deleteFactor = async (id, type) => {
     if (window.AccessLive && !window.AccessLive.can("Factor", "delete")) { toastifyError("مجوز این عملیات روی فاکتور را ندارید."); return; }
     await deleteItem({
         url: `/Factor/DelFactor/${id}`,
-        callback: async () => {
+        callback: async response => {
+            if (response.data?.preFactorId) await window.PreFactorChanges.publish(response.data.preFactorId);
             if (type === 0) {
                 await refreshFactorPartial();
-                //await GetPreFactorPartial();
                 
             } else if (type === 1) {
-                await getAllPreFactor();
                 await refreshFactorPartial();
                 
                 getAllDetailAmount();

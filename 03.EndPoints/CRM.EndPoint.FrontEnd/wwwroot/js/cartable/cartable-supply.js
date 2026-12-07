@@ -1,40 +1,41 @@
 (() => {
 /*------------- SALES MODAL -------------*/
 const setAmountSalesModal = document.getElementById("setAmountSalesModal");
-let taminPreFac;
+let salesPreFactor;
 
 let submitSalesModalWithAcceptPf;
 let canEditSalesPrice = false;
 let salesRequestVersion = 0;
 const showModalSetAmount = async (pfId, withAcceptPf = true) => {
-    if (!setAmountSalesModal || window.AccessLive?.isEditingLocked()) return;
+    if (!setAmountSalesModal || salesSubmitting || window.AccessLive?.isEditingLocked()) return;
     const version = ++salesRequestVersion;
     const result = await sendApiRequest({ url: "/Factor/GetPFactor", params: { id: pfId, includePricingActions: true } });
     if (version !== salesRequestVersion || !result?.preFactor) return;
     if (withAcceptPf ? !result.canApproveTamin : !result.canEditSalesAmount) return;
     submitSalesModalWithAcceptPf = withAcceptPf;
     canEditSalesPrice = result.canEditSalesAmount === true;
-    taminPreFac = result.preFactor;
-    taminPreFac.preFactorItems = (taminPreFac.preFactorItems || []).filter(item => !item.isDeleted);
+    salesPreFactor = result.preFactor;
+    salesPreFactor.preFactorItems = (salesPreFactor.preFactorItems || []).filter(item => !item.isDeleted);
     createSetAmountSalesItem();
     initSalesModal();
-    toggleSalesModal();
+    ModalToggle(setAmountSalesModal, "show");
+    setAmountSalesModal.querySelector(".btnLeft").textContent = submitSalesModalWithAcceptPf ? "تایید" : "ثبت";
 };
 
 function initSalesModal() {
-    setAmountSalesModal.querySelector(".modal-title").innerText = (submitSalesModalWithAcceptPf ? "تایید پیش‌فاکتور " : "بهای فروش پیش‌فاکتور ") + taminPreFac.serialNumber;
-    setAmountSalesModal.querySelector(".pf-official-badge").innerText = taminPreFac.officialType ? "رسمی" : "غیر رسمی";
-    setAmountSalesModal.querySelector(".pf-official-badge").style.backgroundColor = taminPreFac.officialType ? "#162636" : "#3f5f80";
-    setAmountSalesModal.querySelector(".pf-export-badge").style.display = taminPreFac.export ? "flex" : "none";
+    setAmountSalesModal.querySelector(".modal-title").innerText = (submitSalesModalWithAcceptPf ? "تایید پیش‌فاکتور " : "بهای فروش پیش‌فاکتور ") + salesPreFactor.serialNumber;
+    setAmountSalesModal.querySelector(".pf-official-badge").innerText = salesPreFactor.officialType ? "رسمی" : "غیر رسمی";
+    setAmountSalesModal.querySelector(".pf-official-badge").style.backgroundColor = salesPreFactor.officialType ? "#162636" : "#3f5f80";
+    setAmountSalesModal.querySelector(".pf-export-badge").style.display = salesPreFactor.export ? "flex" : "none";
 }
 
 function createSetAmountSalesItem() {
     const container = setAmountSalesModal.querySelector("#setAmountSalesForm");
     container.innerHTML = "";
     
-    const isOfficial = taminPreFac.officialType === 1;
+    const isOfficial = salesPreFactor.officialType === 1;
     
-    taminPreFac.preFactorItems.forEach((item, index) => {
+    salesPreFactor.preFactorItems.forEach((item, index) => {
         const fieldset = document.createElement("fieldset");
         fieldset.id = `setAmountSalesForm-${index}`;
         const totalLabel = isOfficial && item.discount ? " با مالیات و تخفیف" : isOfficial ? " با مالیات" : item.discount ? " با تخفیف" : "";
@@ -67,7 +68,7 @@ function createSetAmountSalesItem() {
                     </div>
                 </div>
             </div>
-            ${index !== taminPreFac.preFactorItems.length - 1 ? `<div style="width: 95%;height:1px; margin: 10px auto;background-color:darkviolet"></div>` : ""}
+            ${index !== salesPreFactor.preFactorItems.length - 1 ? `<div style="width: 95%;height:1px; margin: 10px auto;background-color:darkviolet"></div>` : ""}
         `;
         
         fieldset.querySelector("input[name='unitAmount']")?.addEventListener("input", (e) => {
@@ -82,15 +83,15 @@ function createSetAmountSalesItem() {
 }
 
 const toggleSalesModal = () => {
-    ModalToggle(setAmountSalesModal);
+    ModalToggle(setAmountSalesModal, "hide");
     setAmountSalesModal.querySelector(".btnLeft").textContent = submitSalesModalWithAcceptPf ? "تایید" : "ثبت";
 };
 
 let salesSubmitting = false;
 const submitSalesModal = async () => {
-    if (salesSubmitting || !taminPreFac || window.AccessLive?.isEditingLocked()) return;
+    if (salesSubmitting || !salesPreFactor || window.AccessLive?.isEditingLocked()) return;
     salesSubmitting = true;
-    const id = taminPreFac.id;
+    const id = salesPreFactor.id;
     try {
         const saved = await submitAmountSalesModal();
         if (!saved) return;
@@ -112,18 +113,18 @@ async function submitAmountSalesModal() {
     if (window.AccessLive?.can("PreFactor", "EditSalesAmount") === false ||
         !await mySer.CheckValidForm("setAmountSalesForm")) return null;
     const model = [];
-    for (let i = 0; i < taminPreFac.preFactorItems.length; i++) {
-        const original = taminPreFac.preFactorItems[i];
+    for (let i = 0; i < salesPreFactor.preFactorItems.length; i++) {
+        const original = salesPreFactor.preFactorItems[i];
         const json = mySer.convertFormToJSON(`setAmountSalesForm-${i}`);
         const amount = Number(toEnglishDigits(String(json.unitAmount ?? "")).replace(/[,،]/g, ""));
         if (!Number.isFinite(amount) || amount < 0 || json.unitAmount === "") return null;
-        if (amount !== Number(original.unitAmount)) model.push({ id: original.id, prefactorId: taminPreFac.id, unitAmount: amount });
+        if (amount !== Number(original.unitAmount)) model.push({ id: original.id, prefactorId: salesPreFactor.id, unitAmount: amount });
     }
     if (!model.length) return { changed: false };
     const result = await sendApiRequest({ url: "/Factor/UpdatePrefactorItems", method: "POST", successMsg: null, data: model, returnFullResponse: true });
     if (!result) return null;
     for (const change of model) {
-        const item = taminPreFac.preFactorItems.find(row => row.id === change.id);
+        const item = salesPreFactor.preFactorItems.find(row => row.id === change.id);
         if (item) item.unitAmount = change.unitAmount;
     }
     return { changed: true };
@@ -132,6 +133,7 @@ async function submitAmountSalesModal() {
 /*------------- SUPPLY MODAL -------------*/
 
 const setAmountTaminModal = document.getElementById("setAmountTaminModal");
+let taminPreFac;
 let suppliesData = [];
 let supplyAccess = { canCreate: false, editableIds: new Set(), deletableIds: new Set() };
 let dirtySupplyIds = new Set();
@@ -222,7 +224,7 @@ function toggleSupplyModal() {
     suppliesData = [];
     supplyItemsExtra = [];
     supplyItemsWaste = [];
-    ModalToggle(setAmountTaminModal);
+    ModalToggle(setAmountTaminModal, "hide");
 }
 
 
@@ -368,7 +370,7 @@ function handleEditSupplyItem(divPfItemId, supplyItemIndex) {
 }
 
 async function submitTaminItemFromModal() {
-    if (!await mySer.CheckValidForm("addItemSupplyForm")) return;
+    if (!addItemSupplyModal || !taminPreFac || window.AccessLive?.isEditingLocked() || !await mySer.CheckValidForm("addItemSupplyForm")) return;
     
     const index = addItemSupplyModal.dataset.index;
     const editIndex = addItemSupplyModal.dataset.editIndex;
@@ -380,7 +382,7 @@ async function submitTaminItemFromModal() {
     const pfItem = taminPreFac.preFactorItems[index];
     
     const dataObj = {
-        ...mySer.convertFormToJSON("addItemSupplyForm"),
+        ...mySer.convertFormToJSON("addItemSupplyForm", hasSupplyAmountSetting ? [] : ["unitAmount", "totalAmount"]),
         supplierTxt: supplierSelect.options[supplierSelect.selectedIndex].text,
         pfId: taminPreFac.id,
         pfSerial: taminPreFac.serialNumber.toString(),
@@ -605,7 +607,7 @@ function createSetAmountTaminExtras(extraItems) {
     }
     
     async function handleSubmitExtra() {
-        if (!await mySer.CheckValidForm("addExtraItemSupplyForm")) return;
+        if (!hasSupplyAmountSetting || window.AccessLive?.isEditingLocked() || !await mySer.CheckValidForm("addExtraItemSupplyForm")) return;
         const editIndex = addExtraItemSupplyModal.dataset.index;
         
         const selectedOptionSupTxt = supplierSelect.options[supplierSelect.selectedIndex];
@@ -731,7 +733,7 @@ function createSetAmountTaminWaste(wasteItems) {
     }
     
     async function handleSubmitWaste() {
-        if (!await mySer.CheckValidForm("addWasteItemSupplyForm")) return;
+        if (!hasSupplyAmountSetting || window.AccessLive?.isEditingLocked() || !await mySer.CheckValidForm("addWasteItemSupplyForm")) return;
         const editIndex = addWasteItemSupplyModal.dataset.index;
         
         const data = {
@@ -778,12 +780,13 @@ const submitAmountTaminModal = async () => {
         toastifyError("مجوز ثبت تغییرات بهای تأمین را ندارید.");
         return false;
     }
+    const id = taminPreFac.id;
     const result = await sendApiRequest({
         url: "/Supply/AddSupply", method: "POST", data: model,
         successMsg: "بهای تامین با موفقیت ثبت شد", returnFullResponse: true
     });
     if (!result) return false;
-    await window.PreFactorChanges.publish(taminPreFac.id);
+    await window.PreFactorChanges.publish(id);
     return true;
 };
 

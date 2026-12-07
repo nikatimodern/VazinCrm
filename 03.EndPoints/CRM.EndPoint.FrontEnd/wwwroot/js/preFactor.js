@@ -770,15 +770,11 @@ async function runSharedPreFactorWorkflow(id, operation) {
 
 function showSharedPreFactorClose(button) {
     const { pfId, pfAmount, pfSerial, pfCustomer } = button.dataset;
-    ShowModalExpireDescription(pfId, pfAmount, pfSerial, pfCustomer, null, true);
+    ShowModalExpireDescription(pfId, pfAmount, pfSerial, pfCustomer);
 }
 
 let expirePfModalId = null;
-let expirePfSharedContext = false;
-let expirePfModalPassType = null;
-const ShowModalExpireDescription = (PfId, amount, serial, name, _formCode, sharedContext = false) => {
-    expirePfSharedContext = sharedContext;
-    expirePfModalPassType = _formCode;
+const ShowModalExpireDescription = (PfId, amount, serial, name) => {
     expirePfModalId = PfId;
     
     document.getElementById("M_ex_Serial").textContent = serial;
@@ -798,21 +794,13 @@ const SubmitDescExpirePreFactor = async () => {
         : document.getElementById("M_ex_Item").selectedOptions[0].text;
     
     const id = expirePfModalId;
-    const sharedContext = expirePfSharedContext;
-    const legacyPassType = expirePfModalPassType;
     await sendApiRequest({
         method: "POST",
         url: "/Factor/ExpirePreFactor",
         data: { id, description },
         successMsg: "پیش‌فاکتور با موفقیت بسته شد",
         onSuccess: async () => {
-            if (sharedContext) {
-                await window.PreFactorChanges.publish(id);
-            } else if (legacyPassType === 3) {
-                GetPreFactorSalesAdmin();
-            } else if (legacyPassType === 4) {
-                GetSelesExpertPartial();
-            }
+            await window.PreFactorChanges.publish(id);
             ModalToggle("ModalExpireDescription", "hide");
         },
     });

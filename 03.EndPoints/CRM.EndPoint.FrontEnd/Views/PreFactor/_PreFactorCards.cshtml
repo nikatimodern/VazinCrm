@@ -239,8 +239,9 @@
                                         onclick="showModalSetAmount('@item.Id', false)">بهای فروش</button>
                             }
                             @if (!externalCustomer && details.Supply is { } supplySummary && Model._Setting != null) {
-                                <button type="button" class="btn px-2 py-0 @(supplySummary.State == PreFactorSupplyState.Partial ? "btn-outline-danger" : supplySummary.State.ToString() == "Complete" ? "btn-success" : "btn-outline-secondary")"
+                                <button type="button" class="btn px-2 py-0 @(supplySummary.State == PreFactorSupplyState.Partial ? "btn-outline-danger" : supplySummary.State == PreFactorSupplyState.Complete ? "btn-success" : "btn-outline-secondary")"
                                         data-document-permission="Supply.View" onclick="showSetSupplyModal('@item.Id', @Model._Setting.SetSupplyAmountByTamin.ToString().ToLowerInvariant(), @Model._Setting.SetSupplyByTamin.ToString().ToLowerInvariant())">
+                                    @if (supplySummary.State == PreFactorSupplyState.Complete) { <i class="fa fa-check me-1" aria-hidden="true"></i> }
                                     بهای تأمین
                                 </button>
                             }

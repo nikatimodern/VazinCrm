@@ -937,7 +937,8 @@ async function submitNotAccept() { // رد تایید و بازگشت | عدم �
         description: `${notAcceptCommentElm.value.trim()} (${userFullName})`,
     };
     
-    if (typeNotAccept === 0) { // acc
+    const type = typeNotAccept;
+    if (type === 0) { // acc
         const result = await acceptAccountancy(model.id, 3, model.description);
         if (!result) return;
         
@@ -949,13 +950,13 @@ async function submitNotAccept() { // رد تایید و بازگشت | عدم �
         };
         
         const result = await sendApiRequest({
-            url: urlMap[typeNotAccept],
+            url: urlMap[type],
             method: "POST",
             data: model,
             successMsg: "عدم تایید با موفقیت ثبت شد",
             onSuccess: async () => {
                 await window.PreFactorChanges.publish(model.id);
-                if (typeNotAccept === 12 && isModalOpen("InvoiceListModalId")) ModalToggle("#InvoiceListModalId", "hide");
+                if (type === 12 && isModalOpen("InvoiceListModalId")) ModalToggle("#InvoiceListModalId", "hide");
             },
         });
         if (result === null) return;

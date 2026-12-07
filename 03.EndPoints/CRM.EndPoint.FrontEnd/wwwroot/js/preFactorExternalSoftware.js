@@ -46,6 +46,7 @@ async function deletePreFactorDestination(button, key, historyModal) {
                 headers: ExternalFinancialWizard.antiforgeryHeaders(historyModal),
                 data: { key, version: documentState.version, lastModificationDate: documentState.lastModificationDate },
                 successMsg: "پیش‌فاکتور از نرم‌افزار مقصد حذف شد.",
+                onSuccess: () => window.PreFactorChanges.publish(key.sourceId),
             });
         } finally {
             if (externalSotwarePfId === key.sourceId) await getPreFactorExternalSotwares(key.sourceId);
@@ -231,7 +232,10 @@ function renderPreFactorSynchronization(modal, key, { preview, items }) {
                 wizard.setActions({ confirmDisabled: false, backDisabled: false });
             }
             if (!result) return;
-            if (result.changed) toastifySuccess("اقلام پیش‌فاکتور در سپیدار همگام شد.");
+            if (result.changed) {
+                toastifySuccess("اقلام پیش‌فاکتور در سپیدار همگام شد.");
+                await window.PreFactorChanges.publish(key.sourceId);
+            }
             else toastifyInfo("اقلام و مبالغ پیش‌فاکتور از قبل همگام‌اند.");
             hide();
             if (externalSotwarePfId === key.sourceId && isModalOpen("externalSoftwarePreFactorsModal"))
@@ -367,6 +371,7 @@ function renderPreFactorDestinationEdit(modal, key, { document: quote, saleTypes
             updateActions();
         }
         if (!result?.saved) return;
+        await window.PreFactorChanges.publish(key.sourceId);
         ModalToggle(modal, "hide");
         if (externalSotwarePfId === key.sourceId) await getPreFactorExternalSotwares(key.sourceId);
     };
@@ -473,6 +478,7 @@ async function exSoftwarePreFactorNext() {
 
 async function exSoftwarePreFactorFinish() {
     const state = externalSoftwareProcess;
+    await window.PreFactorChanges.publish(state.preFactorId);
     
     state.softwareIndex++;
     

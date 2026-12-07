@@ -3405,7 +3405,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (ac != null)
                 ac.IsDeleted = true;
             await db.SaveChangesAsync();
-            return Ok();
+            var preFactorId = item.PfactorID != Guid.Empty && await CanPf("View", item.PfactorID)
+                ? (Guid?)item.PfactorID : null;
+            return Ok(new { preFactorId });
         }
 
 

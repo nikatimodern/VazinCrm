@@ -471,11 +471,13 @@ const submitOrder = async () => {
         toastifyError("مجوز ثبت این حواله را ندارید.");
         return;
     }
-    axios.post(`/Order/AddHeadOrder`, model).then((res) => {
+    const preFactorIds = model.map(row => row.prefactor).filter(Boolean);
+    axios.post(`/Order/AddHeadOrder`, model).then(async (res) => {
         if (res.status === 200) {
             toastifySuccess("حواله تولید با موفقیت ثبت شد");
             cancelModalCreateOrder();
             FLshowLoading(false);
+            await window.PreFactorChanges.publish(preFactorIds);
         }
     }).catch((err) => {
         console.log(err);
