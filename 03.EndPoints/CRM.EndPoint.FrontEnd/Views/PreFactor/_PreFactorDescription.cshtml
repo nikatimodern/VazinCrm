@@ -10,7 +10,9 @@
         <div class="pf-unified-card__note">
             <span>توضیحات:</span>
             <div class="pf-unified-card__note-text">@Model.CommentText</div>
-            <button type="button" class="pf-unified-card__note-toggle" aria-expanded="false" onclick="togglePreFactorCardNote(this)">مشاهده بیشتر</button>
+            @if (Model.CommentText.Length > 120 || Model.CommentText.Count(c => c == '\n') > 2) {
+                <button type="button" class="pf-unified-card__note-toggle" aria-expanded="false" onclick="togglePreFactorCardNote(this)">مشاهده بیشتر</button>
+            }
         </div>
     }
     @if (!string.IsNullOrWhiteSpace(Model.ExpireValidateDesc) && Model.Pftype == (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.بسته_شده) {

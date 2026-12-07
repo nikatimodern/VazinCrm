@@ -220,14 +220,16 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
         return Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(model.FModel.ToApplicationFilter(), model.CustomerId, model.PassType, model.IncludeExternal), ct));
     }
     [HttpGet]
-    public async Task<IActionResult> GetPreFactorInvoicesModal(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetPreFactorInvoicesModal(Guid id, CancellationToken ct, bool customerProfile = false)
     {
         if (id == Guid.Empty || !await documentAccess.CanAsync("PreFactor", "View", id, ct)) return Forbid();
         if (!await documentAccess.HasViewAsync("Factor", ct) &&
             !await documentAccess.CanViewExternalInvoicesAsync(ct)) return Forbid();
 
         var filter = new FilterVModel { EntityId = id.ToString() };
-        return Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(filter.ToApplicationFilter(), null, 4, true), ct));
+        var customerPresentation = customerProfile || await documentAccess.IsExternalCustomerAsync(ct);
+        return Ok(await dispatcher.QueryAsync(new GetCartableFactorsHtmlQuery(filter.ToApplicationFilter(), null,
+            customerPresentation ? 1 : 4, true, RespectCustomerSettings: customerPresentation), ct));
     }
 
     [HttpGet]

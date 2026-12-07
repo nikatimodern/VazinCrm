@@ -23,11 +23,11 @@
         <section>
             @if (Model.Factors?.Count > 0) {
                 <partial name="~/Views/Factor/_FactorCards.cshtml" model="Model" />
-            } else if (passType != 4 || !Model.ExternalGroups.Any(g => !g.Unavailable && g.Invoices.Count > 0)) {
+            } else if ((passType != 4 && passType != 1) || !Model.ExternalGroups.Any(g => !g.Unavailable && g.Invoices.Count > 0)) {
                 <div class="text-center py-2">فاکتوری برای نمایش وجود ندارد.</div>
             }
         </section>
-        @if (passType == 4) {
+        @if (passType == 4 || passType == 1) {
             var visibleParentIds = (Model.Factors ?? Array.Empty<Factor>()).Select(row => row.Id).ToHashSet();
             foreach (var group in Model.ExternalGroups.Where(g => !g.Unavailable)) {
                 var standalone = group.Invoices.Where(inv => group.ParentIds == null ||

@@ -2488,3 +2488,7 @@
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) > .pf-card-operation-bar { grid-area:workflow; align-self:stretch; }
     .pf-unified-card .pf-accepted-card__content:has(> .pf-card-operation-bar:has(button, select)) > .pf-accepted-card__description { grid-area:description; }
 }
+.pf-unified-card .pf-unified-card__deal-link { color:var(--pf-primary); font:12px/1.7 IRANSansBold; text-decoration:underline; }
+.pf-unified-card .pf-unified-card__blocker { flex:0 0 100%; color:var(--pf-danger); font-size:11px; line-height:1.55; }
+:is(#cartableWorkspace,#dealPreFactorsModal,.customer-profile-page) .pf-unified-card .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty { background:transparent; color:var(--pf-muted); border-color:var(--color-gray,#6C757D); }
+.pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor > .pf-card-operation-bar:not(:has(button,select)) { display:none; }

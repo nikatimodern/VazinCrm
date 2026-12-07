@@ -1058,7 +1058,7 @@ async function loadDealPreFactorInvoices(context, showLoading = true) {
     const request = ++modalPreFactorInvoiceRevision;
     const response = await sendApiRequest({
         url: "/Cartable/GetPreFactorInvoicesModal",
-        params: { id: context.id },
+        params: { id: context.id, customerProfile: context.customerProfile === true },
         showLoading,
         returnFullResponse: true
     });
@@ -1075,7 +1075,7 @@ async function showPreFactorInvoices(button) {
     if (pfPassType === "4" || pfPassType === "1") {
         const modal = document.getElementById("FactorsModal");
         if (!modal) return;
-        const context = { id: pfId, serialNumber: pfSerial };
+        const context = { id: pfId, serialNumber: pfSerial, customerProfile: pfPassType === "1" };
         modalPreFactorInvoiceContext = context;
         button.disabled = true;
         button.setAttribute("aria-busy", "true");

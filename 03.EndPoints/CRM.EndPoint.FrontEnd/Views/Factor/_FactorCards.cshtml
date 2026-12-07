@@ -193,7 +193,7 @@
             </div></div>
         </div>
     </article>
-    @if ((passType == 0 || passType == 4) && Model.ExternalGroups != null) {
+    @if ((passType == 0 || passType == 4 || passType == 1) && Model.ExternalGroups != null) {
         var children = Model.ExternalGroups.Where(g => !g.Unavailable && g.ParentIds != null)
             .Select(g => new { Group = g, Invoices = g.Invoices.Where(inv => g.ParentIds.TryGetValue(inv.InvoiceId, out var ids) && ids.Contains(item.Id)).ToList() })
             .Where(g => g.Invoices.Count > 0).ToList();
