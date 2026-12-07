@@ -221,6 +221,48 @@ internal sealed class EntityPolicyRegistry
         return visibleIds == null ? query.Where(row => false) : query.Where(row => visibleIds.Contains(row.Id));
     }
 
+    // Contextual View changes only the owner predicate. Grant branches, subject and
+    // record conditions, mandatory dependencies and the parent's View are retained.
+    internal async Task<IQueryable<T>> ApplyLinkedViewAsync<T, TParent>(
+        IQueryable<T> query, IQueryable<TParent> parents,
+        Expression<Func<T, Guid?>> parentId, CancellationToken ct)
+        where T : BaseEntity where TParent : BaseEntity
+    {
+        var key = new PermissionKey(typeof(T).Name, "View");
+        if (!records.ContainsKey(typeof(T)) || !records.ContainsKey(typeof(TParent)) ||
+            !EnterRecordQuery(key)) return query.Where(row => false);
+        try
+        {
+            if (!await HasViewAsync(key.Entity, ct)) return query.Where(row => false);
+            var snapshot = await SnapshotAsync(ct);
+            if (snapshot.AssignmentBranches(key.ToString()) is { } assignments)
+            {
+                var policy = entities[key.Entity];
+                IQueryable<Guid>? permitted = null;
+                foreach (var (scope, groups) in EligibleAssignments(key, snapshot, policy, assignments))
+                {
+                    if (scope == AccessScopes.None) continue;
+                    var records = groups.Where(group => group.Target == PermissionConditionTarget.Record).ToArray();
+                    var branch = records.Length == 0 ? query : query.Where(PermissionAssignmentRules.Compose<T>(
+                        [new(scope, PermissionConditionMode.Custom, records)], [], _ => row => true,
+                        (_, condition) => rules.BindCondition<T>(condition)).Filter);
+                    var ids = branch.Select(row => row.Id);
+                    permitted = permitted == null ? ids : permitted.Union(ids);
+                }
+                if (permitted == null) return query.Where(row => false);
+                query = query.Where(row => permitted.Contains(row.Id));
+            }
+
+            var visibleParents = (await ApplyAsync(parents, "View", ct)).Select(row => (Guid?)row.Id);
+            var linked = Expression.Call(typeof(Queryable), nameof(Queryable.Contains), [typeof(Guid?)],
+                visibleParents.Expression, parentId.Body);
+            query = query.Where(Expression.Lambda<Func<T, bool>>(linked, parentId.Parameters));
+            query = await ApplyRecordRulesAsync(query, key.Entity, key.Action, ct);
+            return RecordQueryHasCycle ? query.Where(row => false) : query;
+        }
+        finally { LeaveRecordQuery(key); }
+    }
+
     private PermissionKey? InheritedView(PermissionKey key) =>
         entities.TryGetValue(key.Entity, out var policy) && policy.RequiresView(key.Action) &&
         rules.Find(new(key.Entity, "View")) != null ? new(key.Entity, "View") : null;

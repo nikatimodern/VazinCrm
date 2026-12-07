@@ -126,14 +126,17 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
 
     public async Task<AccountancyPayments> GetPaymentsAsync(int type, Guid id, bool depositsOnly, bool realizedDepositsOnly, bool returnsOnly, CancellationToken ct)
     {
-        var query = await access.ApplyAsync(db.Accountancies.AsNoTracking().Include(a => a.Deal).Include(a => a.AccountancyTransfer), "View", ct);
+        var source = db.Accountancies.AsNoTracking().Include(a => a.Deal).Include(a => a.AccountancyTransfer);
+        var query = type == 1
+            ? await access.ApplyPreFactorRelatedViewAsync(source.ForPreFactor(id), ct)
+            : await access.ApplyAsync(source, "View", ct);
         PreFactor? pf = null;
         Deal? deal = null;
         switch (type)
         {
             case 1:
-                query = query.ForPreFactor(id);
-                pf = await GetPreFactorAsync(id, ct);
+                pf = await (await access.PreFactorsAsync(db.PreFactors.AsNoTracking().Where(p => p.Id == id && !p.IsDeleted), "View", ct)).FirstOrDefaultAsync(ct);
+                if (pf == null) return new([], null, null);
                 break;
             case 2:
                 query = query.ForFactor(id);

@@ -12,6 +12,10 @@ namespace CRM.Core.Domain.AccessCatalog.Repositories;
 public interface IDocumentReadAccess
 {
     Task<IQueryable<T>> ApplyAsync<T>(IQueryable<T> query, string action, CancellationToken ct) where T : CRM.Framework.Domain.BaseEntity;
+    // Contextual read only: registered child links to an authorized pre-factor.
+    // Unknown links and implementations that have not opted in deny access.
+    Task<IQueryable<T>> ApplyPreFactorRelatedViewAsync<T>(IQueryable<T> query, CancellationToken ct)
+        where T : CRM.Framework.Domain.BaseEntity => Task.FromResult(query.Where(row => false));
     Task<bool> HasAsync(string entity, string action, CancellationToken ct);
     bool IsEnforced(string entity);
     Task<bool> CanChangePreFactorExpertAsync(System.Guid id, string action, CancellationToken ct);

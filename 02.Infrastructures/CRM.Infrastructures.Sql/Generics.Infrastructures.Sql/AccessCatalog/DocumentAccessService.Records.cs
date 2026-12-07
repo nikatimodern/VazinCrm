@@ -12,6 +12,7 @@ using CRM.Core.Domain.Deals.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Framework.Domain;
+using CRM.Infrastructures.Sql.Accountancies.QueryExtensions;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog;
 
@@ -19,6 +20,26 @@ public sealed partial class DocumentAccessService
 {
     public Task<IQueryable<T>> ApplyAsync<T>(IQueryable<T> query, string action, CancellationToken ct) where T : BaseEntity =>
         policies.ApplyAsync(query, action, ct);
+    public async Task<IQueryable<T>> ApplyPreFactorRelatedViewAsync<T>(IQueryable<T> query, CancellationToken ct) where T : BaseEntity
+    {
+        // Only audited relationships can replace the child owner scope. Do not accept client-supplied link expressions.
+        if (typeof(T) == typeof(Accountancy))
+        {
+            var rows = ((IQueryable<Accountancy>)query).ForPreFactor();
+            return (IQueryable<T>)await policies.ApplyLinkedViewAsync(rows, PreFactorsForRelatedRead(), row => row.pfid, ct);
+        }
+
+        if (typeof(T) == typeof(CRM.Core.Domain.Supplies.Entities.Supply))
+        {
+            var rows = (IQueryable<CRM.Core.Domain.Supplies.Entities.Supply>)query;
+            return (IQueryable<T>)await policies.ApplyLinkedViewAsync(rows, PreFactorsForRelatedRead(), row => (Guid?)row.PfId, ct);
+        }
+
+        return query.Where(row => false);
+    }
+
+    private IQueryable<PreFactor> PreFactorsForRelatedRead() => db.PreFactors.Where(row => !row.IsDeleted);
+
     public Task<bool> AllowsRowAsync<T>(T row, string action, CancellationToken ct) where T : BaseEntity =>
         policies.AllowsAsync(row, action, ct);
     public Task<IReadOnlySet<Guid>> AllowedIdsAsync(string entity, string action, IEnumerable<Guid> ids, CancellationToken ct) =>

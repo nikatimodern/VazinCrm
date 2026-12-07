@@ -76,7 +76,11 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
             {
                 if (!await CanAcc("View", id, ct) || !await CanAllRows(db.Accountancies.Where(x => x.ParentId == id), "View", ct)) return Forbid();
             }
-            else if (!await CanAcc("View", id, ct)) return Forbid();
+            else if (!await CanAcc("View", id, ct))
+            {
+                var related = await access.ApplyPreFactorRelatedViewAsync(db.Accountancies.AsNoTracking().Where(row => row.Id == id), ct);
+                if (!await related.AnyAsync(ct)) return Forbid();
+            }
         }
         var data = await dispatcher.QueryAsync(new GetAccountancyDetailsQuery(id, parent), ct);
         if (data.AccData == null) return NotFound("رکوردی یافت نشد!");
@@ -96,8 +100,16 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
             var rows = db.Accountancies.AsNoTracking().Where(x =>
                 (type == 1 || type == 11 || type == 12) ? x.pfid == id :
                 type == 2 ? x.fid == id : type == 3 ? x.DealId == id : x.CustomerId == id);
-            if (!await CanAllRows(rows, "View", ct)) return Forbid();
-            if ((type is 1 or 11 or 12) && !await access.CanAsync("PreFactor", "View", id.Value, ct)) return Forbid();
+            if (type is 1 or 11 or 12)
+            {
+                if (!await access.HasViewAsync("Accountancy", ct) ||
+                    !await access.CanAsync("PreFactor", "View", id.Value, ct)) return Forbid();
+                var relatedRows = rows.Where(row => row.InvoiceType == InvoiceTypeEnum.پیش_فاکتور &&
+                    (row.AccType == AcEnum.واریزی || row.AccType == AcEnum.برگشتی));
+                var permitted = await access.ApplyPreFactorRelatedViewAsync(relatedRows, ct);
+                if (await relatedRows.AnyAsync(row => !permitted.Any(p => p.Id == row.Id), ct)) return Forbid();
+            }
+            else if (!await CanAllRows(rows, "View", ct)) return Forbid();
             if (type == 2 && !await access.CanAsync("Factor", "View", id.Value, ct)) return Forbid();
             // Unscoped aggregate totals must not expose hidden documents.
             if ((type is 3 or 4 or 5) && !await access.HasAsync("PreFactor", "View", ct)) return Forbid();
@@ -120,6 +132,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
     public async Task<IActionResult> GetAllPaymentPartial(int type, Guid id, int passType, bool depositsOnly = false, bool realizedDepositsOnly = false, bool returnsOnly = false, CancellationToken ct = default)
     {
         if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();
+        if (type == 1 && !await access.CanAsync("PreFactor", "View", id, ct)) return Forbid();
         // The specialized realized-deposit view is used by quality control only.
         if (realizedDepositsOnly)
         {

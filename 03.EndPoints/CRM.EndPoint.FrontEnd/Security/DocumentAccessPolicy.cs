@@ -99,6 +99,9 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
     public Task<IQueryable<T>> ApplyAsync<T>(IQueryable<T> query, string action, CancellationToken ct) where T : BaseEntity =>
         access.ApplyAsync<T>(query, action, ct);
 
+    public Task<IQueryable<T>> ApplyPreFactorRelatedViewAsync<T>(IQueryable<T> query, CancellationToken ct) where T : BaseEntity =>
+        access.ApplyPreFactorRelatedViewAsync(query, ct);
+
     public Task<IReadOnlySet<(string UserId, Guid RecordId)>> AllowedRecipientRecordsAsync(string entity,
         IEnumerable<(string UserId, Guid RecordId)> candidates, CancellationToken ct) =>
         access.AllowedRecipientRecordsAsync(entity, candidates, ct);
