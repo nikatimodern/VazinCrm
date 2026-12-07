@@ -14,7 +14,6 @@
                     <button type="button" class="hr-action hr-primary" data-hr-account-mode-target="select"><i class="fa fa-link" aria-hidden="true"></i> اتصال به حساب کاربری</button>
                 </div>
                 <div data-hr-account-mode="select" hidden>
-                    <h3 class="hr-group-title mb-2">اتصال حساب کاربری</h3>
                     <form asp-action="ManageAccount" method="post" data-hr-account-change>
                         <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
                         <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Selected.RowVersion)" />
