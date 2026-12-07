@@ -34,7 +34,7 @@ public sealed class RequestAmountRepository(CRMContextDb db) : IRequestAmountRep
     {
         if (type == RequestAmountTypeEnum.تنخواه)
             return db.Cashiers.AsNoTracking().Where(c => c.Id == targetPersonId)
-                .Select(c => c.UserTxt).FirstOrDefaultAsync(ct);
+                .Select(c => c.UserTxt + " - " + c.Title).FirstOrDefaultAsync(ct);
 
         var persons = db.Customers.AsNoTracking().Where(c => c.Id == targetPersonId);
         if (type == RequestAmountTypeEnum.عودت_به_مشتری)
@@ -71,14 +71,32 @@ public sealed class RequestAmountRepository(CRMContextDb db) : IRequestAmountRep
 
     public void AddCredit(Accountancy item) => db.Accountancies.Add(item);
     public void RemoveCredit(Accountancy item) => db.Accountancies.Remove(item);
-    public void SavePayment(Payment item, bool create)
+    public void AddPayment(Payment item) => db.Payments.Add(item);
+
+    public void ApplyPayment(Payment current, Payment input)
     {
-        if (create)
-            db.Payments.Add(item);
-        else
+        // Update only the existing tracked payment and its existing junction rows.
+        // Validation has already loaded RequestAmountPayments into this DbContext.
+        var amounts = input.RequestAmountPayments.ToDictionary(x => x.RequestAmountId, x => x.Amount);
+        var links = current.RequestAmountPayments;
+        if (current.Id != input.Id || links.Count != amounts.Count || links.Any(x => !amounts.ContainsKey(x.RequestAmountId)))
+            throw new InvalidOperationException("درخواست‌های مرتبط با پرداخت قابل تغییر نیستند.");
+
+        input.PaymentNumber = current.PaymentNumber;
+        input.CreateDate = current.CreateDate;
+        input.CreateDateTxt = current.CreateDateTxt;
+        input.UserCreatorID = current.UserCreatorID;
+        input.UserCreator = current.UserCreator;
+        input.IsDeleted = current.IsDeleted;
+
+        db.Entry(current).CurrentValues.SetValues(input);
+        foreach (var link in links)
         {
-            db.Payments.Update(item);
-            db.Entry(item).Property(p => p.PaymentNumber).IsModified = false;
+            var amount = amounts[link.RequestAmountId];
+            if (link.Amount == amount) continue;
+            link.Amount = amount;
+            link.ModifyDate = input.ModifyDate;
+            link.ModifyDateTxt = input.ModifyDateTxt;
         }
     }
 
@@ -119,6 +137,24 @@ public sealed class RequestAmountRepository(CRMContextDb db) : IRequestAmountRep
         return supplyAmounts.Concat(paidAmounts).GroupBy(x => x.SupplierId).Select(g => new SupplierFinancialSummaryVModel { SupplierId = g.Key, TotalSupplyAmount = g.Sum(x => x.SupplyAmount), TotalPaidAmount = g.Sum(x => x.PaidAmount), SupplierDebt = g.Sum(x => x.SupplyAmount) - g.Sum(x => x.PaidAmount) });
     }
 
+    // Historical requests may have stored only the user's name. Resolve the
+    // current cashier title once per result set without modifying stored records.
+    private async Task PopulateCashierTargetTextsAsync(IEnumerable<RequestAmount> requests, CancellationToken ct)
+    {
+        var cashRequests = requests.Where(x => x.RequestAmountType == RequestAmountTypeEnum.تنخواه && x.TargetPersonId.HasValue).ToList();
+        if (cashRequests.Count == 0) return;
+
+        var ids = cashRequests.Select(x => x.TargetPersonId!.Value).Distinct().ToList();
+        var names = await db.Cashiers.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => ids.Contains(c.Id))
+            .Select(c => new { c.Id, Text = c.UserTxt + " - " + c.Title })
+            .ToDictionaryAsync(c => c.Id, c => c.Text, ct);
+
+        foreach (var request in cashRequests)
+            if (names.TryGetValue(request.TargetPersonId!.Value, out var name))
+                request.TargetPersonTxt = name;
+    }
+
     public async Task<RequestAmountList> GetListAsync(int type, string? search, int searchNumber, Guid? orderHeadId, string userId, bool readAll, CancellationToken ct)
     {
         var baseQuery = db.RequestAmounts.OrderByDescending(f => f.CreateDate).AsNoTracking();
@@ -134,7 +170,7 @@ public sealed class RequestAmountRepository(CRMContextDb db) : IRequestAmountRep
 
         if (!string.IsNullOrEmpty(search))
         {
-            baseQuery = baseQuery.Where(f => f.RequestNumber == searchNumber || f.Description.Contains(search) || f.TargetPersonTxt.Contains(search) || f.UserCreator.Contains(search) || f.RequestAmountSupplyFactor.Any(raSf => db.SupplyFactors.Any(sf => sf.Id == raSf.SupplyFactorId && sf.SerialNumber == search)) || f.RequestAmountOrderHeads.Any(raOh => db.OrderHeads.Any(oh => oh.Id == raOh.OrderHeadId && oh.OrderNumber.ToString() == search)));
+            baseQuery = baseQuery.Where(f => f.RequestNumber == searchNumber || f.Description.Contains(search) || f.TargetPersonTxt.Contains(search) || (f.RequestAmountType == RequestAmountTypeEnum.تنخواه && db.Cashiers.IgnoreQueryFilters().Any(c => c.Id == f.TargetPersonId && (c.UserTxt + " - " + c.Title).Contains(search))) || f.UserCreator.Contains(search) || f.RequestAmountSupplyFactor.Any(raSf => db.SupplyFactors.Any(sf => sf.Id == raSf.SupplyFactorId && sf.SerialNumber == search)) || f.RequestAmountOrderHeads.Any(raOh => db.OrderHeads.Any(oh => oh.Id == raOh.OrderHeadId && oh.OrderNumber.ToString() == search)));
         }
 
         var filterCounts = new Dictionary<int, int>
@@ -155,12 +191,15 @@ public sealed class RequestAmountRepository(CRMContextDb db) : IRequestAmountRep
         var data = await query.GroupJoin(supplierFinancials,
             ra => ra.RequestAmountType == RequestAmountTypeEnum.تنخواه || ra.RequestAmountType == RequestAmountTypeEnum.عودت_به_مشتری ? null : ra.TargetPersonId,
             sf => (Guid?)sf.SupplierId, (ra, financials) => new { RequestAmount = ra, Financial = financials.FirstOrDefault() }).Select(x => new RequestAmountRow { RequestAmount = x.RequestAmount, SupplyFactorSerials = x.RequestAmount.RequestAmountSupplyFactor.Select(x => x.SupplyFactor.SerialNumber).ToList(), OrderHeadSerials = x.RequestAmount.RequestAmountOrderHeads.Select(x => x.OrderHead.OrderNumber).ToList(), CustomerNames = x.RequestAmount.RequestAmountOrderHeads.Select(x => x.OrderHead.CustomerTxt).ToList(), TotalPaymentAmount = x.RequestAmount.RequestAmountPayments.Sum(x => x.Amount), SupplierDebt = x.Financial != null ? x.Financial.SupplierDebt : 0, TotalSupplyFactor = x.Financial != null ? x.Financial.TotalSupplyAmount : 0, TotalSupplyPayment = x.Financial != null ? x.Financial.TotalPaidAmount : 0, }).ToListAsync(ct);
+        await PopulateCashierTargetTextsAsync(data.Select(x => x.RequestAmount), ct);
         return new(data, filterCounts);
     }
 
     public async Task<RequestAmountRow?> GetDetailsAsync(Guid id, CancellationToken ct)
     {
         var data = await db.RequestAmounts.AsNoTracking().Where(f => f.Id == id).Include(f => f.RequestAmountOrderHeads).Include(f => f.RequestAmountSupplyFactor).Select(ra => new RequestAmountRow { RequestAmount = ra, SupplyFactorSerials = ra.RequestAmountSupplyFactor.Join(db.SupplyFactors, raSf => raSf.SupplyFactorId, sf => sf.Id, (raSf, sf) => sf.SerialNumber).ToList(), OrderHeadSerials = ra.RequestAmountOrderHeads.Join(db.OrderHeads, raOh => raOh.OrderHeadId, oh => oh.Id, (raOh, oh) => oh.OrderNumber).ToList(), }).FirstOrDefaultAsync(ct);
+        if (data != null)
+            await PopulateCashierTargetTextsAsync([data.RequestAmount], ct);
         return data;
     }
 

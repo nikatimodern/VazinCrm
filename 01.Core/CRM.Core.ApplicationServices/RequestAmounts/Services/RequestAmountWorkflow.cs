@@ -168,18 +168,20 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
                 model.UserCreatorID = user.Id;
                 if (model.RequestAmountPayments?.Count == 1)
                     model.PaymentMode = PaymentModeEnum.تکی;
-                repository.SavePayment(model, true);
+                repository.AddPayment(model);
                 await audit.LogAsync(model, null, LogActionEnum.ثبت, user, ct);
             }
             else
             {
                 var oldModel = await repository.GetPaymentAsync(model.Id, false, ct);
+                var current = await repository.GetPaymentAsync(model.Id, true, ct)
+                    ?? throw new InvalidOperationException("پرداخت یافت نشد.");
                 model.ModifyDate = DateTime.Now;
                 model.ModifyDateTxt = dates.PersianNow();
                 model.UserModify = user.FullName;
                 model.UserModifyID = user.Id;
-                repository.SavePayment(model, false);
-                await audit.LogAsync(oldModel, model, LogActionEnum.ویرایش, user, ct);
+                repository.ApplyPayment(current, model);
+                await audit.LogAsync(oldModel, current, LogActionEnum.ویرایش, user, ct);
             }
 
             var attachList = effects.SaveAttachments(model.Attachments ?? []);

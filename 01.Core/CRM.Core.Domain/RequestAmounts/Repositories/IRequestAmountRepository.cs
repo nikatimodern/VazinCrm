@@ -55,7 +55,8 @@ public interface IRequestAmountRepository
     void Apply(RequestAmount current, RequestAmount input);
     void AddCredit(Accountancy item);
     void RemoveCredit(Accountancy item);
-    void SavePayment(Payment item, bool create);
+    void AddPayment(Payment item);
+    void ApplyPayment(Payment current, Payment input);
     void SaveAttachments(IList<Attachment> attachments);
     Task BeginAsync(CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
