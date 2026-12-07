@@ -165,6 +165,7 @@ async function showSetSupplyModal(pfId, hasSupplyAmount = true, hasSupply = true
     ]);
     if (version !== supplyRequestVersion || !pf || !Array.isArray(data?.items)) return;
     taminPreFac = pf;
+    taminPreFac.preFactorItems = (pf.preFactorItems || []).filter(item => !item.isDeleted);
     hasSupplyAmountSetting = hasSupplyAmount;
     hasSupplySetting = hasSupply;
     supplyAccess = {
@@ -178,7 +179,10 @@ async function showSetSupplyModal(pfId, hasSupplyAmount = true, hasSupply = true
     supplyItemsWaste = [];
     const amountInputs = addItemSupplyModal?.querySelector("#supplierAmountInputsWrapper");
     amountInputs?.classList.toggle("d-none", !hasSupplyAmountSetting);
-    amountInputs?.querySelectorAll("input[name='unitAmount']").forEach(input => { input.disabled = !hasSupplyAmountSetting; });
+    amountInputs?.querySelectorAll("input[name='unitAmount']").forEach(input => {
+        input.disabled = !hasSupplyAmountSetting;
+        input.required = hasSupplyAmountSetting;
+    });
     if (data.baseData && addItemSupplyModal) setupSupplyItemModal(data.baseData);
     initSupplyModal();
     renderSupplyCreateActions();
@@ -406,7 +410,7 @@ async function submitTaminItemFromModal() {
         supplyItems.push(dataObj);
     }
     refreshInfoItemsSupplies(divPfItem, supplyItems);
-    toggleSupplyItemModal();
+    ModalToggle(addItemSupplyModal, "hide");
 }
 
 
@@ -647,10 +651,7 @@ function createSetAmountTaminExtras(extraItems) {
         amountTaminContainer.scrollTo({ top: amountTaminContainer.scrollHeight, behavior: "smooth" });
     }
     
-    if (submitBtnExtra && !submitBtnExtra.hasAttribute("data-hasListener")) {
-        submitBtnExtra.addEventListener("click", handleSubmitExtra);
-        submitBtnExtra.setAttribute("data-hasListener", "true");
-    }
+    if (submitBtnExtra) submitBtnExtra.onclick = handleSubmitExtra;
     
     refreshExtraItems();
 }
@@ -764,10 +765,7 @@ function createSetAmountTaminWaste(wasteItems) {
         amountTaminContainer.scrollTo({ top: amountTaminContainer.scrollHeight, behavior: "smooth" });
     }
     
-    if (submitBtnWaste && !submitBtnWaste.hasAttribute("data-hasListener")) {
-        submitBtnWaste.addEventListener("click", handleSubmitWaste);
-        submitBtnWaste.setAttribute("data-hasListener", "true");
-    }
+    if (submitBtnWaste) submitBtnWaste.onclick = handleSubmitWaste;
     
     refreshWasteItems();
 }

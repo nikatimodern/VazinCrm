@@ -1213,7 +1213,7 @@ window.PreFactorChanges.subscribe("cartable", async ids => {
     const { sub } = getUrlParams();
     if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
         await GetPreFactorPartial(false);
-        if (typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
+        if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
     } else if (activeTab === "TSalesExpertId" && document.getElementById("CSalesExpertId")) {
         await GetSelesExpertPartial();
     } else if (activeTab === "TSalesAdminId" && document.getElementById("SalesAdminPfactorContentId")) {

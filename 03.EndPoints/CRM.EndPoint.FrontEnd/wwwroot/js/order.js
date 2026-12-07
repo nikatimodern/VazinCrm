@@ -598,6 +598,7 @@ async function changeStatusHd(id, status, sourceStatus, passType, fromDrop = fal
                 await getUndeliveredOrderHeads();
             }
             FLshowLoading(false);
+            if (res.data?.preFactorId) await window.PreFactorChanges.publish(res.data.preFactorId);
         } else if (res.status === 204) {
             FLshowLoading(false);
             toastifyError("شما مجاز به انجام این کار نیستید!");
@@ -644,6 +645,7 @@ const DelHeadOrderItemOk = async (id, passType) => {
             }
             
             toastifySuccess("با موفقیت حذف شد!");
+            if (res.data?.preFactorId) await window.PreFactorChanges.publish(res.data.preFactorId);
         } else if (res.status === 204) {
             toastifyError("شما مجاز به انجام این کار نیستید!");
         }

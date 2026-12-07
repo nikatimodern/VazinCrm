@@ -230,7 +230,12 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         if (!await CanOrder("ChangeStatus", id, ct)) return Forbid();
         try
         {
-            return StatusCode(await dispatcher.CommandAsync(new ChangeOrderHeadStatusCommand(id, status, sendSms), ct));
+            var parentId = await db.OrderHeads.AsNoTracking().Where(row => row.Id == id)
+                .Select(row => row.Prefactor).FirstOrDefaultAsync(ct);
+            var result = await dispatcher.CommandAsync(new ChangeOrderHeadStatusCommand(id, status, sendSms), ct);
+            if (result != 200) return StatusCode(result);
+            if (parentId.HasValue && !await access.CanAsync("PreFactor", "View", parentId.Value, ct)) parentId = null;
+            return Ok(new { preFactorId = parentId });
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {
@@ -399,7 +404,12 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         if (!await CanOrder("Delete", id, ct)) return Forbid();
         try
         {
-            return StatusCode(await dispatcher.CommandAsync(new DeleteOrderHeadCommand(id), ct));
+            var parentId = await db.OrderHeads.AsNoTracking().Where(row => row.Id == id)
+                .Select(row => row.Prefactor).FirstOrDefaultAsync(ct);
+            var result = await dispatcher.CommandAsync(new DeleteOrderHeadCommand(id), ct);
+            if (result != 200) return StatusCode(result);
+            if (parentId.HasValue && !await access.CanAsync("PreFactor", "View", parentId.Value, ct)) parentId = null;
+            return Ok(new { preFactorId = parentId });
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {

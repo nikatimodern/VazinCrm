@@ -5,6 +5,7 @@ let Invo_type = null;
 let InvoiceType = null;
 let invoicePassType = null;
 let invoiceSharedPreFactor = false;
+let invoiceReadVersion = 0;
 let invoiceListRealizedDepositsOnly = false;
 let AccType = null;
 
@@ -97,6 +98,8 @@ const initWalletPartial = () => {
 const RefreshDataInvoice = async (id = Invo_id, type = Invo_type) => {
 
     if (!id) return;
+    const version = ++invoiceReadVersion;
+    const passType = invoicePassType;
     FLshowLoading();
     
     const [amountData, paymentData] = await Promise.all([
@@ -105,14 +108,14 @@ const RefreshDataInvoice = async (id = Invo_id, type = Invo_type) => {
             invoiceListRealizedDepositsOnly, invoiceListRealizedDepositsOnly),
     ]);
     
-    if (!paymentData || Invo_id !== id || Invo_type !== type || !document.getElementById("PayContentId")) {
+    if (!paymentData || version !== invoiceReadVersion || Invo_id !== id || Invo_type !== type || !document.getElementById("PayContentId")) {
         FLshowLoading(false);
         return false;
     }
     document.getElementById("PayContentId").innerHTML = paymentData.html;
     document.getElementById("PayContentSumId").innerHTML = amountData;
     
-    initPaymentPartial(invoicePassType);
+    initPaymentPartial(passType);
     
     if (paymentData.data?.customerId) {
         customerId = paymentData.data.customerId;
@@ -842,7 +845,8 @@ async function changeStatusAcc(id) {
 }
 
 async function acceptFinancialFromModal() {
-    if (await acceptFinancial(pfactorID)) ModalToggle("#InvoiceListModalId", "hide");
+    const id = pfactorID;
+    if (await acceptFinancial(id) && Invo_type === 1 && Invo_id === id) ModalToggle("#InvoiceListModalId", "hide");
 }
 
 

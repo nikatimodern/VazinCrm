@@ -1152,7 +1152,7 @@ const showMobileModal = async (id, type) => {
         url: "/Factor/GetCustomerPhone",
         params: { id },
         onSuccess: async (res) => {
-            document.getElementById("mobileid").value = res.data;
+            if (smsSendedPfId === id && document.getElementById("mobileid")) document.getElementById("mobileid").value = res.data;
         },
     });
 };
@@ -1207,13 +1207,14 @@ const delivered = async (id, type) => {
 };
 
 const deliveredOk = async () => {
+    const id = deliveredPfId;
     await confirmAlert({
         title: "اتمام کار!",
         icon: "question",
         confirmText: "بله، به مشتری تحویل داده شد",
         onConfirm: async () => {
-            if (await ChangePf(deliveredPfId, 7)) {
-                await window.PreFactorChanges.publish(deliveredPfId);
+            if (await ChangePf(id, 7)) {
+                await window.PreFactorChanges.publish(id);
                 toastifySuccess("پیش فاکتور اتمام کار خورد");
                 
                 if (isModalOpen("UndeliveredOrderHeadsModal")) {
