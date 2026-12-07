@@ -1,163 +1,89 @@
-﻿@{
-    ViewData["Title"] = "CustomerDetail";
+@{
+    ViewData["Title"] = "جزئیات مشتری";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<div style="width:100%; display:flex;flex-direction:column;align-items:center;" class="pb-2">
-    <div class="flex-column flex-md-row" style=" display:flex;width:97%;justify-content:end;gap:6px;height:100%">
-        <div class="gap-1" style="height:60dvh; display:flex; flex-direction:column;flex-basis:55% ">
-            <label class="fbold">اطلاعات:</label>
-            <div class=" InfoData " style="flex:1">
-                <div id="CuInfoUpContainer" class="h-100" dir="rtl">
-                    <div class="d-flex flex-column align-items-start h-100 col-lg-10 offset-lg-1 gap-2">
+@section Styles {
+    <link rel="stylesheet" href="~/css/customerDetail.css?release=7.5.6" asp-append-version="true" />
+}
 
-                        <div class="d-flex align-items-center justify-content-between w-100" style="padding:6px 6px 0 6px;">
-                            <div id="juridicalTxt" class="badge badge-gray"></div>
-                            <div id="openProfileCustomerIcon" data-title="پروفایل" style="cursor: pointer">
-                                <svg style="width: 18px;color: #676767" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /><path fill-rule="evenodd" d="M1.323 11.447C2.811 6.976 7.028 3.75 12.001 3.75c4.97 0 9.185 3.223 10.675 7.69.12.362.12.752 0 1.113-1.487 4.471-5.705 7.697-10.677 7.697-4.97 0-9.186-3.223-10.675-7.69a1.762 1.762 0 0 1 0-1.113ZM17.25 12a5.25 5.25 0 1 1-10.5 0 5.25 5.25 0 0 1 10.5 0Z" clip-rule="evenodd" /></svg>
-                            </div>
-                        </div>
-
-                        <div style="width:100%;display:flex;flex-wrap:wrap;">
-                            <div class="col-12 col-sm-6" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">نام و نام خانوادگی</div>
-                                    <div id="agentName" class="cu-value fMedium"></div>
-                                </div>
-                            </div>
-
-                            <div class="col-12 col-sm-6" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">کد ملی</div>
-                                    <div id="agentMeliCode" class="cu-value"></div>
-                                </div>
-                            </div>
-
-                            <div class="col-12 col-sm-6" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">تلفن</div>
-                                    <div id="tel" class="cu-value"></div>
-                                </div>
-                            </div>
-
-                            <div class="col-12 col-sm-6" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">موبایل</div>
-                                    <div id="mobile" class="cu-value"></div>
-                                </div>
-                            </div>
-
-                            <div class="col-12 col-sm-6" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">صنف کاری</div>
-                                    <div id="workSenf" class="cu-value"></div>
-                                </div>
-                            </div>
-
-                            <div class="col-12 col-sm-6" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">توضیحات صنف کاری</div>
-                                    <div id="workSenfDescription" class="cu-value"></div>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        <div id="JuridicalUpDiv" class="cu-section" style="display:none;width:100%;flex-wrap:wrap;">
-                            <div class="col-12 col-sm-6 col-xl-3" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">نام شرکت</div>
-                                    <div id="companyName" class="cu-value"></div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-sm-6 col-xl-3" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">شناسه ملی</div>
-                                    <div id="shenaseMeli" class="cu-value"></div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-sm-6 col-xl-3" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">کد اقتصادی</div>
-                                    <div id="eghtesadiCode" class="cu-value"></div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-sm-6 col-xl-3" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">شماره ثبت</div>
-                                    <div id="numberRegister" class="cu-value"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="cu-address" style="width:100%;display:flex;flex-wrap:wrap;">
-                            <div class="col-6" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">کد پستی</div>
-                                    <div id="postalCode" class="cu-value"></div>
-                                </div>
-                            </div>
-                            <div class="col-3" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">استان</div>
-                                    <div id="province" class="cu-value"></div>
-                                </div>
-                            </div>
-                            <div class="col-3" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">شهر</div>
-                                    <div id="city" class="cu-value"></div>
-                                </div>
-                            </div>
-                            <div class="col-12" style="padding:6px;">
-                                <div class="cu-card">
-                                    <div class="cu-label">آدرس</div>
-                                    <div id="address" class="cu-value"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
+<div id="customerDetailWorkspace" dir="rtl">
+    <header class="cd-panel cd-page-header">
+        <div class="cd-identity">
+            <span class="cd-heading-icon"><i class="fa fa-user" aria-hidden="true"></i></span>
+            <div class="cd-identity-text">
+                <h1>جزئیات مشتری</h1>
+                <span id="juridicalTxt" class="cd-chip cd-neutral"></span>
+                <span id="statusId" class="cd-chip" role="status"></span>
             </div>
-
         </div>
+        <button type="button" id="openProfileCustomerIcon" class="cd-action cd-secondary">
+            <i class="fa fa-eye" aria-hidden="true"></i> مشاهده پروفایل
+        </button>
+    </header>
 
-        <div style="height:60dvh; display:flex; flex-direction:column;flex-basis:45%;gap:1rem ">
-
-            <div class="gap-1" style=" display:flex; flex-direction:column ">
-                <label class="fbold">وضعیت مشتری:</label>
-                <div class="InfoData" style="width:100%;">
-                    <label class="fbold" id="statusId"></label>
-
-                </div>
+    <div class="cd-layout">
+        <section class="cd-panel cd-information" id="CuInfoUpContainer" aria-labelledby="cdInformationTitle">
+            <header class="cd-panel-header">
+                <h2 id="cdInformationTitle"><i class="fa fa-id-card" aria-hidden="true"></i> اطلاعات مشتری</h2>
+            </header>
+            <div class="cd-panel-body">
+                <section class="cd-section">
+                    <h3>اطلاعات هویتی و تماس</h3>
+                    <dl class="cd-fields">
+                        <div class="cd-field cd-wide"><dt>نام و نام خانوادگی</dt><dd id="agentName"></dd></div>
+                        <div class="cd-field"><dt>کد ملی</dt><dd id="agentMeliCode"></dd></div>
+                        <div class="cd-field"><dt>تلفن</dt><dd id="tel"></dd></div>
+                        <div class="cd-field"><dt>موبایل</dt><dd id="mobile"></dd></div>
+                        <div class="cd-field"><dt>صنف کاری</dt><dd id="workSenf"></dd></div>
+                        <div class="cd-field cd-wide"><dt>توضیحات صنف کاری</dt><dd id="workSenfDescription"></dd></div>
+                    </dl>
+                </section>
+                <section id="JuridicalUpDiv" class="cd-section cd-company" style="display:none">
+                    <h3>اطلاعات حقوقی</h3>
+                    <dl class="cd-fields">
+                        <div class="cd-field cd-wide"><dt>نام شرکت</dt><dd id="companyName"></dd></div>
+                        <div class="cd-field"><dt>شناسه ملی</dt><dd id="shenaseMeli"></dd></div>
+                        <div class="cd-field"><dt>کد اقتصادی</dt><dd id="eghtesadiCode"></dd></div>
+                        <div class="cd-field"><dt>شماره ثبت</dt><dd id="numberRegister"></dd></div>
+                    </dl>
+                </section>
+                <section class="cd-section">
+                    <h3>اطلاعات نشانی</h3>
+                    <dl class="cd-fields">
+                        <div class="cd-field"><dt>کد پستی</dt><dd id="postalCode"></dd></div>
+                        <div class="cd-field"><dt>استان</dt><dd id="province"></dd></div>
+                        <div class="cd-field"><dt>شهر</dt><dd id="city"></dd></div>
+                        <div class="cd-field cd-wide"><dt>آدرس</dt><dd id="address"></dd></div>
+                    </dl>
+                </section>
             </div>
-            <div class="d-flex flex-column">
-                <div class="fbold d-flex gap-1">
-                    <span>کارشناسانی که با این مشتری در ارتباط هستند:</span>
-                    <div type="button" id="addExpertsBtn" class="mx-2" data-bs-toggle="modal" data-bs-target="#expertsModal" onclick="">
-                        <i class="fa fa-plus"></i>
-                    </div>
-                </div>
+        </section>
 
-                <div class="InfoData" style="width:100%;">
-                    <div id="selContentId" style="display:flex; gap:4px ">
-                    </div>
+        <aside class="cd-sidebar">
+            <section class="cd-panel" aria-labelledby="cdExpertsTitle">
+                <header class="cd-panel-header">
+                    <h2 id="cdExpertsTitle"><i class="fa fa-users" aria-hidden="true"></i> کارشناسان مرتبط</h2>
+                    <button type="button" id="addExpertsBtn" class="cd-action cd-secondary" data-bs-toggle="modal" data-bs-target="#expertsModal">
+                        <i class="fa fa-plus" aria-hidden="true"></i> افزودن
+                    </button>
+                </header>
+                <div id="selContentId" class="cd-panel-body cd-experts" aria-live="polite">
+                    <span class="cd-muted">در حال دریافت اطلاعات...</span>
                 </div>
-            </div>
-            <div class="gap-1" style=" display:flex;justify-content:end;flex-direction:column; flex:1;overflow:auto">
-                <label class="fbold">مشتری هایی که مشابهت نام دارند:</label>
-                <div class="InfoData" style="width:100%; overflow:auto;flex:auto" id="custRelId">
+            </section>
+            <section class="cd-panel cd-related-panel" aria-labelledby="cdRelatedTitle">
+                <header class="cd-panel-header">
+                    <h2 id="cdRelatedTitle"><i class="fa fa-clone" aria-hidden="true"></i> مشتریان با نام مشابه</h2>
+                </header>
+                <div id="custRelId" class="cd-panel-body cd-related-list" aria-live="polite">
+                    <span class="cd-muted">در حال دریافت اطلاعات...</span>
                 </div>
-            </div>
-
-        </div>
-
+            </section>
+        </aside>
     </div>
 
+    <partial name="Modals/_ChangeSaleExpertsModal" />
 </div>
-
-<partial name="Modals/_ChangeSaleExpertsModal" />
 
 <script src="~/js/customer/customerDetail.js?release=7.5.6" asp-append-version="true" data-page-bindings="cust,userRel,getCustomerRel,GetCustomer,delUser,getCustomerSelRelation,getSelExperts,selExperts,showSelExperts,addSelExperts"></script>

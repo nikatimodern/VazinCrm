@@ -1,13 +1,13 @@
 <!-- experts Modal -->
-<div class="modal fade" id="expertsModal" tabindex="-1" aria-labelledby="expertsModalLabel" aria-hidden="true" data-bs-focus="false">
+<div class="modal fade cd-experts-modal" id="expertsModal" tabindex="-1" aria-labelledby="expertsModalLabel" aria-hidden="true" data-bs-focus="false">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h1 class="modal-title fs-5" id="expertsModalLabel">کارشناسان فروش</h1>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h2 class="modal-title" id="expertsModalLabel">انتخاب کارشناسان فروش</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
-            <div id="loadingModalUpModal" class="fa-2x mt-3" style="display: none; justify-content: center;">
-                <i class="fas fa-spinner fa-spin"></i>
+            <div id="loadingModalUpModal" class="cd-modal-loading" style="display: none; justify-content: center;">
+                <i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span>در حال دریافت کارشناسان...</span>
             </div>
             <div class="modal-body">
 
@@ -15,7 +15,8 @@
 
             <div class="modal-footer">
 
-                <button type="button" onclick="addSelExperts()" class="btn" style="background-color:#02514C;color:#fff">ثبت</button>
+                <button type="button" class="cd-action" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" onclick="addSelExperts()" class="cd-action cd-primary">ثبت</button>
             </div>
 
         </div>
