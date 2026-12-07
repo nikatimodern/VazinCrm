@@ -607,6 +607,21 @@
 
 /* Linked ERP account details; credentials are never rendered. */
 #hrEmployeeWorkspace #hrAccountPane .hr-account-content { display:block; min-width:0; width:100%; }
+#hrEmployeeWorkspace #hrAccountPane [data-hr-account-mode][hidden],
+#hrEmployeeWorkspace #hrAccountPane [data-hr-account-empty-notice][hidden],
+#hrEmployeeWorkspace #hrAccountPane [data-hr-save-feedback][hidden] { display:none; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-empty { display:flex; justify-content:center; padding:8px 0; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-select-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-select-field { flex:1 1 200px; min-width:0; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-select-field .ts-wrapper { width:100%; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-create-name,
+#hrEmployeeWorkspace #hrAccountPane .hr-account-create-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-create-fields { margin-block-end:6px; }
+#hrEmployeeWorkspace #hrAccountPane .hr-account-actions [data-hr-save-feedback] { flex:0 0 100%; }
+@media (max-width:575px) {
+    #hrEmployeeWorkspace #hrAccountPane .hr-account-create-fields { grid-template-columns:minmax(0,1fr); }
+    #hrEmployeeWorkspace #hrAccountPane .hr-account-select-field { flex-basis:100%; }
+}
 #hrEmployeeWorkspace #hrAccountPane .hr-account-fields { grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; }
 #hrEmployeeWorkspace #hrAccountPane .hr-account-fields > div { min-width:0; }
 #hrEmployeeWorkspace #hrAccountPane .hr-account-password { letter-spacing:2px; }

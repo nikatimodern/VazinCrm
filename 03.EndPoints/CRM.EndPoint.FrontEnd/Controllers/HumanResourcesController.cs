@@ -151,14 +151,17 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
             return SaveResponse(400, "اطلاعات حساب معتبر نیست.", employeeId, null);
         var result = await dispatcher.CommandAsync(new ManageHrAccountCommand(new HrAccountChange(employeeId,
             operation, rowVersion, accountId, userName, phoneNumber, email, password)), ct);
+        var successMessage = operation switch
+        {
+            HrAccountOperation.Create => "حساب کاربری ایجاد شد. برای اتصال، ثبت اتصال را بزنید.",
+            HrAccountOperation.Link => "حساب کاربری متصل شد.",
+            _ => "ارتباط حساب قطع شد. حساب کاربری حذف نشده است."
+        };
+        if (result.Status == EmployeeSaveStatus.Saved && Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            return Json(new { message = successMessage, employeeId, account = result.Account, rowVersion = result.RowVersion });
         return result.Status switch
         {
-            EmployeeSaveStatus.Saved => SaveResponse(200, operation switch
-            {
-                HrAccountOperation.Create => "حساب کاربری ایجاد و متصل شد. حساب فعلاً غیرفعال است.",
-                HrAccountOperation.Link => "حساب کاربری متصل شد.",
-                _ => "ارتباط حساب قطع شد. حساب کاربری حذف نشده است."
-            }, employeeId, null),
+            EmployeeSaveStatus.Saved => SaveResponse(200, successMessage, employeeId, null),
             EmployeeSaveStatus.Denied => Forbid(),
             EmployeeSaveStatus.NotFound => NotFound(),
             EmployeeSaveStatus.Conflict => SaveResponse(409, result.Message ?? "اطلاعات تغییر کرده است. پرونده را دوباره باز کنید.", employeeId, null),

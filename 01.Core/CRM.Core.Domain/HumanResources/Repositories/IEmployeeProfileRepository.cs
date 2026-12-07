@@ -22,7 +22,8 @@ public sealed record EmployeeAccountCandidate(string Id, string FirstName, strin
 public enum HrAccountOperation { Create = 1, Link = 2, Unlink = 3 }
 public sealed record HrAccountChange(Guid EmployeeId, HrAccountOperation Operation, byte[] RowVersion,
     string AccountId, string UserName, string PhoneNumber, string Email, string Password);
-public sealed record HrAccountChangeResult(EmployeeSaveStatus Status, string Message = null);
+public sealed record HrAccountChangeResult(EmployeeSaveStatus Status, string Message = null,
+    EmployeeAccountCandidate Account = null, byte[] RowVersion = null);
 public sealed record CreateEmployeeProfileInput(string FirstName, string LastName, string AppUserId, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public sealed record EditEmployeeProfileInput(Guid Id, string FirstName, string LastName, byte[] RowVersion, EmployeePersonalDetails PersonalDetails, byte[] EducationDocument);
 public enum EmployeeSaveStatus { Saved, Invalid, Denied, NotFound, Conflict }

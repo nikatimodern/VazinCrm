@@ -330,6 +330,93 @@
     }, { capture: true, signal: pageSignal });
     checkHrAvatars(root);
 
+    function updateAccountLinkButton(content) {
+        const select = content.querySelector("[data-hr-account-candidates]");
+        const submit = select?.form?.querySelector('button[type="submit"]');
+        if (submit) submit.disabled = !select.value;
+    }
+
+    function setAccountMode(content, mode, signal = pageSignal) {
+        const select = content.querySelector("[data-hr-account-candidates]");
+        select?.tomselect?.close();
+        for (const panel of content.querySelectorAll("[data-hr-account-mode]"))
+            panel.hidden = panel.dataset.hrAccountMode !== mode;
+        const notice = content.querySelector("[data-hr-account-empty-notice]");
+        if (notice) notice.hidden = mode !== "empty";
+        if (mode === "select") {
+            enhanceHrSelects(content, signal);
+            updateAccountLinkButton(content);
+        }
+    }
+
+    function selectCreatedAccount(content, account) {
+        if (!account?.id) throw new Error("Missing created account identifier.");
+        const createForm = content.querySelector('[data-hr-account-mode="create"] form');
+        createForm.reset();
+        setAccountMode(content, "select");
+        const select = content.querySelector("[data-hr-account-candidates]");
+        const text = [account.firstName, account.lastName, account.userName ? "(" + account.userName + ")" : ""].filter(Boolean).join(" ");
+        if (select.tomselect) {
+            select.tomselect.addOption({ value: account.id, text });
+            select.tomselect.setValue(account.id);
+        } else {
+            if (![...select.options].some(option => option.value === account.id))
+                select.add(new Option(text, account.id));
+            select.value = account.id;
+        }
+        updateAccountLinkButton(content);
+    }
+
+    async function refreshAccountPane(modal, data, result) {
+        const employeeId = String(data.get("EmployeeId") || "").toLowerCase();
+        const personalVersion = modal.querySelector('[data-hr-employee-form] input[name="RowVersion"]');
+        // Update the previously loaded personal form only if its version was
+        // the one actually used for this account mutation.
+        if (result.rowVersion && personalVersion?.value === data.get("RowVersion")) {
+            personalVersion.value = result.rowVersion;
+            personalVersion.defaultValue = result.rowVersion;
+        }
+        const endpoint = root.querySelector("[data-hr-editor-url]")?.dataset.hrEditorUrl;
+        if (!endpoint) return false;
+        const url = new URL(endpoint, location.href);
+        url.search = snapshotUrl.search;
+        url.searchParams.set("employeeId", employeeId);
+        url.searchParams.set("editor", "account");
+        const html = await sendApiRequest({
+            url: url.href, method: "GET", responseType: "text", showLoading: false, showError: false,
+            headers: { Accept: "text/html" }, signal: pageSignal
+        });
+        if (pageSignal.aborted || !modal.isConnected || typeof html !== "string") return false;
+        const fresh = new DOMParser().parseFromString(html, "text/html").querySelector("#hrEditEmployee");
+        const source = fresh?.querySelector("#hrAccountPane");
+        const pane = modal.querySelector("#hrAccountPane");
+        if (fresh?.dataset.hrEmployeeId?.toLowerCase() !== employeeId || source?.dataset.hrLoaded !== "true" || !pane)
+            return false;
+        for (const select of pane.querySelectorAll("select")) {
+            if (select.tomselect) {
+                ownedSelects.delete(select.tomselect);
+                select.tomselect.destroy();
+            }
+        }
+        pane.replaceChildren(...source.childNodes);
+        pane.dataset.hrLoaded = "true";
+        bindLoadedEditorPane(pane, pageSignal);
+
+        const photo = fresh.querySelector(".hr-employee-avatar")?.getAttribute("src");
+        if (photo) {
+            const headerAvatar = modal.querySelector(".hr-employee-avatar");
+            if (headerAvatar) headerAvatar.setAttribute("src", photo);
+            const row = [...root.querySelectorAll(".hr-personnel-card")].find(card =>
+                [...card.querySelectorAll(".hr-personnel-actions a[href]")].some(link =>
+                    new URL(link.href, location.href).searchParams.get("employeeId")?.toLowerCase() === employeeId));
+            row?.querySelector(".hr-personnel-avatar")?.setAttribute("src", photo);
+            checkHrAvatars(modal);
+            if (row) checkHrAvatars(row);
+        }
+        bootstrap.Modal.getInstance(modal)?.handleUpdate();
+        return true;
+    }
+
     async function saveForm(event, form, contract = false) {
         event.preventDefault();
         const submitButton = form.querySelector('button[type="submit"]');
@@ -401,9 +488,16 @@
                 url.searchParams.set("editor", "employee");
                 url.searchParams.delete("contractPage");
             } else if (form.hasAttribute("data-hr-account-change")) {
-                url.searchParams.set("employeeId", data.get("EmployeeId"));
-                url.searchParams.set("editor", "account");
                 form.querySelectorAll('input[type="password"]').forEach(input => { input.value = ""; });
+                if (data.get("Operation") === "Create") {
+                    selectCreatedAccount(form.closest(".hr-account-content"), result.account);
+                    refreshed = true;
+                } else {
+                    refreshed = await refreshAccountPane(modal, data, result);
+                }
+                if (!refreshed && !runtimeSignal?.aborted)
+                    showError("عملیات ثبت شد؛ دریافت وضعیت تازه ناموفق بود. پرونده را دوباره باز کنید.");
+                return;
             } else if (form.hasAttribute("data-hr-organization-form")) {
                 catalog = { id: data.get("Id"), name: String(data.get("Name") || "").trim() };
             }
@@ -519,6 +613,31 @@
                 input.reportValidity();
             }
         }, { signal: signal });
+    }
+
+    for (const content of container.querySelectorAll(".hr-account-content")) {
+        const select = content.querySelector("[data-hr-account-candidates]");
+        select?.addEventListener("change", () => updateAccountLinkButton(content), { signal });
+        for (const button of content.querySelectorAll("[data-hr-account-mode-target]")) {
+            button.addEventListener("click", () => {
+                if (operationPending || signal.aborted) return;
+                const mode = button.dataset.hrAccountModeTarget;
+                const createForm = content.querySelector('[data-hr-account-mode="create"] form');
+                if (mode === "create" || !createForm?.closest("[data-hr-account-mode]")?.hidden) {
+                    createForm?.reset();
+                    const feedback = createForm?.querySelector("[data-hr-save-feedback]");
+                    if (feedback) feedback.hidden = true;
+                }
+                if (mode === "empty" && select) {
+                    if (select.tomselect) select.tomselect.clear();
+                    else select.value = "";
+                    const feedback = select.form?.querySelector("[data-hr-save-feedback]");
+                    if (feedback) feedback.hidden = true;
+                }
+                setAccountMode(content, mode, signal);
+            }, { signal });
+        }
+        updateAccountLinkButton(content);
     }
 
     for (const form of container.querySelectorAll("[data-hr-account-change]")) {

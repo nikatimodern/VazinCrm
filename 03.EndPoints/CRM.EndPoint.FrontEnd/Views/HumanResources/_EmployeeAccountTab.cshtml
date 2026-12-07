@@ -8,40 +8,58 @@
     @if (loaded) {
     <div class="hr-account-content">
         @if (account == null) {
-            <p class="hr-notice mb-2"><i class="fa fa-user-minus" aria-hidden="true"></i> @(Model.Selected?.HasAccount == true ? "حساب کاربری مرتبط یافت نشد؛ ارتباط موجود نیاز به بررسی مدیر دارد." : "برای این پرسنل حساب کاربری ERP متصل نشده است.")</p>
+            <p class="hr-notice mb-2" data-hr-account-empty-notice><i class="fa fa-user-minus" aria-hidden="true"></i> @(Model.Selected?.HasAccount == true ? "حساب کاربری مرتبط یافت نشد؛ ارتباط موجود نیاز به بررسی مدیر دارد." : "برای این پرسنل حساب کاربری ERP متصل نشده است.")</p>
             @if (Model.CanManageAccountLink && Model.Selected?.HasAccount == false) {
-                <details class="mb-2">
-                    <summary class="hr-action hr-primary"><i class="fa fa-user-plus" aria-hidden="true"></i> ایجاد حساب کاربری</summary>
-                    <form asp-action="ManageAccount" method="post" class="mt-2" data-hr-account-change autocomplete="off">
-                        <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
-                        <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Selected.RowVersion)" />
-                        <input type="hidden" name="Operation" value="Create" />
-                        <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
-                        <p class="small text-muted">حساب برای <strong>@Model.Selected.FirstName @Model.Selected.LastName</strong> ساخته می‌شود؛ ابتدا غیرفعال و بدون نقش خواهد بود.</p>
-                        <div class="hr-fields">
-                            <div><label for="hrNewUserName">نام کاربری *</label><input id="hrNewUserName" name="UserName" class="form-control" maxlength="256" required autocomplete="off" dir="ltr" /></div>
-                            <div><label for="hrNewUserPhone">شماره همراه *</label><input id="hrNewUserPhone" name="PhoneNumber" class="form-control" maxlength="24" type="tel" value="@Model.Selected.PersonalDetails?.Mobile" required /></div>
-                            <div><label for="hrNewUserEmail">ایمیل *</label><input id="hrNewUserEmail" name="Email" class="form-control" maxlength="254" type="email" value="@Model.Selected.PersonalDetails?.Email" required /></div>
-                            <div><label for="hrNewUserPassword">رمز عبور *</label><input id="hrNewUserPassword" name="Password" class="form-control" maxlength="256" type="password" required autocomplete="new-password" /></div>
-                        </div>
-                        <div class="hr-profile-actions"><button type="submit" class="hr-action hr-primary"><i class="fa fa-user-plus" aria-hidden="true"></i> ایجاد و اتصال</button></div>
-                    </form>
-                </details>
-                <details>
-                    <summary class="hr-action"><i class="fa fa-link" aria-hidden="true"></i> اتصال حساب موجود</summary>
-                    <form asp-action="ManageAccount" method="post" class="mt-2" data-hr-account-change>
+                <div data-hr-account-mode="empty" class="hr-account-empty">
+                    <button type="button" class="hr-action hr-primary" data-hr-account-mode-target="select"><i class="fa fa-link" aria-hidden="true"></i> اتصال به حساب کاربری</button>
+                </div>
+                <div data-hr-account-mode="select" hidden>
+                    <h3 class="hr-group-title mb-2">اتصال حساب کاربری</h3>
+                    <form asp-action="ManageAccount" method="post" data-hr-account-change>
                         <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
                         <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Selected.RowVersion)" />
                         <input type="hidden" name="Operation" value="Link" />
                         <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
-                        <label for="hrExistingAccount">حساب کاربری پرسنلی</label>
-                        <select id="hrExistingAccount" name="AccountId" class="form-select" required data-hr-account-candidates="@Url.Action("AccountCandidates", new { employeeId = Model.Selected.Id })">
-                            <option value="">جستجو و انتخاب حساب</option>
-                        </select>
-                        <small class="text-muted">فقط حساب‌های پرسنلی بدون پرونده قابل انتخاب هستند. برای یافتن حساب، نام یا نام کاربری را جستجو کنید.</small>
-                        <div class="hr-profile-actions"><button type="submit" class="hr-action hr-primary"><i class="fa fa-link" aria-hidden="true"></i> اتصال حساب</button></div>
+                        <label for="hrExistingAccount">انتخاب حساب کاربری</label>
+                        <div class="hr-account-select-row">
+                            <div class="hr-account-select-field">
+                                <select id="hrExistingAccount" name="AccountId" class="form-select" required data-hr-account-candidates="@Url.Action("AccountCandidates", new { employeeId = Model.Selected.Id })">
+                                    <option value="">جستجو و انتخاب حساب</option>
+                                </select>
+                            </div>
+                            <button type="button" class="hr-action" data-hr-account-mode-target="create"><i class="fa fa-user-plus" aria-hidden="true"></i> ایجاد حساب</button>
+                        </div>
+                        <small class="text-muted">فقط حساب‌های پرسنلی بدون پرونده قابل انتخاب هستند.</small>
+                        <div class="hr-profile-actions">
+                            <button type="button" class="hr-action" data-hr-account-mode-target="empty">انصراف</button>
+                            <button type="submit" class="hr-action hr-primary" disabled><i class="fa fa-link" aria-hidden="true"></i> ثبت اتصال</button>
+                        </div>
                     </form>
-                </details>
+                </div>
+                <div data-hr-account-mode="create" hidden>
+                    <h3 class="hr-group-title mb-2">ایجاد حساب کاربری جدید</h3>
+                    <form asp-action="ManageAccount" method="post" data-hr-account-change autocomplete="off">
+                        <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
+                        <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Selected.RowVersion)" />
+                        <input type="hidden" name="Operation" value="Create" />
+                        <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
+                        <dl class="hr-fields hr-display-fields hr-account-create-name mb-2">
+                            <div><dt>نام</dt><dd>@Model.Selected.FirstName</dd></div>
+                            <div><dt>نام خانوادگی</dt><dd>@Model.Selected.LastName</dd></div>
+                        </dl>
+                        <div class="hr-fields hr-account-create-fields">
+                            <div><label for="hrNewUserName">نام کاربری <span class="text-danger">*</span></label><input id="hrNewUserName" name="UserName" class="form-control" maxlength="256" required autocomplete="off" dir="ltr" /></div>
+                            <div><label for="hrNewUserPassword">رمز عبور <span class="text-danger">*</span></label><input id="hrNewUserPassword" name="Password" class="form-control" maxlength="256" type="password" required autocomplete="new-password" dir="ltr" /></div>
+                            <div><label for="hrNewUserPhone">شماره همراه <span class="text-danger">*</span></label><input id="hrNewUserPhone" name="PhoneNumber" class="form-control" maxlength="24" type="tel" value="@Model.Selected.PersonalDetails?.Mobile" required /></div>
+                            <div><label for="hrNewUserEmail">ایمیل <span class="text-danger">*</span></label><input id="hrNewUserEmail" name="Email" class="form-control" maxlength="254" type="email" value="@Model.Selected.PersonalDetails?.Email" required dir="ltr" /></div>
+                        </div>
+                        <small class="text-muted">حساب جدید ابتدا غیرفعال و بدون نقش خواهد بود؛ اتصال در مرحله بعد انجام می‌شود.</small>
+                        <div class="hr-profile-actions">
+                            <button type="button" class="hr-action" data-hr-account-mode-target="select">انصراف</button>
+                            <button type="submit" class="hr-action hr-primary"><i class="fa fa-save" aria-hidden="true"></i> ثبت حساب</button>
+                        </div>
+                    </form>
+                </div>
             }
         } else {
             <dl class="hr-fields hr-display-fields hr-account-fields mb-0">
@@ -70,12 +88,12 @@
                 }
             </dl>
             @if (Model.CanManageAccountLink) {
-                <form asp-action="ManageAccount" method="post" class="mt-2" data-hr-account-change>
+                <form asp-action="ManageAccount" method="post" class="hr-account-actions" data-hr-account-change>
                     <input type="hidden" name="EmployeeId" value="@Model.Selected.Id" />
                     <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Selected.RowVersion)" />
                     <input type="hidden" name="Operation" value="Unlink" />
                     <p class="hr-notice text-danger mb-2" data-hr-save-feedback role="alert" hidden></p>
-                    <button type="submit" class="hr-action text-danger"><i class="fa fa-unlink" aria-hidden="true"></i> قطع ارتباط حساب</button>
+                    <button type="submit" class="hr-action hr-account-disable"><i class="fa fa-unlink" aria-hidden="true"></i> قطع ارتباط</button>
                 </form>
             }
             @if (!Model.CanManageLinkedAccount) {

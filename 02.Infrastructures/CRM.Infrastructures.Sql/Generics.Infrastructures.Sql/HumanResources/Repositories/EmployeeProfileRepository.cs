@@ -79,10 +79,8 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
         if (change == null || string.IsNullOrWhiteSpace(actorId) || !Enum.IsDefined(change.Operation) ||
             change.RowVersion?.Length != 8) return new(EmployeeSaveStatus.Invalid);
         if (!allowedEmployeeIds.Contains(change.EmployeeId)) return new(EmployeeSaveStatus.Denied);
-        // Lock the profile before creating an Identity user, including competing create/link requests.
-        // The two contexts have independent transactions; a newly created account is disabled
-        // and has no roles, so a failed final CRM commit cannot leave an enabled orphan.
-        var identityCommitAttempted = false;
+        // Serialize account operations for this profile. Creation is deliberately
+        // independent: the Identity account is disabled and remains unlinked until Link.
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -104,7 +102,7 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
                 StampAccountLink(profile, actorId);
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
-                return new(EmployeeSaveStatus.Saved);
+                return new(EmployeeSaveStatus.Saved, RowVersion: version.CurrentValue);
             }
             if (profile.AppUserId != null)
                 return new(EmployeeSaveStatus.Conflict, "این پرونده از قبل حساب کاربری دارد.");
@@ -121,11 +119,10 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
                 StampAccountLink(profile, actorId);
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
-                return new(EmployeeSaveStatus.Saved);
+                return new(EmployeeSaveStatus.Saved, RowVersion: version.CurrentValue);
             }
 
             // Reuse the same Identity creation repository and password validators as Admin/Create.
-            await using var identityTx = await users.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             var user = new AppUser
             {
                 UserName = change.UserName.Trim(), FirstName = profile.FirstName, LastName = profile.LastName,
@@ -135,18 +132,10 @@ public sealed class EmployeeProfileRepository(CRMContextDb db, UserContextDb use
             var created = await adminUsers.CreateAsync(user, change.Password, ct);
             if (!created.Succeeded)
                 return new(EmployeeSaveStatus.Invalid, "ایجاد حساب ناموفق بود. نام کاربری، ایمیل و شرایط رمز عبور را بررسی کنید.");
-            profile.LinkAccount(user.Id);
-            StampAccountLink(profile, actorId);
-            await db.SaveChangesAsync(ct);
-            identityCommitAttempted = true;
-            await identityTx.CommitAsync(ct);
-            await tx.CommitAsync(ct);
-            return new(EmployeeSaveStatus.Saved);
-        }
-        catch (Exception ex) when (identityCommitAttempted && ex is not OutOfMemoryException)
-        {
-            // Commit outcome may be uncertain. Never delete or recreate an account blindly.
-            return new(EmployeeSaveStatus.Conflict, "نتیجه اتصال قطعی نیست. پرونده را دوباره باز کنید؛ اگر حساب غیرفعال ایجاد شده ولی متصل نیست، آن را از حساب‌های موجود انتخاب کنید.");
+            // No CRM write in this operation. Disposing the read-only CRM transaction
+            // releases its lock; the created Identity account remains available for selection.
+            return new(EmployeeSaveStatus.Saved,
+                Account: new EmployeeAccountCandidate(user.Id, user.FirstName, user.LastName) { UserName = user.UserName });
         }
         catch (DbUpdateConcurrencyException) { return new(EmployeeSaveStatus.Conflict); }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 or 1205 })
