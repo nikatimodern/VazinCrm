@@ -239,18 +239,26 @@ internal sealed class EntityPolicyRegistry
             {
                 var policy = entities[key.Entity];
                 IQueryable<Guid>? permitted = null;
+                var unrestrictedConditions = false;
                 foreach (var (scope, groups) in EligibleAssignments(key, snapshot, policy, assignments))
                 {
                     if (scope == AccessScopes.None) continue;
-                    var records = groups.Where(group => group.Target == PermissionConditionTarget.Record).ToArray();
-                    var branch = records.Length == 0 ? query : query.Where(PermissionAssignmentRules.Compose<T>(
-                        [new(scope, PermissionConditionMode.Custom, records)], [], _ => row => true,
-                        (_, condition) => rules.BindCondition<T>(condition)).Filter);
-                    var ids = branch.Select(row => row.Id);
+                    var recordGroups = groups.Where(group => group.Target == PermissionConditionTarget.Record).ToArray();
+                    if (recordGroups.Length == 0)
+                    {
+                        unrestrictedConditions = true;
+                        break;
+                    }
+                    var ids = query.Where(PermissionAssignmentRules.Compose<T>(
+                        [new(scope, PermissionConditionMode.Custom, recordGroups)], [], _ => row => true,
+                        (_, condition) => rules.BindCondition<T>(condition)).Filter).Select(row => row.Id);
                     permitted = permitted == null ? ids : permitted.Union(ids);
                 }
-                if (permitted == null) return query.Where(row => false);
-                query = query.Where(row => permitted.Contains(row.Id));
+                if (!unrestrictedConditions)
+                {
+                    if (permitted == null) return query.Where(row => false);
+                    query = query.Where(row => permitted.Contains(row.Id));
+                }
             }
 
             var visibleParents = (await ApplyAsync(parents, "View", ct)).Select(row => (Guid?)row.Id);

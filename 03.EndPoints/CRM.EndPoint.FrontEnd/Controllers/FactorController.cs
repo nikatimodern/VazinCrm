@@ -457,7 +457,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> NotAcceptSalesAdmin([FromBody] DescriptionIdVModel model)
         {
             if (model == null) return BadRequest();
-            if (!await CanPf("ApproveSales", model.Id)) return Forbid();
+            if (!await CanPf("RejectSales", model.Id)) return Forbid();
             if (model == null) return BadRequest();
             try
             {
@@ -519,7 +519,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpGet]
         public async Task<IActionResult> Backward(Guid id)
         {
-            if (!await CanPf("ChangeStatus", id)) return Forbid();
+            if (!await CanPf("RestoreInvalid", id)) return Forbid();
             await using var tran = await db.Database.BeginTransactionAsync();
             var user = await userManager.GetUserAsync(HttpContext.User);
 
@@ -528,6 +528,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
             if (pf == null) return NotFound();
+            if (pf.Pftype != (int)PreFactorEnum.فاقد_اعتبار) return Conflict("پیش‌فاکتور فاقد اعتبار نیست.");
             if (user == null) return Unauthorized();
             var attachments = await GetDeletablePreFactorAttachmentsAsync(pf.Id, AccessCt);
             if (attachments == null) return Forbid();
@@ -760,7 +761,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> NotAcceptTaminExpert([FromBody] DescriptionIdVModel model)
         {
             if (model == null) return BadRequest();
-            if (!await CanPf("ApproveTamin", model.Id)) return Forbid();
+            if (!await CanPf("RejectTamin", model.Id)) return Forbid();
             if (model == null) return BadRequest();
             try
             {
@@ -839,7 +840,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [Authorize]
         public async Task<IActionResult> RejectTaminExpert(Guid id) // رد تایید
         {
-            if (!await CanPf("ApproveTamin", id)) return Forbid();
+            if (!await CanPf("RejectTamin", id)) return Forbid();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
@@ -926,7 +927,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> NotAcceptFinancial([FromBody] DescriptionIdVModel model)
         {
             if (model == null) return BadRequest();
-            if (!await CanPf("ApproveFinancial", model.Id)) return Forbid();
+            if (!await CanPf("RejectFinancial", model.Id)) return Forbid();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
@@ -986,7 +987,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [Authorize]
         public async Task<IActionResult> RejectFinancial(Guid id)
         {
-            if (!await CanPf("ApproveFinancial", id)) return Forbid();
+            if (!await CanPf("RejectFinancial", id)) return Forbid();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
@@ -1651,7 +1652,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> ExpirePreFactor([FromBody] DescriptionIdVModel model)
         {
             if (model == null) return BadRequest();
-            if (!await CanPf("ChangeStatus", model.Id)) return Forbid();
+            if (!await CanPf("Close", model.Id)) return Forbid();
             try
             {
                 var user = await userManager.GetUserAsync(HttpContext.User);
@@ -2525,13 +2526,25 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         [HttpGet]
         public async Task<IActionResult> ChangeStatePf(Guid id, int code)
         {
-            if (!await CanPf("ChangeStatus", id)) return Forbid();
+            var action = code switch
+            {
+                (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد => "Complete",
+                (int)PreFactorEnum.در_انتظار_تولید => "UndoComplete",
+                _ => null
+            };
+            if (action == null) return BadRequest();
+            if (!await CanPf(action, id)) return Forbid();
             try
             {
                 var user = userManager.GetUserAsync(HttpContext.User).Result;
 
                 var oldPf = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
                 var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
+                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
+                var requiredStage = action == "Complete"
+                    ? (int)PreFactorEnum.در_انتظار_تولید
+                    : (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد;
+                if (pf.Pftype != requiredStage) return Conflict("مرحله پیش‌فاکتور تغییر کرده است.");
                 switch (code)
                 {
                     case (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد: // 7
@@ -2553,15 +2566,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     }
                 }
 
-                if (pf == null) return NotFound("پیش‌فاکتور یافت نشد.");
 
-                // Customer approval is required before entering post-approval workflow stages.
-                if (pf.Pftype <= (int)PreFactorEnum.در_انتظار_تایید_مشتری &&
-                    code > (int)PreFactorEnum.در_انتظار_تایید_مشتری &&
-                    code <= (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد)
-                    return Conflict("برای عبور از مرحله تایید مشتری، ابتدا پیش‌فاکتور باید توسط مشتری یا به صورت دستی تایید شود.");
-
-                
                 pf.PrePftype = pf.Pftype;
                 pf.Pftype = code;
                 pf.PftypeTxt = Service.GetTypeTxtPfactor(code);
@@ -3577,7 +3582,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             {
                 var pfId = model.First().PrefactorId;
                 if (pfId == Guid.Empty || model.Any(x => x.PrefactorId != pfId)) return BadRequest();
-                if (!await CanPf("EditSupply", pfId)) return Forbid();
+                if (!await CanPf("EditSalesAmount", pfId)) return Forbid();
                 var ids = model.Select(x => x.Id).Distinct().ToArray();
                 if (ids.Length != model.Count ||
                     await db.PreFactorItems.AsNoTracking().CountAsync(x => ids.Contains(x.Id) && x.PrefactorId == pfId, AccessCt) != ids.Length)

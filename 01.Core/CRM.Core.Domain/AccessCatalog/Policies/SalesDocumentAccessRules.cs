@@ -19,10 +19,19 @@ public static class SalesDocumentAccessRules
         var excluded = owners.ExcludedOwnerIds.Select(id => id.ToUpperInvariant()).ToArray();
         var excludedGuids = ToGuids(excluded);
         var view = action == "View";
-        var supply = action is "ApproveTamin" or "EditSupply" or "ChangeSupplyExpert";
+        var supply = action is "ApproveTamin" or "RejectTamin" or "EditSupply" or "EditSalesAmount" or "ChangeSupplyExpert";
         var requiresDraft = action is "Edit" or "Delete";
 
-        return row => (!requiresDraft ||
+        var requiredStage = action switch
+        {
+            "Complete" => (int?)PreFactorEnum.در_انتظار_تولید,
+            "UndoComplete" => (int?)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد,
+            "RestoreInvalid" => (int?)PreFactorEnum.فاقد_اعتبار,
+            _ => null
+        };
+
+        return row => (!requiredStage.HasValue || row.Pftype == requiredStage.Value) &&
+                      (!requiresDraft ||
                        row.Pftype == (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین ||
                        row.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین) &&
                       (unrestricted ||

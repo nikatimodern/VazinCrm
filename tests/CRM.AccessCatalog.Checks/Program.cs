@@ -58,4 +58,33 @@ Check(attachmentTypes.All(type => CRM.Core.Domain.AccessCatalog.Policies.Attachm
     "Every declared attachment type has an allowlisted parent");
 Check(CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.ParentEntity((CRM.Core.Domain.Attachments.Enum._AttachType)999) == null,
     "Unknown attachment type has no parent");
+
+var scopedPreFactor = new CRM.Core.Domain.PreFactors.Entities.PreFactor
+{
+    UserCreatorID = other,
+    UserTaminId = Guid.Parse(me),
+    Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مسئول_تامین
+};
+foreach (var action in new[] { "RejectTamin", "EditSalesAmount" })
+{
+    var filter = CRM.Core.Domain.AccessCatalog.Policies.SalesDocumentAccessRules.PreFactor(own, action).Compile();
+    Check(filter(scopedPreFactor), action + " retains assigned supply owner scope");
+    Check(!CRM.Core.Domain.AccessCatalog.Policies.SalesDocumentAccessRules.PreFactor(none, action).Compile()(scopedPreFactor),
+        action + " denies absent scope");
+}
+var workflowStages = new Dictionary<string, int>
+{
+    ["Complete"] = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تولید,
+    ["UndoComplete"] = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد,
+    ["RestoreInvalid"] = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.فاقد_اعتبار
+};
+foreach (var (action, stage) in workflowStages)
+{
+    var filter = CRM.Core.Domain.AccessCatalog.Policies.SalesDocumentAccessRules.PreFactor(all, action).Compile();
+    foreach (var current in Enum.GetValues<CRM.Core.Domain.PreFactors.Enum.PreFactorEnum>())
+    {
+        scopedPreFactor.Pftype = (int)current;
+        Check(filter(scopedPreFactor) == ((int)current == stage), action + " stage " + current);
+    }
+}
 Console.WriteLine($"{checks} access catalog domain checks passed. Database, endpoints and live revocation require integration tests.");

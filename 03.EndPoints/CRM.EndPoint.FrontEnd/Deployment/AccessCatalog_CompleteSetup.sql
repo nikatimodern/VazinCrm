@@ -1,4 +1,7 @@
--- Consolidated registration for the 46 later entities, with prerequisite validation for Customer and Deal.
+-- Consolidated historical registration for the 46 later entities, with prerequisite validation for Customer and Deal.
+-- After the assignment-condition and permission-rule schema migrations, apply
+-- SplitPreFactorWorkflowPermissions.sql to copy effective legacy assignments and retire PreFactor.ChangeStatus.
+-- Do not seed the replacement grants here: the split script preserves actual role/user assignments and conditions.
 -- Attachment is registered without automatic grants; use the current permission editor after migration.
 -- UserConnection only. Existing grants, overrides and scope memberships are never overwritten.
 -- The original Customer/Deal role-backfill file is not stored in this branch; do not invent its grants.

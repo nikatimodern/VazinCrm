@@ -771,7 +771,7 @@ const ShowModalExpireDescription = (PfId, amount, serial, name, _formCode) => {
 };
 
 const SubmitDescExpirePreFactor = async () => {
-    if (window.AccessLive && !window.AccessLive.can("PreFactor", "changeStatus")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
+    if (window.AccessLive && !window.AccessLive.can("PreFactor", "close")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
     if (!await mySer.CheckValidForm("#descExpirePfactor")) return;
     
     const data = mySer.convertFormToJSON("#descExpirePfactor");
@@ -1240,7 +1240,7 @@ const backDelivered = async (pfId, passType) => {
 };
 
 const ChangePf = async (id, code) => {
-    if (window.AccessLive && !window.AccessLive.can("PreFactor", "changeStatus")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
+    if (window.AccessLive && !window.AccessLive.can("PreFactor", code === 7 ? "complete" : "undoComplete")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
     const result = await sendApiRequest({
         url: "/Factor/ChangeStatePf",
         params: { id, code },
@@ -1249,7 +1249,7 @@ const ChangePf = async (id, code) => {
 };
 
 const Backward = async (id, type) => {
-    if (window.AccessLive && !window.AccessLive.can("PreFactor", "changeStatus")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
+    if (window.AccessLive && !window.AccessLive.can("PreFactor", "restoreInvalid")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
     await confirmAlert({
         title: "بازگشت!",
         text: "با این اقدام پیش فاکتور به مرحله اول فرایند منتقل می شود. آیا مطمئن هستید؟",

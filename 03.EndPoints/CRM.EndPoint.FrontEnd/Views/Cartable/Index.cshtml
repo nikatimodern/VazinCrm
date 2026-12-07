@@ -96,7 +96,7 @@
 @if (canViewPreFactor && (await DocumentAccess.HasAnyAsync("PreFactor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("PreFactor", "Edit", Context.RequestAborted))) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorModal.cshtml" />
 }
-@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "ChangeStatus", Context.RequestAborted)) {
+@if (canViewPreFactor && await DocumentAccess.HasAnyAsync("PreFactor", "Close", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorExpireDescriptionModal.cshtml" />
 }
 @if (canViewPreFactor) {

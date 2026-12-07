@@ -11,7 +11,7 @@
     var canEdit = Can("Edit");
     var canOpenAttachments = ViewData["CanOpenAttachments"] is true;
     var canDelete = Can("Delete");
-    var canChangeStatus = Can("ChangeStatus");
+    var canRestoreInvalid = Can("RestoreInvalid");
     var canExport = Can("ExportExternal") || Can("EditExternal") || Can("SynchronizeExternal") || Can("DeleteExternal");
     var canAssign = Can("ChangeSalesExpert") || Can("ChangeSupplyExpert");
     var canViewCustomer = ViewData["CanViewCustomer"] is true;
@@ -89,8 +89,8 @@
             </button>
         }
 
-        if (canChangeStatus && Model.Pftype == (int)PreFactorEnum.فاقد_اعتبار) {
-            <button type="button" class="flex-center" aria-label="بازگشت" data-title-right="بازگشت" style="color:var(--DarkColor)" data-document-permission="PreFactor.ChangeStatus" onclick="Backward('@Model.Id', @passType)">
+        if (canRestoreInvalid && Model.Pftype == (int)PreFactorEnum.فاقد_اعتبار) {
+            <button type="button" class="flex-center" aria-label="بازگشت" data-title-right="بازگشت" style="color:var(--DarkColor)" data-document-permission="PreFactor.RestoreInvalid" onclick="Backward('@Model.Id', @passType)">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fa fa-forward"></i>
                 </span>

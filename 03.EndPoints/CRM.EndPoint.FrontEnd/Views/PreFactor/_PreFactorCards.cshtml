@@ -18,7 +18,7 @@
         var ct = Context.RequestAborted;
         var prepared = await CardData.PrepareAsync(source,
             new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" },
-            new[] { "Edit", "Delete", "ChangeStatus", "AssignTamin", "SendToCustomer", "ApproveCustomerManual", "ChangeSalesExpert", "ChangeSupplyExpert" }, ct);
+            new[] { "Edit", "Delete", "Complete", "UndoComplete", "RestoreInvalid", "AssignTamin", "SendToCustomer", "ApproveCustomerManual", "ChangeSalesExpert", "ChangeSupplyExpert" }, ct);
         var rows = prepared.Rows;
         var actions = prepared.Actions;
         var visibleCustomers = prepared.VisibleCustomerIds;
@@ -40,7 +40,8 @@
             var canAssign = actions["AssignTamin"].Contains(item.Id);
             var canSend = actions["SendToCustomer"].Contains(item.Id);
             var canManualApprove = actions["ApproveCustomerManual"].Contains(item.Id);
-            var canChangeStatus = actions["ChangeStatus"].Contains(item.Id);
+            var canComplete = actions["Complete"].Contains(item.Id);
+            var canUndoComplete = actions["UndoComplete"].Contains(item.Id);
             var canShowTotals = canViewStatements && (item.CanShowAccountancyTotals || canViewAllStatements);
             var hideAddInvoiceBtns = isInvalid || isDealClosed || !canAddStatements;
             var canCreateOrder = !isDealClosed && canAddOrders;
@@ -187,15 +188,15 @@
                                             }
                                             <div class="flex-center flex-wrap gap-2">
                                                 <button type="button" style="border-radius:4px;height:auto;width:80px " class="buttonGreen px-2" onclick="showModalDeliver('@item.Id',1 )">مانده تولید</button>
-                                                @if (canChangeStatus) {
-                                                    <button type="button" style="border-radius:4px;height:auto;width:80px" class="buttonGreen px-2" data-document-permission="PreFactor.ChangeStatus" onclick="delivered('@item.Id', @passType)">اتمام کار</button>
+                                                @if (canComplete) {
+                                                    <button type="button" style="border-radius:4px;height:auto;width:80px" class="buttonGreen px-2" data-document-permission="PreFactor.Complete" onclick="delivered('@item.Id', @passType)">اتمام کار</button>
                                                 }
                                             </div>
                                         </div>
                                         break;
                                     case (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد:
-                                        if (canChangeStatus) {
-                                            <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" data-document-permission="PreFactor.ChangeStatus" onclick="backDelivered('@item.Id', @passType)">لغو اتمام کار</button>
+                                        if (canUndoComplete) {
+                                            <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" data-document-permission="PreFactor.UndoComplete" onclick="backDelivered('@item.Id', @passType)">لغو اتمام کار</button>
                                         }
     
                                         break;
