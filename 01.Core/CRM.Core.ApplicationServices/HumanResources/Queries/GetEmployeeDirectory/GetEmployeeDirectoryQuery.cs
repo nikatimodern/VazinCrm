@@ -48,6 +48,8 @@ public sealed record EmployeeDirectoryPage(bool CanView, bool CanCreate, bool Ca
     public int TotalPages => ResultCount == 0 ? 1 : (ResultCount - 1) / PageSize + 1;
     public IReadOnlyDictionary<HrDirectoryFilter, int> Statistics { get; init; } = new Dictionary<HrDirectoryFilter, int>();
     public IReadOnlyDictionary<Guid, HrContractGap> ContractGaps { get; init; } = new Dictionary<Guid, HrContractGap>();
+    public IReadOnlySet<Guid> ContractReviewEmployeeIds { get; init; } = new HashSet<Guid>();
+    public IReadOnlySet<Guid> ExpiringContractEmployeeIds { get; init; } = new HashSet<Guid>();
 }
 
 public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
@@ -118,6 +120,8 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
             ResultCount = resultCount,
             PageSize = pageSize,
             Statistics = statistics,
+            ContractReviewEmployeeIds = indicators.Where(x => x.CanReviewContracts).Select(x => x.EmployeeId).ToHashSet(),
+            ExpiringContractEmployeeIds = indicators.Where(x => x.Matches(HrDirectoryFilter.Expiring)).Select(x => x.EmployeeId).ToHashSet(),
             ContractGaps = indicators.Where(x => x.ContractGap != HrContractGap.None)
                 .ToDictionary(x => x.EmployeeId, x => x.ContractGap)
         };

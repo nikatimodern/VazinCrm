@@ -239,6 +239,9 @@
 #hrEmployeeWorkspace .hr-statistics-breakdown {
     display:flex; flex-wrap:wrap; align-items:stretch; justify-content:space-between; gap:4px; min-width:0;
 }
+#hrEmployeeWorkspace .hr-statistics-warning .hr-statistics-breakdown {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+}
 #hrEmployeeWorkspace .hr-statistics-sub {
     display:inline-flex; align-items:center; justify-content:center; flex:1 1 auto; gap:4px;
     min-width:0; max-width:100%; min-height:28px; padding:2px 5px;

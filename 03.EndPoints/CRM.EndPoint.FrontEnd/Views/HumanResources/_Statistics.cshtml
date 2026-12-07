@@ -6,6 +6,7 @@
         [HrDirectoryFilter.Ended] = "قطع همکاری", [HrDirectoryFilter.UnknownEmployment] = "وضعیت اشتغال نامشخص",
         [HrDirectoryFilter.MissingContract] = "فاقد قرارداد معتبر", [HrDirectoryFilter.Expiring] = "قرارداد نزدیک به انقضا",
         [HrDirectoryFilter.NoContract] = "بدون قرارداد", [HrDirectoryFilter.Expired] = "منقضی‌شده",
+        [HrDirectoryFilter.OtherInvalidContract] = "سایر قراردادهای نامعتبر",
         [HrDirectoryFilter.MissingOrganization] = "فاقد واحد یا سمت سازمانی", [HrDirectoryFilter.AssignedOrganization] = "دارای انتساب سازمانی"
     };
     var groups = new[] {
@@ -13,7 +14,7 @@
             Filters: new[] { HrDirectoryFilter.Employed, HrDirectoryFilter.Ended, HrDirectoryFilter.UnknownEmployment },
             IsOrganization: false),
         (Title: "وضعیت قراردادها", Summary: HrDirectoryFilter.MissingContract,
-            Filters: new[] { HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired, HrDirectoryFilter.Expiring },
+            Filters: new[] { HrDirectoryFilter.NoContract, HrDirectoryFilter.Expired, HrDirectoryFilter.OtherInvalidContract, HrDirectoryFilter.Expiring },
             IsOrganization: false),
         (Title: "وضعیت سازمانی", Summary: HrDirectoryFilter.MissingOrganization,
             Filters: new[] { HrDirectoryFilter.AssignedOrganization, HrDirectoryFilter.MissingOrganization },
@@ -35,7 +36,8 @@
         <div class="hr-statistics-grid" id="hrStatisticsGrid">
             @foreach (var group in groups) {
                 var active = group.Summary == Model.Filter || group.Filters.Contains(Model.Filter);
-                var total = Model.Statistics[HrDirectoryFilter.All];
+                var total = group.Summary == HrDirectoryFilter.MissingContract
+                    ? Model.ContractReviewEmployeeIds.Count : Model.Statistics[HrDirectoryFilter.All];
                 var summaryCount = Model.Statistics[group.Summary];
                 var summarySelected = Model.Filter == group.Summary;
                 var summaryEnabled = summaryCount > 0 || summarySelected || group.Summary == HrDirectoryFilter.All;
@@ -71,7 +73,7 @@
                                 <span>@(group.Summary == HrDirectoryFilter.All ? "نفر" : labels[group.Summary])</span>
                                 <span class="hr-statistics-summary-number">
                                     <strong class="hr-statistics-count">@summaryCount</strong>
-                                    @if (group.Summary != HrDirectoryFilter.All) { <small>از @total نفر</small> }
+                                    @if (group.Summary != HrDirectoryFilter.All) { <small title="@(group.Summary == HrDirectoryFilter.MissingContract ? "پرسنل مشمول بررسی قرارداد" : "کل پرسنل")">از @total نفر</small> }
                                     @if (summarySelected && group.Summary != HrDirectoryFilter.All) { <i class="fa fa-check" aria-hidden="true"></i> }
                                 </span>
                             </a>

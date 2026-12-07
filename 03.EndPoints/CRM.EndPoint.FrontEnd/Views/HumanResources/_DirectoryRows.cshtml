@@ -51,11 +51,17 @@
                         <div>
                             <dt>وضعیت قرارداد</dt>
                             <dd class="hr-personnel-danger">@(gap switch {
-                                HrContractGap.NotRecorded => "ثبت نشده", HrContractGap.Draft => "پیش‌نویس",
+                                HrContractGap.NotRecorded => "بدون قرارداد", HrContractGap.Draft => "پیش‌نویس",
                                 HrContractGap.Cancelled => "لغوشده", HrContractGap.Terminated => "فسخ شده",
                                 HrContractGap.Upcoming => "شروع نشده", HrContractGap.Expired => "منقضی شده",
                                 _ => "فاقد قرارداد معتبر"
                             })</dd>
+                        </div>
+                    } else if (Model.ContractReviewEmployeeIds.Contains(employee.Id)) {
+                        var expiring = Model.ExpiringContractEmployeeIds.Contains(employee.Id);
+                        <div>
+                            <dt>وضعیت قرارداد</dt>
+                            <dd class="@(expiring ? "hr-personnel-danger" : "hr-personnel-success")">@(expiring ? "نزدیک به انقضا" : "معتبر")</dd>
                         </div>
                     }
                 </dl>
