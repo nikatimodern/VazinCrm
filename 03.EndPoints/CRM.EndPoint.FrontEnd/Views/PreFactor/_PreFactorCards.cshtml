@@ -249,26 +249,26 @@
                                         </section>
                                     }
                                     @if (showReturnGroup) {
-                                        <section class="pf-compact-section pf-compact-section--return" aria-label="لغو و ارجاع">
-                                            <h4><i class="fa fa-undo" aria-hidden="true"></i>لغو و ارجاع</h4>
+                                        <section class="pf-compact-section pf-compact-section--return" aria-label="عدم تأیید و رد">
+                                            <h4><i class="fa fa-undo" aria-hidden="true"></i>عدم تأیید و رد</h4>
                                             <div class="pf-compact-group">
                                                 @if (showRejectTamin) {
                                                 @if (PreFactorWorkflowRules.CanPerform(item, "UndoTamin")) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" onclick="runSharedPreFactorWorkflow('@item.Id','RejectTaminExpert')">لغو تأیید تأمین</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" onclick="runSharedPreFactorWorkflow('@item.Id','RejectTaminExpert')">رد تأیید تأمین</button>
                                                 }
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" title="ثبت دلیل و بازگشت به مرحله واگذاری؛ انتساب کارشناس تأمین حذف می‌شود" onclick="showModalNotAccept('@item.Id',13)">ارجاع به واگذاری تأمین</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectTamin" title="ثبت دلیل و بازگشت به مرحله واگذاری؛ انتساب کارشناس تأمین حذف می‌شود" onclick="showModalNotAccept('@item.Id',13)">@(item.Pftype == 1 ? "عدم تأیید تأمین" : "رد تأیید تأمین و بازگشت")</button>
                                                 }
                                                 @if (showRejectSales) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectSales" title="ثبت دلیل و بازگشت به ارسال مشتری؛ تأیید مشتری پاک می‌شود" onclick="showModalNotAccept('@item.Id',14)">ارجاع به ارسال مشتری</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectSales" title="ثبت دلیل و بازگشت به ارسال مشتری؛ تأیید مشتری پاک می‌شود" onclick="showModalNotAccept('@item.Id',14)">عدم تأیید مدیر فروش</button>
                                                 }
                                                 @if (showRejectFinancial) {
                                                 @if (PreFactorWorkflowRules.CanPerform(item, "UndoFinancial")) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" onclick="runSharedPreFactorWorkflow('@item.Id','RejectFinancial')">لغو تأیید مالی</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" onclick="runSharedPreFactorWorkflow('@item.Id','RejectFinancial')">رد تأیید مالی</button>
                                                 }
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" title="ثبت دلیل و بازگشت به مرحله تأیید مدیر فروش" onclick="showModalNotAccept('@item.Id',12)">ارجاع به مدیر فروش</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.RejectFinancial" title="ثبت دلیل و بازگشت به مرحله تأیید مدیر فروش" onclick="showModalNotAccept('@item.Id',12)">@(item.Pftype == 5 ? "عدم تأیید مالی" : "رد تأیید مالی و بازگشت")</button>
                                                 }
                                                 @if (showUndoComplete) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.UndoComplete" onclick="backDelivered('@item.Id')">لغو اتمام کار</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--reject" data-document-permission="PreFactor.UndoComplete" onclick="backDelivered('@item.Id')">رد اتمام کار</button>
                                                 }
                                             </div>
                                         </section>

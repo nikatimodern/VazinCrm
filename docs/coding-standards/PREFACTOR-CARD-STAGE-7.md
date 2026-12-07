@@ -25,3 +25,7 @@ The first design was rejected after actual screenshot review. Restore base facto
 ## Second UI review
 
 Keep only statement and related invoice buttons visible in the fixed operation row. Use a bare disclosure chevron in the same row, with accessible title, native keyboard behavior, and no label. Group all authorized text operations into approval/completion, cancellation/referral, assignment/sending, pricing, and production. Render no empty groups. Rename referral operations to actual destination (verified in PreFactorService.AcceptOrRejectPreFactor and FactorController); direct undo retains cancellation wording. No backend changes. Browser acceptance pending.
+
+## مصوبه نهایی نام‌گذاری عملیات برگشتی ـ 2026-12-07
+
+جایگزین نام‌گذاری «ارجاع به...» و «لغو» در بازبینی‌های قبلی: مرحله ۱ «عدم تأیید تأمین»؛ مراحل ۲ و ۳ «رد تأیید تأمین» و «رد تأیید تأمین و بازگشت»؛ مرحله ۴ «عدم تأیید مدیر فروش»؛ مرحله ۵ «عدم تأیید مالی»؛ مرحله ۶ «رد تأیید مالی» و «رد تأیید مالی و بازگشت»؛ مرحله ۷ «رد اتمام کار». عنوان گروه «عدم تأیید و رد». فقط متن و عنوان گروه تغییر می‌کنند؛ رفتار، مجوز، مرحله و مسیر اکشن‌ها ثابت هستند.
