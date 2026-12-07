@@ -2384,3 +2384,107 @@
 .pf-accepted-card .pf-accepted-card__workflow .pf-card-statement--rejected {
     background: var(--color-danger-light, #FCE8F0); color: var(--color-danger, #A41350); border-color: var(--color-danger, #A41350);
 }
+
+/* Stage 7 — shared pre-factor card. Legacy role cards keep their existing CSS. */
+.pf-accepted-list > .pf-unified-card,
+.pf-accepted-list > .pf-unified-card:nth-of-type(even) {
+    --pf-primary: var(--color-primary, #004944);
+    --pf-action: var(--color-primary-action, #00665C);
+    --pf-card-accent: var(--pf-primary);
+    --pf-operation-accent: var(--pf-primary);
+    --pf-card-background: var(--color-surface, #fff);
+    --pf-border: var(--color-border, #DDE1E8);
+    --pf-muted: var(--color-text-muted, #545961);
+    --pf-danger: var(--color-danger, #A41350);
+    --pf-danger-light: var(--color-danger-light, #FCE8F0);
+}
+.pf-accepted-list > .pf-unified-card.pf-accepted-card--invalid {
+    --pf-card-accent: var(--pf-danger);
+    --pf-operation-accent: var(--pf-danger);
+}
+.pf-unified-card > .InfoDataHead_PrefactorNonRasmi { background: var(--color-gray-dark, #545961); }
+.pf-unified-card > .InfoDataHead_PrefactorExport { background: var(--color-secondary-light, #F3EDFC); color: var(--color-secondary, #5811B4); border-color: var(--color-secondary, #5811B4); }
+.pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    grid-auto-flow: row;
+    gap: 7px;
+    border: 1px solid var(--pf-border);
+    border-inline-start: 0;
+    border-radius: 9px 0 0 9px;
+    background: var(--pf-card-background);
+    padding: 8px;
+}
+.pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:none;
+}
+.pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor > * { grid-area:auto; min-width:0; }
+.pf-unified-card.pf-accepted-card--invalid .pf-accepted-card__content { border-color: var(--pf-danger); }
+.pf-unified-card .pf-accepted-card__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 0;
+    background: var(--color-background, #F0F1F7);
+    gap: 1px;
+}
+.pf-unified-card .pf-accepted-card__fact { background: var(--color-background, #F0F1F7); }
+.pf-unified-card .pf-accepted-card__fact > strong { white-space: normal; overflow-wrap: anywhere; }
+.pf-unified-card .pf-unified-card__serial { display: inline-flex; align-items: center; gap: 5px; }
+.pf-unified-card .pf-unified-card__copy { border: 0; color: var(--pf-muted); background: transparent; padding: 2px 4px; font-size: 11px; }
+.pf-unified-card .pf-unified-card__date-approved { color: var(--pf-action); }
+.pf-unified-card .pf-accepted-card__body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "customer" "financial"; }
+.pf-unified-card .pf-accepted-card__customer { grid-area: customer; }
+.pf-unified-card .pf-accepted-card__financial { grid-area: financial; }
+.pf-unified-card .pf-accepted-card__section { padding: 7px 9px; }
+.pf-unified-card .pf-accepted-card__section h3 { color: var(--pf-primary); }
+.pf-unified-card .pf-accepted-card__progress { align-self: stretch; }
+.pf-unified-card .pf-accepted-card__status { margin-top: 5px; }
+.pf-unified-card__state-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+.pf-unified-card__state { display: inline-flex; gap: 4px; align-items: center; border: 1px solid currentColor; border-radius: 5px; padding: 1px 6px; font-size: 11px; }
+.pf-unified-card__state--deleted { color: var(--pf-muted); background: var(--color-background, #F0F1F7); }
+.pf-unified-card__state--returned { color: var(--pf-danger); background: var(--pf-danger-light); }
+.pf-unified-card .pf-accepted-card__actions:not(:has(button)) { display: none; }
+.pf-unified-card .pf-accepted-card__action-list { display:flex; flex-direction:row; flex-wrap:wrap; height:auto; justify-content:flex-start; padding: 3px; gap:4px; }
+.pf-unified-card .pf-accepted-card__action-list > button { position:relative; flex:0 0 auto; width:30px; height:28px; min-height:28px; }
+.pf-unified-card .pf-accepted-card__action-list > .pf-unified-card__count-action:has(.pf-unified-card__icon-count) { width:auto; padding-inline:5px; gap:3px; }
+.pf-unified-card__icon-count { min-width:17px; padding:1px 3px; border:1px solid var(--pf-border); border-radius:4px; font:10px/1.4 IRANSansMedium; color:var(--pf-primary); }
+.pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor > .pf-card-operation-bar {
+    grid-area:auto;
+    display:flex; align-content:start; align-items:center; justify-content:flex-start;
+    background: var(--color-surface,#fff); gap:5px; padding:7px; border:1px solid var(--pf-border); border-radius:7px;
+}
+.pf-unified-card .pf-unified-card__operation-title { flex: 0 0 100%; margin:0 0 2px; padding-bottom:4px; border-bottom:1px solid var(--pf-border); color:var(--pf-primary); font:12px/1.5 IRANSansBold; }
+.pf-unified-card .pf-accepted-card__workflow button { min-height:30px; border-radius:6px; border:1px solid var(--pf-action); background:var(--pf-action); color:#fff; }
+.pf-unified-card .pf-accepted-card__workflow button.btn-outline-danger { color:var(--pf-danger); border-color:var(--pf-danger); background:transparent; }
+.pf-unified-card .pf-accepted-card__workflow button.btn-outline-secondary { color:var(--pf-muted); border-color:var(--color-gray,#6C757D); background:transparent; }
+.pf-unified-card .pf-accepted-card__workflow button.btn-success { background:var(--pf-action); color:#fff; }
+.pf-unified-card .pf-accepted-card__workflow button:disabled { background:transparent; color:var(--pf-muted); border-color:var(--color-gray,#6C757D); cursor:not-allowed; }
+:is(#cartableWorkspace,#dealPreFactorsModal,.customer-profile-page) .pf-unified-card .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:not(:disabled),
+.pf-unified-card .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:not(:disabled) { background:var(--pf-action); border-color:var(--pf-action); color:#fff; }
+:is(#cartableWorkspace,#dealPreFactorsModal,.customer-profile-page) .pf-unified-card .pf-accepted-card__workflow > .pf-accepted-card__view-factors-btn:disabled,
+.pf-unified-card .pf-accepted-card__workflow > .pf-accepted-card__deposit-btn--empty { background:transparent; border-color:var(--color-gray,#6C757D); color:var(--pf-muted); }
+.pf-unified-card .pf-accepted-card__description { padding-top:5px; }
+.pf-unified-card .pf-accepted-card__description > .pf-unified-card__note:first-child,
+.pf-unified-card .pf-accepted-card__description > .pf-accepted-card__approval:first-child { display:block; }
+.pf-unified-card__note { font-size:12px; line-height:1.75; overflow-wrap:anywhere; }
+.pf-unified-card__note > span { color:var(--pf-muted); font-weight:600; }
+.pf-unified-card__note-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.pf-unified-card__note:has(.pf-unified-card__note-toggle):not(.pf-unified-card__note--expanded) .pf-unified-card__note-text { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.pf-unified-card__note-toggle { background:none; color:var(--pf-primary); border:0; padding:0; text-decoration:underline; font-size:11px; }
+@container accepted-prefactor (min-width: 560px) {
+    .pf-unified-card .pf-accepted-card__body { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); grid-template-areas:"customer financial"; }
+    .pf-unified-card .pf-accepted-card__facts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .pf-unified-card .pf-accepted-card__fact:last-child:nth-child(odd):not(.pf-card-order-numbers) { grid-column:auto; }
+}
+@container accepted-prefactor (min-width: 850px) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) {
+        grid-template-columns:minmax(0,1fr) minmax(170px,.36fr);
+        grid-template-areas:"facts facts" "body workflow" "progress workflow" "actions workflow" "description description";
+    }
+    .pf-unified-card .pf-accepted-card__content:has(> .pf-card-operation-bar:has(button, select)) > .pf-accepted-card__facts { grid-area:facts; }
+    .pf-unified-card .pf-accepted-card__content:has(> .pf-card-operation-bar:has(button, select)) > .pf-accepted-card__body { grid-area:body; }
+    .pf-unified-card .pf-accepted-card__content:has(> .pf-card-operation-bar:has(button, select)) > .pf-accepted-card__progress { grid-area:progress; }
+    .pf-unified-card .pf-accepted-card__content:has(> .pf-card-operation-bar:has(button, select)) > .pf-accepted-card__actions { grid-area:actions; }
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) > .pf-card-operation-bar { grid-area:workflow; align-self:stretch; }
+    .pf-unified-card .pf-accepted-card__content:has(> .pf-card-operation-bar:has(button, select)) > .pf-accepted-card__description { grid-area:description; }
+}

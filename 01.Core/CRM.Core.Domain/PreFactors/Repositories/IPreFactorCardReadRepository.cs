@@ -21,6 +21,8 @@ public sealed record PreFactorCardDetails(
     int ExternalInvoiceCount, int? LegacyFirstConnectorInvoiceCount, bool ExternalLookupIncomplete)
 {
     public int DepositCount { get; init; }
+    public int AttachmentCount { get; init; }
+    public int ExternalTransferCount { get; init; }
     public decimal RemainingAmount => FinalAmount - PaidAmount;
     public bool HasInvoices => ErpInvoiceCount > 0 || ExternalInvoiceCount > 0;
 }

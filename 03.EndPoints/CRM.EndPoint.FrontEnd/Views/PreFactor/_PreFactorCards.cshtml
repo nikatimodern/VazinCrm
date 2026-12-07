@@ -75,7 +75,7 @@
             var returned = !item.IsDeleted && card.HasReturned && card.Stage is >= 0 and <= 7 &&
                 card.PreviousStage is >= 0 and <= 7 && card.PreviousStage > card.Stage && card.ReturnFromStage is >= 1 and <= 7;
             var returnLabel = card.ReturnFromStage switch {
-                1 => "برگشت از تأمین",
+                1 or 2 or 3 => "برگشت از تأمین",
                 4 => "برگشت از فروش",
                 5 or 6 => "برگشت از مالی",
                 _ => "برگشتی"
@@ -154,7 +154,7 @@
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["AcceptedCard"] = true, ["PreFactorActions"] = actions, ["DealClosed"] = isDealClosed,
                                              ["CanViewOrders"] = canViewOrders, ["HasOrders"] = details.OrderNumbers.Count > 0, ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
                                              ["ExternalCustomer"] = externalCustomer, ["CanOpenAttachments"] = canOpenAttachments,
-                                             ["CanViewCustomer"] = canShowCustomer, ["UnifiedCard"] = true }' />
+                                             ["CanViewCustomer"] = canShowCustomer, ["UnifiedCard"] = true, ["AttachmentCount"] = details.AttachmentCount, ["ExternalTransferCount"] = details.ExternalTransferCount }' />
                     </div>
                     }
                     @if (canRenderWorkflow) {

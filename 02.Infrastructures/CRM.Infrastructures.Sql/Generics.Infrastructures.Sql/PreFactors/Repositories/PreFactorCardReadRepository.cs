@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Accountancies.Enum;
+using CRM.Core.Domain.Attachments.Enum;
+using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.ExternalSoftwares;
 using CRM.Core.Domain.ExternalSoftwares.Enums;
 using CRM.Core.Domain.Factors.Entities;
@@ -35,6 +37,7 @@ public sealed class PreFactorCardReadRepository(
         if (ids.Count == 0) return result;
         var viewSupply = await access.HasViewAsync("Supply", ct);
         var viewOrders = await access.HasViewAsync("OrderHead", ct);
+        var viewAttachments = await access.HasViewAsync("Attachment", ct);
         var viewExternal = includeExternal && await access.CanViewExternalInvoicesAsync(ct);
 
         // Bound parameter counts and result size; query count depends on pages/connectors, never individual cards.
@@ -66,6 +69,8 @@ public sealed class PreFactorCardReadRepository(
                 ? await ReadSuppliesAsync(parents.Where(p => !p.Deleted).Select(p => p.Id).ToArray(), ct)
                 : new Dictionary<Guid, PreFactorSupplySummary>();
             var orders = viewOrders ? await ReadOrdersAsync(visibleIds, ct) : new Dictionary<Guid, int[]>();
+            var attachmentCounts = viewAttachments ? await ReadAttachmentCountsAsync(visibleIds, ct) : new Dictionary<Guid, int>();
+            var transferCounts = await ReadTransferCountsAsync(visibleIds, ct);
 
             var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking()
                 .Where(f => !f.IsDeleted && visibleIds.Contains(f.PfactorID)), "View", ct);
@@ -86,10 +91,33 @@ public sealed class PreFactorCardReadRepository(
                     parent.FinalAmount, payment?.Paid ?? 0m, payment?.Count ?? 0, state,
                     supplies.GetValueOrDefault(parent.Id), orders.GetValueOrDefault(parent.Id) ?? [],
                     factors.GetValueOrDefault(parent.Id), externalSummary?.Count ?? 0,
-                    externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true) { DepositCount = payment?.Deposits ?? 0 };
+                    externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true) { DepositCount = payment?.Deposits ?? 0, AttachmentCount = attachmentCounts.GetValueOrDefault(parent.Id), ExternalTransferCount = transferCounts.GetValueOrDefault(parent.Id) };
             }
         }
         return result;
+    }
+
+    private async Task<Dictionary<Guid, int>> ReadAttachmentCountsAsync(Guid[] ids, CancellationToken ct)
+    {
+        var candidates = await db.Attachments.AsNoTracking().Where(file => !file.IsDeleted &&
+            file.EntityId.HasValue && ids.Contains(file.EntityId.Value) && file._AttachType == _AttachType.AcceptedCusPreFactor)
+            .Select(file => new { file.Id, ParentId = file.EntityId!.Value }).ToListAsync(ct);
+        var allowed = await access.AllowedIdsAsync("Attachment", "View", candidates.Select(file => file.Id), ct);
+        return candidates.Where(file => allowed.Contains(file.Id)).GroupBy(file => file.ParentId)
+            .ToDictionary(group => group.Key, group => group.Count());
+    }
+
+    private async Task<Dictionary<Guid, int>> ReadTransferCountsAsync(Guid[] ids, CancellationToken ct)
+    {
+        var permitted = new HashSet<Guid>();
+        foreach (var action in new[] { "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" })
+            permitted.UnionWith(await access.AllowedIdsAsync("PreFactor", action, ids, ct));
+        if (permitted.Count == 0) return [];
+        return await db.ExternalMappings.AsNoTracking().Where(mapping => mapping.EntityName == nameof(PreFactor) &&
+            mapping.MapType == ExternalMappingTypeEnum.پیش_فاکتور && permitted.Contains(mapping.EntityId) &&
+            mapping.ExEntityId != null && !mapping.ExEntityId.StartsWith("pending:"))
+            .GroupBy(mapping => mapping.EntityId).Select(group => new { Id = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Id, row => row.Count, ct);
     }
 
     private async Task<Dictionary<Guid, PreFactorSupplySummary>> ReadSuppliesAsync(Guid[] ids, CancellationToken ct)
