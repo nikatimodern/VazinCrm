@@ -7237,106 +7237,251 @@ table tr.payment-vosoled > td {
 }
 
 
+/* Compact cashier balance card (Cash/Index). */
+#cashBalanceContainer {
+	min-width: 0;
+}
+
 .cash-summary {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	padding: 6px 10px;
-	border: 1px solid #00a13b;
-	border-radius: 10px;
-	background: #fff;
+	padding: 5px 9px;
+	width: 460px;
 	max-width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	border: 1px solid #c9dedb;
+	border-radius: 9px;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(15, 60, 55, .06);
+	color: #23323a;
 }
 
-
-.cash-summary.cash-summary--pending {
-	border-color: #bb7600;
-}
-
-
-.cash-summary.cash-summary--negative {
-	border-color: #dc2626;
-}
-
-
-.cash-summary__header {
+.cash-summary__top {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	flex-wrap: wrap;
-	width: 100%;
-	column-gap: 24px;
-	row-gap: 8px;
+	gap: 8px;
+	height: 23px;
+	min-width: 0;
 }
 
-
-.cash-summary__meta {
+.cash-summary__title {
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	
-	font-size: 12px;
-	color: #525865;
-	flex-grow: 1;
-	flex-wrap: wrap;
-	justify-content: space-around;
-}
-
-
-.cash-summary__meta b {
-	color: #111827;
-}
-
-
-.cash-summary__balance-row {
-	flex-grow: 1;
-	display: flex;
-	justify-content: center;
-}
-
-
-.cash-balance-badge {
-	display: inline-flex;
-	align-items: baseline;
-	gap: .25rem;
-	padding: 3px 10px;
-	
-	border-radius: 999px;
-	
-	font-size: 14px;
+	gap: 5px;
+	min-width: 0;
 	font-family: IRANSansBold;
-	
-	background: #dcfce7;
+	font-size: 12px;
+	color: #155e59;
+}
+
+.cash-summary__title-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cash-summary__wallet {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 23px;
+	height: 23px;
+	border-radius: 5px;
+	background: #e6f3f0;
+	color: #08756d;
+	font-size: 13px;
+}
+
+.cash-summary__select {
+	width: 51%;
+	min-width: 0;
+	height: 23px;
+	min-height: 0;
+	padding-block: 0;
+	font-size: 11px;
+	line-height: 21px;
+	border-color: #dce5e5;
+	text-overflow: ellipsis;
+}
+
+.cash-summary__unit {
+	font-size: 10px;
+	color: #64748b;
+	white-space: nowrap;
+}
+
+.cash-summary__header {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	align-items: stretch;
+	gap: 5px;
+	min-width: 0;
+}
+
+.cash-summary__metric {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	height: 31px;
+	gap: 0;
+	line-height: 1.15;
+}
+
+.cash-summary__metric--spent {
+	border-inline-start: 1px solid #e6ebed;
+}
+
+.cash-summary__label {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	font-size: 10px;
+	color: #536171;
+	white-space: nowrap;
+	line-height: 15px;
+}
+
+.cash-summary__amount {
+	font-family: IRANSansBold;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	line-height: 15px;
+	color: #27343d;
+}
+
+.cash-summary__info {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	padding: 0;
+	width: 23px;
+	height: 23px;
+	margin-block: -4px;
+	border-radius: 50%;
+	background: transparent;
+	color: #64748b;
+	font-size: 13px;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.cash-summary__info:hover,
+.cash-summary__info:focus-visible {
+	color: #08756d;
+	background: #e6f3f0;
+}
+
+.cash-summary .cash-balance-badge {
+	border-radius: 6px;
+	background: #e7f4e9;
 	color: #166534;
+	padding: 0 3px;
 }
 
-
-.cash-summary.cash-summary--pending .cash-balance-badge {
-	background: #fef3c7;
-	color: #92400e;
+.cash-summary .cash-balance-badge .cash-summary__label,
+.cash-summary .cash-balance-badge .cash-summary__amount {
+	color: inherit;
 }
 
-
-.cash-summary.cash-summary--negative .cash-balance-badge {
-	background: #fee2e2;
-	color: #991b1b;
+.cash-summary--negative .cash-balance-badge {
+	background: #fce8e7;
+	color: #b42318;
 }
 
+.cash-summary--zero .cash-balance-badge {
+	background: #eef1f4;
+	color: #526170;
+}
 
 .cash-summary__progress {
-	direction: ltr;
-	height: 5px;
-	overflow: hidden;
+	display: flex;
+	direction: rtl;
+	height: 11px;
+	min-height: 11px;
 	border-radius: 999px;
-	background: #eceff3;
+	overflow: hidden;
+	background: #e5e9ed;
 }
 
+.cash-summary__segment {
+	flex-shrink: 0;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	overflow: hidden;
+	white-space: nowrap;
+	font-size: 9px;
+	line-height: 11px;
+	font-family: IRANSansBold;
+}
 
-.cash-summary__fill {
-	height: 100%;
-	border-radius: 999px;
-	
-	background: linear-gradient(-90deg, #22c55e, #84cc16);
+.cash-summary__segment--spent { background: #dce3e8; color: #435361; }
+.cash-summary__segment--remaining { background: #28834e; color: #fff; }
+.cash-summary__segment--deficit { background: #c43c36; color: #fff; }
+.cash-summary__segment--empty { background: #e5e9ed; color: #536171; }
+
+.cash-summary-popover {
+	--bs-popover-max-width: min(320px, calc(100vw - 24px));
+	direction: rtl;
+}
+
+.cash-summary-popover .popover-body {
+	padding: 8px 11px;
+}
+
+.cash-summary-popover__unit {
+	font-size: 10px;
+	color: #64748b;
+	margin-bottom: 3px;
+}
+
+.cash-summary-popover__row {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 7px;
+	padding: 7px 0;
+	font-size: 11px;
+	color: #344253;
+}
+
+.cash-summary-popover__row + .cash-summary-popover__row {
+	border-top: 1px solid #e9edf0;
+}
+
+.cash-summary-popover__row b {
+	font-family: IRANSansBold;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.cash-summary-popover__approved { color: #23834b; }
+.cash-summary-popover__pending { color: #b77912; }
+.cash-summary-popover__balance { color: #08756d; }
+.cash-summary-popover__deficit { color: #b42318; }
+
+@media (max-width: 575.98px) {
+	#cashBalanceContainer {
+		flex-basis: 100%;
+	}
+
+	.cash-summary {
+		width: 100%;
+		padding-inline: 6px;
+	}
+
+	.cash-summary__header { gap: 2px; }
+	.cash-summary__amount { font-size: 11px; }
+	.cash-summary__title { font-size: 11px; }
+	.cash-summary__select { width: 52%; }
 }
 
 
