@@ -1,12 +1,21 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@inject CRM.Infrastructures.Sql.CRMContextDb OrderDb
+@using Microsoft.EntityFrameworkCore
 @using CRM.Core.Domain.Deals.Enums
 @using CRM.Core.Domain.Orders.Enums
 @model List<OrderHead>
 @{
     Layout = null;
     var passType = ViewBag.PassType;
+    var headIds = (Model ?? []).Select(row => row.Id).Distinct().ToArray();
+    var unlockedIds = new HashSet<Guid>();
+    foreach (var chunk in headIds.Chunk(1000)) {
+        unlockedIds.UnionWith(await CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.Unlocked(
+            OrderDb.OrderHeads.AsNoTracking().Where(row => chunk.Contains(row.Id)), OrderDb)
+            .Select(row => row.Id).ToListAsync(Context.RequestAborted));
+    }
 
-    var showAddRequestAmountBtn = passType != 4 && await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted)
+    var showAddRequestAmountBtn = passType != 4 && await DocumentAccess.HasAsync("RequestAmount", "Create", Context.RequestAborted)
         && (passType != 5 || await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted));
     var showRequestAmountList = passType == 5 && await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted);
     var visibleRequestIds = showRequestAmountList
@@ -21,7 +30,7 @@
     var requestCount = passType == 5
         ? item.RequestAmountOrderHeads?.Count(link => visibleRequestIds?.Contains(link.RequestAmountId) == true)
         : item.RequestAmountOrderHeads?.Count;
-    var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
+    var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده || (!item.IsDeleted && !unlockedIds.Contains(item.Id));
     var canRequest = !isDealClosed && showAddRequestAmountBtn;
     canChange = canChange && !isDealClosed;
     <div class="orderBox @($"orderBox_col{(int)item.Status}")" data-id="@item.Id" data-order-can-change="@canChange.ToString().ToLowerInvariant()">

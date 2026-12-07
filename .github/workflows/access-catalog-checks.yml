@@ -33,6 +33,7 @@ jobs:
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/accountancy.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/factor.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/order.js
+          node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/requestAmount.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/preFactorExternalSoftware.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/preFactorChanges.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/customer/customerProfile.js

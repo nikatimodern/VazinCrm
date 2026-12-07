@@ -288,8 +288,7 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
             return Forbid();
         var parent = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(row => row.Id == pfId, ct);
         if (parent == null) return NotFound();
-        var dealClosed = parent.DealId.HasValue && await db.Deals.AsNoTracking().AnyAsync(row =>
-            row.Id == parent.DealId.Value && row.FinancialStatus == CRM.Core.Domain.Deals.Enums.DealFinancialStausEnum.تایید_شده, ct);
+        var dealClosed = await CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.IsClosedAsync(db, parent.Id, parent.DealId, ct);
         var setting = await db.ASettings.AsNoTracking().Select(row => new { row.SetAmountByRoleType }).FirstOrDefaultAsync(ct);
         var canCreate = setting != null && !dealClosed && PreFactorWorkflowRules.CanPerform(parent, "CreateOrder")
             && await access.HasAsync("OrderHead", "Create", ct);

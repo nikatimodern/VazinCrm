@@ -164,3 +164,38 @@ test("operation disclosure toggles immediately, stays local and supports rapid r
     assert.equal(panel.hidden, true);
     assert.equal(panel.inert, true);
 });
+
+// The related-order list is deliberately independent of registration permission.
+test("related order list opens outside registration stages only when orders exist", async () => {
+    const orderSource = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/order.js"), "utf8");
+    const code = orderSource.slice(orderSource.indexOf("let preFactorOrderContext"));
+    let data, opened = 0, created = 0;
+    const controls = [{}, {}], empty = {}, body = {}, title = {}, count = {};
+    const modal = {
+        classList: { contains: () => true },
+        querySelectorAll: () => controls,
+        querySelector: key => ({ "[data-order-title]": title, "[data-order-count]": count,
+            "[data-order-list]": body, "[data-order-empty]": empty })[key]
+    };
+    const api = new Function("document", "sendApiRequest", "ModalToggle", "showModalCreateOrder", code +
+        "\nreturn {showPreFactorOrderCards, createPreFactorOrderFromList};")(
+        { getElementById: () => modal }, async () => ({ status: 200, data }),
+        () => opened++, async () => created++);
+    for (const [count, registrationAllowed, canCreate, expected] of [
+        [0, false, false, false], [1, false, false, true],
+        [0, true, false, true], [0, true, true, true],
+        [1, true, true, true]
+    ]) {
+        data = { pfId: "p", count, registrationAllowed, canCreate, html: "row" };
+        const before = opened;
+        const button = { dataset: { pfId: "p" }, disabled: false, isConnected: true };
+        await api.showPreFactorOrderCards(button);
+        assert.equal(opened > before, expected);
+        assert.equal(button.disabled, !expected);
+        if (expected) {
+            assert.equal(empty.hidden, count > 0);
+            assert.equal(controls.every(c => c.hidden === !canCreate), true);
+            assert.equal(created, 0);
+        }
+    }
+});

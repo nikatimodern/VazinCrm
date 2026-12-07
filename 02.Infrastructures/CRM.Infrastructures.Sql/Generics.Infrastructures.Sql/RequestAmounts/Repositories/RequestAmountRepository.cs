@@ -135,6 +135,12 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
     {
         var baseQuery = await VisibleRequestsAsync(db.RequestAmounts.OrderByDescending(f => f.CreateDate).AsNoTracking(), ct);
         var visibleOrders = await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct);
+        if (orderHeadId.HasValue)
+        {
+            var related = await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking()
+                .Where(h => h.Id == orderHeadId.Value && !h.IsDeleted), ct);
+            visibleOrders = visibleOrders.Union(related);
+        }
         var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", ct);
         if (!access.IsEnforced("RequestAmount") && !readAll)
         {

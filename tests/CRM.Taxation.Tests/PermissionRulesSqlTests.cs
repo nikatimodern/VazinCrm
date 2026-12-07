@@ -860,6 +860,66 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task RelatedOrdersInheritParentReadButNotMutationScopeAndFinancialLockIsMandatory()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other);
+        var parents = new AccessEntity { Key = "PreFactor", DbContextName = "Fixture", ModelFullName = nameof(PreFactor) };
+        var orders = new AccessEntity { Key = "OrderHead", DbContextName = "Fixture", ModelFullName = "OrderHead" };
+        var parentView = new AccessPermission { AccessEntity = parents, Key = "View", SupportsScope = true };
+        var orderView = new AccessPermission { AccessEntity = orders, Key = "View", SupportsScope = true };
+        users.AccessUserPermissions.AddRange(
+            new() { UserId = actor.Id, AccessPermission = parentView, IsAllowed = true, Scope = AccessScopes.Own },
+            new() { UserId = actor.Id, AccessPermission = orderView, IsAllowed = true, Scope = AccessScopes.Own },
+            new() { UserId = other.Id, AccessPermission = parentView, IsAllowed = true, Scope = AccessScopes.All },
+            new() { UserId = other.Id, AccessPermission = orderView, IsAllowed = false, Scope = AccessScopes.All });
+        foreach (var action in new[] { "Edit", "Delete", "ChangeStatus" })
+            users.AccessUserPermissions.Add(new() { UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.All,
+                AccessPermission = new() { AccessEntity = orders, Key = action, SupportsScope = true } });
+        await users.SaveChangesAsync(Ct);
+
+        var closedDeal = new Deal { Id = Guid.NewGuid(), FinancialStatus = DealFinancialStausEnum.تایید_شده };
+        var ownParent = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id, Pftype = 7 };
+        var otherParent = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = other.Id, Pftype = 6 };
+        var lockedParent = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id, Deal = closedDeal, Pftype = 6 };
+        var own = new CRM.Core.Domain.Orders.Entities.OrderHead { Id = Guid.NewGuid(), Prefactor = ownParent.Id, UserCreatorID = actor.Id };
+        var related = new CRM.Core.Domain.Orders.Entities.OrderHead { Id = Guid.NewGuid(), Prefactor = ownParent.Id, UserCreatorID = other.Id };
+        var hidden = new CRM.Core.Domain.Orders.Entities.OrderHead { Id = Guid.NewGuid(), Prefactor = otherParent.Id, UserCreatorID = actor.Id };
+        var locked = new CRM.Core.Domain.Orders.Entities.OrderHead { Id = Guid.NewGuid(), Prefactor = lockedParent.Id, UserCreatorID = actor.Id };
+        var directlyLocked = new CRM.Core.Domain.Orders.Entities.OrderHead { Id = Guid.NewGuid(), Deal = closedDeal, Prefactor = ownParent.Id, UserCreatorID = actor.Id };
+        db.AddRange(ownParent, otherParent, lockedParent, own, related, hidden, locked, directlyLocked);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        DocumentAccessService Access(AppUser user)
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new RuleSubject(user.Id), scopes, db, new SalesDocumentAccess(scopes));
+        }
+        var access = Access(actor);
+        var source = db.OrderHeads.AsNoTracking();
+        var linked = await access.ApplyPreFactorRelatedViewAsync(source, Ct);
+        Assert.True((await linked.Select(h => h.Id).ToListAsync(Ct)).ToHashSet().SetEquals([own.Id, related.Id, locked.Id, directlyLocked.Id]));
+        Assert.False(await (await Access(other).ApplyPreFactorRelatedViewAsync(source, Ct)).AnyAsync(Ct));
+        Assert.False(await access.CanAsync("OrderHead", "View", related.Id, Ct));
+        Assert.True(await access.CanAsync("OrderHead", "View", hidden.Id, Ct));
+        Assert.True(await access.CanAsync("OrderHead", "View", locked.Id, Ct));
+        foreach (var action in new[] { "Edit", "Delete", "ChangeStatus" })
+        {
+            Assert.True(await access.CanAsync("OrderHead", action, own.Id, Ct));
+            Assert.False(await access.CanAsync("OrderHead", action, related.Id, Ct));
+            Assert.False(await access.CanAsync("OrderHead", action, locked.Id, Ct));
+            Assert.False(await access.CanAsync("OrderHead", action, directlyLocked.Id, Ct));
+            Assert.False(await access.AllowsRowAsync(locked, action, Ct));
+        }
+    }
+
+    [TaxationSqlFact]
     public async Task AccountancyEditDeleteShareDefaultWorkflowConditionsAndIndependentGrants()
     {
         await using var db = Open();
