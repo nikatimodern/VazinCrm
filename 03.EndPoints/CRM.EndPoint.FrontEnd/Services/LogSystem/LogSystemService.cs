@@ -269,19 +269,19 @@ public class LogSystemService(CRMContextDb db, DateTimeServices dtService) {
                 switch (action)
                 {
                     case LogActionEnum.ثبت:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> در سامانه ثبت شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> در سامانه ثبت شد.";
 
                     case LogActionEnum.ویرایش:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> ویرایش شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> ویرایش شد.";
 
                     case LogActionEnum.حذف:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> حذف شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> حذف شد.";
 
                     case LogActionEnum.بازیابی:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> بازیابی شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> بازیابی شد.";
 
                     case LogActionEnum.تایید_و_تغییر_وضعیت:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> تایید شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> تایید شد.";
                 }
 
                 break;
