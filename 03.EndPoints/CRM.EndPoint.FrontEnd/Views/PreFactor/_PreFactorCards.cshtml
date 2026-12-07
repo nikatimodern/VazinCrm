@@ -246,6 +246,8 @@
                             @if (showMore) {
                                 <div id="@operationsId" class="pf-compact-more" hidden inert>
                                     <div class="pf-compact-more__content">
+                                    @if (showApproveGroup || showReturnGroup || showAssignmentGroup) {
+                                    <div class="pf-compact-primary" role="group" aria-label="عملیات فرآیند">
                                     @if (showApproveGroup || showReturnGroup) {
                                         <section class="pf-compact-section pf-compact-section--decision" aria-label="تأیید و عدم تأیید">
                                             <div class="pf-compact-group">
@@ -286,8 +288,6 @@
                                             </div>
                                         </section>
                                     }
-                                    @if (showAssignmentGroup || showPricingGroup || showProductionGroup) {
-                                    <div class="pf-compact-secondary" role="group" aria-label="سایر عملیات">
                                     @if (showAssignmentGroup) {
                                         <section class="pf-compact-section pf-compact-section--assignment" aria-label="واگذاری و ارسال">
                                             <div class="pf-compact-group">
@@ -308,6 +308,10 @@
                                             </div>
                                         </section>
                                     }
+                                    </div>
+                                    }
+                                    @if (showPricingGroup || showProductionGroup) {
+                                    <div class="pf-compact-secondary" role="group" aria-label="سایر عملیات">
                                     @if (showPricingGroup) {
                                         <section class="pf-compact-section pf-compact-section--pricing" aria-label="بهای فروش و تأمین">
                                             <div class="pf-compact-group">

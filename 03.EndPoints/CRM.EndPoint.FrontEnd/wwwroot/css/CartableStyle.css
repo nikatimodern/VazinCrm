@@ -2446,21 +2446,22 @@
     padding:6px 0 2px; margin-top:4px; border-top:1px solid var(--pf-border);
 }
 .pf-unified-card .pf-compact-section { flex:0 1 auto; min-width:0; max-width:100%; }
-.pf-unified-card .pf-compact-section--decision { flex:0 1 auto; }
-.pf-unified-card .pf-compact-secondary {
-    display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; min-width:0; max-width:100%; gap:4px 0; margin-inline-start:auto;
+.pf-unified-card :is(.pf-compact-primary,.pf-compact-secondary) {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; min-width:0; max-width:100%; gap:4px 0;
 }
-.pf-unified-card .pf-compact-section--decision + .pf-compact-secondary {
+.pf-unified-card .pf-compact-primary { margin-inline-end:auto; }
+.pf-unified-card .pf-compact-secondary { margin-inline-start:auto; }
+.pf-unified-card .pf-compact-primary + .pf-compact-secondary {
     border-inline-start:1px solid var(--pf-border); padding-inline-start:8px;
 }
-.pf-unified-card .pf-compact-secondary > .pf-compact-section { padding-inline:7px; }
-.pf-unified-card .pf-compact-secondary > .pf-compact-section:first-child { padding-inline-start:0; }
-.pf-unified-card .pf-compact-secondary > .pf-compact-section:last-child { padding-inline-end:0; }
-.pf-unified-card .pf-compact-secondary > .pf-compact-section + .pf-compact-section { border-inline-start:1px solid var(--pf-border); }
+.pf-unified-card :is(.pf-compact-primary,.pf-compact-secondary) > .pf-compact-section { padding-inline:7px; }
+.pf-unified-card :is(.pf-compact-primary,.pf-compact-secondary) > .pf-compact-section:first-child { padding-inline-start:0; }
+.pf-unified-card :is(.pf-compact-primary,.pf-compact-secondary) > .pf-compact-section:last-child { padding-inline-end:0; }
+.pf-unified-card :is(.pf-compact-primary,.pf-compact-secondary) > .pf-compact-section + .pf-compact-section { border-inline-start:1px solid var(--pf-border); }
 .pf-unified-card .pf-compact-section .pf-compact-group { justify-content:flex-start; }
 @container accepted-prefactor (max-width:480px) {
-    .pf-unified-card .pf-compact-section--decision + .pf-compact-secondary {
-        flex-basis:100%; border-inline-start:0; padding-inline-start:0; border-top:1px solid var(--pf-border); padding-top:5px;
+    .pf-unified-card .pf-compact-primary + .pf-compact-secondary {
+        flex-basis:100%; justify-content:flex-end; border-inline-start:0; padding-inline-start:0; border-top:1px solid var(--pf-border); padding-top:5px;
     }
 }
 .pf-unified-card__note { font-size:12px; line-height:1.65; overflow-wrap:anywhere; }
