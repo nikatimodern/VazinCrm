@@ -61,7 +61,8 @@
             var canComplete = actions["Complete"].Contains(item.Id);
             var canUndoComplete = actions["UndoComplete"].Contains(item.Id);
             var hideAddInvoiceBtns = item.IsDeleted || isInvalid || isDealClosed || !canAddStatements;
-            var canCreateOrder = Model._Setting != null && !isDealClosed && canAddOrders && canViewOrders && PreFactorWorkflowRules.CanPerform(item, "CreateOrder");
+            var orderRegistrationAllowed = Model._Setting != null && !isDealClosed && PreFactorWorkflowRules.CanPerform(item, "CreateOrder");
+            var canCreateOrder = orderRegistrationAllowed && canAddOrders && canViewOrders;
             bool CanWorkflow(string permission, string operation) =>
                 actions[permission].Contains(item.Id) && PreFactorWorkflowRules.CanPerform(item, operation);
             var financialReady = PreFactorWorkflowRules.AllStatementsApproved(details.StatementCount,
@@ -89,7 +90,7 @@
                 5 or 6 => "برگشت از مالی",
                 _ => "برگشتی"
             };
-            var canShowOrderBlocked = canAddOrders && !isDealClosed && returned && item.Pftype < 4 && details.OrderNumbers.Count > 0;
+
             var internalWorkflow = !item.IsDeleted && !externalCustomer;
             var showAssign = internalWorkflow && canAssign && item.Pftype == 0 && Model.UserTamin?.Count > 0;
             var showResendTamin = internalWorkflow && canAssign && PreFactorWorkflowRules.CanPerform(item, "ResendTamin");
@@ -106,16 +107,16 @@
             var showSupply = internalWorkflow && !isInvalid && item.Pftype is >= 0 and <= 7 && details.Supply != null && Model._Setting != null;
             var showSalesAmount = internalWorkflow && CanWorkflow("EditSalesAmount", "EditSalesAmount");
             var showProductionBalance = internalWorkflow && item.Pftype == 6 && canViewOrders;
-            var showCreateOrder = internalWorkflow && canCreateOrder;
-            var showBlockedOrder = internalWorkflow && canShowOrderBlocked;
+            var showOrderButton = !externalCustomer && canViewOrders;
+            var orderButtonEnabled = orderRegistrationAllowed && (canCreateOrder || details.OrderNumbers.Count > 0);
             var showClose = internalWorkflow && CanWorkflow("Close", "Close");
             var showApproveGroup = showApproveTamin || showManual || showApproveSales || showApproveFinancial || showComplete;
             var showReturnGroup = showRejectTamin || showRejectSales || showRejectFinancial || showUndoComplete;
             var showAssignmentGroup = showAssign || showResendTamin || showSend;
             var showPricingGroup = showSupply || showSalesAmount;
-            var showProductionGroup = showCreateOrder || showProductionBalance || showBlockedOrder;
+            var showProductionGroup = showProductionBalance;
             var showMore = showApproveGroup || showReturnGroup || showAssignmentGroup || showPricingGroup || showProductionGroup;
-            var showFixed = canViewStatements || showCombinedFactors;
+            var showFixed = canViewStatements || showCombinedFactors || showOrderButton;
             var canRenderWorkflow = showMore || showFixed;
             var operationsId = $"pf-operations-{passType}-{item.Id:N}";
             var acceptedDateOnly = card.AcceptedDateText?.Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -208,6 +209,16 @@
                             }
                             @if (showFixed) {
                                 <div class="pf-compact-group pf-compact-group--fixed" role="group" aria-label="اسناد مرتبط">
+                            @if (showOrderButton) {
+                                <button type="button" class="pf-compact-btn @(details.OrderNumbers.Count > 0 ? "pf-compact-btn--positive" : "pf-compact-btn--neutral")"
+                                        data-document-permission="OrderHead.View" data-pf-id="@item.Id"
+                                        disabled="@(!orderButtonEnabled)"
+                                        title="@(!orderRegistrationAllowed ? "ثبت حواله در وضعیت فعلی پیش‌فاکتور مجاز نیست" : !orderButtonEnabled ? "مجوز ثبت حواله تولید ندارید" : "حواله‌های تولید")"
+                                        onclick="showPreFactorOrderCards(this)">
+                                    <i class="fa fa-industry" aria-hidden="true"></i> حواله تولید
+                                    <span class="pf-accepted-card__view-factors-count" aria-label="تعداد حواله‌های تولید"><bdi class="pf-accepted-card__counter-value">@details.OrderNumbers.Count</bdi></span>
+                                </button>
+                            }
 @if (canViewStatements) {
                                 <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__deposit-btn @statementClass @(details.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
                                         disabled="@(!item.CustomerId.HasValue)"
@@ -316,13 +327,10 @@
                                     @if (showProductionGroup) {
                                         <section class="pf-compact-section pf-compact-section--production" aria-label="تولید">
                                             <div class="pf-compact-group">
-                                                @if (showCreateOrder) { <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="OrderHead.Create" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @(item.DealSerialNumber?.ToString() ?? "null"))">حواله تولید</button> }
                                                 @if (showProductionBalance) {
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="OrderHead.View" onclick="showModalDeliver('@item.Id',1)">مانده تولید</button>
                                                 }
-                                                @if (showBlockedOrder) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral" disabled title="ثبت حواله قبل از مرحله تأیید فروش مجاز نیست">حواله تولید <span>@details.OrderNumbers.Count</span></button>
-                                                }
+                                                
                                             </div>
                                         </section>
                                     }

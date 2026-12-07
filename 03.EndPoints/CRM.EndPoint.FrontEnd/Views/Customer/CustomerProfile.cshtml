@@ -6,7 +6,7 @@
     Layout = externalCustomer ? "_CustomerLayout" : "_Layout";
 }
 
-<div data-access-primary="Customer" data-access-entities="Customer PreFactor Factor Accountancy Deal Contact Agent" id="customerProfile-wrapper" class="customer-profile-page d-flex flex-column">
+<div data-access-primary="Customer" data-access-entities="Customer PreFactor Factor Accountancy Deal Contact Agent OrderHead RequestAmount Payment" id="customerProfile-wrapper" class="customer-profile-page d-flex flex-column">
     <header class="customer-profile-header">
         <div class="customer-profile-identity">
             <span class="customer-profile-avatar" aria-hidden="true"><i class="fa fa-user"></i></span>
@@ -101,14 +101,33 @@
 @if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
     <partial name="~/Views/Order/Modals/_UndeliveredOrderHeadsModal.cshtml" />
 }
-@if (await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted)) {
+@if (!externalCustomer && (await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("OrderHead", "Edit", Context.RequestAborted))) {
     <partial name="~/Views/Order/Modals/_CreateOrderModal.cshtml" />
 }
 
+@if (!externalCustomer && await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
+    <partial name="~/Views/Order/Modals/_PreFactorOrderCardsModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted)) {
+    <partial name="~/Views/RequestAmount/Modals/_RelatedRequestAmountsModal.cshtml" />
+    <partial name="~/Views/RequestAmount/Modals/_RequestAmountAttachModal.cshtml" />
+    @if (await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("RequestAmount", "Edit", Context.RequestAborted)) {
+        <partial name="~/Views/RequestAmount/Modals/_AddRequestAmountModal.cshtml" />
+    }
+    @if (await DocumentAccess.HasViewAsync("Payment", Context.RequestAborted)) {
+        <partial name="~/Views/RequestAmount/Modals/_PaymentListModal.cshtml" />
+    }
+    @if (await DocumentAccess.HasAnyAsync("RequestAmount", "Pay", Context.RequestAborted)) {
+        <partial name="~/Views/RequestAmount/Modals/_RequestAmountPaymentModal.cshtml" />
+    }
+}
+}
 <partial name="~/Views/PreFactor/Modals/_DeliverModal.cshtml" />
 <partial name="~/Views/Accountancy/Modals/_InvoiceListModal.cshtml" />
 
 @section scripts {
+    @if (!externalCustomer && await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
+    <script src="~/js/requestAmount.js?release=7.5.6" data-page-bindings="showAddOrderHeadRaModal,supplyFactorsSelectedIds,showAddSupplyFactorModal,paymentData,reqAmountAttachment,reqAmountId,paymentTable,canEditPaymentTable,reqAmountAttachModal,changeStatusReqAmount,ShowModalListPayment,initPaymentTable,getAllPaymentsList,deletePayment,showEditPaymentModal,requestAmountListData,reqAmountPaymentModal,isGroupPayment,showSetAmountPaymentItemModal,showEditAmountPaymentItemModal,createSetAmountPaymentItem,requestAmountPaymentMap,goToStepAttachReqAmount,cancelRequestAmountPaymentModal,isLoadedBankAccounts,showAttachReqAmount,cancelReqAmountAttach,submitReqAmountAttach,refreshRequestAmountBankAccountOptions,openNewRequestAmountBankAccount,addBankAccountModal,toggleAddBankAccountModal,submitAddBankAccount,addReqAmountModal,orderHeadsSelectedIds,requestAmountData,isFromOrderHead,ohReqAmountId,showAddRequestAmountModal,showAllRequestAmountModal,getAllRequestAmountByOrderHead,isSetupReqAmountModal,setupSelectOptionsReqAmount,getAllCashiers,getSupplyBaseData,getSupplierFinancialSummary,submitRequestAmountModal,cancelRequestAmountModal,showEditRequestAmountModal,deleteRequestAmount,closeDocTypeSelect,changePercentAcceptedRequestAmount,changeAcceptedRequestAmount,toggleAcceptBtn,submitAcceptedRequestAmount,refreshRequestAmountDom" asp-append-version="true"></script>
+    }
     <script data-page-bindings="">
         customerId = '@Model.CustomerId';
     </script>

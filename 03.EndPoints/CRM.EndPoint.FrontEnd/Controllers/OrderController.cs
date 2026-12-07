@@ -265,6 +265,33 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetPreFactorOrderCards(Guid pfId,
+        [FromServices] CRM.Core.ApplicationServices.Orders.Abstractions.IOrderEffects effects, CancellationToken ct)
+    {
+        if (!await access.HasViewAsync("OrderHead", ct) || !await access.CanAsync("PreFactor", "View", pfId, ct))
+            return Forbid();
+        var parent = await db.PreFactors.AsNoTracking().FirstOrDefaultAsync(row => row.Id == pfId, ct);
+        if (parent == null) return NotFound();
+        var dealClosed = parent.DealId.HasValue && await db.Deals.AsNoTracking().AnyAsync(row =>
+            row.Id == parent.DealId.Value && row.FinancialStatus == CRM.Core.Domain.Deals.Enums.DealFinancialStausEnum.تایید_شده, ct);
+        var setting = await db.ASettings.AsNoTracking().Select(row => new { row.SetAmountByRoleType }).FirstOrDefaultAsync(ct);
+        var canCreate = setting != null && !dealClosed && PreFactorWorkflowRules.CanPerform(parent, "CreateOrder")
+            && await access.HasAnyAsync("OrderHead", "Create", ct);
+        var heads = await (await access.ApplyAsync(db.OrderHeads.AsNoTracking()
+            .Where(row => !row.IsDeleted && row.Prefactor == pfId), "View", ct))
+            .Include(row => row.Deal).Include(row => row.RequestAmountOrderHeads)
+            .OrderBy(row => row.Status).ThenByDescending(row => row.CreateDate).ToListAsync(ct);
+        return Ok(new {
+            count = heads.Count, canCreate,
+            registrationAllowed = setting != null && !dealClosed && PreFactorWorkflowRules.CanPerform(parent, "CreateOrder"),
+            type = setting == null ? 0 : (int)setting.SetAmountByRoleType,
+            pfId = parent.Id, serial = parent.SerialNumber, customerId = parent.CustomerId,
+            dealId = parent.DealId, dealSerialNumber = parent.DealSerialNumber,
+            html = await effects.RenderColumnAsync(heads, 5, ct)
+        });
+    }
+
     public async Task<IActionResult> GetAllDealOrdersPartial(Guid dealId, CancellationToken ct)
     {
         if (!await access.HasViewAsync("OrderHead", ct)) return Forbid();

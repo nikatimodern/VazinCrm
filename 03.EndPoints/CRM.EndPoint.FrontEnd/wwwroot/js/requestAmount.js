@@ -719,7 +719,7 @@ async function submitRequestAmountModal() {
         data: model,
         onSuccess: async () => {
             cancelRequestAmountModal();
-            await refreshRequestAmountDom();
+            await refreshRequestAmountDom(relatedOrderHeadId);
             const currentPath = window.location.pathname.toLowerCase();
             if (currentPath.includes("order") && !model.id && relatedOrderHeadId) {
                 await showAllRequestAmountModal(relatedOrderHeadId);
@@ -870,7 +870,13 @@ async function submitAcceptedRequestAmount(btn, id) {
     });
 }
 
-async function refreshRequestAmountDom() {
+async function refreshRequestAmountDom(orderHeadId = ohReqAmountId) {
+    if (document.getElementById("preFactorOrdersModal")?.classList.contains("show")) {
+        if (orderHeadId && document.getElementById("allRequestAmountsModal")?.classList.contains("show"))
+            await getAllRequestAmountByOrderHead(orderHeadId);
+        await refreshPreFactorOrderCards();
+        return;
+    }
     const currentPath = window.location.pathname.toLowerCase();
     if (currentPath.includes("cartable")) {
         const { tab } = getUrlParams();

@@ -123,11 +123,12 @@
     <partial name="~/Views/Accountancy/Modals/_ShowPreFactorsListModal.cshtml" />
 }
 
-@if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted) && await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted)) {
+@if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted) && (await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("OrderHead", "Edit", Context.RequestAborted))) {
     <partial name="~/Views/Order/Modals/_CreateOrderModal.cshtml" />
 }
 @if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
     <partial name="~/Views/Order/Modals/_OrderHeadsContainerModal.cshtml" />
+    <partial name="~/Views/Order/Modals/_PreFactorOrderCardsModal.cshtml" />
 }
 @if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
     <partial name="~/Views/Order/Modals/_UndeliveredOrderHeadsModal.cshtml" />
@@ -141,6 +142,7 @@
 }
 @if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted)) {
     <partial name="~/Views/RequestAmount/Modals/_RequestAmountAttachModal.cshtml" />
+    <partial name="~/Views/RequestAmount/Modals/_RelatedRequestAmountsModal.cshtml" />
 }
 @if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted) && await DocumentAccess.HasAnyAsync("RequestAmount", "Pay", Context.RequestAborted)) {
     <partial name="~/Views/RequestAmount/Modals/_RequestAmountPaymentModal.cshtml" />

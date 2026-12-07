@@ -7,6 +7,7 @@
     var passType = ViewBag.PassType;
 
     var showAddRequestAmountBtn = passType != 4 && await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted);
+    var showRequestAmountList = passType == 5 && await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted);
 }
 
 @foreach (var item in Model ?? []) {
@@ -58,10 +59,10 @@
                 </div>
 
                 <div class="order-card-workflow-actions">
-                    @if (showAddRequestAmountBtn) {
+                    @if (showAddRequestAmountBtn || showRequestAmountList) {
                         <div class="@(requestCount > 0 ? "buttonGroup" : "")">
-                            <button class="buttonGray" onclick="showAddRequestAmountModal('@item.Id', '@item.OrderNumber')">درخواست پیش‌پرداخت</button>
-                            @if (requestCount > 0) {
+                            @if (showAddRequestAmountBtn) { <button class="buttonGray" onclick="showAddRequestAmountModal('@item.Id', '@item.OrderNumber')">درخواست پیش‌پرداخت</button> }
+                            @if (requestCount > 0 && (passType != 5 || showRequestAmountList)) {
                                 <button class="buttonGray d-flex align-content-center gap-1" onclick="showAllRequestAmountModal('@item.Id', '@item.OrderNumber')">
                                     <i class="fa fa-eye"></i>
                                     <span>(@requestCount)</span>
@@ -71,12 +72,12 @@
                     }
                     <div class="order-card-status-actions">
                         @if (canChange && (item.Status == OrderHeadStatusEnum.تولید || item.Status == OrderHeadStatusEnum.آماده_تحویل)) {
-                            <button data-document-permission="OrderHead.ChangeStatus" class="buttonGray @(passType != 4 ? "d-xl-none" : "")" onclick="changeStatusHd('@item.Id', @(item.Status == OrderHeadStatusEnum.تولید ? 1 : 2), @((int)item.Status), @passType)">مرحله قبل</button>
+                            <button data-document-permission="OrderHead.ChangeStatus" class="buttonGray @(passType != 4 && passType != 5 ? "d-xl-none" : "")" onclick="changeStatusHd('@item.Id', @(item.Status == OrderHeadStatusEnum.تولید ? 1 : 2), @((int)item.Status), @passType)">مرحله قبل</button>
                         }
                         @if (canChange && item.Status == OrderHeadStatusEnum.ثبت_اولیه) {
-                            <button data-document-permission="OrderHead.ChangeStatus" class="buttonGreen2 @(passType != 4 ? "d-xl-none" : "")" onclick="changeStatusHd('@item.Id', 2, @((int)item.Status), @passType)">طراحی و تولید</button>
+                            <button data-document-permission="OrderHead.ChangeStatus" class="buttonGreen2 @(passType != 4 && passType != 5 ? "d-xl-none" : "")" onclick="changeStatusHd('@item.Id', 2, @((int)item.Status), @passType)">طراحی و تولید</button>
                         } else if (canChange && item.Status == OrderHeadStatusEnum.تولید) {
-                            <button data-document-permission="OrderHead.ChangeStatus" class="buttonGreen2 @(passType != 4 ? "d-xl-none" : "")" onclick="changeStatusHd('@item.Id', 3, @((int)item.Status), @passType)">آماده تحویل</button>
+                            <button data-document-permission="OrderHead.ChangeStatus" class="buttonGreen2 @(passType != 4 && passType != 5 ? "d-xl-none" : "")" onclick="changeStatusHd('@item.Id', 3, @((int)item.Status), @passType)">آماده تحویل</button>
                         } else if (canChange && item.Status == OrderHeadStatusEnum.آماده_تحویل) {
                             <button data-document-permission="OrderHead.ChangeStatus" class="buttonGreen2" onclick="changeStatusHd('@item.Id', 4, @((int)item.Status), @passType)">تحویل شد</button>
                         } else if (canChange && item.Status == OrderHeadStatusEnum.تحویل_شده) {

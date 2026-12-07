@@ -1,10 +1,11 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 @{
     ViewBag.Title = "title";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
 
-<div data-access-primary="Deal" data-access-entities="Deal Customer PreFactor Factor OrderHead SupplyFactor Accountancy Report" class="d-flex flex-column w-100">
+<div data-access-primary="Deal" data-access-entities="Deal Customer PreFactor Factor OrderHead SupplyFactor Accountancy Report RequestAmount Payment" class="d-flex flex-column w-100">
     <div class="row align-items-center justify-content-between flex-wrap mb-2 g-2">
         <div class="d-flex col-lg-3">
             @if (ViewBag.CanCreateDeal == true) {
@@ -131,6 +132,22 @@
 <partial name="~/Views/Order/Modals/_UndeliveredOrderHeadsModal.cshtml" />
 <partial name="~/Views/Order/Modals/_CreateOrderModal.cshtml" />
 <partial name="~/Views/Order/Modals/_OrderHeadsContainerModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
+    <partial name="~/Views/Order/Modals/_PreFactorOrderCardsModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted)) {
+    <partial name="~/Views/RequestAmount/Modals/_RelatedRequestAmountsModal.cshtml" />
+    <partial name="~/Views/RequestAmount/Modals/_RequestAmountAttachModal.cshtml" />
+    @if (await DocumentAccess.HasAnyAsync("RequestAmount", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("RequestAmount", "Edit", Context.RequestAborted)) {
+        <partial name="~/Views/RequestAmount/Modals/_AddRequestAmountModal.cshtml" />
+    }
+    @if (await DocumentAccess.HasViewAsync("Payment", Context.RequestAborted)) {
+        <partial name="~/Views/RequestAmount/Modals/_PaymentListModal.cshtml" />
+    }
+    @if (await DocumentAccess.HasAnyAsync("RequestAmount", "Pay", Context.RequestAborted)) {
+        <partial name="~/Views/RequestAmount/Modals/_RequestAmountPaymentModal.cshtml" />
+    }
+}
+}
 
 <partial name="~/Views/Accountancy/Modals/_InvoiceListModal.cshtml" />
 
@@ -146,6 +163,9 @@
 </template>
 
 @section Scripts {
+    @if (await DocumentAccess.HasViewAsync("OrderHead", Context.RequestAborted)) {
+    <script src="~/js/requestAmount.js?release=7.5.6" data-page-bindings="showAddOrderHeadRaModal,supplyFactorsSelectedIds,showAddSupplyFactorModal,paymentData,reqAmountAttachment,reqAmountId,paymentTable,canEditPaymentTable,reqAmountAttachModal,changeStatusReqAmount,ShowModalListPayment,initPaymentTable,getAllPaymentsList,deletePayment,showEditPaymentModal,requestAmountListData,reqAmountPaymentModal,isGroupPayment,showSetAmountPaymentItemModal,showEditAmountPaymentItemModal,createSetAmountPaymentItem,requestAmountPaymentMap,goToStepAttachReqAmount,cancelRequestAmountPaymentModal,isLoadedBankAccounts,showAttachReqAmount,cancelReqAmountAttach,submitReqAmountAttach,refreshRequestAmountBankAccountOptions,openNewRequestAmountBankAccount,addBankAccountModal,toggleAddBankAccountModal,submitAddBankAccount,addReqAmountModal,orderHeadsSelectedIds,requestAmountData,isFromOrderHead,ohReqAmountId,showAddRequestAmountModal,showAllRequestAmountModal,getAllRequestAmountByOrderHead,isSetupReqAmountModal,setupSelectOptionsReqAmount,getAllCashiers,getSupplyBaseData,getSupplierFinancialSummary,submitRequestAmountModal,cancelRequestAmountModal,showEditRequestAmountModal,deleteRequestAmount,closeDocTypeSelect,changePercentAcceptedRequestAmount,changeAcceptedRequestAmount,toggleAcceptBtn,submitAcceptedRequestAmount,refreshRequestAmountDom" asp-append-version="true"></script>
+    }
     <script src="~/js/deal/deal.js?release=7.5.6" data-page-bindings="modelDeal,filterDealConfig,dealSearchVal,currentDealData,isEditMode,canCreateCustomerTomSelect,selectTomCustomers,dealModalElm,toggleExtraPanelBtn,extraCustomerPanel,dealDropdown,deleteDeal,callbackFilterDeal,dealListRequest,cancelDealListRequest,showDealListError,getAllDeals,createDomAllDeals,assignUserSuspendDeal,editDealModal,selectTomLoaded,openDealModal,closeDealModal,submitDeal,dealMobileElm,initSelectTom,setDealDataByCustomer,showExistingCustomerToast,initSortableDeal,pendingDealStatusChanges,changeStatusDeal,removeDealsTabsDesktop,toggleExtraPanel" asp-append-version="true"></script>
     <script src="~/js/deal/deal-documents.js?release=7.5.6" data-page-bindings="currentDealDocumentData,showModalDealPreFactors,showModalDealFactors,showModalDealReports,showModalDealOrders,showModalDealSupplyFactors,showModalDealInvoices,getPreFactorFromDeal,getReportFromDeal,getSupplyFactorsFromDeal,getOrdersFromDeal,getInvoicesFromDeal,refreshDealPreFactors,refreshDealFactors,refreshDealReports,refreshDealOrders,refreshDealSupplyFactors,deletedPrefactorToggle" asp-append-version="true"></script>
 }
