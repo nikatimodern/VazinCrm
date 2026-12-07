@@ -92,6 +92,9 @@
     <partial name="~/Views/PreFactor/Modals/_PreFactorMobileModal.cshtml" />
 }
 <partial name="~/Views/PreFactor/Modals/_PreFactorChangeUsersModal.cshtml" />
+@if (await DocumentAccess.HasViewAsync("Factor", Context.RequestAborted) || await DocumentAccess.CanViewExternalInvoicesAsync(Context.RequestAborted)) {
+    <partial name="~/Views/Factor/Modals/_RelatedFactorsModal.cshtml" />
+}
 @if (await DocumentAccess.HasAnyAsync("PreFactor", "ExportExternal", Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_SendPreFactorToExternalSoftwareModal.cshtml" />
 }

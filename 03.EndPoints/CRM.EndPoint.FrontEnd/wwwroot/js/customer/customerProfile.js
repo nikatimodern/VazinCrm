@@ -83,7 +83,8 @@ const deletedToggleIcon = initEyeToggle({
     titlePosition: "left",
 });
 
-window.PreFactorChanges.subscribe("customer-profile", async () => {
+window.PreFactorChanges.subscribe("customer-profile", async ids => {
     if (!document.getElementById("PreFactorDivList") || window.AccessLive?.can("PreFactor", "View") === false) return;
     await getAllPreFactor(deletedToggleIcon?.isVisible === true, false);
+    if (typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
 }, { signal: window.PageRuntime?.current?.signal });

@@ -59,7 +59,7 @@
             var canManualApprove = actions["ApproveCustomerManual"].Contains(item.Id);
             var canComplete = actions["Complete"].Contains(item.Id);
             var canUndoComplete = actions["UndoComplete"].Contains(item.Id);
-            var hideAddInvoiceBtns = isInvalid || isDealClosed || !canAddStatements;
+            var hideAddInvoiceBtns = item.IsDeleted || isInvalid || isDealClosed || !canAddStatements;
             var canCreateOrder = !isDealClosed && canAddOrders && canViewOrders && PreFactorWorkflowRules.CanPerform(item, "CreateOrder");
             bool CanWorkflow(string permission, string operation) =>
                 actions[permission].Contains(item.Id) && PreFactorWorkflowRules.CanPerform(item, operation);
@@ -67,27 +67,49 @@
                 details.StatementState == PreFactorStatementState.Approved ? details.StatementCount : 0);
             var salesReady = PreFactorWorkflowRules.SalesPaymentSatisfied(Model._Setting?.AccountancyRequired == true, details.DepositCount);
             var currency = card.Currency;
-            var showCombinedFactors = (factorVisible || externalVisible) && !isCustomerProfile;
-            var showFactors = !showCombinedFactors && ((factorVisible && Model._Setting?.CrmFactors == true)
-                || (externalVisible && Model._Setting?.Sepidar == true && details.LegacyFirstConnectorInvoiceCount != null));
+            var showCombinedFactors = isCustomerProfile
+                ? (factorVisible && Model._Setting?.CrmFactors == true) || (externalVisible && Model._Setting?.Sepidar == true)
+                : factorVisible || externalVisible;
+            var approvedDate = item.Accepted && item.AcceptedDate.HasValue && !string.IsNullOrWhiteSpace(card.AcceptedDateText);
+            var expiredDate = !approvedDate && item.ValidityDateMiladi.HasValue && item.ValidityDateMiladi.Value.Date < DateTime.Today;
+            var returned = !item.IsDeleted && card.HasReturned && card.Stage is >= 0 and <= 7 &&
+                card.PreviousStage is >= 0 and <= 7 && card.PreviousStage > card.Stage && card.ReturnFromStage is >= 1 and <= 7;
+            var returnLabel = card.ReturnFromStage switch {
+                1 => "برگشت از تأمین",
+                4 => "برگشت از فروش",
+                5 or 6 => "برگشت از مالی",
+                _ => "برگشتی"
+            };
+            var canShowOrderBlocked = canAddOrders && !isDealClosed && returned && item.Pftype < 4 && details.OrderNumbers.Count > 0;
+            var canRenderWorkflow = showCombinedFactors || canViewStatements || (!externalCustomer && (
+                (canAssign && ((item.Pftype == 0 && Model.UserTamin?.Count > 0) || PreFactorWorkflowRules.CanPerform(item, "ResendTamin"))) ||
+                canSend || canManualApprove || canCreateOrder || canComplete || canUndoComplete ||
+                (item.Pftype == 6 && canViewOrders) || canShowOrderBlocked || (details.Supply != null && Model._Setting != null) ||
+                new[] { "ApproveTamin", "EditSalesAmount", "ApproveSales", "RejectSales", "ApproveFinancial", "RejectFinancial", "RejectTamin", "Close" }
+                    .Any(action => CanWorkflow(action, action))));
+            var canShowCustomer = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value);
+            var canShowActions = PreFactorWorkflowRules.CanPreview(item) || (!isCustomerProfile && canShowCustomer) ||
+                (!item.IsDeleted && new[] { "Edit", "Delete", "RestoreInvalid", "ChangeSalesExpert", "ChangeSupplyExpert", "ExportExternal", "EditExternal", "SynchronizeExternal", "DeleteExternal" }
+                    .Any(action => actions[action].Contains(item.Id))) ||
+                (!externalCustomer && ((canOpenAttachments && !item.IsDeleted) || (canViewOrders && details.OrderNumbers.Count > 0) ||
+                    canViewLogs || (canCreateFactor && !isDealClosed && PreFactorWorkflowRules.CanPerform(item, "CreateFactor"))));
 
-            <article data-prefactor-id="@item.Id" class="pf-accepted-card @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
-                @if ((isDealView || isCustomerProfile) && item.IsDeleted) { <div class="pf-accepted-card__deleted-overlay"><span>حذف شده</span></div> }
+            <article data-prefactor-id="@item.Id" class="pf-accepted-card pf-unified-card @(item.IsDeleted ? "pf-unified-card--deleted" : "") @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
                 <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="item" />
                 <div data-serialnumber="@item.SerialNumber" class="InfoDataItem_Prefactor pf-accepted-card__content">
                     <div class="pf-accepted-card__facts" aria-label="مشخصات پیش‌فاکتور">
-                        <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong>@card.SerialNumber</strong></div>
+                        <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong class="pf-unified-card__serial"><bdi>@card.SerialNumber</bdi><button type="button" class="pf-unified-card__copy" aria-label="کپی سریال پیش‌فاکتور" title="کپی سریال" onclick="copyToClipboard('@card.SerialNumber')"><i class="fa fa-copy" aria-hidden="true"></i></button></strong></div>
                         @if (item.DealSerialNumber != null) {
                             <div class="pf-accepted-card__fact"><span>سریال سفارش</span><strong>@card.DealSerialNumber</strong></div>
                         }
-                        <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@card.Date</strong></div>
-                        <div class="pf-accepted-card__fact"><span>اعتبار</span><strong>@card.ValidityDate</strong></div>
+                        <div class="pf-accepted-card__fact"><span>تاریخ ثبت</span><strong>@card.Date</strong></div>
+                        <div class="pf-accepted-card__fact"><span>@(approvedDate ? "تاریخ تأیید" : "تاریخ اعتبار")</span><strong class="@(approvedDate ? "pf-unified-card__date-approved" : expiredDate ? "pf-card-balance--debt" : "")">@(approvedDate ? card.AcceptedDateText : card.ValidityDate)</strong></div>
                         @if (details.OrderNumbers.Count > 0) {
                             <div class="pf-accepted-card__fact pf-card-order-numbers"><span>شماره حواله‌های تولید</span><strong>@string.Join("، ", details.OrderNumbers)</strong></div>
                         }
                     </div>
 
-                    <div class="pf-accepted-card__body @(showFactors ? "pf-accepted-card__body--with-factors" : "")">
+                    <div class="pf-accepted-card__body">
                         <section class="pf-accepted-card__section pf-accepted-card__financial" aria-label="اطلاعات مالی">
                             <h3><span>اطلاعات مالی</span><i class="fa fa-coins" aria-hidden="true"></i></h3>
                             <div class="pf-accepted-card__row"><span>مبلغ کل</span><strong><bdi dir="ltr">@($"{details.FinalAmount:n0}")</bdi> <small>@currency</small></strong></div>
@@ -108,35 +130,36 @@
                             <h3><span>اطلاعات مشتری</span><i class="fa fa-user" aria-hidden="true"></i></h3>
                             <div class="pf-accepted-card__row"><span>کد مشتری</span><strong>@(card.LinkedCustomerCode ?? "-")</strong></div>
                             <div class="pf-accepted-card__row"><span>مشتری</span><strong>@item.Customer @(string.IsNullOrWhiteSpace(item.Customer) || string.IsNullOrWhiteSpace(item.AgentName) ? "" : " | ")@item.AgentName</strong></div>
-                            <div class="pf-accepted-card__row"><span>کارشناس فروش</span><strong>@card.SalesExpert</strong></div>
+                            <div class="pf-accepted-card__row"><span>کارشناس فروش</span><strong>@(card.SalesExpert ?? "-")</strong></div>
+                            <div class="pf-accepted-card__row"><span>کارشناس تأمین</span><strong>@(card.SupplyExpert ?? "-")</strong></div>
                         </section>
 
-                        @if (showFactors) {
-                            <section class="pf-accepted-card__factors pf-accepted-card__section" aria-label="فاکتورها">
-                                <partial name="~/Views/PreFactor/_PreFactorFactorsCountPartial.cshtml"
-                                         model="item"
-                                         view-data='new ViewDataDictionary(ViewData) { ["Setting"] = Model._Setting, ["PassType"] = passType, ["AcceptedCard"] = true,
-                                             ["CanViewFactor"] = factorVisible, ["CanViewExternalFactor"] = externalVisible,
-                                             ["CanExportPreFactor"] = actions["ExportExternal"].Contains(item.Id),
-                                             ["ErpInvoiceCount"] = details.ErpInvoiceCount, ["LegacyExternalInvoiceCount"] = details.LegacyFirstConnectorInvoiceCount }' />
-                            </section>
-                        }
                     </div>
 
                     <div class="pf-accepted-card__progress">
+                        @if (item.IsDeleted || returned) {
+                            <div class="pf-unified-card__state-row">
+                                @if (item.IsDeleted) { <span class="pf-unified-card__state pf-unified-card__state--deleted">حذف شده</span> }
+                                @if (returned) { <span class="pf-unified-card__state pf-unified-card__state--returned"><i class="fa fa-undo" aria-hidden="true"></i> @returnLabel</span> }
+                            </div>
+                        }
                         <partial name="~/Views/PreFactor/_PreFactorProgressTracker.cshtml"
                                  model="item"
-                                 view-data='new ViewDataDictionary(ViewData) { ["IsInvalid"] = isInvalid, ["AcceptedCard"] = true }' />
+                                 view-data='new ViewDataDictionary(ViewData) { ["IsInvalid"] = isInvalid, ["AcceptedCard"] = true, ["UnifiedCard"] = true }' />
                     </div>
+                    @if (canShowActions) {
                     <div class="pf-accepted-card__actions">
                         <partial name="~/Views/PreFactor/_PreFactorActions.cshtml"
                                  model="item"
                                  view-data='new ViewDataDictionary(ViewData) { ["PassType"] = passType, ["AcceptedCard"] = true, ["PreFactorActions"] = actions, ["DealClosed"] = isDealClosed,
                                              ["CanViewOrders"] = canViewOrders, ["HasOrders"] = details.OrderNumbers.Count > 0, ["CanViewLogs"] = canViewLogs, ["CanCreateFactor"] = canCreateFactor,
                                              ["ExternalCustomer"] = externalCustomer, ["CanOpenAttachments"] = canOpenAttachments,
-                                             ["CanViewCustomer"] = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value) }' />
+                                             ["CanViewCustomer"] = canShowCustomer, ["UnifiedCard"] = true }' />
                     </div>
+                    }
+                    @if (canRenderWorkflow) {
                         <div class="pf-accepted-card__workflow pf-card-operation-bar" aria-label="عملیات پیش‌فاکتور">
+                            <h3 class="pf-unified-card__operation-title">عملیات</h3>
                             @if (!item.IsDeleted) {
                                 switch (item.Pftype) {
                                     case (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین:
@@ -189,7 +212,7 @@
                                         if (canCreateOrder) {
                                             <div class="flex-center flex-wrap flex-row flex-md-column gap-2" style="font-size: 13px">
                                                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">
-                                                    <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @item.DealSerialNumber)">حواله تولید</button>
+                                                    <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @(item.DealSerialNumber?.ToString() ?? "null"))">ثبت حواله تولید</button>
                                                 </div>
                                             </div>
                                         }
@@ -199,7 +222,7 @@
                                         if (canCreateOrder) {
                                             <div class="flex-center flex-wrap flex-row flex-md-column gap-2" style="font-size: 13px">
                                                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">
-                                                    <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @item.DealSerialNumber)">حواله تولید</button>
+                                                    <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @(item.DealSerialNumber?.ToString() ?? "null"))">ثبت حواله تولید</button>
                                                 </div>
                                             </div>
                                         }
@@ -209,7 +232,7 @@
                                         <div class="flex-center flex-wrap flex-row flex-md-column gap-2" style="font-size: 13px">
                                             @if (canCreateOrder) {
                                                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">
-                                                    <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @item.DealSerialNumber)">حواله تولید</button>
+                                                    <button type="button" style="border-radius:4px;height:auto;width:90px;" class="buttonGreen px-2" onclick="showModalCreateOrder(@((int)Model._Setting.SetAmountByRoleType), '@item.Id','@item.CustomerId', '@item.DealId', @(item.DealSerialNumber?.ToString() ?? "null"))">ثبت حواله تولید</button>
                                                 </div>
                                             }
                                             <div class="flex-center flex-wrap gap-2">
@@ -281,7 +304,7 @@
                                         data-pf-customer="@($"{item.Customer} {item.AgentName}")"
                                         onclick="showSharedPreFactorClose(this)">بستن پیش‌فاکتور</button>
                             }
-                            @if (canAddOrders && !isDealClosed && !item.IsDeleted && item.Pftype < 4 && details.OrderNumbers.Count > 0) {
+                            @if (canShowOrderBlocked) {
                                 <button type="button" class="btn btn-outline-secondary px-2 py-0" disabled title="ثبت حواله قبل از مرحله تأیید فروش مجاز نیست">
                                     حواله تولید <span>@details.OrderNumbers.Count</span>
                                 </button>
@@ -297,7 +320,7 @@
                                 </button>
                             }
                             @if (showCombinedFactors) {
-                                @if (!isDealView) {
+                                @if (!isDealView && !isCustomerProfile) {
                                     <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 }
                                 <button type="button" class="pf-accepted-card__factor-button pf-accepted-card__view-factors-btn @(!details.HasInvoices && !details.ExternalLookupIncomplete ? "pf-accepted-card__view-factors-btn--empty" : "")"
@@ -309,11 +332,12 @@
                                 </button>
                             }
                         </div>
-                    @if (!externalCustomer && (!string.IsNullOrEmpty(item.CommentText) || isDealClosed)) {
+                    }
+                    @if (!externalCustomer && (!string.IsNullOrWhiteSpace(item.CommentText) || isDealClosed || !string.IsNullOrWhiteSpace(item.ExpireValidateDesc))) {
                         <div class="pf-accepted-card__description">
                             <partial name="~/Views/PreFactor/_PreFactorDescription.cshtml"
                                      model="item"
-                                     view-data='new ViewDataDictionary(ViewData) { ["IsDealClosed"] = isDealClosed, ["AcceptedCard"] = true }' />
+                                     view-data='new ViewDataDictionary(ViewData) { ["IsDealClosed"] = isDealClosed, ["AcceptedCard"] = true, ["UnifiedCard"] = true }' />
                         </div>
                     }
                 </div>

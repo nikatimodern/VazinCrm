@@ -4,9 +4,10 @@
 @{
     var passType = ViewData["PassType"] as int? ?? 0; // 0: Cartable | 1: CustomerProfile | 4: Deal
     var acceptedCard = ViewData["AcceptedCard"] as bool? ?? false;
+    var unified = ViewData["UnifiedCard"] is true;
     var closed = ViewData["DealClosed"] is true;
     var permissions = ViewData["PreFactorActions"] as IReadOnlyDictionary<string, IReadOnlySet<Guid>>;
-    bool Can(string action) => permissions?.TryGetValue(action, out var ids) == true && ids.Contains(Model.Id);
+    bool Can(string action) => (!unified || !Model.IsDeleted) && permissions?.TryGetValue(action, out var ids) == true && ids.Contains(Model.Id);
     var externalCustomer = ViewData["ExternalCustomer"] is true;
     // The shared policy also requires workflow status 0 or 1 for Edit/Delete.
     var canEdit = Can("Edit");
@@ -66,7 +67,7 @@
     }
 
     @if (!externalCustomer) {
-        if (canOpenAttachments) {
+        if (canOpenAttachments && (!unified || !Model.IsDeleted)) {
             <button type="button" class="flex-center" aria-label="پیوست ها" data-title-right="پیوست ها" style="color:var(--DarkColor)" data-document-permission="Attachment.View" onclick="AttachDoc('@Model.Id')">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fa fa-paperclip"></i>

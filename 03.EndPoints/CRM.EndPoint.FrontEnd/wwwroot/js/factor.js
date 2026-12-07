@@ -1072,7 +1072,7 @@ async function loadDealPreFactorInvoices(context, showLoading = true) {
 async function showPreFactorInvoices(button) {
     if (button.disabled) return;
     const { pfId, pfSerial, pfPassType } = button.dataset;
-    if (pfPassType === "4") {
+    if (pfPassType === "4" || pfPassType === "1") {
         const modal = document.getElementById("FactorsModal");
         if (!modal) return;
         const context = { id: pfId, serialNumber: pfSerial };

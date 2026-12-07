@@ -6,6 +6,7 @@
 @{
     var isInvalid = ViewData["IsInvalid"] as bool? ?? false;
     var acceptedCard = ViewData["AcceptedCard"] as bool? ?? false;
+    var unified = ViewData["UnifiedCard"] is true;
 }
 
 @{
@@ -37,7 +38,7 @@
             var (type, label) = steps[i];
             var isCompleted = stepOrder > i || Model.Pftype == (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد;
             var isActive = stepOrder == i && Model.Pftype != (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد;
-            var isRejected = type == (int)PreFactorEnum.در_انتظار_تایید_مالی && Model.AcceptedFinancial == false;
+            var isRejected = !unified && type == (int)PreFactorEnum.در_انتظار_تایید_مالی && Model.AcceptedFinancial == false;
             var isYellow = stepOrder <= 3;
 
 
@@ -58,7 +59,7 @@
 
                 <span class="@(acceptedCard ? "pf-accepted-card__step-caption" : null)" style="@(acceptedCard ? null : "position:absolute;width: max-content;top: 100%;")">
                     <span class="@(acceptedCard ? "pf-accepted-card__step-label" : $"d-none {(!isInvalid ? "d-md-inline-block" : "")}")">@label</span>
-                    @if (!externalCustomer && type == (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین && Model.UserTaminId != null) {
+                    @if (!unified && !externalCustomer && type == (int)PreFactorEnum.در_انتظار_واگذاری_به_مسئول_تامین && Model.UserTaminId != null) {
                         var text = "کارشناس تامین: " + Model.UserTaminTxt;
                         <span data-bs-toggle="popover" data-bs-content="@Html?.Raw(text)">
                             <svg style="width: 12px;color: #666" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0ZM9 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.75 8a.75.75 0 0 0 0 1.5h.75v1.75a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8.25 8h-1.5Z" clip-rule="evenodd" /></svg>
@@ -69,10 +70,10 @@
         }
     </div>
 
-    @if (!acceptedCard || isInvalid || stepOrder < 0) {
+    @if (unified || !acceptedCard || isInvalid || stepOrder < 0) {
         <div class="@(acceptedCard ? "pf-accepted-card__status" : $"mt-3 {(isInvalid ? "d-md-inline-flex" : "d-md-none")} flex-center position-absolute")" style="@(acceptedCard ? null : "top: 0; left: 0; right: 0")">
             <label class="fbold" style="@(acceptedCard ? null : "font-size: 13px")">
-                @Model.PftypeTxt @(Model.Pftype == (int)PreFactorEnum.بسته_شده ? $"({Model.ExpireValidateDesc})" : "")
+                @Model.PftypeTxt @(!unified && Model.Pftype == (int)PreFactorEnum.بسته_شده ? $"({Model.ExpireValidateDesc})" : "")
             </label>
         </div>
     }

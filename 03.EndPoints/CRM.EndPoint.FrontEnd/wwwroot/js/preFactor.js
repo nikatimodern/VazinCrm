@@ -1432,3 +1432,12 @@ function renderExternalSoftwarePreFactors(items = [], sourceId = externalSotware
         },
     });
 }
+
+function togglePreFactorCardNote(button) {
+    const note = button.closest(".pf-unified-card__note");
+    if (!note) return;
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(expanded));
+    note.classList.toggle("pf-unified-card__note--expanded", expanded);
+    button.textContent = expanded ? "مشاهده کمتر" : "مشاهده بیشتر";
+}

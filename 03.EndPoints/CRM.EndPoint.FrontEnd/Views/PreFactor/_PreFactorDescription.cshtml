@@ -2,9 +2,25 @@
 @{
     var isDealClosed = ViewData["isDealClosed"] as bool? ?? false;
     var acceptedCard = ViewData["AcceptedCard"] as bool? ?? false;
+    var unified = ViewData["UnifiedCard"] is true;
 }
 
-@if (!string.IsNullOrEmpty(Model.CommentText) || isDealClosed) {
+@if (unified) {
+    @if (!string.IsNullOrWhiteSpace(Model.CommentText)) {
+        <div class="pf-unified-card__note">
+            <span>توضیحات:</span>
+            <div class="pf-unified-card__note-text">@Model.CommentText</div>
+            <button type="button" class="pf-unified-card__note-toggle" aria-expanded="false" onclick="togglePreFactorCardNote(this)">مشاهده بیشتر</button>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.ExpireValidateDesc) && Model.Pftype == (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.بسته_شده) {
+        <div class="pf-unified-card__note pf-card-balance--debt"><span>دلیل بستن:</span><div class="pf-unified-card__note-text">@Model.ExpireValidateDesc</div></div>
+    }
+    @if (isDealClosed) {
+        <div class="pf-accepted-card__approval"><i class="fa fa-check-circle" aria-hidden="true"></i> سفارش این پیش‌فاکتور تأیید مالی شده است.</div>
+    }
+}
+else if (!string.IsNullOrEmpty(Model.CommentText) || isDealClosed) {
     <div class="my-2 mt-md-3 mx-auto" style="background-color: rgba(0, 0, 0, 0.15); width: 85%; height: 1px"></div>
 
     <div class="d-flex flex-wrap">
