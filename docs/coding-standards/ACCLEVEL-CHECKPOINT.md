@@ -2,6 +2,10 @@
 
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.
 
+## PreFactor card consolidation continuation (2026-12-07)
+
+Before working on the card consolidation, read [the canonical 93-decision reference and roadmap](PREFACTOR-CARD-DECISIONS.md) and the numbered PREFACTOR-CARD-STAGE-1 through STAGE-5 reports. Stages 1–5 have implementation commits; stage 6 (context-independent JavaScript and modal hosts) is next, only on explicit user instruction. The stage-5 schema migration commit cfc4ffacddd97d130160b12e1d3a74d5e26db14a passed Access catalog checks; SQL migrations and grant deployment have not been executed. Preserve the 93 decision IDs, defer unapproved future work, and do not merge to main.
+
 ## What is already in place
 
 - The existing catalog remains the source of effective grants, individual overrides and denials, and record Scope. The Domain owns contracts and rule definitions. SQL Infrastructure composes the queries. MVC and CQRS callers use the existing access service. A role can group grants or nominate candidates for a workflow. It never substitutes for an effective permission.
