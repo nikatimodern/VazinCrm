@@ -22,19 +22,28 @@ const showModalCreateOrder = async (type, pfId, cusId, dealId, dealSerialNumber,
     try {
     const data = (await axios(`/Order/GetHeadOrdersByPfId?pfId=${pfId}`)).data;
     
-    pfItemsGroupedData = newOnly ? [] : data.orderHeads;
+    pfItemsGroupedData = newOnly ? [] : (data.orderHeads || []);
     pfItemsNotInOrders = data.pfItemsNotInOrders || [];
     
     totalStepCreateOrderModal = pfItemsGroupedData.length;
     newTabCount = 1;
     generateCreateOrderTabs();
-    await goToStepCreateOrderModal(1);
-    if (newOnly && !pfItemsGroupedData.length) {
-        toastifyError("اطلاعات لازم برای ثبت حواله تولید دریافت نشد.");
-        return;
+    if (newOnly) {
+        // With existing vouchers use the same manual item source as the editor's plus tab.
+        // On first registration preserve supplier grouping when it yields actual production items.
+        const created = await createOrderNewTab(false, {
+            preferManual: (data.orderHeads || []).length > 0,
+            fallbackToManual: true,
+            propagateError: true
+        });
+        if (!created) {
+            toastifyError("برای این پیش‌فاکتور هیچ قلم تولیدی ثبت نشده است.");
+            return;
+        }
     }
+    await goToStepCreateOrderModal(1);
     
-    document.querySelectorAll(".addFromPreFactorBtn").forEach(elm => elm.style.display = pfItemsNotInOrders.length ? "flex" : "none");
+    document.querySelectorAll("#CreateOrderModal .addFromPreFactorBtn").forEach(elm => elm.style.display = !newOnly && pfItemsNotInOrders.length ? "flex" : "none");
     FLshowLoading(false);
     
     $("#CreateOrderModal").modal("show");
@@ -218,35 +227,48 @@ const createSingleOrderTab = (item, index, isNew = false, uniqueId = null, fromP
 };
 
 
-const createOrderNewTab = async (fromPlusTab = true) => {
+// Read actual new-order seeds; an empty supplier grouping is not a transport failure.
+async function loadNewOrderSeeds(pfId, type, preferManual, fallbackToManual, request = axios) {
+    const manualUrl = `/Factor/GetPFactorItems?id=${encodeURIComponent(pfId)}`;
+    const groupedUrl = `/Factor/GetPFactorItemsGroupBySuppliers?id=${encodeURIComponent(pfId)}`;
+    const manual = Number(type) === 1 || preferManual;
+    const validSeeds = data => {
+        if (!Array.isArray(data)) throw new Error("Invalid order seed response");
+        return data.filter(row => row && Array.isArray(row.orders) && row.orders.some(item => !item.isDeleted));
+    };
+    let seeds = validSeeds((await request(manual ? manualUrl : groupedUrl)).data);
+    if (!manual && !seeds.length && fallbackToManual)
+        seeds = validSeeds((await request(manualUrl)).data);
+    return seeds;
+}
+
+const createOrderNewTab = async (fromPlusTab = true, options = {}) => {
     try {
-        const apiUrl = submitOrderType === 1 || fromPlusTab
-            ? `/Factor/GetPFactorItems?id=${submitOrderPfId}`
-            : `/Factor/GetPFactorItemsGroupBySuppliers?id=${submitOrderPfId}`;
-        
-        
         FLshowLoading();
-        const data = (await axios(apiUrl)).data;
-        data.forEach(newData => {
-            const uniqueId = `tab-${Date.now()}`;
+        const data = await loadNewOrderSeeds(submitOrderPfId, submitOrderType,
+            fromPlusTab || options.preferManual === true, options.fallbackToManual === true);
+        for (const newData of data) {
+            const newIndex = totalStepCreateOrderModal;
+            const uniqueId = `tab-${Date.now()}-${newIndex}-${newTabCount}`;
             newData._tabid = uniqueId;
-            const newIndex = totalStepCreateOrderModal++;
-            pfItemsGroupedData.push(newData);
             const panesElm = document.getElementById("CreateOrderTabPanes");
             const addTabBtn = document.getElementById("AddCreateOrderTab");
-            
             const { tab, pane } = createSingleOrderTab(newData, newIndex, true, uniqueId, fromPlusTab);
             addTabBtn.insertAdjacentElement("beforebegin", tab);
             panesElm.appendChild(pane);
-            
-            fromPlusTab && tab.firstElementChild.click();
-        });
-        
-        
-        FLshowLoading(false);
+            pfItemsGroupedData.push(newData);
+            totalStepCreateOrderModal++;
+            if (fromPlusTab) tab.firstElementChild.click();
+        }
+        if (!data.length && fromPlusTab)
+            toastifyError("برای این پیش‌فاکتور هیچ قلم تولیدی ثبت نشده است.");
+        return data.length;
     } catch (err) {
-        console.log(err);
-    }
+        if (options.propagateError) throw err;
+        console.error(err);
+        toastifyError("خطا در دریافت اقلام حواله تولید.");
+        return 0;
+    } finally { FLshowLoading(false); }
 };
 
 const closeNewTabOrder = (uniqueId) => {

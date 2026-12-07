@@ -1,16 +1,18 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
 <div class="modal fade" id="preFactorOrdersModal" tabindex="-1" role="dialog" aria-labelledby="preFactorOrdersTitle" data-bs-focus="false">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-        <div class="modal-content">
-            <div class="modal-header gap-2">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content pf-order-modal-content">
+            <div class="modal-header pf-order-modal-header">
                 <h5 class="modal-title" id="preFactorOrdersTitle" data-order-title>حواله‌های تولید</h5>
-                <span class="badge-count" data-order-count>0</span>
-                <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="بستن"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
-            <div class="px-3 py-2 d-flex justify-content-start border-bottom" data-order-toolbar dir="rtl">
+            <div class="pf-order-modal-toolbar" data-order-toolbar dir="rtl">
                 @if (await DocumentAccess.HasAnyAsync("OrderHead", "Create", Context.RequestAborted)) {
-                    <button type="button" class="buttonGreen2" data-order-create hidden data-document-permission="OrderHead.Create" onclick="createPreFactorOrderFromList(this)"><i class="fa fa-plus"></i> ثبت</button>
+                    <button type="button" class="buttonGreen2 pf-order-modal-create" data-order-create hidden data-document-permission="OrderHead.Create" onclick="createPreFactorOrderFromList(this)">
+                        <i class="fa fa-plus" aria-hidden="true"></i><span>ثبت حواله جدید</span>
+                    </button>
                 }
+                <div class="pf-order-modal-count" aria-live="polite">تعداد حواله‌ها: <strong data-order-count>0</strong></div>
             </div>
             <div class="modal-body pre-factor-order-workspace">
                 <div data-order-list class="pre-factor-order-list"></div>

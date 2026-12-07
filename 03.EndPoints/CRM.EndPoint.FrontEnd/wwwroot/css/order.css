@@ -265,12 +265,20 @@
 }
 
 .pre-factor-order-workspace { --order-primary:#004944; --order-action:#00665C; --order-light:#E7F3F0; --order-purple:#5811B4; --order-purple-light:#F3EDFC; --order-border:#DDE1E8; }
-.pre-factor-order-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:8px; align-items:start; }
+.pre-factor-order-list { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .pre-factor-order-workspace .orderBox { --order-accent:var(--order-primary); --order-tint:var(--order-light); width:100%; }
 .pre-factor-order-workspace .orderBox_col1 { --order-accent:#545961; --order-tint:#F0F1F7; }
 .pre-factor-order-workspace .orderBox_col2 { --order-accent:var(--order-purple); --order-tint:var(--order-purple-light); }
+#preFactorOrdersModal .pf-order-modal-content { border:1px solid var(--color-border); border-radius:12px; background:var(--color-surface); color:var(--color-text); overflow:hidden; }
+#preFactorOrdersModal .pf-order-modal-header { direction:rtl; min-height:50px; padding:10px 16px; gap:8px; background:var(--color-primary-light); border-bottom:1px solid var(--color-border); }
+#preFactorOrdersModal .pf-order-modal-header .modal-title { margin:0; font:700 15px/1.8 IRANSansBold; color:var(--color-primary); overflow-wrap:anywhere; }
+#preFactorOrdersModal .pf-order-modal-header .btn-close { margin:0; margin-inline-start:auto; flex-shrink:0; }
+#preFactorOrdersModal .pf-order-modal-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 14px; border-bottom:1px solid var(--color-border); }
+#preFactorOrdersModal .pf-order-modal-count { margin-inline-start:auto; color:var(--color-text-muted); font:400 12px/1.7 IRANSans; white-space:nowrap; }
+#preFactorOrdersModal .pf-order-modal-count strong { color:var(--color-primary); font-family:IRANSansBold; }
+#preFactorOrdersModal .pf-order-modal-create { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:5px 12px; min-height:32px; border:1px solid var(--color-primary-action); border-radius:6px; background:var(--color-primary-action); color:var(--color-surface); font:500 13px/1.6 IRANSansMedium; box-shadow:none; }
+#preFactorOrdersModal .pf-order-modal-create:hover:not(:disabled) { background:var(--color-primary); border-color:var(--color-primary); }
+#preFactorOrdersModal .pf-order-modal-create:disabled { opacity:.55; cursor:not-allowed; }
 #preFactorOrdersModal [data-order-create][hidden] { display:none !important; }
-#preFactorOrdersModal .modal-header { direction:rtl; }
-#preFactorOrdersModal .modal-header .btn-close { margin-inline-start:auto; margin-inline-end:0; }
-
-#preFactorOrdersModal [data-order-toolbar]:not(:has([data-order-create]:not([hidden]))) { display:none !important; }
+#preFactorOrdersModal .pf-order-modal-create:focus-visible { outline:2px solid var(--color-secondary); outline-offset:2px; }
+#preFactorOrdersModal .pre-factor-order-workspace { padding:12px 14px; min-width:0; scrollbar-color:var(--color-primary-action) transparent; }
