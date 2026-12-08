@@ -20,6 +20,9 @@ public sealed record PreFactorCardDetails(
     PreFactorSupplySummary? Supply, IReadOnlyList<int> OrderNumbers, int ErpInvoiceCount,
     int ExternalInvoiceCount, int? LegacyFirstConnectorInvoiceCount, bool ExternalLookupIncomplete)
 {
+    // Display counts follow contextual child View; workflow readiness uses the complete active set.
+    public int VisibleStatementCount { get; init; }
+    public PreFactorStatementState VisibleStatementState { get; init; }
     public bool? DealFinanciallyApproved { get; init; }
     public int DepositCount { get; init; }
     public int AttachmentCount { get; init; }

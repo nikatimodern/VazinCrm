@@ -199,3 +199,56 @@ test("related order list opens outside registration stages only when orders exis
         }
     }
 });
+
+// Regression tests use the actual shared completion functions, with a controlled DOM and transport.
+const preFactorSource = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/preFactor.js"), "utf8");
+function completionSetup() {
+    const pending = [], confirmations = [], changes = [], modals = [];
+    const host = { isConnected: true, innerHTML: "old", replaceChildren() { this.innerHTML = ""; } };
+    const submit = { isConnected: true, disabled: false, textContent: "" };
+    const start = preFactorSource.indexOf("let deliveredPfId;");
+    const end = preFactorSource.indexOf("const backDelivered = ", start);
+    assert.ok(start >= 0 && end > start);
+    const code = preFactorSource.slice(start, end);
+    const context = {
+        document: { getElementById: id => id === "UndeliveredOrderHeads" ? host : id === "UndeliveredOrderHeadsModalOkBtn" ? submit : null },
+        window: { PreFactorChanges: { publish: async id => changes.push(["publish", id]) } },
+        sendApiRequest: request => new Promise(resolve => pending.push({ request, resolve })),
+        ModalToggle: (...args) => modals.push(args),
+        confirmAlert: async options => { confirmations.push(options); },
+        ChangePf: async (id, code) => { changes.push([id, code]); return true; },
+        isModalOpen: () => false, toastifySuccess: () => {}
+    };
+    const handlers = vm.runInNewContext(code + "\n({ delivered, deliveredOk })", context);
+    return { ...handlers, host, submit, pending, confirmations, changes, modals };
+}
+
+test("completion read failure never confirms an empty voucher list", async () => {
+    const h = completionSetup();
+    const request = h.delivered(first, null, true);
+    h.pending[0].resolve(null);
+    await request;
+    assert.equal(h.confirmations.length, 0);
+    assert.equal(h.submit.disabled, true);
+});
+
+test("completion ignores stale read and confirms only current record", async () => {
+    const h = completionSetup();
+    const a = h.delivered(first, null, true);
+    const b = h.delivered(second, null, true);
+    h.pending[0].resolve('<p class="empty-msg">empty</p>');
+    await a;
+    assert.equal(h.confirmations.length, 0);
+    h.pending[1].resolve('<p class="empty-msg">empty</p>');
+    await b;
+    assert.equal(h.confirmations.length, 1);
+    await h.confirmations[0].onConfirm();
+    assert.deepEqual(h.changes.map(x => Array.from(x)), [[second, 7], ["publish", second]]);
+});
+
+test("completion without OrderHead.View does not request child records", async () => {
+    const h = completionSetup();
+    await h.delivered(first, null, false);
+    assert.equal(h.pending.length, 0);
+    assert.equal(h.confirmations.length, 1);
+});

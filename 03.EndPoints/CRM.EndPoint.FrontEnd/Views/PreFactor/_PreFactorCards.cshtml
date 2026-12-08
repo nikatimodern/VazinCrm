@@ -40,13 +40,13 @@
             var details = card.Details!;
             var balanceClass = details.RemainingAmount < 0 ? "pf-card-balance--credit"
                 : details.RemainingAmount > 0 ? "pf-card-balance--debt" : "";
-            var statementClass = details.StatementState switch {
+            var statementClass = details.VisibleStatementState switch {
                 PreFactorStatementState.Approved => "pf-card-statement--approved",
                 PreFactorStatementState.Pending => "pf-card-statement--pending",
                 PreFactorStatementState.Rejected => "pf-card-statement--rejected",
                 _ => "pf-card-statement--empty"
             };
-            var statementTitle = details.StatementState switch {
+            var statementTitle = details.VisibleStatementState switch {
                 PreFactorStatementState.Approved => "تمام صورتحساب‌ها تأیید شده‌اند",
                 PreFactorStatementState.Pending => "صورتحساب در انتظار تأیید",
                 PreFactorStatementState.Rejected => "حداقل یک صورتحساب رد شده است",
@@ -219,13 +219,13 @@
                                 </button>
                             }
 @if (canViewStatements) {
-                                <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__deposit-btn @statementClass @(details.StatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
+                                <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__deposit-btn @statementClass @(details.VisibleStatementCount == 0 || !item.CustomerId.HasValue ? "pf-accepted-card__deposit-btn--empty" : "")"
                                         disabled="@(!item.CustomerId.HasValue)"
                                         title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : statementTitle)"
                                         onclick="@(item.CustomerId.HasValue ? $"ShowPreFactorInvoiceList('{item.Id}', '{item.SerialNumber}', {hideAddInvoiceBtns.ToString().ToLower()})" : null)">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
                                     صورتحساب
-                                    <span class="pf-accepted-card__view-factors-count @statementClass" aria-label="@statementTitle"><bdi class="pf-accepted-card__counter-value">@details.StatementCount</bdi></span>
+                                    <span class="pf-accepted-card__view-factors-count @statementClass" aria-label="@statementTitle"><bdi class="pf-accepted-card__counter-value">@details.VisibleStatementCount</bdi></span>
                                 </button>
                             }
                             @if (showCombinedFactors) {
@@ -264,7 +264,7 @@
                                                 <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.ApproveFinancial" disabled="@(!financialReady)" title="@(!financialReady ? "حداقل یک صورتحساب لازم است و همه باید تأیید شوند" : "تأیید مالی")" onclick="runSharedPreFactorWorkflow('@item.Id','ApproveFinancial')">تأیید مالی</button>
                                                 }
                                                 @if (showComplete) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.Complete" onclick="delivered('@item.Id')">اتمام کار</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.Complete" onclick="delivered('@item.Id', null, @canViewOrders.ToString().ToLowerInvariant())">اتمام کار</button>
                                                 }
 
                                                 @if (showRejectTamin) {

@@ -1199,56 +1199,74 @@ const SendToCustomer = async () => {
 
 
 let deliveredPfId;
-let deliveredType;
-const getUndeliveredOrderHeads = async () => {
+let deliveredReadVersion = 0;
+let completingPreFactor = false;
+const getUndeliveredOrderHeads = async (id, version) => {
+    const host = document.getElementById("UndeliveredOrderHeads");
+    const submit = document.getElementById("UndeliveredOrderHeadsModalOkBtn");
+    if (!host || !submit) return null;
+    host.replaceChildren();
+    submit.disabled = true;
     const result = await sendApiRequest({
         url: "/Order/GetUndeliveredOrderHeads",
-        params: { pfId: deliveredPfId },
+        params: { pfId: id },
     });
-    if (result == null) return;
-    
+    if (version !== deliveredReadVersion || typeof result !== "string" ||
+        !result.trim() || !host.isConnected || !submit.isConnected) return null;
+
     const data = result.trim();
-    document.getElementById("UndeliveredOrderHeads").innerHTML = data;
-    const deliveredOkBtn = document.getElementById("UndeliveredOrderHeadsModalOkBtn");
-    if (data.includes("empty-msg")) {
-        deliveredOkBtn.textContent = "اتمام کار";
-        return false;
-    } else {
-        deliveredOkBtn.textContent = "تحویل همه و اتمام کار";
-        return true;
-    }
+    host.innerHTML = data;
+    const hasUndelivered = !data.includes("empty-msg");
+    submit.textContent = hasUndelivered ? "تحویل همه و اتمام کار" : "اتمام کار";
+    submit.disabled = false;
+    return hasUndelivered;
 };
 
-const delivered = async (id, type) => {
-    deliveredPfId = id;
-    deliveredType = type;
-    
-    const hasUndelivered = await getUndeliveredOrderHeads();
-    
-    if (hasUndelivered) {
-        ModalToggle("UndeliveredOrderHeadsModal", "show");
+const delivered = async (id, type, canViewOrders = window.AccessLive?.can("OrderHead", "View") !== false) => {
+    if (completingPreFactor || window.AccessLive?.can("PreFactor", "Complete") === false) return;
+    const version = ++deliveredReadVersion;
+    deliveredPfId = null;
+    if (canViewOrders) {
+        const hasUndelivered = await getUndeliveredOrderHeads(id, version);
+        if (hasUndelivered === null || version !== deliveredReadVersion) return;
+        deliveredPfId = id;
+        if (hasUndelivered) {
+            ModalToggle("UndeliveredOrderHeadsModal", "show");
+            return;
+        }
     } else {
-        await deliveredOk();
+        // Complete remains a separate parent permission. Never fetch unauthorized child details.
+        deliveredPfId = id;
     }
+    await deliveredOk();
 };
 
 const deliveredOk = async () => {
     const id = deliveredPfId;
-    await confirmAlert({
-        title: "اتمام کار!",
-        icon: "question",
-        confirmText: "بله، به مشتری تحویل داده شد",
-        onConfirm: async () => {
-            if (await ChangePf(id, 7)) {
-                await window.PreFactorChanges.publish(id);
-                toastifySuccess("پیش فاکتور اتمام کار خورد");
-                
-                if (isModalOpen("UndeliveredOrderHeadsModal")) {
-                    ModalToggle("UndeliveredOrderHeadsModal", "hide");
+    const version = deliveredReadVersion;
+    if (!id || completingPreFactor || window.AccessLive?.can("PreFactor", "Complete") === false) return;
+    completingPreFactor = true;
+    try {
+        await confirmAlert({
+            title: "اتمام کار!",
+            text: "حواله‌های تحویل‌نشده مرتبط نیز در صورت داشتن مجوز تحویل خواهند شد.",
+            icon: "question",
+            confirmText: "بله، به مشتری تحویل داده شد",
+            onConfirm: async () => {
+                if (version !== deliveredReadVersion || deliveredPfId !== id) return;
+                if (await ChangePf(id, 7)) {
+                    deliveredPfId = null;
+                    await window.PreFactorChanges.publish(id);
+                    toastifySuccess("پیش فاکتور اتمام کار خورد");
+                    if (isModalOpen("UndeliveredOrderHeadsModal")) {
+                        ModalToggle("UndeliveredOrderHeadsModal", "hide");
+                    }
                 }
-            }
-        },
-    });
+            },
+        });
+    } finally {
+        completingPreFactor = false;
+    }
 };
 
 const backDelivered = async pfId => {

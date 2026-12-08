@@ -36,6 +36,7 @@ public sealed class PreFactorCardReadRepository(
     {
         var result = new Dictionary<Guid, PreFactorCardDetails>();
         if (ids.Count == 0) return result;
+        var viewStatements = await access.HasViewAsync("Accountancy", ct);
         var viewSupply = await access.HasViewAsync("Supply", ct);
         var viewOrders = await access.HasViewAsync("OrderHead", ct);
         var viewAttachments = await access.HasViewAsync("Attachment", ct) && !await access.IsExternalCustomerAsync(ct);
@@ -44,13 +45,15 @@ public sealed class PreFactorCardReadRepository(
             if (await access.HasAnyAsync("PreFactor", action, ct)) transferActions.Add(action);
         var viewExternal = includeExternal && await access.CanViewExternalInvoicesAsync(ct);
 
+        var closedDeals = db.Deals.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.FinancialStatus == DealFinancialStausEnum.تایید_شده);
         // Bound parameter counts and result size; query count depends on pages/connectors, never individual cards.
         foreach (var page in ids.Where(id => id != Guid.Empty).Distinct().Chunk(500))
         {
             var parents = await (await access.PreFactorsAsync(db.PreFactors.IgnoreQueryFilters().AsNoTracking()
                     .Where(p => page.Contains(p.Id)), "View", ct))
                 .Select(p => new Parent(p.Id, p.SerialNumber, p.CreateDate, p.PaymentAmount, p.IsDeleted,
-                    p.Deal != null && p.Deal.FinancialStatus == DealFinancialStausEnum.تایید_شده))
+                    closedDeals.Any(d => d.Id == p.DealId)))
                 .ToListAsync(ct);
             if (parents.Count == 0) continue;
             var visibleIds = parents.Select(p => p.Id).ToArray();
@@ -70,6 +73,25 @@ public sealed class PreFactorCardReadRepository(
                     Approved = g.Count(row => row.Status == AccStatusEnum.تایید_شده)
                 }).ToDictionaryAsync(x => x.Id, ct);
 
+            // The button summarizes exactly the active statements allowed in the related list.
+            // Keep the all-row payment totals and approval invariant independent of child View.
+            var visibleStatements = new Dictionary<Guid, (int Count, PreFactorStatementState State)>();
+            if (viewStatements)
+            {
+                var statementRows = await access.ApplyPreFactorRelatedViewAsync(db.Accountancies.AsNoTracking()
+                    .Where(row => !row.IsDeleted && row.pfid.HasValue && visibleIds.Contains(row.pfid.Value)), ct);
+                var summaries = await statementRows.GroupBy(row => row.pfid!.Value)
+                    .Select(g => new
+                    {
+                        Id = g.Key,
+                        Count = g.Count(),
+                        Rejected = g.Count(row => row.Status == AccStatusEnum.رد_شده),
+                        Approved = g.Count(row => row.Status == AccStatusEnum.تایید_شده)
+                    }).ToListAsync(ct);
+                foreach (var summary in summaries)
+                    visibleStatements[summary.Id] = (summary.Count, StatementState(summary.Count, summary.Approved, summary.Rejected));
+            }
+
             var supplies = viewSupply
                 ? await ReadSuppliesAsync(parents.Where(p => !p.Deleted).Select(p => p.Id).ToArray(), ct)
                 : new Dictionary<Guid, PreFactorSupplySummary>();
@@ -88,9 +110,8 @@ public sealed class PreFactorCardReadRepository(
             foreach (var parent in parents)
             {
                 payments.TryGetValue(parent.Id, out var payment);
-                var state = payment == null ? PreFactorStatementState.Empty
-                    : payment.Rejected > 0 ? PreFactorStatementState.Rejected
-                    : payment.Approved == payment.Count ? PreFactorStatementState.Approved : PreFactorStatementState.Pending;
+                var state = StatementState(payment?.Count ?? 0, payment?.Approved ?? 0, payment?.Rejected ?? 0);
+                var visibleStatement = visibleStatements.GetValueOrDefault(parent.Id);
                 external.TryGetValue(parent.Id, out var externalSummary);
                 result[parent.Id] = new(
                     parent.FinalAmount, payment?.Paid ?? 0m, payment?.Count ?? 0, state,
@@ -98,6 +119,8 @@ public sealed class PreFactorCardReadRepository(
                     factors.GetValueOrDefault(parent.Id), externalSummary?.Count ?? 0,
                     externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true) {
                     DealFinanciallyApproved = parent.DealFinanciallyApproved,
+                    VisibleStatementCount = visibleStatement.Count,
+                    VisibleStatementState = visibleStatement.State,
                     DepositCount = payment?.Deposits ?? 0,
                     AttachmentCount = attachmentCounts.GetValueOrDefault(parent.Id),
                     ExternalTransferCount = transferCounts.GetValueOrDefault(parent.Id)
@@ -106,6 +129,11 @@ public sealed class PreFactorCardReadRepository(
         }
         return result;
     }
+
+    private static PreFactorStatementState StatementState(int count, int approved, int rejected) =>
+        count == 0 ? PreFactorStatementState.Empty
+        : rejected > 0 ? PreFactorStatementState.Rejected
+        : approved == count ? PreFactorStatementState.Approved : PreFactorStatementState.Pending;
 
     private async Task<Dictionary<Guid, int>> ReadAttachmentCountsAsync(Guid[] ids, CancellationToken ct)
     {

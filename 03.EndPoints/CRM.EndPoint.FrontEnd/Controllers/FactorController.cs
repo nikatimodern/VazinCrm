@@ -2554,7 +2554,15 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 {
                     case (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد: // 7
                     {
-                        var orderHeads = await db.OrderHeads.Where(f => f.Prefactor == id && f.Status != OrderHeadStatusEnum.تحویل_شده).ToListAsync();
+                        var orderHeads = await db.OrderHeads.Where(f => !f.IsDeleted && f.Prefactor == id && f.Status != OrderHeadStatusEnum.تحویل_شده).ToListAsync(AccessCt);
+                        // Complete authorizes the parent transition, not independent child mutations.
+                        // Validate the entire affected set before touching any row; ChangeStatus also enforces the financial lock.
+                        if (orderHeads.Count > 0)
+                        {
+                            var allowed = await documentAccess.AllowedIdsAsync("OrderHead", "ChangeStatus", orderHeads.Select(row => row.Id), AccessCt);
+                            if (orderHeads.Any(row => !allowed.Contains(row.Id)))
+                                return Forbid();
+                        }
                         foreach (var oh in orderHeads)
                         {
                             var oldOh = (CRM.Core.Domain.Orders.Entities.OrderHead)db.Entry(oh).OriginalValues.ToObject();
