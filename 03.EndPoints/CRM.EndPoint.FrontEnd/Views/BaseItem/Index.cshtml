@@ -92,7 +92,6 @@
                 <div class="bank-accounts-toolbar">
                     <div class="bank-accounts-toolbar__filters">
                         <div class="bank-accounts-toolbar__search-wrap">
-                            <i class="fa fa-search" aria-hidden="true"></i>
                             <input type="search" id="bankAccountSearchId" class="form-control form-control-sm bank-accounts-toolbar__search" placeholder="جستجوی نام، بانک، کارت، حساب یا شبا" aria-label="جستجو در حساب‌های بانکی" />
                         </div>
                         <div class="bank-accounts-toolbar__field">
@@ -132,7 +131,6 @@
                         <th>شماره شبا</th>
                         <th>رسمیت حساب</th>
                         <th>وضعیت</th>
-                        <th>نمایش به مشتری</th>
                         <th>عملیات</th>
                     </tr>
                     </thead>
@@ -603,7 +601,7 @@
                     serverSide: true,
                     searching: true,
                     autoWidth: false,
-                    scrollX: true,
+                    scrollX: false,
                     ordering: true,
                     order: [[0, "asc"]],
                     ajax: {
@@ -618,61 +616,54 @@
 
                     columnDefs: [
                         {
-                            targets: [1, 2, 3, 4, 5, 6, 7, 8],
+                            targets: [1, 2, 3, 4, 5, 6, 7],
                             orderable: false,
                         },
                     ],
 
                     columns: [
-                        { data: "accountName", name: "AccountName", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-name" },
-                        { data: "bankName", name: "BankName", defaultContent: "-", render: $.fn.dataTable.render.text() },
-                        { data: "cartNumber", name: "CartNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
-                        { data: "accountNumber", name: "AccountNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
-                        { data: "shebaNumber", name: "ShebaNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
+                        { data: "accountName", width: "22%", name: "AccountName", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-name" },
+                        { data: "bankName", width: "9%", name: "BankName", defaultContent: "-", render: $.fn.dataTable.render.text() },
+                        { data: "cartNumber", width: "14%", name: "CartNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
+                        { data: "accountNumber", width: "12%", name: "AccountNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
+                        { data: "shebaNumber", width: "20%", name: "ShebaNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
                         {
-                            data: "officialType", name: "OfficialType", autoWidth: true,
+                            data: "officialType", name: "OfficialType", width: "7%",
                             render: function (data) {
                                 return data === 1 ? "رسمی" : "غیر رسمی";
                             },
                         },
                         {
-                            data: "active", name: "Active", autoWidth: true,
+                            data: "active", name: "Active", width: "10%",
                             render: function (data, type, row) {
-                                if (!canManageBankAccounts) return data ? "فعال" : "غیرفعال";
-                                return `
-                                <label class="bank-accounts-status ${data ? "is-active" : "is-inactive"}">
-                                    <span class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" role="switch" aria-label="تغییر وضعیت حساب" ${data ? "checked" : ""} onchange="updateBankAccountActive(this, '${row.id}')">
-                                    </span>
-                                    <span>${data ? "فعال" : "غیرفعال"}</span>
-                                </label>`;
+                                if (type !== "display") return data;
+                                const statusText = data ? "فعال" : "غیرفعال";
+                                const state = canManageBankAccounts
+                                    ? `<label class="bank-accounts-status ${data ? "is-active" : "is-inactive"}" title="${statusText}">
+                                        <span class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" role="switch" aria-label="تغییر وضعیت حساب" ${data ? "checked" : ""} onchange="updateBankAccountActive(this, '${row.id}')">
+                                        </span>
+                                        <span class="bank-accounts-status-text">${statusText}</span>
+                                    </label>`
+                                    : `<span class="bank-accounts-status ${data ? "is-active" : "is-inactive"}">${statusText}</span>`;
+                                const visible = row.showToCustomer && data;
+                                const visibilityTitle = !data ? "حساب غیرفعال است" : visible ? "عدم نمایش به مشتری" : "نمایش به مشتری";
+                                const eye = Number(row.bankAccountType) === 1
+                                    ? `<button type="button" class="icon-button bank-accounts-visibility"
+                                        title="${visibilityTitle}" aria-label="${visibilityTitle}" aria-pressed="${Boolean(visible)}"
+                                        ${!data || !canManageBankAccounts ? "disabled" : ""}
+                                        onclick="updateBankAccountActive({ checked: ${!row.showToCustomer} }, '${row.id}', 'showToCustomer')">
+                                        <i class="fa ${visible ? "fa-eye text-success" : "fa-eye-slash text-muted"}" aria-hidden="true"></i>
+                                    </button>` : "";
+                                return `<div class="bank-accounts-status-actions">${state}${eye}</div>`;
                             },
                         },
                         {
-                            data: "showToCustomer",
-                            name: "ShowToCustomer",
-                            orderable: false,
-                            render: function (data, type, row) {
-                                if (row.bankAccountType !== 1)
-                                    return "-";
-
-                                const visible = data && row.active;
-
-                                return `
-                                    <button type="button" class="icon-button bank-accounts-visibility" aria-label="${data ? "عدم نمایش به مشتری" : "نمایش به مشتری"}" title="${!row.active ? "حساب غیرفعال است" : data ? "عدم نمایش به مشتری" : "نمایش به مشتری"}" 
-                                        ${!row.active || !canManageBankAccounts ? "disabled" : ""}
-                                        onclick="updateBankAccountActive({ checked: ${!data} }, '${row.id}', 'showToCustomer')">
-                                        <i class="fa ${visible ? "fa-eye text-success" : "fa-eye-slash text-muted"}"></i>
-                                    </button>
-                                `;
-                            },
-                        },
-                        {
-                            data: null,
+                            data: null, width: "6%",
                             render: function (data, type, row) {
                                 if (!canManageBankAccounts) return "-";
                                 return `
-                                <div class="inline-flex-center gap-1">
+                                <div class="bank-accounts-row-actions">
                                     <button type="button" title="ویرایش" aria-label="ویرایش حساب" class="icon-button icon-button--green" onclick='ShowUpdateBankAccountItem("${row.id}")'><i class="fa fa-pencil"></i></button>
                                     <button type="button" title="حذف" aria-label="حذف حساب" class="icon-button icon-button--red" onclick='DelBankAccountItem("${row.id}")'><i class="fa fa-trash"></i></button>
                                 </div>

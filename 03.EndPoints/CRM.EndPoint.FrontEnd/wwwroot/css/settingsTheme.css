@@ -757,24 +757,21 @@
     min-width:0;
 }
 #settingsCompanyWorkspace .bank-accounts-toolbar__search-wrap {
-    position:relative;
+    display:flex;
+    align-items:center;
     flex:1 1 270px;
-    min-width:200px;
+    min-width:0;
     max-width:440px;
+    margin:0;
+    padding:0;
 }
-#settingsCompanyWorkspace .bank-accounts-toolbar__search-wrap > i {
-    position:absolute;
-    inset-inline-start:10px;
-    top:50%;
-    transform:translateY(-50%);
-    color:#667875;
-    pointer-events:none;
-    font-size:12px;
-}
-#settingsCompanyWorkspace .bank-accounts-toolbar__search {
+#settingsCompanyWorkspace .bank-accounts-toolbar__search-wrap #bankAccountSearchId {
+    display:block;
     width:100%;
-    padding-inline-start:30px;
-    text-align:start;
+    min-width:0;
+    margin:0 !important;
+    padding:4px 10px !important;
+    text-align:start !important;
 }
 #settingsCompanyWorkspace .bank-accounts-toolbar__field {
     display:flex;
@@ -814,30 +811,48 @@
     border:0;
     border-radius:0;
 }
-#settingsCompanyWorkspace .bank-accounts-panel .dt-scroll {
-    border:1px solid var(--ops-border,#DDE1E8);
-    border-radius:6px;
-    overflow:hidden;
+#settingsCompanyWorkspace .bank-accounts-panel .dt-layout-row,
+#settingsCompanyWorkspace .bank-accounts-panel .dt-layout-cell {
+    min-width:0;
+    max-width:100%;
 }
-#settingsCompanyWorkspace .bank-accounts-panel table { width:100% !important; margin:0 !important; }
-#settingsCompanyWorkspace .bank-accounts-panel table :is(th,td) {
+#settingsCompanyWorkspace .bank-accounts-panel #bankAccountTable {
+    width:100% !important;
+    max-width:100%;
+    min-width:0 !important;
+    table-layout:fixed;
+    margin:0 !important;
+}
+#settingsCompanyWorkspace .bank-accounts-panel #bankAccountTable :is(th,td) {
     vertical-align:middle;
     text-align:center;
+    min-width:0 !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere;
 }
-#settingsCompanyWorkspace .bank-accounts-panel table thead th { white-space:nowrap; padding:7px 8px; }
-#settingsCompanyWorkspace .bank-accounts-panel .dt-container table tbody td { padding:6px 8px !important; }
-#settingsCompanyWorkspace .bank-accounts-panel .bank-accounts-name { text-align:start; min-width:160px; }
-#settingsCompanyWorkspace .bank-accounts-panel .bank-accounts-number {
+#settingsCompanyWorkspace .bank-accounts-panel #bankAccountTable thead th { padding:7px 5px; }
+#settingsCompanyWorkspace .bank-accounts-panel #bankAccountTable tbody td { padding:6px 5px !important; }
+#settingsCompanyWorkspace .bank-accounts-panel #bankAccountTable .bank-accounts-name { text-align:start; }
+#settingsCompanyWorkspace .bank-accounts-panel #bankAccountTable .bank-accounts-number {
     direction:ltr;
     unicode-bidi:isolate;
-    white-space:nowrap;
     font-variant-numeric:tabular-nums;
 }
+#settingsCompanyWorkspace .bank-accounts-status-actions,
+#settingsCompanyWorkspace .bank-accounts-row-actions {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:4px;
+    min-width:0;
+}
+#settingsCompanyWorkspace .bank-accounts-status-actions > * { flex:0 0 auto; }
 #settingsCompanyWorkspace .bank-accounts-status {
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    gap:7px;
+    gap:4px;
     margin:0;
     white-space:nowrap;
     cursor:pointer;
@@ -853,6 +868,11 @@
 }
 #settingsCompanyWorkspace .bank-accounts-panel .icon-button { min-width:27px; min-height:27px; }
 #settingsCompanyWorkspace .bank-accounts-visibility {
+    width:24px;
+    height:26px;
+    min-width:24px !important;
+    min-height:26px !important;
+    padding:0;
     display:inline-flex;
     align-items:center;
     justify-content:center;
@@ -866,4 +886,10 @@
 @media(max-width:767px) {
     #settingsCompanyWorkspace .bank-accounts-toolbar__filters { flex-basis:100%; }
     #settingsCompanyWorkspace .bank-accounts-toolbar__search-wrap { flex-basis:100%; max-width:none; }
+}
+
+@media (max-width:1100px) {
+    #settingsCompanyWorkspace .bank-accounts-status-text { display:none; }
+    #settingsCompanyWorkspace .bank-accounts-panel #bankAccountTable :is(th,td) { font-size:11px; }
+    #settingsCompanyWorkspace .bank-accounts-row-actions .icon-button { min-width:23px; min-height:24px; padding:2px; }
 }
