@@ -1106,6 +1106,54 @@ public sealed partial class TaxationSqlTests
         Assert.Equal(51, exported.Items.Count);
         Assert.True(page1.Items.Concat(page2.Items).Select(row => row.Id).ToHashSet().SetEquals(exported.Items.Select(row => row.Id)));
         Assert.All(exported.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
+
+        // A user with exact grants does not need the legacy general View grant.
+        var general = await users.AccessUserPermissions.SingleAsync(p =>
+            p.UserId == actor.Id && p.AccessPermission.AccessEntityId == entity.Id &&
+            p.AccessPermission.Key == "View", Ct);
+        general.IsAllowed = false;
+        foreach (var (key, scope) in new[] {
+            ("ViewBarter", AccessScopes.All), ("ViewCash", AccessScopes.Own),
+            ("ApproveDepositBarter", AccessScopes.All) })
+            users.AccessUserPermissions.Add(new()
+            {
+                UserId = actor.Id, IsAllowed = true, Scope = scope,
+                AccessPermission = new() { AccessEntity = entity, Key = key, SupportsScope = true }
+            });
+        var otherDeposit = new Accountancy
+        {
+            Id = Guid.NewGuid(), pfid = sales.Id, InvoiceType = InvoiceTypeEnum.پیش_فاکتور,
+            AccType = AcEnum.واریزی, PayType = PayTypeEnum.تهاتری, credit = 75m,
+            UserCreatorID = other.Id, Status = AccStatusEnum.در_دست_تایید
+        };
+        db.Accountancies.Add(otherDeposit);
+        await db.SaveChangesAsync(Ct);
+        await users.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var exactScopes = new AccessScopeService(users);
+        var exact = new DocumentAccessService(new RuleSubject(actor.Id), exactScopes, db, new SalesDocumentAccess(exactScopes));
+        Assert.True(await exact.HasViewAsync("Accountancy", Ct));
+        Assert.True(await exact.HasCapabilityAsync("Accountancy", "View", Ct));
+        Assert.True((await exact.GetCartableAccessAsync(Ct)).Invoice);
+        Assert.True(await exact.CanViewAccountancyPaymentTypeAsync(PayTypeEnum.تهاتری, Ct));
+        Assert.True(await exact.CanViewAccountancyPaymentTypeAsync(PayTypeEnum.نقدی, Ct));
+        Assert.False(await exact.CanViewAccountancyPaymentTypeAsync(PayTypeEnum.چکی, Ct));
+        Assert.False(await exact.CanViewAccountancyPaymentTypeAsync(PayTypeEnum.اعتباری, Ct));
+        var exactRows = await (await exact.ApplyAsync(db.Accountancies.AsNoTracking(), "View", Ct)).ToListAsync(Ct);
+        Assert.Contains(exactRows, row => row.Id == otherDeposit.Id);
+        Assert.All(exactRows, row => Assert.True(row.PayType == PayTypeEnum.تهاتری ||
+            row.PayType == PayTypeEnum.نقدی && row.UserCreatorID == actor.Id));
+        Assert.True(await exact.CanAsync("Accountancy", "View", otherDeposit.Id, Ct));
+        Assert.True(await exact.CanAsync("Accountancy", "Approve", otherDeposit.Id, Ct));
+        var returnRow = exactRows.First(row => row.AccType == AcEnum.برگشتی);
+        Assert.False(await exact.CanAsync("Accountancy", "Approve", returnRow.Id, Ct));
+        var linked = await (await exact.ApplyPreFactorRelatedViewAsync(db.Accountancies.AsNoTracking(), Ct)).ToListAsync(Ct);
+        Assert.Contains(linked, row => row.Id == otherDeposit.Id);
+        Assert.All(linked, row => Assert.True(row.PayType is PayTypeEnum.نقدی or PayTypeEnum.تهاتری));
+        var exactRepo = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, exact);
+        var exactExport = await exactRepo.GetCartableAsync(null, 0,
+            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, null, Ct, exportExcel: true);
+        Assert.True(exactRows.Select(row => row.Id).ToHashSet().SetEquals(exactExport.Items.Select(row => row.Id)));
     }
 
     private sealed record RuleSubject(string UserId) : IAccessSubject

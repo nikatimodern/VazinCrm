@@ -33,6 +33,14 @@ public sealed partial class DocumentAccessService : IDocumentAccess
     public Task<bool> HasAsync(string entity, string action, CancellationToken ct) => policies.HasAsync(entity, action, ct);
     public Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct) => policies.HasAnyAsync(entity, action, ct);
     public Task<bool> HasViewAsync(string entity, CancellationToken ct) => policies.HasViewAsync(entity, ct);
+    public async Task<bool> CanViewAccountancyPaymentTypeAsync(CRM.Core.Domain.Accountancies.Enum.PayTypeEnum payType, CancellationToken ct)
+    {
+        foreach (var permission in CRM.Core.Domain.AccessCatalog.Policies.AccountancyViewAccessRules.Permissions)
+            if (permission.PayType == payType)
+                return await policies.HasGeneralAccountancyViewAsync(ct) ||
+                    await policies.HasAnyAsync("Accountancy", permission.Action, ct);
+        return false;
+    }
     public Task<bool> HasCapabilityAsync(string entity, string action, CancellationToken ct) => policies.HasCapabilityAsync(entity, action, ct);
     private Task<DealOwnerAccess> OwnersAsync(string permission, CancellationToken ct) => policies.OwnersAsync(permission, ct);
 }

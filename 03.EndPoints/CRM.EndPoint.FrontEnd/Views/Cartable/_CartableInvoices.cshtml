@@ -38,10 +38,11 @@
                 <div class="cartable-list-toolbar__actions pf-list-actions">
                     <select id="cartableInvoicePayType" class="form-select form-select-sm pf-list-select" data-invoice-filter aria-label="نوع پرداخت">
                         <option value="">همه انواع پرداخت</option>
-                        <option value="1">نقدی</option>
-                        <option value="2">چکی</option>
-                        <option value="3">اعتباری</option>
-                        <option value="4">تهاتری</option>
+                        @foreach (var permission in CRM.Core.Domain.AccessCatalog.Policies.AccountancyViewAccessRules.Permissions) {
+                            if (await DocumentAccess.CanViewAccountancyPaymentTypeAsync(permission.PayType, Context.RequestAborted)) {
+                                <option value="@((int)permission.PayType)">@permission.PayType</option>
+                            }
+                        }
                     </select>
                     <button type="button" class="crm-toolbar-icon" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته" data-filterVarConfig="cartableInvoiceAdvancedFilter" data-filterCallBack="GetCartableInvoices" data-filterContentId="cartableInvoiceChips" data-filterInpSearchId="cartableInvoiceSearch" onclick="ShowFilterPopup(this)">
                         <partial name="~/Views/Shared/Icons/_ToolbarFilter.cshtml" />

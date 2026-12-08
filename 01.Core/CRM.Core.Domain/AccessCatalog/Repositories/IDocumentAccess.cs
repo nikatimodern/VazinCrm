@@ -62,5 +62,6 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<bool> CanExportDepositAsync(Guid id, CancellationToken ct);
     Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct);
     Task<bool> HasViewAsync(string entity, CancellationToken ct);
+    Task<bool> CanViewAccountancyPaymentTypeAsync(CRM.Core.Domain.Accountancies.Enum.PayTypeEnum payType, CancellationToken ct) => Task.FromResult(false);
 }
 public sealed record DealDocumentCreationAccess(bool CanCreatePreFactor, bool CanCreateReport);

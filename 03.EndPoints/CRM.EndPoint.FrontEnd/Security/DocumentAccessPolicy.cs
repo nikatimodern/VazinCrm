@@ -156,5 +156,7 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
 
     public Task<bool> HasViewAsync(string entity, CancellationToken ct) =>
         access.HasViewAsync(entity, ct);
+    public Task<bool> CanViewAccountancyPaymentTypeAsync(CRM.Core.Domain.Accountancies.Enum.PayTypeEnum payType, CancellationToken ct) =>
+        access.CanViewAccountancyPaymentTypeAsync(payType, ct);
 
 }

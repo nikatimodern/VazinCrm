@@ -12,12 +12,33 @@ namespace CRM.Infrastructures.Sql.AccessCatalog.Policies;
 
 internal sealed class AccountancyEntityPolicy(AccessPolicyContext context) : EntityAccessPolicy<Accountancy>(context)
 {
-    protected override Task<bool> NeedsRecordQueryAsync(string action, CancellationToken ct) =>
-        action == "Approve" ? Task.FromResult(true) : base.NeedsRecordQueryAsync(action, ct);
+    // General View remains an explicit grant for all methods; exact views are independent.
+    public override bool RequiresView(string action) =>
+        !AccountancyViewAccessRules.IsExactView(action) && base.RequiresView(action);
+
+    public override Task<bool> HasViewAsync(CancellationToken ct) => Registry.HasViewAsync(Entity, ct);
+
+    protected override Task<bool> NeedsRecordQueryAsync(string action, CancellationToken ct) => Task.FromResult(true);
+
+    public override async Task<IQueryable<Accountancy>> ApplyAsync(IQueryable<Accountancy> query, string action, CancellationToken ct)
+    {
+        if (action != "View") return await base.ApplyAsync(query, action, ct);
+        var visible = (await base.ApplyAsync(query, action, ct)).Select(row => row.Id);
+        foreach (var permission in AccountancyViewAccessRules.Permissions)
+        {
+            if (!await Registry.HasAnyAsync(Entity, permission.Action, ct)) continue;
+            var exact = await base.ApplyAsync(query, permission.Action, ct);
+            visible = visible.Union(exact.Select(row => row.Id));
+        }
+        return query.Where(row => visible.Contains(row.Id));
+    }
 
     protected override async Task<IQueryable<Accountancy>> ApplyGrantAsync(IQueryable<Accountancy> query, string action, CancellationToken ct)
     {
-        if (action != "Approve") return await base.ApplyGrantAsync(query, action, ct);
+        if (action == "View" || AccountancyViewAccessRules.IsExactView(action))
+            return await base.ApplyGrantAsync(query, action, ct);
+        query = await ApplyAsync(query, "View", ct);
+        if (action != "Approve") return await ScopeQueryAsync(query, action, ct, includeView: false);
 
         IQueryable<System.Guid>? permitted = null;
         foreach (var permission in AccountancyApprovalAccessRules.Permissions)
@@ -33,6 +54,8 @@ internal sealed class AccountancyEntityPolicy(AccessPolicyContext context) : Ent
 
     protected override async Task<Expression<System.Func<Accountancy, bool>>> FilterAsync(string action, CancellationToken ct)
     {
+        if (AccountancyViewAccessRules.IsExactView(action))
+            return AccountancyViewAccessRules.For(await OwnersAsync(action, ct), action);
         if (!AccountancyApprovalAccessRules.IsApprovalAction(action))
             return AccountancyAccessRules.For(await OwnersAsync(action, ct), action);
         var grants = new Dictionary<string, DealOwnerAccess>();

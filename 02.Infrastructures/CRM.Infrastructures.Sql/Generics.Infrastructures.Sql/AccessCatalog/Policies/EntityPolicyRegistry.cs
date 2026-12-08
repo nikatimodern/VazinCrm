@@ -127,10 +127,21 @@ internal sealed class EntityPolicyRegistry
     public Task<bool> HasAsync(string entity, string action, CancellationToken ct) =>
         CheckAsync(entity, action, (policy, key) => policy.HasAsync(key, ct), ct, requireUnrestrictedBranch: true);
     public Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct) =>
+        entity == "Accountancy" && action == "View" ? HasViewAsync(entity, ct) :
         CheckAsync(entity, action, (policy, key) => policy.HasAnyAsync(key, ct), ct);
-    public Task<bool> HasViewAsync(string entity, CancellationToken ct) =>
-        CheckAsync(entity, "View", (policy, _) => policy.HasViewAsync(ct), ct);
+    internal Task<bool> HasGeneralAccountancyViewAsync(CancellationToken ct) =>
+        CheckAsync("Accountancy", "View", (policy, key) => policy.HasAnyAsync(key, ct), ct);
+    public async Task<bool> HasViewAsync(string entity, CancellationToken ct)
+    {
+        if (entity != "Accountancy")
+            return await CheckAsync(entity, "View", (policy, _) => policy.HasViewAsync(ct), ct);
+        if (await HasGeneralAccountancyViewAsync(ct)) return true;
+        foreach (var permission in AccountancyViewAccessRules.Permissions)
+            if (await HasAnyAsync(entity, permission.Action, ct)) return true;
+        return false;
+    }
     public Task<bool> HasCapabilityAsync(string entity, string action, CancellationToken ct) =>
+        entity == "Accountancy" && action == "View" ? HasViewAsync(entity, ct) :
         CheckAsync(entity, action, (policy, key) => policy.HasCapabilityAsync(key, ct), ct, requireView: true);
 
     private async Task<AccessSnapshot> SnapshotAsync(CancellationToken ct)
@@ -225,15 +236,18 @@ internal sealed class EntityPolicyRegistry
     // record conditions, mandatory dependencies and the parent's View are retained.
     internal async Task<IQueryable<T>> ApplyLinkedViewAsync<T, TParent>(
         IQueryable<T> query, IQueryable<TParent> parents,
-        Expression<Func<T, Guid?>> parentId, CancellationToken ct)
+        Expression<Func<T, Guid?>> parentId, CancellationToken ct, string viewAction = "View")
         where T : BaseEntity where TParent : BaseEntity
     {
-        var key = new PermissionKey(typeof(T).Name, "View");
+        var key = new PermissionKey(typeof(T).Name, viewAction);
         if (!records.ContainsKey(typeof(T)) || !records.ContainsKey(typeof(TParent)) ||
             !EnterRecordQuery(key)) return query.Where(row => false);
         try
         {
-            if (!await HasViewAsync(key.Entity, ct)) return query.Where(row => false);
+            var canView = key.Entity == "Accountancy"
+                ? key.Action == "View" ? await HasGeneralAccountancyViewAsync(ct) : await HasAnyAsync(key.Entity, key.Action, ct)
+                : await HasViewAsync(key.Entity, ct);
+            if (!canView) return query.Where(row => false);
             var snapshot = await SnapshotAsync(ct);
             if (snapshot.AssignmentBranches(key.ToString()) is { } assignments)
             {

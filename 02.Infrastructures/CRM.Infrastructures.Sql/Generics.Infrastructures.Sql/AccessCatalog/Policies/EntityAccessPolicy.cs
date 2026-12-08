@@ -85,7 +85,7 @@ internal class EntityAccessPolicy<T>(AccessPolicyContext context) : CatalogEntit
     public async Task<IQueryable<Guid?>> VisibleIdsAsync(string action, CancellationToken ct) =>
         (await ApplyAsync(Records, action, ct)).Select(row => (Guid?)row.Id);
 
-    public async Task<IQueryable<T>> ApplyAsync(IQueryable<T> query, string action, CancellationToken ct)
+    public virtual async Task<IQueryable<T>> ApplyAsync(IQueryable<T> query, string action, CancellationToken ct)
     {
         var key = new PermissionKey(Entity, action);
         if (!Registry.EnterRecordQuery(key)) return query.Where(row => false);
