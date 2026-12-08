@@ -2572,11 +2572,16 @@
         display:contents;
     }
     .pf-unified-card .pf-compact-operations__header {
-        grid-area:workflow; align-self:center;
-        justify-content:flex-end; min-width:0;
+        grid-area:workflow; align-self:stretch;
+        justify-content:center; min-width:0;
+        padding:3px 6px; border:1px solid var(--pf-border);
+        border-radius:7px; background:#fff;
     }
     .pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed {
-        max-width:100%;
+        max-width:100%; margin-inline-start:0; justify-content:center;
+    }
+    .pf-unified-card .pf-accepted-card__content > .pf-accepted-card__progress {
+        align-self:stretch; display:flex; flex-direction:column; justify-content:center;
     }
     .pf-unified-card .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
     .pf-unified-card .pf-compact-operations .pf-compact-toggle {
