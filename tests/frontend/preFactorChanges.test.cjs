@@ -342,6 +342,7 @@ test("invoice filters, pagination, stale responses and permission denial", async
     const end = source.indexOf("const GetRequestManagingDirector", start);
     assert.ok(start >= 0 && end > start);
     const controls = {
+        '[data-document-permission="Accountancy.ExportExcel"]': {},
         "#cartableInvoiceSearch": { value: "  sample  " },
         "#cartableInvoicePayType": { value: "4" },
         "input[name='cartableInvoiceFilter']:checked": { value: "1" },
@@ -371,7 +372,7 @@ test("invoice filters, pagination, stale responses and permission denial", async
         updateFilterSwitchState: () => {},
         initPaymentPartial: () => {}
     };
-    const load = vm.runInNewContext(source.slice(start, end) + "\nGetCartableInvoices", context);
+    const { load, exportRows } = vm.runInNewContext(source.slice(start, end) + "\n({ load: GetCartableInvoices, exportRows: exportCartableInvoices })", context);
     await load(1);
     await load(2);
     assert.equal(requests[1].method, "POST");
@@ -395,7 +396,13 @@ test("invoice filters, pagination, stale responses and permission denial", async
     await load(2);
     requests[2].onSuccess(result);
     assert.equal(controls["[data-invoice-scroll]"].scrollTop, 100);
+    await exportRows();
+    assert.equal(requests[3].url, "/Accountancy/CartableInvoicesExportToExcel");
+    assert.equal(requests[3].responseType, "blob");
+    const { page, ...listFilters } = requests[2].data;
+    assert.deepEqual(requests[3].data, listFilters);
     allowed = false;
     await load(1);
-    assert.equal(requests.length, 3);
+    await exportRows();
+    assert.equal(requests.length, 4);
 });

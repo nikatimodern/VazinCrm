@@ -1057,7 +1057,7 @@ public sealed partial class TaxationSqlTests
         {
             Id = Guid.NewGuid(), pfid = sales.Id, InvoiceType = InvoiceTypeEnum.پیش_فاکتور,
             AccType = AcEnum.برگشتی, PayType = PayTypeEnum.تهاتری, BackWard = 1m,
-            UserCreatorID = owner, Status = status
+            UserCreatorID = owner, Status = status, VosolDateM = new DateTime(2026, 12, 1)
         };
         db.Accountancies.AddRange(Enumerable.Range(0, 51).Select(_ => Return(actor.Id, AccStatusEnum.در_دست_تایید)));
         db.Accountancies.AddRange(Return(other.Id, AccStatusEnum.در_دست_تایید),
@@ -1077,6 +1077,35 @@ public sealed partial class TaxationSqlTests
         Assert.Single(page2.Items);
         Assert.Empty(page1.Items.Select(row => row.Id).Intersect(page2.Items.Select(row => row.Id)));
         Assert.All(page1.Items.Concat(page2.Items), row => Assert.Equal(actor.Id, row.UserCreatorID));
+
+        var filter = new QueryFilter(null, 0, 0, null, true, false, null, true,
+            new DateTime(2026, 12, 1), new DateTime(2026, 12, 2).AddTicks(-1), true, actor.Id);
+        var filteredPage = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
+            1, PayTypeEnum.تهاتری, Ct, page: 1, filter: filter);
+        Assert.Equal(51, filteredPage.TotalCount);
+        Assert.Equal(50, filteredPage.Items.Count);
+        Assert.Equal(53, filteredPage.FilterCounts[-1]);
+        Assert.False(await access.CanExportExcelAsync("Accountancy", Ct));
+        var deniedExport = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
+            1, PayTypeEnum.تهاتری, Ct, filter: filter, exportExcel: true);
+        Assert.Empty(deniedExport.Items);
+
+        var entity = await users.AccessEntities.SingleAsync(e => e.Key == "Accountancy", Ct);
+        users.AccessUserPermissions.Add(new()
+        {
+            UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.All,
+            AccessPermission = new() { AccessEntity = entity, Key = "ExportExcel", SupportsScope = false }
+        });
+        await users.SaveChangesAsync(Ct);
+        var exportScopes = new AccessScopeService(users);
+        var exportAccess = new DocumentAccessService(new RuleSubject(actor.Id), exportScopes, db, new SalesDocumentAccess(exportScopes));
+        Assert.True(await exportAccess.CanExportExcelAsync("Accountancy", Ct));
+        var exportRepository = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, exportAccess);
+        var exported = await exportRepository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
+            1, PayTypeEnum.تهاتری, Ct, filter: filter, exportExcel: true);
+        Assert.Equal(51, exported.Items.Count);
+        Assert.True(page1.Items.Concat(page2.Items).Select(row => row.Id).ToHashSet().SetEquals(exported.Items.Select(row => row.Id)));
+        Assert.All(exported.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
     }
 
     private sealed record RuleSubject(string UserId) : IAccessSubject
