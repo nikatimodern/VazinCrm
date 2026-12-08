@@ -175,6 +175,12 @@
                             <div class="pf-accepted-card__row"><span>کارشناس تأمین</span><strong>@(card.SupplyExpert ?? "-")</strong></div>
                         </section>
 
+                        @if (!showMore) {
+                            <section class="pf-accepted-card__section pf-compact-empty" aria-label="عملیات">
+                                <h3><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
+                                <div class="pf-compact-empty__message">عملیات قابل انجامی وجود ندارد.</div>
+                            </section>
+                        }
                     </div>
 
                     <div class="pf-accepted-card__progress">

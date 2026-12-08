@@ -2493,7 +2493,8 @@
 .pf-unified-card .pf-compact-operations .pf-accepted-card__invoice-selected-label:not(.d-none) { color:var(--pf-operation-accent); font-size:10px; }
 .pf-unified-card .pf-compact-more { display:none; min-width:0; transition:none; animation:none; }
 .pf-unified-card .pf-compact-more.is-open { display:block; }
-.pf-unified-card .pf-compact-more__heading { display:none; }
+.pf-unified-card .pf-compact-more__heading,
+.pf-unified-card .pf-compact-empty { display:none; }
 .pf-unified-card .pf-compact-more__content {
     direction:rtl; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
     padding:6px 0 2px; margin-top:4px; border-top:1px solid var(--pf-border);
@@ -2544,41 +2545,49 @@
     background:#F0F1F7; border-color:#C9CED6; color:#838E98;
 }
 
-/* Responsive shared workflow: the card's own width, not the viewport or host tab,
-   determines whether the same action panel is a disclosure or a third section. */
+/* The card's own container width controls the three-section layout.
+   At wide widths the fixed document actions sit beside, not below, the tracker. */
 @container accepted-prefactor (min-width:1200px) {
-    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
         --pf-wide-action-rail:32px;
         grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr) var(--pf-wide-action-rail);
         grid-template-areas:
             "facts facts facts actions"
             "customer financial operations actions"
-            "progress progress progress actions"
-            "workflow workflow workflow workflow"
+            "progress progress workflow actions"
             "description description description description";
     }
-    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more):has(.pf-accepted-card__action-list > button:nth-of-type(9)) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body):has(.pf-accepted-card__action-list > button:nth-of-type(9)) {
         --pf-wide-action-rail:64px;
     }
-    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more):not(:has(> .pf-accepted-card__actions)) {
-        --pf-wide-action-rail:0px;
-    }
-    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more):not(:has(> .pf-compact-operations .pf-compact-group--fixed)) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body):not(:has(> .pf-accepted-card__actions)) {
+        grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr);
         grid-template-areas:
-            "facts facts facts actions"
-            "customer financial operations actions"
-            "progress progress progress actions"
-            "description description description description";
+            "facts facts facts"
+            "customer financial operations"
+            "progress progress workflow"
+            "description description description";
     }
-    .pf-unified-card .pf-accepted-card__content:has(> .pf-compact-operations > .pf-compact-more) > :is(.pf-accepted-card__body,.pf-compact-operations) {
+    .pf-unified-card .pf-accepted-card__content > :is(.pf-accepted-card__body,.pf-compact-operations) {
         display:contents;
     }
-    .pf-unified-card .pf-accepted-card__content:has(> .pf-compact-operations > .pf-compact-more) .pf-compact-operations__header {
-        grid-area:workflow;
+    .pf-unified-card .pf-compact-operations__header {
+        grid-area:workflow; align-self:center;
+        justify-content:flex-end; min-width:0;
     }
-    .pf-unified-card .pf-compact-operations:has(> .pf-compact-more) .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
-    .pf-unified-card .pf-compact-operations:has(> .pf-compact-more) .pf-compact-toggle {
+    .pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed {
+        max-width:100%;
+    }
+    .pf-unified-card .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
+    .pf-unified-card .pf-compact-operations .pf-compact-toggle {
         display:none;
+    }
+    .pf-unified-card .pf-compact-empty {
+        grid-area:operations; display:flex; flex-direction:column; align-self:stretch;
+    }
+    .pf-unified-card .pf-compact-empty__message {
+        display:grid; place-items:center; flex:1 1 auto;
+        padding:8px; text-align:center; color:var(--pf-muted); font:11px/1.7 IRANSans;
     }
     .pf-unified-card .pf-compact-operations > .pf-compact-more {
         display:block; grid-area:operations; align-self:stretch;
