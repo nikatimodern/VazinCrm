@@ -23,6 +23,9 @@ Read the access catalog section of the repository AGENTS.md. Follow its registra
 - No per-row SQL authorization in rendering or bulk workflows. No parallel EF queries on the same context. Preserve exact child-to-parent matches when batching relationship validation.
 - Use the record policy on each source of a count or total. For a command that changes child records, check every affected record inside the write path. Render the action from that same set of authorized records.
 
+## Soft-delete and access policy
+- A soft-deleted record is nonexistent for ordinary access evaluation. Do not use `IgnoreQueryFilters()` in policy roots, scope queries, record dependencies, authorization batches, or ownership validation. Missing/deleted IDs must deny normal record access, even if a grant is All. Keep the separately authorized recycle-bin and deleted-pre-factor display/production-print exceptions local to those read/restore paths; they must never authorize normal writes. Follow [the central EF Core policy](../efcore-sqlserver/SKILL.md#mandatory-soft-delete-policy).
+
 ## Conditions and dependencies
 
 - Declare rules by exact permission key in the shared rule catalog. Keep condition definitions as data and resolve them through registered subject evaluators or typed SQL field bindings. A record condition filters eligible rows. A general capability only indicates that the user may have eligible rows.

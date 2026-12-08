@@ -48,6 +48,14 @@ For new features, prefer the intended architecture. Do not add business rules to
 - Never execute destructive SQL, database migrations, schema updates, or writes to production/external databases without explicit approval. Migration generation also requires explicit request.
 - For cross-database operations, do not assume a single transaction covers CRM and Sepidar; identify partial-failure and retry risks.
 
+## Mandatory soft-delete policy
+- For every entity with `IsDeleted`, a row with `IsDeleted = true` is logically nonexistent. Keep EF Core global query filters enabled in ordinary reads, searches, aggregates, reports, permission/ownership checks, validation, workflow and financial locks, and writes.
+- Do not use `IgnoreQueryFilters()` or equivalent bypasses (including raw SQL or navigation lookups that reintroduce deleted rows) in ordinary feature code, shared repositories, access policies or subqueries. Verify entity mappings and apply explicit active-row predicates where needed.
+- The only approved feature exceptions are the recycle bin (list/restore with full authorization), the explicit pre-factor eye toggle (opt-in deleted pre-factor display only), and reading the linked pre-factor for production-order display/print. Keep bypasses local to those operations, restricted to intended IDs/entity, with active filters on unrelated rows and normal authorization; never propagate them into ordinary writes, approvals or financial locks.
+- Existing allocation and inventory/warehouse movement bypasses inherited from `main` are temporarily grandfathered for separate review. Leave them unchanged; do not extend or copy them. No new exception without explicit user approval.
+- Validate every non-new submitted child ID against active children of the same parent; reject deleted, nonexistent or foreign IDs. Handle new IDs separately. Resolve deletion-side effects transactionally or prevent invalid deletion rather than reading deleted records.
+- Before completing backend changes run `git grep -n -F 'IgnoreQueryFilters' -- '*.cs' '*.cshtml'` across the entire tracked source, compare occurrences with the base branch, review every new/changed call and equivalent bypass, and test affected deleted IDs and exceptions. Report actual verification and gaps; a truncated diff is not a full audit.
+
 ## Frontend conventions
 - Inspect related Razor, JavaScript, CSS, and shared utilities before making changes.
 - Prefer TomSelect for enhanced selects; do not introduce Select2 in new code. Consider migrating touched Select2 controls when practical and within scope.
