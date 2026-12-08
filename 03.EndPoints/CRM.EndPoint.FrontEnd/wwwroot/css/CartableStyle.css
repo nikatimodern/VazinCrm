@@ -2641,7 +2641,7 @@
 }
 
 /* Give operations a narrower column only when the card has ample width. */
-@container accepted-prefactor (min-width:1500px) {
+@container accepted-prefactor (min-width:1400px) {
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
         --pf-wide-operations-size:.85fr;
     }
