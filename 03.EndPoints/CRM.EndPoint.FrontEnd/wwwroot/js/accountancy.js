@@ -245,7 +245,7 @@ const ShowVosolCheckInvoiceModal = async (itemId, isTransfered) => {
     vosolModal.querySelector("input[name='transferToName']").value = transfer?.toName ?? "";
     toggleElementsRequired(vosolModal.querySelector("select[name='bankAccountId']"), !isTransfered);
     
-    await getAllBankAccounts([{ element: "#InvoiceVosolModalId select[name='bankAccountId']", type: [1] }]);
+    await getAllBankAccounts([{ element: "#InvoiceVosolModalId select[name='bankAccountId']", type: [1], historicalId: acc.accData.vosoled && !isTransfered ? acc.accData.bankAccountId : null, historicalText: acc.accData.bankAccountTxt }]);
 
     const bankAccountSelect = document.querySelector("#InvoiceVosolModalId select[name='bankAccountId']");
     if (!isTransfered && bankAccountSelect) {
@@ -276,7 +276,7 @@ async function submitVosolInvoice() {
     const model = {
         ...mySer.convertFormToJSON("PayFactorVosolFormId"),
         id: checkAccId,
-        bankAccountTxt: bankAccountSelect?.selectedOptions[0]?.innerText ?? null,
+        bankAccountTxt: bankAccountSelectionText(bankAccountSelect) || null,
     };
     
     model.bankAccountId = model.bankAccountId === "" ? null : model.bankAccountId;
@@ -301,7 +301,7 @@ function closeModalVosolInvoice() {
 }
 
 
-const ShowVosolEtebariInvoiceModal = async (parentId, pfId, payType) => {
+const ShowVosolEtebariInvoiceModal = async (parentId, pfId, payType, original = null) => {
     suspendPaymentListModal();
     AccParentId = parentId;
     InvoiceType = 1;
@@ -315,14 +315,14 @@ const ShowVosolEtebariInvoiceModal = async (parentId, pfId, payType) => {
     
     document.getElementById("DivEtebariId")?.classList.add("d-none");
     
-    await ShowModalInvoice(1);
+    await ShowModalInvoice(1, original);
 };
 
-const ShowVosolInvoiceModal = async (itemId, pfId, payType, isTransfered) => {
+const ShowVosolInvoiceModal = async (itemId, pfId, payType, isTransfered, original = null) => {
     if (payType === 2) { // چکی
         await ShowVosolCheckInvoiceModal(itemId, isTransfered);
     } else {
-        await ShowVosolEtebariInvoiceModal(itemId, pfId, payType);
+        await ShowVosolEtebariInvoiceModal(itemId, pfId, payType, original);
     }
 };
 
@@ -450,9 +450,9 @@ const ShowModalAddInvoice = async () => {
 };
 
 
-const ShowModalInvoice = async (acType = 1) => {
+const ShowModalInvoice = async (acType = 1, original = null) => {
     AccType = acType;
-    await getAllBankAccounts([{ element: "#InvoiceModalId select[name='bankAccountId']", type: [1] }]);
+    await getAllBankAccounts([{ element: "#InvoiceModalId select[name='bankAccountId']", type: [1], historicalId: original?.bankAccountId, historicalText: original?.bankAccountTxt }]);
     
     const invoiceModalElm = document.getElementById("InvoiceModalId");
     if (AccType === 1) {
@@ -494,9 +494,9 @@ const ShowEditModalInvoice = async (id) => {
     }
     
     if (data.parentId) {
-        await ShowVosolInvoiceModal(data.parentId, data.pfid, data.payType);
+        await ShowVosolInvoiceModal(data.parentId, data.pfid, data.payType, undefined, data);
     } else {
-        await ShowModalInvoice(data.accType);
+        await ShowModalInvoice(data.accType, data);
     }
     
     data.reciveAmount = data.accType === 2 ? data.backWard : data.credit;
@@ -534,7 +534,7 @@ async function showPayment(id, parent = false) {
     const data = await getAccountancy(id, parent);
     if (!data) return;
     
-    await getAllBankAccounts([{ element: "#ShowPaymentModal select[name='bankAccountId']", type: [1], isDisable: true }]);
+    await getAllBankAccounts([{ element: "#ShowPaymentModal select[name='bankAccountId']", type: [1], isDisable: true, historicalId: data.accData.bankAccountId, historicalText: data.accData.bankAccountTxt }]);
     
     let accData = data.accData;
     
@@ -630,7 +630,7 @@ const submitInvoice = async () => {
     }
     
     if (accData.payType === 1) {
-        accData.bankAccountTxt = document.querySelector("#PayFactorFormId [name='bankAccountId']").selectedOptions[0].innerText;
+        accData.bankAccountTxt = bankAccountSelectionText(document.querySelector("#PayFactorFormId [name='bankAccountId']"));
     } else if (accData.payType === 4) {
         accData.bankAccountId = null;
     } else {

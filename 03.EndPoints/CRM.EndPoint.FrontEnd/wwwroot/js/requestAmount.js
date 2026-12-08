@@ -338,7 +338,6 @@ function cancelRequestAmountPaymentModal() {
 }
 
 
-let isLoadedBankAccounts = false;
 let requestPaymentTargetContext = null;
 
 // A single request is loaded by its ID; grouped payments already have the
@@ -408,6 +407,8 @@ async function refreshRequestAmountBankAccountOptions(savedAccountId = null) {
             isTomSelect: true,
             preferredCustomerId: linkedPersonId,
             onlyLinkedToCustomer: isPersonTarget || !context,
+            historicalId: paymentData.id ? paymentData.toAccountId : null,
+            historicalText: paymentData.toAccountTxt,
         },
     ], true);
 
@@ -427,8 +428,6 @@ async function refreshRequestAmountBankAccountOptions(savedAccountId = null) {
         } else {
             warning = "حساب ثبت‌شده برای این درخواست وجه قابل انتخاب نیست.";
         }
-    } else if (accountIds.length === 1) {
-        dropdown.setValue(accountIds[0], true);
     }
 
     if (warning) {
@@ -452,15 +451,17 @@ const openNewRequestAmountBankAccount = () => {
 const showAttachReqAmount = async (id) => {
     if (id) reqAmountId = id;
 
-    if (!isLoadedBankAccounts) {
-        await getAllBankAccounts([
-            { element: "#reqAmountAttachModal select[name='fromAccountId']", type: [1] },
-        ]);
-        isLoadedBankAccounts = true;
-    }
+    const from = reqAmountAttachModal.querySelector("select[name='fromAccountId']");
+    const wasOpen = reqAmountAttachModal.classList.contains("show");
+    const previousFrom = wasOpen ? from.value : "";
+    const previousTo = wasOpen ? reqAmountAttachModal.querySelector("select[name='toAccountId']").value : "";
+    await getAllBankAccounts([
+        { element: from, type: [1], historicalId: paymentData.id ? paymentData.fromAccountId : null, historicalText: paymentData.fromAccountTxt },
+    ]);
+    from.value = previousFrom || paymentData.fromAccountId || "";
 
     requestPaymentTargetContext = await resolveRequestPaymentTarget();
-    await refreshRequestAmountBankAccountOptions();
+    await refreshRequestAmountBankAccountOptions(previousTo || null);
     ModalToggle(reqAmountAttachModal, "show");
 };
 
@@ -506,8 +507,8 @@ const submitReqAmountAttach = async () => {
         ...formData,
         requestAmountPayments,
         attachments: reqAmountAttachment,
-        toAccountTxt: toAccountElm.selectedOptions[0].innerText,
-        fromAccountTxt: fromAccountElm.selectedOptions[0].innerText,
+        toAccountTxt: bankAccountSelectionText(toAccountElm),
+        fromAccountTxt: bankAccountSelectionText(fromAccountElm),
         paymentMode: isGroupPayment && requestAmountPaymentMap?.length > 1 ? 1 : 0,
     };
     

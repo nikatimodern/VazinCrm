@@ -1579,6 +1579,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (model == null) return BadRequest();
             var sourceId = model.Id != Guid.Empty ? model.Id : model.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
+            if (!await IsAccountancyBankSelectionValidAsync(model, ct))
+                return BadRequest("حساب بانکی انتخاب‌شده فعال یا معتبر نیست.");
             if (model.Id != Guid.Empty &&
                 (await depositFinancial.GetDepositAsync(model.Id, ct))?.GetChequeModificationRestriction() is { } restriction)
                 return Conflict(restriction);
@@ -1611,6 +1613,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var cus = await db.Customers.Where(f => f.Id == model.CustomerId).FirstOrDefaultAsync();
                 //صورت حساب ثبت میشود
                 var accountancyID = await regAccountancy(model, user);
+                if (accountancyID == null) return BadRequest("صورتحساب ثبت نشد.");
 
 
                 // فایل ها ذخیره میشود
@@ -1685,7 +1688,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (!collectionDate.HasValue)
                     return BadRequest("تاریخ وصول چک را وارد کنید.");
                 if (model.BankAccountId is not Guid bankId || bankId == Guid.Empty ||
-                    !await depositFinancial.HasAvailableCollectionBankAsync(bankId, ct))
+                    (!(item.Vosoled && item.BankAccountId == bankId) &&
+                     !await depositFinancial.HasAvailableCollectionBankAsync(bankId, ct)))
                     return BadRequest("حساب بانکی مقصد وصول چک را از حساب‌های فعال شرکت انتخاب کنید.");
             }
 
@@ -1711,6 +1715,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (model?.AccData == null) return BadRequest();
             var sourceId = model.AccData.Id != Guid.Empty ? model.AccData.Id : model.AccData.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
+            if (!await IsAccountancyBankSelectionValidAsync(model.AccData, ct))
+                return BadRequest("حساب بانکی انتخاب‌شده فعال یا معتبر نیست.");
             if (model.AccData.Id != Guid.Empty)
             {
                 var original = await depositFinancial.GetDepositAsync(model.AccData.Id, ct);
@@ -1935,6 +1941,18 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var data = await db.OrderHeads.Where(f => f.Id == id).Include(f => f.Orders).FirstOrDefaultAsync();
 
             return View(data);
+        }
+
+        private async Task<bool> IsAccountancyBankSelectionValidAsync(Accountancy model, CancellationToken ct)
+        {
+            if (model.Id != Guid.Empty &&
+                await db.Accountancies.AsNoTracking().AnyAsync(x => x.Id == model.Id &&
+                    x.BankAccountId == model.BankAccountId && x.PayType == model.PayType, ct))
+                return true;
+            if (!model.BankAccountId.HasValue)
+                return model.PayType != PayTypeEnum.نقدی;
+            return await db.BankAccounts.AsNoTracking().AnyAsync(x => x.Id == model.BankAccountId &&
+                x.Active && x.BankAccountType == BankAccountTypeEnum.شرکت, ct);
         }
 
         [Authorize]

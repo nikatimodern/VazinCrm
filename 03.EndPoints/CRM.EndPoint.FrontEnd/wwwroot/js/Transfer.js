@@ -58,7 +58,11 @@ function setTransferModalUI(type) {
 
 const loadTransferAccounts = async (type) => {
     const { fromSelect, toSelect } = transferFields;
-    await getAllBankAccounts([{ element: type === 1 ? toSelect : fromSelect, type: [1] }]);
+    await getAllBankAccounts([{
+        element: type === 1 ? toSelect : fromSelect, type: [1],
+        historicalId: transferData.id ? (type === 1 ? transferData.toAccountId : transferData.fromAccountId) : null,
+        historicalText: type === 1 ? transferData.toAccountTxt : transferData.fromAccountTxt,
+    }]);
 };
 
 function cancelTransferModal() {
@@ -84,8 +88,8 @@ async function submitTransferModal() {
         attachments: transferAttachment,
         toAccountId: formData.toAccountId || null,
         fromAccountId: formData.fromAccountId || null,
-        toAccountTxt: formData.toAccountTxt || toAccountElm.selectedOptions[0]?.innerText,
-        fromAccountTxt: formData.fromAccountTxt || fromAccountElm.selectedOptions[0]?.innerText,
+        toAccountTxt: formData.toAccountTxt || bankAccountSelectionText(toAccountElm),
+        fromAccountTxt: formData.fromAccountTxt || bankAccountSelectionText(fromAccountElm),
     };
     
     await sendApiRequest({

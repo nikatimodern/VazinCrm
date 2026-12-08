@@ -2017,21 +2017,15 @@ const GoToCarEnvelope = () => {
 };
 
 
-const bankAccountsCache = {};
+// Fetch current availability on every opening, including changes by other users.
 const getAllBankAccountsJson = async (rerender, type) => {
-    const key = type ?? "all";
-    
     try {
-        if (rerender || !bankAccountsCache[key]) {
-            bankAccountsCache[key] = sendApiRequest({
-                url: `/Accountancy/GetAllBankAccountJson`,
-                params: { type },
-                showLoading: false,
-            });
-        }
-        return await bankAccountsCache[key];
+        return await sendApiRequest({
+            url: "/Accountancy/GetAllBankAccountJson",
+            params: { type },
+            showLoading: false,
+        });
     } catch (err) {
-        delete bankAccountsCache[key];
         console.log(err);
     }
 };
@@ -2042,6 +2036,8 @@ const getAllBankAccountsJson = async (rerender, type) => {
  * @property {number[]} type
  * @property {boolean} [isDisable]
  * @property {boolean} [isTomSelect]
+ * @property {string|null} [historicalId] Previously saved account of this record only.
+ * @property {string|null} [historicalText] Stored label of that account.
  * @property {string|null} [preferredCustomerId] Prefer accounts attached to this person.
  * @property {boolean} [autoSelectLinked] Select the first matching account if present.
  * @property {boolean} [onlyLinkedToCustomer] Show only supplier/customer accounts linked to preferredCustomerId (or none if missing).
@@ -2061,8 +2057,9 @@ const getAllBankAccounts = async (selects, rerender = false) => {
     toggleElementsDisabled(elementsToToggleDisable);
     
     try {
-        const data = await getAllBankAccountsJson(rerender);
-        if (!Array.isArray(data)) return false;
+        const response = await getAllBankAccountsJson(rerender);
+        const loaded = Array.isArray(response);
+        const data = loaded ? response : [];
         
         resolvedSelects.forEach(x => {
             const preferredPersonId = x.preferredCustomerId
@@ -2078,12 +2075,16 @@ const getAllBankAccounts = async (selects, rerender = false) => {
                 ? data.filter(d => belongsToPerson(d) && (d.type === 2 || d.type === 4))
                 : data.filter(d => x.type.includes(d.type)
                     || (belongsToPerson(d) && (d.type === 2 || d.type === 4)));
+            // The original account is the only historical option allowed in an existing record.
+            if (x.historicalId && x.historicalId !== "00000000-0000-0000-0000-000000000000" && !filteredData.some(d => String(d.value).toLowerCase() === String(x.historicalId).toLowerCase())) {
+                filteredData.push({ value: x.historicalId, accountName: x.historicalText || "حساب بانکی قبلی", historical: true });
+            }
             if (x.isTomSelect) {
                 const ordered = preferredPersonId
                     ? filteredData.slice().sort((a, b) => Number(Boolean(belongsToPerson(b))) - Number(Boolean(belongsToPerson(a))))
                     : filteredData;
                 const preferred = x.autoSelectLinked ? ordered.find(belongsToPerson) : null;
-                createSupplierTomSelect(x.element, ordered, preferred?.value ?? null);
+                createSupplierTomSelect(x.element, ordered, x.historicalId ?? preferred?.value ?? null);
                 return;
             }
             
@@ -2094,14 +2095,14 @@ const getAllBankAccounts = async (selects, rerender = false) => {
                     
                     return {
                         value: item.value,
-                        text: `${ui.title}${ui.details ? ` (${ui.details})` : ""}`,
+                        text: `${ui.title}${ui.details ? ` (${ui.details})` : ""}${item.historical ? " (خارج از فهرست فعال)" : ""}`,
                     };
                 }),
                 true,
                 "انتخاب کنید",
             );
         });
-        return true;
+        return loaded;
         
     } catch (err) {
         console.log(err);
@@ -2110,6 +2111,10 @@ const getAllBankAccounts = async (selects, rerender = false) => {
         toggleElementsDisabled(elementsToToggleDisable, false);
     }
 };
+
+// The status suffix is a UI hint, not part of a stored financial account name.
+const bankAccountSelectionText = select =>
+    select?.selectedOptions[0]?.innerText.replace(/ \(خارج از فهرست فعال\)$/, "") ?? "";
 
 const buildBankAccountText = (item) => {
     const parts = [];
@@ -2180,12 +2185,13 @@ const createSupplierTomSelect = (element, items, selectedId = null, { showOffici
             return {
                 value: item.value,
                 
-                title: ui.title,
+                title: ui.title + (item.historical ? " (خارج از فهرست فعال)" : ""),
                 details: ui.details,
-                text: ui.displayText,
+                text: ui.displayText + (item.historical ? " (خارج از فهرست فعال)" : ""),
                 
                 officialText: ui.officialText,
                 isOfficial: ui.isOfficial,
+                historical: item.historical === true,
                 
                 search: normalizePersianText(`
                     ${ui.title}
@@ -2213,7 +2219,7 @@ const createSupplierTomSelect = (element, items, selectedId = null, { showOffici
                             ${escape(data.title)}
                         </div>
 
-                        ${showOfficial ? `<div class="bank-badge ${!data.isOfficial ? "unofficial" : ""}">
+                        ${showOfficial && !data.historical ? `<div class="bank-badge ${!data.isOfficial ? "unofficial" : ""}">
                             ${escape(data.officialText)}
                         </div>` : ""}
                     </div>
@@ -2228,7 +2234,7 @@ const createSupplierTomSelect = (element, items, selectedId = null, { showOffici
                         ${escape(data.text)}
                     </div>
 
-                    ${showOfficial ? `<div class="bank-badge ${!data.isOfficial ? "unofficial" : ""}">
+                    ${showOfficial && !data.historical ? `<div class="bank-badge ${!data.isOfficial ? "unofficial" : ""}">
                         ${escape(data.officialText)}
                     </div>` : ""}
                 </div>
@@ -2491,8 +2497,6 @@ async function submitAddBankAccount() {
         });
         if (!response || response.status !== 200) return;
         
-        // Saved accounts must be visible to all bank selectors after SPA navigation.
-        Object.keys(bankAccountsCache).forEach(key => delete bankAccountsCache[key]);
         const onSaved = bankAccountModalState.onSaved;
         bankAccountModalState.saving = false;
         ModalToggle(modal, "hide");

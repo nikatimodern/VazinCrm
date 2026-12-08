@@ -48,7 +48,7 @@ public sealed class RequestAmountRepository(CRMContextDb db) : IRequestAmountRep
     public Task<bool> IsDestinationBankAccountValidAsync(Guid accountId, Guid targetPersonId, RequestAmountTargetKind kind, CancellationToken ct)
     {
         var account = db.BankAccounts.AsNoTracking()
-            .Where(b => b.Id == accountId && b.Active);
+            .Where(b => b.Id == accountId);
         // Cashier bank accounts have no CustomerId relationship; preserve their existing flow.
         if (kind == RequestAmountTargetKind.Cashier)
             return account.AnyAsync(b => b.BankAccountType == BankAccountTypeEnum.تنخواه_دار, ct);

@@ -790,9 +790,6 @@
                 data,
                 method: "POST",
                 successMsg: "با موفقیت ویرایش شد",
-                onSuccess: () => {
-                    Object.keys(bankAccountsCache).forEach(key => delete bankAccountsCache[key]);
-                },
             });
             AllBankAccountTbl.ajax.reload(null, false);
         };
