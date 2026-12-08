@@ -2,7 +2,11 @@
 
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.
 
-## Current handoff — 2026-12-08
+## Stage 8.1 dependency audit — 2026-12-08 (latest handoff)
+
+The user approved starting 8.1 and clarified that role-specific **card partials must be removed immediately after their consumer is transferred and verified**, not retained until stage 10. [Stage 8.1 audit](PREFACTOR-CARD-STAGE-8.1.md) records the verified source paths, query and projection differences, shared-card coverage, migration/deletion plan and open runtime gates. 8.1 static audit completed; no application code changed. Next 8.2 (supply) requires explicit instruction. Before migration resolve shared multi-host identity (duplicate accordion/form/select IDs and global assignment lookup), provide authoritative Deal financial state, preserve current list filters/order/count contracts, and verify shared modal hosts. No role partial redesign. Active role-named tab shells stay only until stage 9, then are removed after their module capabilities move. No merge to main, database migration execution or grant changes. No new Build/SQL/browser performance acceptance is claimed.
+
+## Previous handoff — 2026-12-08 (stage 7 baseline)
 
 **Read this checkpoint first.** Stages 1–7 of the PreFactor card consolidation have implementation commits; stage 7 has received repeated user screenshot reviews and the last requested corrections. The next development stage is **8**, not 6 or 7. Stages 8–10 have not started. Do not equate implementation with full runtime acceptance: the user has not supplied exhaustive browser/SQL/performance acceptance.
 
