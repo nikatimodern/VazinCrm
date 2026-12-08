@@ -177,7 +177,7 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
         return new(await query.ToListAsync(ct), pf, deal);
     }
 
-    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null)
+    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null, QueryFilter? filter = null, bool exportExcel = false)
     {
         var baseQuery = await access.ApplyAsync(db.Accountancies.AsNoTracking().Include(x => x.Deal).Include(x => x.AccountancyTransfer).ForPreFactor().OrderByDescending(x => x.CreateDate), "View", ct);
         // Listing is governed by View; approval permissions apply to individual actions.
@@ -197,6 +197,11 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
             baseQuery = baseQuery.Where(f => f.pfSerialNumber == serNum || f.SerialNum == serNum || f.UserCreator.Contains(serVal) || f.CustomerName.Contains(serVal));
         }
 
+        if (filter?.HasFilter == true)
+            baseQuery = baseQuery.ApplyFilter(filter, row => row.CustomerId, row => row.VosolDateM, row => row.UserCreatorID);
+        if (exportExcel)
+            baseQuery = await access.ApplyAsync(baseQuery, "ExportExcel", ct);
+
         var filterCounts = new Dictionary<int, int>
         {
             [-1] = await baseQuery.CountAsync(ct),
@@ -214,6 +219,8 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
         // Count and page the same View-scoped, filtered records. Stable ordering
         // avoids gaps/duplicates for records with equal creation timestamps.
         var totalCount = filterCounts.GetValueOrDefault(type, filterCounts[-1]);
+        if (exportExcel)
+            return new(await query.OrderByDescending(row => row.CreateDate).ThenByDescending(row => row.Id).ToListAsync(ct), filterCounts) { TotalCount = totalCount };
         if (page.HasValue)
         {
             const int pageSize = AccountancyCartable.WorkQueuePageSize;

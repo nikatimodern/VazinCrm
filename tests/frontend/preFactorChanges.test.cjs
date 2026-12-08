@@ -253,7 +253,7 @@ test("completion without OrderHead.View does not request child records", async (
 test("standalone pre-factor approval radio updates request and server counters", async () => {
     const cartableSource = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
     const start = cartableSource.indexOf("function standalonePreFactorFilter");
-    const end = cartableSource.indexOf("const GetCartableInvoices", start);
+    const end = cartableSource.indexOf("function cartableInvoiceFilterModel", start);
     assert.ok(start >= 0 && end > start);
     const controls = {
         "#preFactorListStage": { value: "0" },
@@ -338,12 +338,11 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
 
 test("invoice filters, pagination, stale responses and permission denial", async () => {
     const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
-    const start = source.indexOf("const GetCartableInvoices = async");
+    const start = source.indexOf("function cartableInvoiceFilterModel");
     const end = source.indexOf("const GetRequestManagingDirector", start);
     assert.ok(start >= 0 && end > start);
     const controls = {
         "#cartableInvoiceSearch": { value: "  sample  " },
-        "#cartableInvoiceAccType": { value: "2" },
         "#cartableInvoicePayType": { value: "4" },
         "input[name='cartableInvoiceFilter']:checked": { value: "1" },
         "#cartableInvoiceContent": { querySelector: () => null },
@@ -354,13 +353,15 @@ test("invoice filters, pagination, stale responses and permission denial", async
         "[data-invoice-next]": {},
         "[data-invoice-scroll]": { scrollTop: 300 }
     };
-    const pane = { dataset: { page: "1" }, classList: { contains: () => false }, querySelector: key => controls[key] };
+    const badges = [-1, 1, 2, 3].map(value => ({ dataset: { invoiceStatusCount: String(value) } }));
+    const pane = { dataset: { page: "1" }, classList: { contains: () => false }, querySelector: key => controls[key], querySelectorAll: () => badges };
     const requests = [];
     let current = 0, allowed = true;
     const context = {
         document: { getElementById: () => pane },
         window: {
             AccessLive: { can: () => allowed },
+            cartableInvoiceAdvancedFilter: { filterVar: { DateFilterChk: true, fromDate: "1405/01/01" } },
             PreFactorChanges: { beginRead: () => {
                 const version = ++current;
                 return { isCurrent: () => version === current };
@@ -373,16 +374,19 @@ test("invoice filters, pagination, stale responses and permission denial", async
     const load = vm.runInNewContext(source.slice(start, end) + "\nGetCartableInvoices", context);
     await load(1);
     await load(2);
-    assert.equal(requests[1].params.serVal, "sample");
-    assert.equal(requests[1].params.accType, "2");
-    assert.equal(requests[1].params.payType, "4");
-    assert.equal(requests[1].params.type, "1");
-    assert.equal(requests[1].params.page, 2);
+    assert.equal(requests[1].method, "POST");
+    assert.equal(requests[1].data.serVal, "sample");
+    assert.equal(Object.hasOwn(requests[1].data, "accType"), false);
+    assert.equal(requests[1].data.payType, 4);
+    assert.equal(requests[1].data.type, 1);
+    assert.equal(requests[1].data.page, 2);
+    assert.equal(requests[1].data.filt.fromDate, "1405/01/01");
     requests[0].onSuccess({ data: { html: "stale", page: 1, count: 50, totalCount: 51, pageSize: 50 } });
     assert.notEqual(controls["#cartableInvoiceContent"].innerHTML, "stale");
-    const result = { data: { html: "current", page: 2, count: 1, totalCount: 51, pageSize: 50 } };
+    const result = { data: { html: "current", page: 2, count: 1, totalCount: 51, pageSize: 50, filterCounts: { "-1": 60, "1": 51, "2": 7, "3": 2 } } };
     requests[1].onSuccess(result);
     assert.equal(pane.dataset.page, "2");
+    assert.equal(badges[2].textContent, Number(7).toLocaleString("fa-IR"));
     assert.equal(controls["#cartableInvoiceContent"].innerHTML, "current");
     assert.equal(controls["[data-invoice-scroll]"].scrollTop, 0);
     assert.equal(controls["[data-invoice-next]"].disabled, true);

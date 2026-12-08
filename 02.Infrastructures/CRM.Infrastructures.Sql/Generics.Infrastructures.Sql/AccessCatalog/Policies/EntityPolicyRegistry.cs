@@ -77,7 +77,7 @@ internal sealed class EntityPolicyRegistry
         Register(new SupplyEntityPolicy(context));
         Register(new EntityAccessPolicy<SupplyFactor>(context));
         Accountancy = new AccountancyEntityPolicy(context);
-        Register(Accountancy);
+        Register(Accountancy, excel: true);
         Register(new ExpressionEntityPolicy<RequestAmount>(context, RequestAmountAccessRules.For));
         Register(new EntityAccessPolicy<Payment>(context));
         Register(new EntityAccessPolicy<BankAccount>(context));

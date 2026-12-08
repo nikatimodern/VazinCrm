@@ -6,53 +6,36 @@
                 <span class="cartable-column-count" aria-live="polite">تعداد: <span id="cartableInvoiceCount">—</span></span>
                 <button type="button" class="crm-toolbar-icon crm-toolbar-icon--refresh" title="تازه‌سازی" aria-label="تازه‌سازی" data-invoice-refresh><partial name="~/Views/Shared/Icons/_ToolbarRefresh.cshtml" /></button>
             </div>
-            <div class="cartable-list-toolbar cartable-invoice-toolbar">
-    
-    
-                <div class="search-group cartable-list-toolbar__search">
+            <div class="cartable-list-toolbar pf-list-toolbar">
+                <div class="pf-list-search-filters">
+                    <div class="search-group cartable-list-toolbar__search">
                     <input class="form-control" type="text" id="cartableInvoiceSearch" placeholder="جستجو..." />
                     <div class="search-icon">
                         <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
                     </div>
                 </div>
-    
-    
-                <div class="d-flex gap-2 cartable-invoice-status">
-                    <ul class="filter-switch filter-switch-sm">
-                        <li class="filter-switch-item">
-                            <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilterAll" value="-1" />
-                            <label for="cartableInvoiceFilterAll">همه</label>
-                        </li>
-                        <li class="filter-switch-item">
-                            <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilter1" value="1" checked />
-                            <label for="cartableInvoiceFilter1">
-                                در انتظار تایید
-                                <span class="badge-count filter-count-badge"></span>
-                            </label>
-                        </li>
-                        <li class="filter-switch-item">
-                            <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilter2" value="2" />
-                            <label for="cartableInvoiceFilter2">
-                                تایید شده
-                                <span class="badge-count filter-count-badge"></span>
-                            </label>
-                        </li>
-                        <li class="filter-switch-item">
-                            <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilter3" value="3" />
-                            <label for="cartableInvoiceFilter3">
-                                رد شده
-                                <span class="badge-count filter-count-badge"></span>
-                            </label>
-                        </li>
-                    </ul>
+                    <div class="pf-list-status-row">
+                        <ul class="filter-switch" role="group" aria-label="وضعیت صورتحساب‌ها">
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilterAll" value="-1" />
+                                <label for="cartableInvoiceFilterAll">همه <span class="pf-list-status-count" data-invoice-status-count="-1">—</span></label>
+                            </li>
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilter1" value="1" checked />
+                                <label for="cartableInvoiceFilter1">در انتظار تأیید <span class="pf-list-status-count" data-invoice-status-count="1">—</span></label>
+                            </li>
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilter2" value="2" />
+                                <label for="cartableInvoiceFilter2">تأیید شده <span class="pf-list-status-count" data-invoice-status-count="2">—</span></label>
+                            </li>
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableInvoiceFilter" id="cartableInvoiceFilter3" value="3" />
+                                <label for="cartableInvoiceFilter3">رد شده <span class="pf-list-status-count" data-invoice-status-count="3">—</span></label>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
-    
-                <div class="cartable-list-toolbar__actions invoice-kind-filters">
-                    <select id="cartableInvoiceAccType" class="form-select form-select-sm pf-list-select" data-invoice-filter aria-label="نوع صورتحساب">
-                        <option value="">همه صورتحساب‌ها</option>
-                        <option value="1">واریزی</option>
-                        <option value="2">برگشتی</option>
-                    </select>
+                <div class="cartable-list-toolbar__actions pf-list-actions">
                     <select id="cartableInvoicePayType" class="form-select form-select-sm pf-list-select" data-invoice-filter aria-label="نوع پرداخت">
                         <option value="">همه انواع پرداخت</option>
                         <option value="1">نقدی</option>
@@ -60,9 +43,19 @@
                         <option value="3">اعتباری</option>
                         <option value="4">تهاتری</option>
                     </select>
+                    <button type="button" class="crm-toolbar-icon" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته" data-filterVarConfig="cartableInvoiceAdvancedFilter" data-filterCallBack="GetCartableInvoices" data-filterContentId="cartableInvoiceChips" data-filterInpSearchId="cartableInvoiceSearch" onclick="ShowFilterPopup(this)">
+                        <partial name="~/Views/Shared/Icons/_ToolbarFilter.cshtml" />
+                    </button>
+                    @if (await DocumentAccess.CanExportExcelAsync("Accountancy", Context.RequestAborted)) {
+                        <button type="button" class="crm-toolbar-icon crm-toolbar-icon--excel" data-document-permission="Accountancy.ExportExcel" title="خروجی اکسل" aria-label="خروجی اکسل" onclick="exportCartableInvoices()">
+                            <partial name="~/Views/Shared/Icons/_ToolbarExcel.cshtml" />
+                        </button>
+                    }
                 </div>
+            </div>
+            <div class="cartable-filter-chips"><div id="cartableInvoiceChips" class="ContentFilter"></div></div>
                 @if (await DocumentAccess.HasViewAsync("PreFactor", Context.RequestAborted) && await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
-                    <div class="d-flex align-items-center gap-1 justify-content-end cartable-invoice-actions">
+                    <div class="d-flex align-items-center gap-1 cartable-invoice-actions invoice-registration-row">
                         <button type="button" class="buttonGreen0 deposit-btn py-1 px-2" onclick="showModalPreFactorList(1)">
                             ثبت واریزی
                         </button>
@@ -71,8 +64,6 @@
                         </button>
                     </div>
                 }
-            </div>
-    
             <div class="cartable-document-scroll invoice-list-scroll" data-invoice-scroll>
                 <div class="w-100 mt-1" id="cartableInvoiceContent"></div>
                 <nav class="pf-list-pagination" aria-label="صفحه‌بندی صورتحساب‌ها">

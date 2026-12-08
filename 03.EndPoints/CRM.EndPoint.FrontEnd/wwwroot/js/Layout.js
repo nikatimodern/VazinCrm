@@ -1064,7 +1064,10 @@ const ShowFilterPopup = (filterBtn, filterItemBlackList = []) => {
     
     // Seller
     if (selLabelElm && selChkElm) {
-        if (filterVarConfig === "cashConfigFilter") {
+        if (filterVarConfig === "cartableInvoiceAdvancedFilter") {
+            selLabelElm.textContent = "ثبت توسط";
+            GetSelsOpId("selFilter", null, "#FilterFormId", 1);
+        } else if (filterVarConfig === "cashConfigFilter") {
             selLabelElm.textContent = "کارشناس";
             GetSelsOpId("selFilter", null, "#FilterFormId", 1);
         } else {

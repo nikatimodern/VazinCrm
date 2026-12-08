@@ -44,6 +44,7 @@ public static class AccountancyServicesRegistration
             CRM.Infrastructures.Sql.Accountancies.Repositories.DepositFinancialRepository>();
         services.AddScoped<CRM.EndPoint.FrontEnd.Services.Accountancies.DepositFinancialService>();
         services.AddScoped<IQueryHandler<GetAccountancyCartableQuery, object>, GetAccountancyCartableQueryHandler>();
+        services.AddScoped<IQueryHandler<ExportCartableInvoicesQuery, List<Accountancy>>, ExportCartableInvoicesQueryHandler>();
         services.AddScoped<IQueryHandler<GetAccountancyPaymentsQuery, object>, GetAccountancyPaymentsQueryHandler>();
         services.AddScoped<IQueryHandler<GetCustomerWalletQuery, List<Accountancy>>, GetCustomerWalletQueryHandler>();
         services.AddScoped<IQueryHandler<GetAccountanciesTableQuery, AccountancyTable>, GetAccountanciesTableQueryHandler>();

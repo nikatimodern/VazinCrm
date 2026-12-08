@@ -16,6 +16,7 @@ using CRM.EndPoint.FrontEnd.Models.Accountancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CRM.EndPoint.FrontEnd.Security;
+using CRM.EndPoint.FrontEnd.Services;
 using CRM.Infrastructures.Sql;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
@@ -120,14 +121,39 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         return PartialView(new PaymentListViewModel { Discount = data.Discount, PaymentAmount = data.PaymentAmount, ReciveAmount = data.ReciveAmount, BackwardAmount = data.BackwardAmount, SumTotalAmount = data.SumTotalAmount, SumTotalAmountTax = data.SumTotalAmountTax, TotalTax = data.TotalTax });
     }
 
-    [HttpGet]
-    public async Task<IActionResult> GetCartableInvoicesPartial(string? serVal, int type = 1, PayTypeEnum? payType = null, AcEnum? accType = null, int page = 1, CancellationToken ct = default)
+    private static bool ValidInvoiceFilter(CartableInvoiceFilterVModel model) =>
+        model != null && model.Type is (-1 or 1 or 2 or 3) && model.Page >= 1 &&
+        (!model.PayType.HasValue || Enum.IsDefined(typeof(PayTypeEnum), model.PayType.Value));
+
+    [HttpPost, Authorize(Policy = "NotCustomerOnly")]
+    public async Task<IActionResult> GetCartableInvoicesPartial([FromBody] CartableInvoiceFilterVModel model, CancellationToken ct)
     {
         if (!(await access.GetCartableAccessAsync(ct)).Invoice) return Forbid();
-        if (!ModelState.IsValid || type is not (-1 or 1 or 2 or 3) || page < 1 ||
-            (payType.HasValue && !Enum.IsDefined(typeof(PayTypeEnum), payType.Value)) ||
-            (accType.HasValue && accType.Value is not (AcEnum.واریزی or AcEnum.برگشتی))) return BadRequest();
-        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, CartableEnum.کارشناس_مالی, type, payType, accType, page), ct));
+        if (!ModelState.IsValid || !ValidInvoiceFilter(model)) return BadRequest();
+        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(model.serVal, CartableEnum.کارشناس_مالی,
+            model.Type, model.PayType, Page: model.Page, Filter: model.ToApplicationFilter()), ct));
+    }
+
+    [HttpPost, Authorize(Policy = "NotCustomerOnly")]
+    public async Task<IActionResult> CartableInvoicesExportToExcel([FromBody] CartableInvoiceFilterVModel model, CancellationToken ct)
+    {
+        if (!(await access.GetCartableAccessAsync(ct)).Invoice || !await access.CanExportExcelAsync("Accountancy", ct)) return Forbid();
+        if (!ModelState.IsValid || !ValidInvoiceFilter(model)) return BadRequest();
+        var rows = await dispatcher.QueryAsync(new ExportCartableInvoicesQuery(model.ToApplicationFilter(), model.Type, model.PayType), ct);
+        var columns = new List<ExcelColumnConfig<Accountancy>>
+        {
+            new() { Header = "شماره ثبت", ValueSelector = x => x.SerialNum },
+            new() { Header = "تاریخ ثبت", ValueSelector = x => x.CreateDateTxt },
+            new() { Header = "مشتری", ValueSelector = x => x.CustomerName },
+            new() { Header = "پیش‌فاکتور", ValueSelector = x => x.pfSerialNumber },
+            new() { Header = "نوع پرداخت", ValueSelector = x => x.PayTypeTxt },
+            new() { Header = "نوع صورتحساب", ValueSelector = x => x.AccTypeTxt },
+            new() { Header = "مبلغ (ریال)", ValueSelector = x => x.AccType == AcEnum.برگشتی ? x.BackWard : x.credit, NumberFormat = "#,##0" },
+            new() { Header = "تاریخ واریز", ValueSelector = x => x.VosolDate },
+            new() { Header = "ثبت توسط", ValueSelector = x => x.UserCreator },
+            new() { Header = "وضعیت", ValueSelector = x => x.StatusTxt }
+        };
+        return ExcelExportService.ExportToExcel(rows, columns, "Accountancy");
     }
 
     public async Task<IActionResult> GetAllPaymentCartablePartial(string serVal, CartableEnum cartable, int type = 1, PayTypeEnum? payType = null, CancellationToken ct = default)

@@ -16,6 +16,12 @@ namespace CRM.EndPoint.FrontEnd.Models {
         public bool Standalone { get; set; }
     }
 
+    public class CartableInvoiceFilterVModel : FilterVModel {
+        public int Type { get; set; } = 1;
+        public CRM.Core.Domain.Accountancies.Enum.PayTypeEnum? PayType { get; set; }
+        public int Page { get; set; } = 1;
+    }
+
     public class ReportFilterVModel : FilterVModel {
         public Guid? ResultCallId { get; set; }
         public Guid? FinalResultCallId { get; set; }

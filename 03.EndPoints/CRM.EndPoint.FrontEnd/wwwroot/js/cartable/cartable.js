@@ -156,6 +156,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     initSearchInput("cartableInvoiceSearch", () => GetCartableInvoices());
     initChangeRadio("cartableInvoiceFilter", () => GetCartableInvoices());
     const invoicePane = document.getElementById("CInvoicesId");
+    if (invoicePane) window.cartableInvoiceAdvancedFilter = {};
     invoicePane?.querySelectorAll("[data-invoice-filter]").forEach(el =>
         el.addEventListener("change", () => GetCartableInvoices()));
     invoicePane?.querySelector("[data-invoice-refresh]")?.addEventListener("click", () =>
@@ -464,20 +465,26 @@ const exportStandalonePreFactors = async () => {
     });
 };
 
+function cartableInvoiceFilterModel(pane, page = 1) {
+    if (!pane) return null;
+    const type = pane.querySelector("input[name='cartableInvoiceFilter']:checked")?.value;
+    if (type === undefined) return null;
+    const payType = pane.querySelector("#cartableInvoicePayType")?.value;
+    return {
+        serVal: pane.querySelector("#cartableInvoiceSearch")?.value.trim() ?? "",
+        type: Number(type),
+        page: Math.max(1, Number(page) || 1),
+        payType: payType ? Number(payType) : null,
+        filt: window.cartableInvoiceAdvancedFilter?.filterVar || null
+    };
+}
+
 const GetCartableInvoices = async (page = 1) => {
     const pane = document.getElementById("CInvoicesId");
     if (!pane || pane.classList.contains("d-none") || window.AccessLive?.can("Accountancy", "View") === false) return;
     const container = pane.querySelector("#cartableInvoiceContent");
-    const type = pane.querySelector("input[name='cartableInvoiceFilter']:checked")?.value;
-    if (!container || type === undefined) return;
-    const params = {
-        serVal: pane.querySelector("#cartableInvoiceSearch")?.value.trim() ?? "",
-        type, page: Math.max(1, Number(page) || 1)
-    };
-    const accType = pane.querySelector("#cartableInvoiceAccType")?.value;
-    const payType = pane.querySelector("#cartableInvoicePayType")?.value;
-    if (accType) params.accType = accType;
-    if (payType) params.payType = payType;
+    const params = cartableInvoiceFilterModel(pane, page);
+    if (!container || !params) return;
     // Use the common cancellable DOM-read helper to reject out-of-order results.
     const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
     if (!read) return;
@@ -486,7 +493,7 @@ const GetCartableInvoices = async (page = 1) => {
     await sendApiRequest({
         skeleton: { target: container, retry: () => GetCartableInvoices(params.page) },
         url: "/Accountancy/GetCartableInvoicesPartial",
-        signal: read.signal, params,
+        method: "POST", signal: read.signal, data: params,
         onSuccess: (res) => {
             if (!read.isCurrent()) return;
             const data = res.data;
@@ -500,16 +507,30 @@ const GetCartableInvoices = async (page = 1) => {
             pane.querySelector("[data-invoice-pages]").textContent = format(pages);
             pane.querySelector("[data-invoice-prev]").disabled = data.page <= 1;
             pane.querySelector("[data-invoice-next]").disabled = data.page >= pages;
-            updateFilterSwitchState({
-                wrapperSelector: "#CartableInvoicePane",
-                filterData: data.filterCounts,
-                currentFilterValue: type,
-                searchValue: params.serVal,
-                onChange: () => GetCartableInvoices(),
+            pane.querySelectorAll("[data-invoice-status-count]").forEach(badge => {
+                badge.textContent = format(data.filterCounts?.[badge.dataset.invoiceStatusCount]);
             });
             if (container.querySelector("table.paymentTable")) initPaymentPartial(55, false);
             if (pageChanged) pane.querySelector("[data-invoice-scroll]").scrollTop = 0;
         },
+    });
+};
+
+const exportCartableInvoices = async () => {
+    const pane = document.getElementById("CInvoicesId");
+    if (!pane || pane.classList.contains("d-none") || window.AccessLive?.can("Accountancy", "ExportExcel") === false ||
+        !pane.querySelector('[data-document-permission="Accountancy.ExportExcel"]')) return;
+    const model = cartableInvoiceFilterModel(pane);
+    if (!model) return;
+    delete model.page;
+    await sendApiRequest({
+        url: "/Accountancy/CartableInvoicesExportToExcel", method: "POST", data: model,
+        responseType: "blob", successMsg: null,
+        onSuccess: response => {
+            const url = URL.createObjectURL(response.data);
+            triggerDownload(url, "Accountancy.xlsx");
+            URL.revokeObjectURL(url);
+        }
     });
 };
 
