@@ -2,9 +2,18 @@
 
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.
 
-## PreFactor card consolidation continuation (2026-12-07)
+## Current handoff — 2026-12-08
 
-Before working on the card consolidation, read [the canonical 93-decision reference and roadmap](PREFACTOR-CARD-DECISIONS.md) and the numbered PREFACTOR-CARD-STAGE-1 through STAGE-5 reports. Stages 1–5 have implementation commits; stage 6 (context-independent JavaScript and modal hosts) is next, only on explicit user instruction. The stage-5 schema migration commit cfc4ffacddd97d130160b12e1d3a74d5e26db14a passed Access catalog checks; SQL migrations and grant deployment have not been executed. Preserve the 93 decision IDs, defer unapproved future work, and do not merge to main.
+**Read this checkpoint first.** Stages 1–7 of the PreFactor card consolidation have implementation commits; stage 7 has received repeated user screenshot reviews and the last requested corrections. The next development stage is **8**, not 6 or 7. Stages 8–10 have not started. Do not equate implementation with full runtime acceptance: the user has not supplied exhaustive browser/SQL/performance acceptance.
+
+Verified code baseline: [707550ff](https://github.com/nikatimodern/VazinCrm/commit/707550ff16122972ad7d2f87f14bf30cbf39080b). [Access catalog checks run 47842538868](https://github.com/nikatimodern/VazinCrm/actions/runs/47842538868) completed successfully (solution/Razor build, JavaScript syntax, frontend regression and access catalog checks). SQL integration tests, authenticated browser scenarios and measured SQL/HTTP/HTML performance remain open. This checkpoint supersedes earlier dated resume instructions about stages 6 and 7.
+
+Read [93 decisions and roadmap](PREFACTOR-CARD-DECISIONS.md), [stage 7 final summary](PREFACTOR-CARD-STAGE-7.md), [consumer inventory](PREFACTOR-CARD-INVENTORY.md), AGENTS.md and applicable access/UI skills before further work. Recheck the branch HEAD and CI, and inspect live consumers rather than assume the inventory is still exhaustive.
+
+- Stage 8: migrate remaining role-specific consumers one at a time to the existing shared card; general cartable, customer profile and deal modal already use it. Keep current tabs/filters while checking parity, modal hosts, permissions, refresh and performance per consumer. Do not redesign legacy partials or create another card implementation.
+- Stage 9: module-oriented tabs, unified filters and counts. Final tab list needs user approval; do not assume all proposed tabs were approved.
+- Stage 10: remove only proven-unused legacy code; preserve valuable security, behavioral and regression tests; final build, authorization, workflow and performance acceptance.
+- Do not begin stage 8 without explicit instruction; no main merge, migration execution, automatic grant changes, or unrelated work. User will configure grants manually. Stage 5 migration is generated but not applied.
 
 ## What is already in place
 
@@ -226,4 +235,4 @@ Stage 6.2 CI succeeded. Stage 6.3 implementation and regression checks: [stage 6
 
 ## PreFactor stage 7 checkpoint (2026-12-07)
 
-Stage 6.3 Access catalog checks succeeded. The first unified-card design is implemented in the existing shared partial, used by the general cartable, customer profile and deal modal. See [stage 7](PREFACTOR-CARD-STAGE-7.md). Before migration of role-specific consumers (stage 8), obtain user acceptance of the actual layout and complete runtime verification; no migration execution, grant change or main merge.
+Stage 7 implementation and successive user UI corrections are recorded in [stage 7](PREFACTOR-CARD-STAGE-7.md). The latest handoff above supersedes this historical checkpoint. Before broad migration, retain the runtime acceptance gates and verify current HEAD; no migration execution, grant change or main merge.
