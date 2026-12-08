@@ -9,6 +9,7 @@ using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.ASettings.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Enum;
+using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.Domain.Accountancies.Enum;
@@ -128,37 +129,21 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         var pendingFinancial = (await access.PreFactorsAsync(candidates.Where(p => p.Pftype == 5 && p.AcceptedFinancial != true), "ApproveFinancial", ct)).Select(p => p.Id);
         var pending = query.Where(p => pendingSupply.Contains(p.Id) || pendingSales.Contains(p.Id) || pendingFinancial.Contains(p.Id));
 
-        // History is read-only under the existing parent View scope. Stage-dependent write
-        // conditions must not hide a record after its approval stage has been passed.
-        var supply = await access.HasCapabilityAsync("PreFactor", "ApproveTamin", ct);
-        var sales = await access.HasCapabilityAsync("PreFactor", "ApproveSales", ct);
-        var financial = await access.HasCapabilityAsync("PreFactor", "ApproveFinancial", ct);
-        var viewOnly = !supply && !sales && !financial;
-        var approved = query.Where(p =>
-            (supply && p.Pftype >= 2 && p.Pftype <= 7) ||
-            (sales && p.Pftype >= 5 && p.Pftype <= 7) ||
-            ((financial || viewOnly) && (p.AcceptedFinancial == true || p.Pftype == 6 || p.Pftype == 7)));
-        var rejected = query.Where(p =>
-            ((financial || viewOnly) && p.AcceptedFinancial == false) ||
-            ((sales || viewOnly) && p.Pftype == (int)PreFactorEnum.برگشت_خورده_از_طرف_مدیر_فروش) ||
-            (p.HasReturned && p.Pftype >= 0 && p.Pftype <= 7 && p.PrePftype >= 0 && p.PrePftype <= 7 &&
-                p.PrePftype > p.Pftype && !p.IsDeleted &&
-                (((supply || viewOnly) && p.ReturnFromPftype >= 1 && p.ReturnFromPftype <= 3) ||
-                 ((sales || viewOnly) && p.ReturnFromPftype == 4) ||
-                 ((financial || viewOnly) && p.ReturnFromPftype >= 5 && p.ReturnFromPftype <= 6))));
+        // Current-state history is independent of which earlier approval gates a user can perform.
+        // An authorized pending task takes precedence over a return marker.
+        var (approved, rejected) = PreFactorWorkflowRules.ApprovalHistory(query, pending.Select(p => p.Id));
         var queues = new Dictionary<int, IQueryable<PreFactor>>
         {
             [-1] = query, [1] = pending, [2] = approved, [3] = rejected
         };
         var selectedStatus = queues.ContainsKey(options.ApprovalStatus) ? options.ApprovalStatus : -1;
         query = queues[selectedStatus];
-        var counts = new Dictionary<int, int>();
-        if (scope.ExportExcel)
-            counts[selectedStatus] = await query.CountAsync(ct);
-        else
-            foreach (var queue in queues)
-                counts[queue.Key] = await queue.Value.CountAsync(ct);
-        var total = counts[selectedStatus];
+        var total = await query.CountAsync(ct);
+        // Only the pending radio displays an aggregate badge. The selected list still needs
+        // its total for server-side pagination; do not count hidden history badges.
+        var counts = new Dictionary<int, int> { [selectedStatus] = total };
+        if (!scope.ExportExcel && selectedStatus != 1)
+            counts[1] = await pending.CountAsync(ct);
         const int size = 50;
         var page = Math.Clamp(options.Page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
         var ordered = query.OrderByDescending(p => p.ModifyDate).ThenByDescending(p => p.CreateDate).ThenBy(p => p.Id);
