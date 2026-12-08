@@ -56,3 +56,5 @@ User requested only All and Pending Approval. All uses the authorized base list;
 - Final wide layout clarification: keep the row-spanning Operations column, with workflow actions above and the original fixed document group anchored to its bottom in every wide card. Use a divider only when both groups exist. No empty-state text or background; compact layout unchanged.
 
 - Wide-card refinement: align the fixed document footer with the tracker via CSS row subgrid; use the approved teal accent on the operations outline and heading, and a stronger 2px accent separator for the fixed document group. Preserve original buttons and the compact layout. No empty-state text or group background.
+
+- Restore the original heading placement and style in the wide Operations section. Use inherited card-specific accents, not a hardcoded green, and explicitly stretch the main subgrid item to prevent vertical centering. Preserve footer/tracker alignment and all button styles.

@@ -2574,7 +2574,7 @@
     }
     .pf-unified-card .pf-accepted-card__content > .pf-compact-operations,
     .pf-unified-card .pf-compact-empty {
-        --pf-operations-accent:var(--color-primary-action,#00665C);
+        --pf-operations-accent:var(--pf-operation-accent);
         grid-area:operations; align-self:stretch; min-width:0;
         padding:0; border:0; border-radius:7px; background:#fff;
         /* An inset outline does not subtract from the shared row heights. */
@@ -2583,16 +2583,16 @@
     .pf-unified-card .pf-accepted-card__content > .pf-compact-operations {
         display:grid; grid-template-columns:minmax(0,1fr);
         grid-template-rows:minmax(0,1fr) auto; grid-template-rows:subgrid;
-        gap:normal; reading-flow:grid-rows;
+        gap:normal; align-items:stretch; align-content:start; reading-flow:grid-rows;
     }
     .pf-unified-card .pf-compact-operations__main {
-        grid-row:1; display:block; min-width:0; padding:5px 9px;
+        grid-row:1; display:block; align-self:stretch; min-width:0; padding:5px 9px;
     }
     .pf-unified-card .pf-compact-operations__heading,
     .pf-unified-card .pf-compact-empty > h3 {
         display:flex; align-items:center; justify-content:space-between; gap:6px;
-        margin:0 0 4px; padding:4px 7px; border:0; border-radius:4px;
-        background:var(--color-primary-light,#E7F3F0);
+        margin:0 0 2px; padding:0 0 4px; border:0;
+        border-bottom:1px solid var(--pf-border);
         color:var(--pf-operations-accent); font:13px/1.5 IRANSansBold;
     }
     .pf-unified-card .pf-compact-operations__heading i { font-size:14px; font-weight:400; }
