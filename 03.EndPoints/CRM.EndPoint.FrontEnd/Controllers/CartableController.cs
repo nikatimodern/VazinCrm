@@ -60,7 +60,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
             new CartablePreFactorListOptions(model.Stage, model.Page, model.PageSize, model.ApprovalStatus)), ct));
     }
 
-    private static bool ValidPreFactorListStage(int? stage) => !stage.HasValue || stage.Value is >= 0 and <= 13 and not 9;
+    private static bool ValidPreFactorListStage(int? stage) => !stage.HasValue || stage.Value is >= 0 and <= 8 or 11;
     private static bool ValidPreFactorApprovalStatus(int status) => status is -1 or 1 or 2 or 3;
 
     [HttpPost, Authorize]

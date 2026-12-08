@@ -252,3 +252,5 @@ Stage 6.2 CI succeeded. Stage 6.3 implementation and regression checks: [stage 6
 ## PreFactor stage 7 checkpoint (2026-12-07)
 
 Stage 7 implementation and successive user UI corrections are recorded in [stage 7](PREFACTOR-CARD-STAGE-7.md). The latest handoff above supersedes this historical checkpoint. Before broad migration, retain the runtime acceptance gates and verify current HEAD; no migration execution, grant change or main merge.
+
+- Stage 9.2 toolbar refinement: count of displayed rows only, Report-style page size next to count, status radios beside search, actual normal Pftype stages only and no issued/not-issued filter in standalone tab. Existing queue rules and combined workspace unchanged.

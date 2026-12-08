@@ -8,3 +8,11 @@ Baseline 05a0c881cf8d5750b66ee5b8f19da972eb1ff10e; CI 48000274105 succeeded. Use
 - Default pending when at least one internal approval capability exists, All otherwise. Existing stage/issued/size/advanced filters retained. Select and icon dimensions aligned; text color, spacing, scroll/pagination and mobile wrapping scoped to standalone tab. SVG icons use explicit dimensions and semantic colors, avoiding icon-font failures. Initialized independent filter popup config; zero result messaging and Persian counter formatting.
 - Added frontend regression for radio status, stale responses, filtered export and badge counts. Need CI and actual SQL translation, deny/scope tests, multi-permission and browser responsive review. No old partial deletion, unrelated tab change, migration, grants or merge.
 
+
+## Toolbar refinement (user review)
+
+- Removed aggregate count from the heading and All radio; heading shows current page row count only. Other approval counts and server total for pagination remain.
+- Moved page-size selector to the count area using Report/Index's inline “display [number] pre-factors” layout. Existing bounded sizes 25/50/100 remain; no unbounded All size.
+- Stage filter offers ordinary Pftype stages 0–8 and 11 only; removed deleted and legacy/synthetic return/rejection options. The Rejected radio continues to use the existing queue rule.
+- Removed issued/not-issued selector and its standalone query behavior (including Excel); combined workspace filters remain unchanged.
+- Moved existing status radios beside search within the compact toolbar, with responsive wrapping. Approval scope and shared cards unchanged.

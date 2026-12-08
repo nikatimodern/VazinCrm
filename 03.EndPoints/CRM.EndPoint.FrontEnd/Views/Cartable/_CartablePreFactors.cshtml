@@ -8,7 +8,18 @@
 <div class="cartable-pane w-100 d-none p-2" id="CPreFactorsId" data-page="1">
     <div class="cartable-column-heading">
         <h2>پیش‌فاکتورها</h2>
-        <span class="cartable-column-count">تعداد: <span data-pf-list-count>—</span></span>
+        <div class="pf-list-heading-controls d-flex align-items-center gap-2">
+            <label class="d-flex align-items-center gap-1" for="preFactorListSize">
+                نمایش
+                <select id="preFactorListSize" class="form-select form-select-sm pf-list-select pf-list-page-size" data-pf-list-filter aria-label="تعداد پیش‌فاکتور در صفحه">
+                    <option value="25">۲۵</option>
+                    <option value="50" selected>۵۰</option>
+                    <option value="100">۱۰۰</option>
+                </select>
+                پیش‌فاکتور
+            </label>
+            <span class="cartable-column-count">تعداد: <span data-pf-list-count>—</span></span>
+        </div>
     </div>
     <div class="cartable-list-toolbar pf-list-toolbar">
         <div class="pf-list-search-filters">
@@ -17,6 +28,26 @@
             <div class="search-icon">
                 <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.328a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
             </div>
+        </div>
+        <div class="pf-list-status-row">
+            <ul class="filter-switch filter-switch-sm" role="group" aria-label="وضعیت تأیید پیش‌فاکتورها">
+                <li class="filter-switch-item">
+                    <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalAll" value="-1" checked="@(!hasApproval)" data-pf-list-filter />
+                    <label for="preFactorApprovalAll">همه</label>
+                </li>
+                <li class="filter-switch-item">
+                    <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalPending" value="1" checked="@hasApproval" data-pf-list-filter />
+                    <label for="preFactorApprovalPending">در انتظار تأیید <span class="pf-list-status-count" data-pf-approval-count="1">—</span></label>
+                </li>
+                <li class="filter-switch-item">
+                    <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalApproved" value="2" data-pf-list-filter />
+                    <label for="preFactorApprovalApproved">تأیید شده <span class="pf-list-status-count" data-pf-approval-count="2">—</span></label>
+                </li>
+                <li class="filter-switch-item">
+                    <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalRejected" value="3" data-pf-list-filter />
+                    <label for="preFactorApprovalRejected">رد شده <span class="pf-list-status-count" data-pf-approval-count="3">—</span></label>
+                </li>
+            </ul>
         </div>
         <select id="preFactorListStage" class="form-select form-select-sm pf-list-select" data-pf-list-filter aria-label="مرحله پیش‌فاکتور">
             <option value="">همه مراحل</option>
@@ -29,20 +60,7 @@
             <option value="6">در انتظار تولید</option>
             <option value="7">تحویل شده</option>
             <option value="8">بسته شده</option>
-            <option value="10">برگشت خورده از فروش (قدیمی)</option>
             <option value="11">فاقد اعتبار</option>
-            <option value="12">برگشتی فعلی</option>
-            <option value="13">رد شده از مالی</option>
-        </select>
-        <select id="preFactorListInvoice" class="form-select form-select-sm pf-list-select" data-pf-list-filter aria-label="وضعیت صدور فاکتور">
-            <option value="0">همه فاکتورها</option>
-            <option value="6">فاکتور شده</option>
-            <option value="5">فاکتور نشده</option>
-        </select>
-        <select id="preFactorListSize" class="form-select form-select-sm pf-list-select" data-pf-list-filter aria-label="تعداد در صفحه">
-            <option value="25">۲۵ در صفحه</option>
-            <option value="50" selected>۵۰ در صفحه</option>
-            <option value="100">۱۰۰ در صفحه</option>
         </select>
         </div>
         <div class="cartable-list-toolbar__actions pf-list-actions">
@@ -56,26 +74,6 @@
             }
             <button type="button" class="pf-list-icon-btn" title="تازه‌سازی" aria-label="تازه‌سازی" onclick="GetStandalonePreFactors(true, Number(document.getElementById('CPreFactorsId').dataset.page || 1))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M4.6 9a8 8 0 0 1 13.2-4L20 12M4 12l2.2 7A8 8 0 0 0 19.4 15"/></svg></button>
         </div>
-    </div>
-    <div class="pf-list-status-row">
-        <ul class="filter-switch filter-switch-sm" role="group" aria-label="وضعیت تأیید پیش‌فاکتورها">
-            <li class="filter-switch-item">
-                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalAll" value="-1" checked="@(!hasApproval)" data-pf-list-filter />
-                <label for="preFactorApprovalAll">همه <span class="pf-list-status-count" data-pf-approval-count="-1">—</span></label>
-            </li>
-            <li class="filter-switch-item">
-                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalPending" value="1" checked="@hasApproval" data-pf-list-filter />
-                <label for="preFactorApprovalPending">در انتظار تأیید <span class="pf-list-status-count" data-pf-approval-count="1">—</span></label>
-            </li>
-            <li class="filter-switch-item">
-                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalApproved" value="2" data-pf-list-filter />
-                <label for="preFactorApprovalApproved">تأیید شده <span class="pf-list-status-count" data-pf-approval-count="2">—</span></label>
-            </li>
-            <li class="filter-switch-item">
-                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalRejected" value="3" data-pf-list-filter />
-                <label for="preFactorApprovalRejected">رد شده <span class="pf-list-status-count" data-pf-approval-count="3">—</span></label>
-            </li>
-        </ul>
     </div>
     <div class="cartable-filter-chips"><div id="preFactorListChips" class="ContentFilter"></div></div>
     <div class="cartable-document-scroll" data-pf-list-cards></div>

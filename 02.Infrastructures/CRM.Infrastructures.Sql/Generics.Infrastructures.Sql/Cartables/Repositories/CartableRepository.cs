@@ -117,16 +117,9 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
     public async Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, CartableReadScope scope, int searchNumber,
         CartablePreFactorListOptions options, CancellationToken ct)
     {
-        var query = await ScopedPreFactorListAsync(filter, scope, searchNumber, ct);
+        var query = await ScopedPreFactorListAsync(filter with { Type = 0 }, scope, searchNumber, ct);
         if (options.Stage is int stage)
-            query = stage switch
-            {
-                12 => query.Where(p => p.HasReturned && p.Pftype >= 0 && p.Pftype <= 7 &&
-                    p.PrePftype >= 0 && p.PrePftype <= 7 && p.PrePftype > p.Pftype &&
-                    p.ReturnFromPftype >= 1 && p.ReturnFromPftype <= 7 && !p.IsDeleted),
-                13 => query.Where(p => p.AcceptedFinancial == false),
-                _ => query.Where(p => p.Pftype == stage)
-            };
+            query = query.Where(p => p.Pftype == stage);
         // A pending queue is the intersection of View and exact record approval authority.
         // Never use a role name or a capability flag alone to select pending records.
         var candidates = db.PreFactors.AsNoTracking().Where(p => !p.IsDeleted);

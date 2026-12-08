@@ -1074,7 +1074,10 @@
 #cartableWorkspace #CPreFactorsId .pf-list-icon-btn.buttonExcel { background:var(--color-primary-action, #00665C); border-color:var(--color-primary-action, #00665C); color:white; }
 #cartableWorkspace #CPreFactorsId .pf-list-icon-btn:hover { background:var(--color-primary-light, #E7F3F0); color:var(--cartable-primary); }
 #cartableWorkspace #CPreFactorsId .pf-list-icon-btn.buttonExcel:hover { background:var(--cartable-primary); color:#fff; }
-#cartableWorkspace #CPreFactorsId .pf-list-status-row { display:flex; width:100%; margin-block:0 6px; }
+#cartableWorkspace #CPreFactorsId .pf-list-heading-controls { flex-wrap:wrap; justify-content:flex-end; font:400 12px/1.5 IRANSans; }
+#cartableWorkspace #CPreFactorsId .pf-list-heading-controls label { margin:0; white-space:nowrap; }
+#cartableWorkspace #CPreFactorsId .pf-list-heading-controls .pf-list-page-size { width:64px; min-width:64px; flex:none; background-position:left 6px center; padding-inline:8px 24px; }
+#cartableWorkspace #CPreFactorsId .pf-list-status-row { display:flex; flex:0 1 auto; min-width:0; max-width:100%; margin:0; }
 #cartableWorkspace #CPreFactorsId .pf-list-status-row .filter-switch { display:flex; flex-wrap:wrap; gap:3px; margin:0; padding:3px; max-width:100%; }
 #cartableWorkspace #CPreFactorsId .pf-list-status-row .filter-switch label { display:flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:3px 8px; white-space:nowrap; }
 #cartableWorkspace #CPreFactorsId .pf-list-status-count { display:inline-flex; justify-content:center; align-items:center; min-width:20px; padding:1px 5px; border-radius:5px; color:var(--cartable-secondary); background:#F3EDFC; font:500 11px/1.5 IRANSansMedium; }
@@ -1084,10 +1087,12 @@
 #cartableWorkspace #CPreFactorsId .pf-list-empty { text-align:center; padding:12px; color:var(--color-text-muted, #545961); }
 @media (max-width:767px) {
     #cartableWorkspace #CPreFactorsId .pf-list-search-filters { flex:1 1 100%; gap:4px; }
-    #cartableWorkspace #CPreFactorsId .pf-list-search-filters .search-group { flex:1 1 100%; max-width:none; }
+    #cartableWorkspace #CPreFactorsId .pf-list-search-filters .search-group { flex:1 1 150px; max-width:none; }
     #cartableWorkspace #CPreFactorsId .pf-list-select { min-width:0; flex:1 1 100px; height:30px; min-height:30px; font-size:11px; }
     #cartableWorkspace #CPreFactorsId .pf-list-icon-btn { width:26px; min-width:26px; height:26px; flex-basis:26px; padding:3px; }
     #cartableWorkspace #CPreFactorsId .pf-list-icon-btn svg { width:16px; height:16px; }
+    #cartableWorkspace #CPreFactorsId .pf-list-heading-controls { gap:4px; font-size:11px; }
+    #cartableWorkspace #CPreFactorsId .pf-list-status-row { flex:1 1 auto; }
     #cartableWorkspace #CPreFactorsId .pf-list-status-row .filter-switch { width:100%; }
     #cartableWorkspace #CPreFactorsId .pf-list-status-row .filter-switch-item { flex:1 1 auto; }
     #cartableWorkspace #CPreFactorsId .pf-list-status-row .filter-switch label { min-height:23px; padding:1px 5px; font-size:11px; gap:3px; }
