@@ -287,3 +287,5 @@ Remove the sales pre-factor tabs and the pre-factor subsections of finance and s
 
 ### Stage 9.3 — final code cleanup
 Removed the orphaned Financial/Sales/Supply/OwnPreFactors query handlers and contracts, three role-specific presentation models, their repository methods, DI entries and imports. Removed CSS dedicated to retired role-specific cards and supply pre-factor controls. Preserved shared list queries, modal/export paths, remaining invoice/request/deal/transfer UI, and the compatibility redirect for old bookmarks. A source-reference guard in the existing Access catalog checks workflow scans the checked-out branch (including Razor, JS, C# and CSS) for retired symbols before the build. No main merge, migration, grant changes or new module tabs. Code cleanup is implemented; CI and authenticated browser/SQL acceptance remain to be verified.
+
+- Stage 9.3 CI 48039068921: source-reference and frontend checks passed, but the build caught a stale GetCartableSupply namespace import in ICartablePresentation (CS0234). Removed the import and extended the guard to detect retired namespace imports. Rebuild required.
