@@ -46,3 +46,5 @@ User requested only All and Pending Approval. All uses the authorized base list;
 - Wide shared-card refinement: equal customer/financial columns, narrower operations column (1:1:0.85), progress spans the first two columns, and the original fixed document buttons align in the remaining column beneath operations. Render a non-actionable empty-state section only for wide cards when no accordion actions exist. The compact layout and all permission gates remain unchanged.
 
 - Wide-card document mini tiles (latest decision): the fixed document buttons return to the top of the stable Operations section, with a different visual hierarchy (icon/count, light semantic background and label). Keep existing workflow groups below and show no placeholder message. Full-width tracker; compact containers unaffected. Existing button conditions and handlers retained.
+
+- User rejected the Mini Card styling. Restored the original shared document buttons across all widths. In the wide operations section only, a subtle group surface and divider distinguish the fixed top group from variable actions; no individual button restyling, extra labels or placeholder message.

@@ -2545,8 +2545,8 @@
     background:#F0F1F7; border-color:#C9CED6; color:#838E98;
 }
 
-/* Wide cards keep a stable three-section layout. Related documents are compact
-   tiles at the top of Operations; narrow cards retain the original disclosure. */
+/* Wide cards keep a stable three-section layout. Related-document buttons
+   retain the common button style, grouped above workflow actions. */
 @container accepted-prefactor (min-width:1200px) {
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
         --pf-wide-action-rail:32px;
@@ -2583,7 +2583,8 @@
     }
     .pf-unified-card .pf-compact-operations__heading i { font-size:14px; font-weight:400; }
     .pf-unified-card .pf-compact-operations__header {
-        padding-block:4px; min-height:0;
+        padding:4px; min-height:0; margin-block:3px 4px;
+        background:var(--color-background,#F0F1F7); border-radius:5px;
     }
     .pf-unified-card .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
     .pf-unified-card .pf-compact-operations .pf-compact-toggle {
@@ -2593,59 +2594,8 @@
         grid-area:operations; display:block; align-self:stretch;
     }
     .pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed {
-        display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
-        flex:1 1 100%; max-width:100%; min-width:0; margin:0; gap:5px; align-items:stretch;
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-compact-btn {
-        --pf-tile-color:#00665C; --pf-tile-bg:#E7F3F0; --pf-tile-border:#A5C9C1; --pf-tile-hover:#D6EBE5;
-        display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto;
-        justify-content:center; align-content:center; align-items:center; gap:3px 6px;
-        min-width:0; width:100% !important; height:auto; min-height:48px;
-        padding:5px 3px !important; border-radius:6px !important;
-        white-space:normal; text-align:center;
-        background:var(--pf-tile-bg); border-color:var(--pf-tile-border); color:var(--pf-tile-color);
-    }
-    .pf-unified-card .pf-compact-group--fixed > [data-document-permission="OrderHead.View"] { grid-column:1; grid-row:1; }
-    .pf-unified-card .pf-compact-group--fixed > .pf-accepted-card__deposit-btn { grid-column:2; grid-row:1; }
-    .pf-unified-card .pf-compact-group--fixed > .pf-accepted-card__view-factors-btn { grid-column:3; grid-row:1; }
-    .pf-unified-card .pf-compact-group--fixed > .pf-accepted-card__invoice-selected-label:not(.d-none) {
-        grid-column:1 / -1; grid-row:2; text-align:end;
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-compact-btn:is(.pf-compact-btn--neutral,.pf-accepted-card__deposit-btn--empty,.pf-accepted-card__view-factors-btn--empty) {
-        --pf-tile-color:#545961; --pf-tile-bg:#F6F7F9; --pf-tile-border:#C9CED6; --pf-tile-hover:#E8EBF0;
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-accepted-card__deposit-btn.pf-card-statement--pending:not(:disabled) {
-        --pf-tile-color:#76530e; --pf-tile-bg:#fff3d4; --pf-tile-border:#a47b28; --pf-tile-hover:#ffe8b0;
-        background:var(--pf-tile-bg); border-color:var(--pf-tile-border); color:var(--pf-tile-color);
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-accepted-card__deposit-btn.pf-card-statement--rejected:not(:disabled) {
-        --pf-tile-color:#A41350; --pf-tile-bg:#FCE8F0; --pf-tile-border:#A41350; --pf-tile-hover:#F8D1E2;
-        background:var(--pf-tile-bg); border-color:var(--pf-tile-border); color:var(--pf-tile-color);
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-compact-btn:not(:disabled):hover {
-        background:var(--pf-tile-hover); border-color:var(--pf-tile-border); color:var(--pf-tile-color);
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-accepted-card__view-factors-btn[aria-pressed="true"]:not(:disabled) {
-        --pf-tile-bg:#D6EBE5; --pf-tile-border:#00665C; --pf-tile-color:#004944;
-        background:var(--pf-tile-bg); border-color:var(--pf-tile-border); color:var(--pf-tile-color);
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-compact-btn:disabled {
-        background:#F0F1F7; border-color:#C9CED6; color:#838E98;
-    }
-    .pf-unified-card .pf-compact-group--fixed > .pf-compact-btn > i {
-        grid-column:1; grid-row:1; font-size:14px;
-    }
-    .pf-unified-card .pf-compact-group--fixed .pf-fixed-document-label {
-        grid-column:1 / -1; grid-row:2; min-width:0; overflow-wrap:anywhere; font-size:10px;
-    }
-    .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-compact-btn > .pf-accepted-card__view-factors-count,
-    :is(#cartableWorkspace,#dealPreFactorsModal,.customer-profile-page) .pf-unified-card .pf-compact-operations .pf-compact-group--fixed > .pf-compact-btn > .pf-accepted-card__view-factors-count {
-        grid-column:2; grid-row:1; min-width:0; height:auto; padding:0;
-        border:0; background:transparent; color:inherit;
-    }
-    .pf-unified-card .pf-compact-group--fixed .pf-accepted-card__counter-value,
-    :is(#cartableWorkspace,#dealPreFactorsModal,.customer-profile-page) .pf-unified-card .pf-compact-group--fixed .pf-accepted-card__counter-value {
-        font:16px/1.1 IRANSansBold; font-variant-numeric:tabular-nums; color:inherit;
+        flex:1 1 100%; max-width:100%; min-width:0; margin:0;
+        justify-content:flex-start;
     }
     .pf-unified-card .pf-compact-operations > .pf-compact-more {
         display:block; min-width:0;

@@ -222,7 +222,7 @@
                                         disabled="@(!orderButtonEnabled)"
                                         title="@(!orderButtonEnabled ? "حواله‌ای وجود ندارد و ثبت در وضعیت فعلی پیش‌فاکتور مجاز نیست" : "حواله‌های تولید")"
                                         onclick="showPreFactorOrderCards(this)">
-                                    <i class="fa fa-industry" aria-hidden="true"></i> <span class="pf-fixed-document-label">حواله تولید</span>
+                                    <i class="fa fa-industry" aria-hidden="true"></i> حواله تولید
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد حواله‌های تولید"><bdi class="pf-accepted-card__counter-value">@details.OrderNumbers.Count</bdi></span>
                                 </button>
                             }
@@ -232,7 +232,7 @@
                                         title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : statementTitle)"
                                         onclick="@(item.CustomerId.HasValue ? $"ShowPreFactorInvoiceList('{item.Id}', '{item.SerialNumber}', {hideAddInvoiceBtns.ToString().ToLower()})" : null)">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
-                                    <span class="pf-fixed-document-label">صورتحساب</span>
+                                    صورتحساب
                                     <span class="pf-accepted-card__view-factors-count @statementClass" aria-label="@statementTitle"><bdi class="pf-accepted-card__counter-value">@details.VisibleStatementCount</bdi></span>
                                 </button>
                             }
@@ -244,7 +244,7 @@
                                         aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber" data-pf-pass-type="@passType" data-pf-invoice-modal="@standalone.ToString().ToLowerInvariant()"
                                         disabled="@(!hasErpInvoices)" title="@factorButtonTitle" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>
-                                    <span class="pf-fixed-document-label">مشاهده فاکتورها</span>
+                                    مشاهده فاکتورها
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP"><bdi class="pf-accepted-card__counter-value">@erpInvoiceCount</bdi></span>
                                 </button>
                             }
