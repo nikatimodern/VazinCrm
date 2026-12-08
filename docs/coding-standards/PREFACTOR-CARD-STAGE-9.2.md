@@ -28,3 +28,7 @@ Removed the page-size selector and its client/model/options input. Standalone re
 ## Count row and icon refinement
 
 Moved refresh into the separate upper-left current-page count row. It retains the current page and filters, stretches to the adjacent count chip height, and uses the same purple surface/radius with a compact icon. Added a dedicated Excel SVG class (26px desktop / 22px mobile) without changing the icon-button outer dimensions or other icons. Changes limited to standalone tab styling/markup.
+
+## Shared toolbar standard
+
+Extracted Filter/Excel/Refresh SVGs into shared Razor icon partials and styles into site.css. Standalone and both combined PF/Factor panes use the same components. Each combined pane has a separate count-adjacent refresh calling its existing refresh path; selected factor context remains intact. Combined exports use their own advanced filter configuration instead of the globally last opened filter popup. Documented mandatory reuse for future toolbars in project-ui-design-system. No grant, card or query changes.

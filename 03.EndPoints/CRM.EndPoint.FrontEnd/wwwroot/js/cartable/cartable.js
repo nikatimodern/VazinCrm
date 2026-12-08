@@ -318,7 +318,7 @@ const exportExcelPreFactors = async () => {
     const model = {
         serVal: document.getElementById("searchId")?.value.trim() ?? "",
         _type: Number(document.querySelector("input[type='radio'][name='financeFilter']:checked")?.value ?? 0),
-        filt: window[filterVarConfig]?.filterVar || null,
+        filt: varList?.filterVar || null,
     };
     
     await sendApiRequest({
@@ -342,7 +342,7 @@ const exportExcelFactors = async () => {
         fModel: {
             serVal: document.getElementById("f_searchId")?.value.trim() ?? "",
             _type: Number(document.querySelector("input[type='radio'][name='f_type']:checked")?.value ?? 0),
-            filt: window[filterVarConfig] != null ? window[filterVarConfig].filterVar : null,
+            filt: varList2?.filterVar || null,
         },
     };
     await sendApiRequest({

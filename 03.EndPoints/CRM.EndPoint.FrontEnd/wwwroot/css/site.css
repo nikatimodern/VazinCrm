@@ -9509,3 +9509,27 @@ button.icon-action-counted[data-title-right] {
     text-align: center;
     pointer-events: none;
 }
+
+/* Shared compact toolbar actions: filter, Excel export and count-adjacent refresh. */
+.crm-toolbar-icon {
+    display:inline-flex; align-items:center; justify-content:center; flex:0 0 34px;
+    width:34px; min-width:34px; height:34px; margin:0; padding:5px;
+    border:1px solid var(--color-border, #DDE1E8); border-radius:7px;
+    background:var(--color-surface, #fff); color:var(--color-primary, #004944); box-shadow:none; cursor:pointer;
+}
+.crm-toolbar-icon > svg { display:block; flex:none; width:19px; height:19px; }
+.crm-toolbar-icon > .crm-toolbar-excel-svg { width:26px; height:26px; }
+.crm-toolbar-icon:not(:disabled):hover { background:var(--color-primary-light, #E7F3F0); color:var(--color-primary, #004944); }
+.crm-toolbar-icon:focus-visible { outline:2px solid var(--color-secondary, #5811B4); outline-offset:2px; }
+.crm-toolbar-icon:disabled { opacity:.55; cursor:default; }
+.crm-toolbar-icon--excel { background:var(--color-primary-action, #00665C); border-color:var(--color-primary-action, #00665C); color:#fff; }
+.crm-toolbar-icon--excel:not(:disabled):hover { background:var(--color-primary, #004944); color:#fff; }
+.crm-toolbar-count-group { display:inline-flex; align-items:stretch; gap:4px; flex-shrink:0; }
+.crm-toolbar-icon--refresh { flex:0 0 auto; width:24px; min-width:24px; height:auto; min-height:0; padding:3px; border:0; border-radius:6px; background:var(--color-secondary-light, #F3EDFC); color:var(--color-secondary, #5811B4); }
+.crm-toolbar-icon--refresh > svg { width:14px; height:14px; }
+.crm-toolbar-icon--refresh:not(:disabled):hover { background:var(--color-secondary, #5811B4); color:#fff; }
+@media (max-width:767px) {
+    .crm-toolbar-icon:not(.crm-toolbar-icon--refresh) { width:26px; min-width:26px; height:26px; flex-basis:26px; padding:2px; }
+    .crm-toolbar-icon:not(.crm-toolbar-icon--refresh) > svg { width:16px; height:16px; }
+    .crm-toolbar-icon:not(.crm-toolbar-icon--refresh) > .crm-toolbar-excel-svg { width:22px; height:22px; }
+}
