@@ -253,7 +253,7 @@ test("completion without OrderHead.View does not request child records", async (
 test("standalone pre-factor approval radio updates request and server counters", async () => {
     const cartableSource = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
     const start = cartableSource.indexOf("function standalonePreFactorFilter");
-    const end = cartableSource.indexOf("const GetInvoicesTaminExpert", start);
+    const end = cartableSource.indexOf("const GetCartableInvoices", start);
     assert.ok(start >= 0 && end > start);
     const controls = {
         "#preFactorListStage": { value: "0" },
@@ -313,7 +313,7 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
     const start = js.indexOf("function resolveCartableLocation");
     const end = js.indexOf("const canCartableSubTab", start);
     assert.ok(start >= 0 && end > start);
-    const tabs = new Set(["TDealsId", "TTransfersId", "TPreFactorsId", "TFinancialExpertId"]);
+    const tabs = new Set(["TDealsId", "TTransfersId", "TPreFactorsId", "TFinancialExpertId", "TInvoicesId"]);
     const context = { document: {
         getElementById: id => tabs.has(id) ? { classList: { contains: () => false } } : null,
         querySelector: () => ({ id: Array.from(tabs)[0] })
@@ -323,9 +323,14 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
     assert.equal(resolve("TFinancialExpertId", "FinancialDealTab").sub, undefined);
     assert.equal(resolve("TManagingDirectorId", "MDTransferTab").tab, "TTransfersId");
     assert.equal(resolve("TSalesAdminId").tab, "TPreFactorsId");
-    assert.equal(resolve("TFinancialExpertId", "FinancialInvoiceTab").sub, "FinancialInvoiceTab");
+    assert.equal(resolve("TFinancialExpertId", "FinancialInvoiceTab").tab, "TInvoicesId");
+    assert.equal(resolve("TTaminExpertId", "TaminInvoiceTab").tab, "TInvoicesId");
+    assert.equal(resolve("TTaminExpertId", "TaminPrefactorTab").tab, "TPreFactorsId");
     tabs.delete("TFinancialExpertId");
+    assert.equal(resolve("TFinancialExpertId").tab, "TInvoicesId");
+    tabs.delete("TInvoicesId");
     assert.equal(resolve("TFinancialExpertId").tab, "TDealsId");
+    assert.notEqual(resolve("TTaminExpertId", "TaminInvoiceTab").tab, "TInvoicesId");
     tabs.delete("TTransfersId");
     assert.notEqual(resolve("TManagingDirectorId", "MDTransferTab").tab, "TTransfersId");
 });

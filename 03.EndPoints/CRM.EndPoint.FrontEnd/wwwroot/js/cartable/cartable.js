@@ -152,13 +152,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     initSearchInput("f_searchId", () => refreshFactorPartial(true));
     initChangeRadio("f_type", refreshFactorPartial);
     
-    //////////////////////tamin inv//////////////////////
-    initSearchInput("taminInvoiceSearchId", GetInvoicesTaminExpert);
-    initChangeRadio("taminInvoiceFilter", GetInvoicesTaminExpert);
-    
-    //////////////////////financial inv//////////////////////
-    initSearchInput("FinancialExpertInvoiceSearchId", GetInvoicesFinancialExpert);
-    initChangeRadio("financialExpertInvoiceFilter", GetInvoicesFinancialExpert);
+    //////////////////////invoices//////////////////////
+    initSearchInput("cartableInvoiceSearch", GetCartableInvoices);
+    initChangeRadio("cartableInvoiceFilter", GetCartableInvoices);
     
     //////////////////////financial req//////////////////////
     initSearchInput("FinancialRequestSearchId", GetRequestFinancialExpert);
@@ -264,8 +260,12 @@ function resolveCartableLocation(tab, sub) {
         (tab === "TFinancialExpertId" && sub === "FinancialPrefactorTab") ||
         (tab === "TTaminExpertId" && sub === "TaminPrefactorTab")) {
         requested = "TPreFactorsId";
-    } else if (tab === "TFinancialExpertId" && (sub === "FinancialDealTab" || (!sub && !visible(tab)))) {
+    } else if (tab === "TTaminExpertId" || (tab === "TFinancialExpertId" && sub === "FinancialInvoiceTab")) {
+        requested = "TInvoicesId";
+    } else if (tab === "TFinancialExpertId" && sub === "FinancialDealTab") {
         requested = "TDealsId";
+    } else if (tab === "TFinancialExpertId" && !sub && !visible(tab)) {
+        requested = visible("TInvoicesId") ? "TInvoicesId" : "TDealsId";
     } else if (tab === "TManagingDirectorId" && (sub === "MDTransferTab" || (!sub && !visible(tab)))) {
         requested = "TTransfersId";
     }
@@ -322,7 +322,6 @@ const GetCartable = (tabId, subId) => {
                 case "TFinancialExpertId":
                     document.getElementById("CFinancialExpertId")?.classList.remove("d-none");
                     await openCartableSubTab(subId, [
-                        ["FinancialInvoiceTab", GetInvoicesFinancialExpert],
                         ["FinancialRequestTab", GetRequestFinancialExpert]
                     ]);
                     break;
@@ -331,11 +330,9 @@ const GetCartable = (tabId, subId) => {
                     document.getElementById("CFinancialAdminId")?.classList.remove("d-none");
                     break;
                 
-                case "TTaminExpertId":
-                    document.getElementById("CTaminExpertId")?.classList.remove("d-none");
-                    await openCartableSubTab(subId, [
-                        ["TaminInvoiceTab", GetInvoicesTaminExpert]
-                    ]);
+                case "TInvoicesId":
+                    document.getElementById("CInvoicesId")?.classList.remove("d-none");
+                    await GetCartableInvoices();
                     break;
                 
                 case "TManagingDirectorId":
@@ -458,38 +455,36 @@ const exportStandalonePreFactors = async () => {
     });
 };
 
-const GetInvoicesTaminExpert = async () => {
-    if (!canCartableSubTab("TaminInvoiceTab")) return;
-    const val = document.getElementById("taminInvoiceSearchId")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='taminInvoiceFilter']:checked")?.value;
+const GetCartableInvoices = async () => {
+    const pane = document.getElementById("CInvoicesId");
+    if (!pane || pane.classList.contains("d-none") || window.AccessLive?.can("Accountancy", "View") === false) return;
+    const val = document.getElementById("cartableInvoiceSearch")?.value.trim() ?? "";
+    const type = document.querySelector("input[type='radio'][name='cartableInvoiceFilter']:checked")?.value;
     if (type === undefined) return;
-    
-    setUrlParams({ sub: "TaminInvoiceTab" });
-    ShowTab("#TaminInvoiceTab");
     
     
     await sendApiRequest({
-        skeleton: { target: "#taminInvoiceContentId" },
-        url: "/Accountancy/GetAllPaymentCartablePartial",
-        params: { serVal: val, type, cartable: 3 },
+        skeleton: { target: "#cartableInvoiceContent" },
+        url: "/Accountancy/GetCartableInvoicesPartial",
+        params: { serVal: val, type },
         onSuccess: (res) => {
+            if (!pane.isConnected) return;
             const data = res.data;
-            document.getElementById("taminInvoiceContentId").innerHTML = data.html;
-            document.getElementById("taminInvoiceCount").textContent = data.count;
+            document.getElementById("cartableInvoiceContent").innerHTML = data.html;
+            document.getElementById("cartableInvoiceCount").textContent = data.count;
             updateFilterSwitchState({
-                wrapperSelector: "#TaminInvoiceTab-pane",
+                wrapperSelector: "#CartableInvoicePane",
                 filterData: res.data.filterCounts,
                 currentFilterValue: type,
                 searchValue: val,
                 onChange: async () => {
-                    await GetInvoicesTaminExpert();
+                    await GetCartableInvoices();
                 },
             });
-            initPaymentPartial(56);
+            initPaymentPartial(55);
         },
     });
 };
-
 
 const GetRequestManagingDirector = async () => {
     if (!canCartableSubTab("MDRequestAmountTab")) return;
@@ -539,37 +534,6 @@ const GetTransferManagingDirector = async () => {
     }
 };
 
-
-const GetInvoicesFinancialExpert = async () => {
-    if (!canCartableSubTab("FinancialInvoiceTab")) return;
-    const val = document.getElementById("FinancialExpertInvoiceSearchId")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='financialExpertInvoiceFilter']:checked")?.value;
-    if (type === undefined) return;
-    
-    setUrlParams({ sub: "FinancialInvoiceTab" });
-    ShowTab("#FinancialInvoiceTab");
-    
-    await sendApiRequest({
-        skeleton: { target: "#FinancialExpertInvoiceContentId" },
-        url: "/Accountancy/GetAllPaymentCartablePartial",
-        params: { serVal: val, type, cartable: 7 },
-        onSuccess: (res) => {
-            const data = res.data;
-            document.getElementById("FinancialExpertInvoiceContentId").innerHTML = data.html;
-            document.getElementById("FinancialExpertInvoiceCount").textContent = data.count;
-            updateFilterSwitchState({
-                wrapperSelector: "#FinancialInvoiceTab-pane",
-                filterData: res.data.filterCounts,
-                currentFilterValue: type,
-                searchValue: val,
-                onChange: async () => {
-                    await GetInvoicesFinancialExpert();
-                },
-            });
-            initPaymentPartial(55);
-        },
-    });
-};
 
 const financialRequestContentElm = document.getElementById("FinancialRequestContentId");
 let requestSelection;

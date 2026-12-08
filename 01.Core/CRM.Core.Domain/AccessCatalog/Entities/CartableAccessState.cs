@@ -16,12 +16,13 @@ public sealed class CartableAccessState
     public bool FinancialDeal { get; init; }
     public bool ManagingRequest { get; init; }
     public bool ManagingTransfer { get; init; }
+    public bool Invoice => FinancialInvoice;
     public bool Financial => FinancialInvoice || FinancialRequest || FinancialDeal;
     public bool Supply => SupplyInvoice;
     public bool Managing => ManagingRequest || ManagingTransfer;
     public bool CanOpen => PreFactor || Factor || Financial || Supply || Managing;
     public string? PreferredTab => PreFactor && (SalesPreFactor || SupplyPreFactor || FinancialPreFactor) ? "TPreFactorsId" :
-        Supply ? "TTaminExpertId" : FinancialInvoice || FinancialRequest ? "TFinancialExpertId" :
+        Invoice ? "TInvoicesId" : FinancialRequest ? "TFinancialExpertId" :
         FinancialDeal ? "TDealsId" : ManagingRequest ? "TManagingDirectorId" :
         ManagingTransfer ? "TTransfersId" : PreFactor || Factor ? "TPrefactorFactorId" : null;
 }

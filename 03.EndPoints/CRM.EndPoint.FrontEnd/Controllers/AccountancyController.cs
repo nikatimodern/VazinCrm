@@ -120,6 +120,14 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         return PartialView(new PaymentListViewModel { Discount = data.Discount, PaymentAmount = data.PaymentAmount, ReciveAmount = data.ReciveAmount, BackwardAmount = data.BackwardAmount, SumTotalAmount = data.SumTotalAmount, SumTotalAmountTax = data.SumTotalAmountTax, TotalTax = data.TotalTax });
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetCartableInvoicesPartial(string serVal, int type = 1, PayTypeEnum? payType = null, CancellationToken ct = default)
+    {
+        if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();
+        if (type is not (-1 or 1 or 2 or 3)) return BadRequest();
+        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, CartableEnum.کارشناس_مالی, type, payType), ct));
+    }
+
     public async Task<IActionResult> GetAllPaymentCartablePartial(string serVal, CartableEnum cartable, int type = 1, PayTypeEnum? payType = null, CancellationToken ct = default)
     {
         if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();

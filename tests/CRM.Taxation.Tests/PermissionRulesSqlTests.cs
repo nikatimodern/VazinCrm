@@ -974,7 +974,7 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
-    public async Task CartableSalesAndFinancialTranslateScopedStatementQueries()
+    public async Task SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries()
     {
         await using var db = Open();
         var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
@@ -998,9 +998,9 @@ public sealed partial class TaxationSqlTests
         await users.SaveChangesAsync(Ct);
 
         var sales = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id,
-            Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مدیر_فروش, SumTotalAmount = 1000 };
+            Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مدیر_فروش, SumTotalAmount = 1000, PaymentAmount = 1000 };
         var financial = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id,
-            Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مالی, SumTotalAmount = 1000 };
+            Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مالی, SumTotalAmount = 1000, PaymentAmount = 1000 };
         db.AddRange(sales, financial);
         foreach (var pf in new[] { sales, financial })
         {
@@ -1019,18 +1019,24 @@ public sealed partial class TaxationSqlTests
         db.ChangeTracker.Clear();
         var scopes = new AccessScopeService(users);
         var access = new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
-        // These two repository methods use only CRMContextDb, never the Sepidar contexts.
-        var repository = new CRM.Infrastructures.Sql.Cartables.Repositories.CartableRepository(db, null!, null!, access);
-        var salesRow = Assert.Single((await repository.GetSalesAsync(null, 1, 0, Ct)).Data);
-        Assert.Equal(sales.Id, salesRow.PreFactor.Id);
-        Assert.Equal(150m, salesRow.ReceiveAmount);
-        Assert.Equal(850m, salesRow.PaymentAmount);
-        var financialRow = Assert.Single((await repository.GetFinancialAsync(null, 1, 0, Ct)).Data);
-        Assert.Equal(financial.Id, financialRow.PreFactor.Id);
-        Assert.Equal(150m, financialRow.ReceiveAmount);
-        Assert.Equal(3, financialRow.TotalAccCount);
-        Assert.Equal(2, financialRow.NotAcceptedFiAccCount);
-        Assert.Equal(1, financialRow.NotAcceptedMdAccCount);
+        // The shared card uses parent View for monetary totals, while the independent
+        // invoice queue uses the exact Accountancy.View scope.
+        var cards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, access, null!, null!);
+        var details = await cards.GetAsync([sales.Id, financial.Id], false, Ct);
+        foreach (var pf in new[] { sales, financial })
+        {
+            Assert.Equal(850m, details[pf.Id].PaidAmount);
+            Assert.Equal(150m, details[pf.Id].RemainingAmount);
+            Assert.Equal(4, details[pf.Id].StatementCount);
+            Assert.Equal(4, details[pf.Id].VisibleStatementCount);
+        }
+        var repository = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, access);
+        var invoices = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, 1, null, Ct);
+        Assert.Equal(6, invoices.Items.Count);
+        Assert.Equal(6, invoices.FilterCounts[1]);
+        Assert.All(invoices.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
+        Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.تهاتری);
+        Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.چکی);
     }
 
     private sealed record RuleSubject(string UserId) : IAccessSubject

@@ -706,6 +706,8 @@ async function refreshInvoiceSuccess() {
     
     if (sharedPfId) {
         await window.PreFactorChanges.publish(sharedPfId);
+        if (typeof GetCartableInvoices === "function" && document.getElementById("CInvoicesId")?.classList.contains("d-none") === false)
+            await GetCartableInvoices();
         if (typeof getAllDetailAmount === "function") getAllDetailAmount();
         return;
     }
@@ -727,15 +729,8 @@ async function refreshInvoiceSuccess() {
             case "TPrefactorFactorId": //2 پیش‌فاکتور و فاکتور
                 await GetPreFactorPartial();
                 break;
-            case "TFinancialExpertId": //5 مالی
-                switch (sub) {
-                    case "FinancialInvoiceTab":
-                        await GetInvoicesFinancialExpert();
-                        break;
-                }
-                break;
-            case "TTaminExpertId": //5 تامین
-                await GetInvoicesTaminExpert();
+            case "TInvoicesId":
+                await GetCartableInvoices();
                 break;
             case "TPreFactorsId":
                 await GetStandalonePreFactors(false, Number(document.getElementById("CPreFactorsId")?.dataset.page || 1));

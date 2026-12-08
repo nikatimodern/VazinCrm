@@ -54,7 +54,7 @@ jobs:
       - name: Check retired pre-factor role queues have no source references
         shell: bash
         run: |
-          pattern='GetCartable(Supply|Financial|Sales|OwnPreFactors)(Html)?(Query|;)|Cartable(SupplyData|SupplyResult|FinancialData|FinancialRow|SalesData|SalesRow)|GetOwnPreFactorsAsync|TaminViewModel|PreFactorFinancialExpertVModel|PreFactorSalesAdminViewModel|GetPreFactor(FinancialExpert|SalesAdmin|TaminExpert)|GetSelesExpertPartial|pf-finance-card|cartable-supply-empty|cartable-tamin-top-controls|SalesAdminPfactorContentId|FinancialExpertPfContentId'
+          pattern='GetCartable(Supply|Financial|Sales|OwnPreFactors)(Html)?(Query|;)|Cartable(SupplyData|SupplyResult|FinancialData|FinancialRow|SalesData|SalesRow)|GetOwnPreFactorsAsync|GetSalesAsync|GetFinancialAsync|TaminViewModel|PreFactorFinancialExpertVModel|PreFactorSalesAdminViewModel|GetPreFactor(FinancialExpert|SalesAdmin|TaminExpert)|GetSelesExpertPartial|pf-finance-card|cartable-supply-empty|cartable-tamin-top-controls|SalesAdminPfactorContentId|FinancialExpertPfContentId'
           status=0
           git grep -n -E "$pattern" -- '*.cs' '*.cshtml' '*.js' '*.css' '*.cjs' '*.csproj' ':!**/Migrations/**' ':!**/wwwroot/lib/**' || status=$?
           if [ "$status" -ne 1 ]; then

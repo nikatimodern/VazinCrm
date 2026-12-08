@@ -177,15 +177,6 @@ namespace CRM.EndPoint.FrontEnd.Services {
                     countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial != true, ct);
             }
 
-            if (permissions.Supply)
-            {
-                countObj.Tamin = new SubCartableCountVModel
-                {
-                    InvoiceCount = permissions.SupplyInvoice
-                        ? await accPf.OnlyTamin().CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0
-                };
-            }
-
             if (permissions.Financial)
             {
                 countObj.Financial = new SubCartableCountVModel

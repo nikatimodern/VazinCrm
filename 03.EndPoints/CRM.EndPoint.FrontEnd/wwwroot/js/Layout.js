@@ -1950,12 +1950,12 @@ const setCountEnvelope = (countObj) => {
             count: countObj.preFactorCount || 0,
             id: "TPreFactorsId",
         },
-        tamin: {
-            count: countObj.tamin?.invoiceCount || 0,
-            id: "TTaminExpertId",
+        invoices: {
+            count: countObj.financial?.invoiceCount || 0,
+            id: "TInvoicesId",
         },
         financial: {
-            count: (countObj.financial?.invoiceCount || 0) + (countObj.financial?.requestCount || 0),
+            count: countObj.financial?.requestCount || 0,
             id: "TFinancialExpertId",
         },
         managingDirector: {
@@ -1984,9 +1984,7 @@ const setCountEnvelope = (countObj) => {
     
     // sub tabs
     setBadge("#MDRequestAmountTab .badge-count", countObj.managingDirector?.requestCount || 0);
-    setBadge("#FinancialInvoiceTab .badge-count", countObj.financial?.invoiceCount || 0);
     setBadge("#FinancialRequestTab .badge-count", countObj.financial?.requestCount || 0);
-    setBadge("#TaminInvoiceTab .badge-count", countObj.tamin?.invoiceCount || 0);
 };
 
 const setBadge = (target, count) => {

@@ -10,7 +10,9 @@ void Check(bool condition, string name)
 }
 Check(new CartableAccessState { FinancialDeal = true }.PreferredTab == "TDealsId", "Deal-only capability opens the independent module");
 Check(new CartableAccessState { ManagingTransfer = true }.PreferredTab == "TTransfersId", "Transfer-only capability opens the independent module");
-Check(new CartableAccessState { FinancialInvoice = true, FinancialDeal = true }.PreferredTab == "TFinancialExpertId", "Remaining invoice queue remains the default");
+Check(new CartableAccessState { FinancialInvoice = true, FinancialDeal = true }.PreferredTab == "TInvoicesId", "Independent invoice module is preferred");
+Check(new CartableAccessState { FinancialInvoice = true }.Invoice, "Accountancy View exposes the invoice module");
+Check(!new CartableAccessState { FinancialRequest = true }.Invoice, "Request payment does not expose invoices");
 Check(new CartableAccessState { ManagingRequest = true, ManagingTransfer = true }.PreferredTab == "TManagingDirectorId", "Remaining request queue remains the default");
 Check(new CartableAccessState().PreferredTab == null, "No work queue has no preferred tab");
 var me = Guid.NewGuid().ToString();
