@@ -50,3 +50,5 @@ User requested only All and Pending Approval. All uses the authorized base list;
 - User rejected the Mini Card styling. Restored the original shared document buttons across all widths. In the wide operations section only, a subtle group surface and divider distinguish the fixed top group from variable actions; no individual button restyling, extra labels or placeholder message.
 
 - Remove the gray background behind the fixed document button group; keep only spacing and the divider from workflow actions.
+
+- Wide operations section now spans the information and progress rows. Tracker is limited to the first two columns. Preserve the established top fixed-document group, button styles, and empty-state behavior for all cards; only the 1200px container layout changes.

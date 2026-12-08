@@ -272,3 +272,5 @@ The user requested width-dependent presentation for the same shared card, includ
 - Latest wide-card styling correction: user rejected mini tiles. Restore the original shared document button markup, dimensions, inline icon/label/count and semantic colors at all widths. In the wide Operations section only, distinguish the fixed group with its top position, a subtle neutral group background and spacing, plus the existing divider when variable operations follow. Keep three-section layout, full-width tracker and no empty-state message. Narrow accordion unchanged.
 
 - Latest correction: remove the gray group background and radius; fixed document buttons retain their original appearance, distinguished only by their top position, spacing and the existing divider.
+
+- Latest wide-card adjustment: the operations column spans both the information row and tracker row, while the tracker spans only the equal customer and financial columns. Keep the same grid on all wide cards, including no-workflow cards, with the original fixed document buttons at the top and no additional background or placeholder. Compact layout unchanged.
