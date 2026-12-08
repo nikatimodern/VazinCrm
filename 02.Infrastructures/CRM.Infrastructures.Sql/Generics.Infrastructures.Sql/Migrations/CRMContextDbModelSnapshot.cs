@@ -49,9 +49,6 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                     b.Property<bool>("CustomerCanChooseInvoiceType")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("PreventCashierOverdraft")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("EnforceExternalFactorApproval")
                         .HasColumnType("bit");
 
@@ -62,6 +59,9 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("MultiSelectOrderHeadsInRequestAmount")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PreventCashierOverdraft")
                         .HasColumnType("bit");
 
                     b.Property<bool?>("Sepidar")
@@ -385,6 +385,9 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
 
                     b.Property<string>("ShebaNumber")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("ShowToCustomer")
+                        .HasColumnType("bit");
 
                     b.Property<string>("UserCreator")
                         .HasColumnType("nvarchar(max)");

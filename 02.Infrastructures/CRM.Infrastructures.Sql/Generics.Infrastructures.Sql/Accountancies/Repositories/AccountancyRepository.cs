@@ -24,7 +24,10 @@ public sealed class AccountancyRepository(CRMContextDb db) : IAccountancyReposit
     public Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct) => db.Attachments.AsNoTracking().Where(a => a.EntityId == id).ToListAsync(ct);
     public Task<PreFactor?> GetPreFactorAsync(Guid? id, CancellationToken ct) => db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
     public Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct) => db.Accountancies.AsNoTracking().ForCustomer(customerId).NotVosoled().Where(a => a.Wallet && a.PayType != PayTypeEnum.انتقال && a.AccType == AcEnum.واریزی).ToListAsync(ct);
-    public Task<List<BankAccount>> GetBankAccountsAsync(BankAccountTypeEnum? type, CancellationToken ct) => db.BankAccounts.AsNoTracking().Where(b => !type.HasValue || b.BankAccountType == type).OrderBy(b => b.AccountName).ToListAsync(ct);
+    public Task<List<BankAccount>> GetBankAccountsAsync(BankAccountTypeEnum? type, CancellationToken ct) => db.BankAccounts.AsNoTracking()
+            .Where(b => b.Active && (!type.HasValue || b.BankAccountType == type))
+            .OrderBy(b => b.AccountName)
+            .ToListAsync(ct);
     public Task<BankAccount?> GetBankAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.BankAccounts : db.BankAccounts.AsNoTracking()).FirstOrDefaultAsync(b => b.Id == id, ct);
     public Task<List<Accountancy>> GetPendingAsync(Guid pfId, CancellationToken ct) => db.Accountancies.ForPreFactor(pfId).Where(a => a.Status == AccStatusEnum.ثبت_اولیه || a.Status == AccStatusEnum.رد_شده).ToListAsync(ct);
     public Task<AccountancyTransfer?> GetTransferAsync(Guid accountancyId, CancellationToken ct) => db.AccountancyTransfers.AsNoTracking().FirstOrDefaultAsync(x => x.AccountancyId == accountancyId, ct);

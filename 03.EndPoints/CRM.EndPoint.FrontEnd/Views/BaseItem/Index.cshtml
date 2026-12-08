@@ -1,5 +1,6 @@
 @using CRM.Core.Domain.Accountancies.Enum
 @using CRM.EndPoint.FrontEnd.Services.Extensions
+
 @section Styles {
 
     <link rel="stylesheet" href="~/css/operationsTheme.css?release=7.5.6" asp-append-version="true" />
@@ -94,8 +95,7 @@
                         <label for="bankAccountTypeId" class="bank-accounts-toolbar__filter-label">نمایش:</label>
                         <select class="form-select form-select-sm" id="bankAccountTypeId" aria-label="فیلتر حساب‌های بانکی">
                             <option value="-1" selected>همه</option>
-                            @foreach (var accountType in Enum.GetValues<BankAccountTypeEnum>())
-                            {
+                            @foreach (var accountType in Enum.GetValues<BankAccountTypeEnum>()) {
                                 <option value="@((int)accountType)">@(accountType.GetDescription())</option>
                             }
                         </select>
@@ -125,6 +125,7 @@
                         <th>شماره شبا</th>
                         <th>نوع حساب</th>
                         <th>وضعیت</th>
+                        <th>نمایش به مشتری</th>
                         <th>عملیات</th>
                     </tr>
                     </thead>
@@ -632,6 +633,25 @@
                             },
                         },
                         {
+                            data: "showToCustomer",
+                            name: "ShowToCustomer",
+                            orderable: false,
+                            render: function (data, type, row) {
+                                if (row.bankAccountType !== 1)
+                                    return "-";
+
+                                const visible = data && row.active;
+
+                                return `
+                                    <button type="button" class="icon-button" title="${data ? "عدم نمایش به مشتری" : "نمایش به مشتری"}" 
+                                        ${!row.active || !canManageBankAccounts ? "disabled" : ""}
+                                        onclick="updateBankAccountActive({ checked: ${!data} }, '${row.id}', 'showToCustomer')">
+                                        <i class="fa ${visible ? "fa-eye text-success" : "fa-eye-slash text-muted"}"></i>
+                                    </button>
+                                `;
+                            },
+                        },
+                        {
                             data: null,
                             render: function (data, type, row) {
                                 if (!canManageBankAccounts) return "-";
@@ -760,20 +780,21 @@
             });
         };
 
-        const updateBankAccountActive = async (elm, id) => {
-            try {
-                FLshowLoading();
-                const data = { id, active: elm.checked };
-                const res = await axios.post(`/Accountancy/ChangeActiveBankAccount`, data);
-                if (res.status === 200) {
-                    FLshowLoading(false);
-                    AllBankAccountTbl.ajax.reload();
-                    toastifySuccess("با موفقیت ویرایش شد");
-                }
-            } catch (err) {
-                console.log(err);
-                setTimeout(async () => await updateBankAccountActive(), 3000);
-            }
+        const updateBankAccountActive = async (elm, id, field = "active") => {
+            const data = {
+                id,
+                [field]: elm.checked,
+            };
+            await sendApiRequest({
+                url: `/Accountancy/ChangeActiveBankAccount`,
+                data,
+                method: "POST",
+                successMsg: "با موفقیت ویرایش شد",
+                onSuccess: () => {
+                    Object.keys(bankAccountsCache).forEach(key => delete bankAccountsCache[key]);
+                },
+            });
+            AllBankAccountTbl.ajax.reload(null, false);
         };
 
         document.querySelector("#formFamilyWay").addEventListener("submit", (e) => {

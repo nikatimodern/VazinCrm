@@ -1173,6 +1173,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 f.BankAccountType == BankAccountTypeEnum.شرکت
                 && f.OfficialType == pf.OfficialType
                 && f.Active
+                && f.ShowToCustomer
             ).ToListAsync();
 
             ViewBag.isLogin = User.Identity?.Name == pf.Cus_Mobile ? 1 : 0;

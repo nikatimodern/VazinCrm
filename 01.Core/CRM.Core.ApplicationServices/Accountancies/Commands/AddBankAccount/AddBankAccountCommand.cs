@@ -17,9 +17,11 @@ using CRM.Core.ApplicationServices.Accountancies.Dtos;
 using CRM.Core.ApplicationServices.Accountancies.Services;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Commands.AddBankAccount;
+
 public sealed record AddBankAccountCommand(BankAccount Model) : ICommand<AccountancyOutcome>;
-public sealed class AddBankAccountCommandHandler(IAccountancyRepository repository, CurrentActor actor, IApplicationAudit audit) : ICommandHandler<AddBankAccountCommand, AccountancyOutcome>
-{
+
+public sealed class AddBankAccountCommandHandler(IAccountancyRepository repository, CurrentActor actor, IApplicationAudit audit)
+    : ICommandHandler<AddBankAccountCommand, AccountancyOutcome> {
     public async Task<AccountancyOutcome> HandleAsync(AddBankAccountCommand request, CancellationToken ct)
     {
         var model = request.Model;
@@ -31,6 +33,16 @@ public sealed class AddBankAccountCommandHandler(IAccountancyRepository reposito
             model.UserCreator = user.FullName;
             model.UserCreatorID = user.Id;
             model.BankAccountTypeTxt = model.BankAccountType.ToString().Replace("_", " ");
+            if (model.BankAccountType != BankAccountTypeEnum.شرکت)
+            {
+                model.ShowToCustomer = false;
+            }
+
+            if (!model.Active && model.ShowToCustomer)
+            {
+                return new(400, "حساب بانکی غیرفعال است.");
+            }
+
             repository.SaveBank(model, true);
             await audit.LogAsync(model, null, LogActionEnum.ثبت, user, ct);
             await repository.SaveAsync(ct);

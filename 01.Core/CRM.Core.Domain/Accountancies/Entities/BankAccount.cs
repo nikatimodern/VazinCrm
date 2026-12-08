@@ -15,7 +15,8 @@ namespace CRM.Core.Domain.Accountancies.Entities {
         public string AccountName { get; set; }
         //public bool Status { get; set; } = true;
         public byte OfficialType { get; set; }
-        public bool Active { get; set; }
+        public bool Active { get; set; } = true;
+        public bool ShowToCustomer { get; set; } = false;
 
         public BankAccountTypeEnum BankAccountType { get; set; }
         public string BankAccountTypeTxt { get; set; }

@@ -79,7 +79,7 @@ let tooltipList = [];
 function initTooltipsIfCollapsed() {
     if (!document.documentElement.classList.contains("sidebar-collapsed") ||
         !window.bootstrap?.Tooltip) return;
-
+    
     tooltipList = tooltipList.filter(entry => {
         if (entry.element.isConnected) return true;
         entry.tooltip.dispose();
@@ -108,10 +108,10 @@ function toggleMenu() {
     // intermediate width, instead of forcing a jump or another DOM rebuild.
     if (menuToggleCleanup) menuToggleCleanup();
     root.classList.add("menu-rail-switching");
-
+    
     const collapsed = root.classList.toggle("sidebar-collapsed");
     sessionStorage.setItem("sidebar-collapsed", String(collapsed));
-
+    
     // Do not destroy tooltip instances. Disable them immediately when opening,
     // and re-enable them only after the collapsed rail has settled.
     if (!collapsed) {
@@ -120,7 +120,7 @@ function toggleMenu() {
             entry.tooltip.disable();
         }
     }
-
+    
     let completed = false;
     let fallbackId = null;
     function finish() {
@@ -140,7 +140,7 @@ function toggleMenu() {
         sidebar?.removeEventListener("transitionend", onTransitionEnd);
         if (fallbackId !== null) clearTimeout(fallbackId);
     }
-
+    
     sidebar?.addEventListener("transitionend", onTransitionEnd);
     // Transitionend does not fire when reduced motion is enabled or the target
     // width already matches. Always release the temporary class.
@@ -1582,7 +1582,6 @@ const changeJur = (val) => {
 };
 
 
-
 const cancelUpCustomer = () => {
     mySer.emptyForm("CuInfoUpFormId");
     changeJur(0);
@@ -1689,17 +1688,17 @@ initProfilePasswordForm(document.getElementById("profilePasswordModal"));
 function initProfilePasswordForm(modal) {
     const form = modal?.querySelector("#profilePasswordForm");
     if (!form) return;
-
+    
     const disclosure = profileModal.querySelector("#openProfilePasswordModal");
     if (!disclosure) return;
     const error = form.querySelector("#profilePasswordError");
-    const submit = form.querySelector('button[type="submit"]');
+    const submit = form.querySelector("button[type=\"submit\"]");
     const { currentPassword, newPassword, confirmPassword, __RequestVerificationToken } = form.elements;
     let pending = false;
     let switching = false;
     let loginUrl = null;
     let formVersion = 0;
-
+    
     const eyes = Array.from(form.querySelectorAll("[data-password-toggle]"), button => {
         const input = document.getElementById(button.getAttribute("aria-controls"));
         const setVisibility = visible => {
@@ -1709,26 +1708,26 @@ function initProfilePasswordForm(modal) {
         const toggle = initEyeToggle({
             selector: `#${button.id}`,
             onShow: () => setVisibility(true),
-            onHide: () => setVisibility(false)
+            onHide: () => setVisibility(false),
         });
         return () => {
             toggle.isVisible = false;
             setVisibility(false);
         };
     });
-
+    
     function showError(message = "") {
         error.textContent = message;
         error.hidden = !message;
     }
-
+    
     function reset() {
         formVersion++;
         form.reset();
         eyes.forEach(hide => hide());
         showError();
     }
-
+    
     enableMomentumScrollScope(profileModal);
     enableMomentumScrollScope(modal);
     disclosure.addEventListener("click", () => {
@@ -1757,12 +1756,12 @@ function initProfilePasswordForm(modal) {
         ModalToggle(profileModal, "show");
     });
     form.addEventListener("input", () => showError());
-
+    
     form.addEventListener("submit", async event => {
         event.preventDefault();
         if (pending) return;
         showError();
-
+        
         if (![currentPassword, newPassword, confirmPassword].every(input => input.value.trim()))
             return showError("هر سه فیلد رمز عبور را وارد کنید.");
         if (newPassword.value !== confirmPassword.value)
@@ -1771,12 +1770,12 @@ function initProfilePasswordForm(modal) {
             return showError("رمز عبور جدید باید با رمز عبور فعلی متفاوت باشد.");
         if (newPassword.value.length < newPassword.minLength)
             return showError(`رمز عبور جدید باید حداقل ${toPersianDigits(newPassword.minLength)} نویسه داشته باشد.`);
-
+        
         pending = true;
         submit.disabled = true;
         const submittedVersion = formVersion;
         let signedOut = false;
-
+        
         try {
             const result = await sendApiRequest({
                 url: form.action,
@@ -1784,7 +1783,7 @@ function initProfilePasswordForm(modal) {
                 data: {
                     currentPassword: currentPassword.value,
                     newPassword: newPassword.value,
-                    confirmPassword: confirmPassword.value
+                    confirmPassword: confirmPassword.value,
                 },
                 headers: { RequestVerificationToken: __RequestVerificationToken.value },
                 showLoading: false,
@@ -1795,10 +1794,10 @@ function initProfilePasswordForm(modal) {
                     if (formVersion !== submittedVersion) return;
                     const data = response?.data;
                     showError(data?.errors?.join("\n") || data?.message || "تغییر رمز عبور انجام نشد. دوباره تلاش کنید.");
-                }
+                },
             });
             if (!result?.url) return;
-
+            
             signedOut = true;
             loginUrl = result.url;
             ModalToggle(modal, "hide");
@@ -1832,7 +1831,7 @@ function showPasswordChangedAlert(loginUrl) {
                 footer.textContent = `${toPersianDigits(seconds)} ثانیه تا انتقال به صفحه ورود`;
             }, 100);
         },
-        willClose: () => window.clearInterval(countdown)
+        willClose: () => window.clearInterval(countdown),
     });
 }
 
@@ -1930,7 +1929,7 @@ function notifyOnCountIncrease(type, rawCount, buildText, link) {
     }
     countNotificationFallback.set(key, count);
     const previous = oldValue === null ? null : Number(oldValue);
-
+    
     if (previous !== null && count > previous) {
         // Consolidate bursts of updates into a single current notification.
         clearTimeout(countNotificationTimers.get(type));
@@ -1953,8 +1952,9 @@ const setCountEmail = (emailsCount) => {
         countEmailElm.classList.toggle("d-none", count === 0);
         countEmailElm.textContent = count || "";
     }
-
-    notifyOnCountIncrease("email", count,
+    
+    notifyOnCountIncrease(
+        "email", count,
         value => `شما <b>${value}</b> پیام دریافتی مشاهده نشده دارید.`, "/Email/Index");
 };
 
@@ -1982,7 +1982,8 @@ const setCountEnvelope = (countObj) => {
     const countEnvelopeElm = document.getElementById("CountEnvelopeId");
     setBadge(countEnvelopeElm, sumCount);
     
-    notifyOnCountIncrease("cartable", sumCount,
+    notifyOnCountIncrease(
+        "cartable", sumCount,
         value => `شما در کارتابل خود <b>${value}</b> مورد بررسی نشده دارید`,
         `/cartable/Index?tab=${locationTabIdEnvelope || ""}`);
     
@@ -2070,7 +2071,7 @@ const getAllBankAccounts = async (selects, rerender = false) => {
             const belongsToPerson = account => preferredPersonId
                 && account.customerId
                 && String(account.customerId).toLowerCase() === preferredPersonId;
-
+            
             // Request payments must never show accounts belonging to a different person.
             // Other selectors retain the existing preferred-person behavior.
             const filteredData = x.onlyLinkedToCustomer
@@ -2234,7 +2235,7 @@ const createSupplierTomSelect = (element, items, selectedId = null, { showOffici
             `,
         },
     });
-
+    
     if (selectedId != null) {
         element.tomselect.setValue(String(selectedId), true);
     }
@@ -2267,7 +2268,7 @@ function updateBankAccountPersonField() {
     const wrapper = modal.querySelector("#bankAccountPersonWrapper");
     const roleType = selectedBankAccountPersonRole();
     const isPersonAccount = roleType > 0;
-
+    
     wrapper.classList.toggle("d-none", !isPersonAccount);
     person.required = isPersonAccount;
     if (roleType !== bankAccountModalState.personRoleType) {
@@ -2294,7 +2295,7 @@ function updateBankAccountPersonField() {
                     }).then(items => callback(
                         Array.isArray(items)
                             ? items.map(person => ({ value: person.id, text: person.text?.replace("کد مشتری:", "کد شخص:") || "" }))
-                            : []
+                            : [],
                     )).catch(() => callback());
                 },
             });
@@ -2306,11 +2307,40 @@ function updateBankAccountPersonField() {
         `${modal.querySelector("#bankAccountTypeModalId").selectedOptions[0]?.textContent?.trim() || "شخص"}:`;
 }
 
+function updateBankAccountStatusFields() {
+    const modal = getBankAccountModal();
+    if (!modal) return;
+    
+    const wrapper = modal.querySelector("#bankAccountStatusWrapper");
+    const customerWrapper = modal.querySelector("#bankAccountShowToCustomerWrapper");
+    const active = modal.querySelector("#bankAccountActiveId");
+    const showToCustomer = modal.querySelector("#bankAccountShowToCustomerId");
+    
+    const type = Number(modal.querySelector("#bankAccountTypeModalId").value);
+    
+    const isCompany = type === 1;
+    
+    customerWrapper.classList.toggle("d-none", !isCompany);
+    
+    if (!isCompany) {
+        showToCustomer.checked = false;
+    }
+    
+    if (!active.checked && !bankAccountModalState.original?.showToCustomer) {
+        showToCustomer.checked = false;
+    }
+    
+    showToCustomer.disabled = !active.checked || !isCompany;
+}
+
 function initializeBankAccountModal() {
     const modal = getBankAccountModal();
     if (!modal || modal.dataset.bankAccountInitialized === "true") return modal;
     modal.dataset.bankAccountInitialized = "true";
     modal.querySelector("#bankAccountTypeModalId").addEventListener("change", updateBankAccountPersonField);
+    modal.querySelector("#bankAccountTypeModalId").addEventListener("change", updateBankAccountStatusFields);
+    modal.querySelector("#bankAccountActiveId").addEventListener("change", updateBankAccountStatusFields);
+    
     modal.querySelector("#addBankAccountForm").addEventListener("submit", event => {
         event.preventDefault();
         void submitAddBankAccount();
@@ -2329,6 +2359,11 @@ function resetBankAccountModal() {
     bankAccountModalState.onSaved = null;
     bankAccountModalState.saving = false;
     mySer.emptyForm("addBankAccountForm");
+    
+    modal.querySelector("#bankAccountActiveId").checked = true;
+    modal.querySelector("#bankAccountShowToCustomerId").checked = false;
+    
+    updateBankAccountStatusFields();
     modal.querySelector("#bankAccountTypeModalId").value = "";
     updateBankAccountPersonField();
     const submitButton = modal.querySelector("#bankAccountModalSubmitBtn");
@@ -2354,18 +2389,22 @@ async function toggleAddBankAccountModal(options = {}) {
         params: { id },
     }) : null;
     if (id && !original) return;
-
+    
     resetBankAccountModal();
     bankAccountModalState.original = original;
     bankAccountModalState.onSaved = typeof onSaved === "function" ? onSaved : null;
-
+    
     if (original) {
         mySer.convertJsonToForm(original, "addBankAccountForm", ["customerId", "shebaNumber"]);
+        modal.querySelector("#bankAccountActiveId").checked = original.active === true;
+        modal.querySelector("#bankAccountShowToCustomerId").checked = original.showToCustomer === true;
+        
+        updateBankAccountStatusFields();
         const sheba = modal.querySelector("#shebaNumberId");
         sheba.value = (original.shebaNumber || "").replace(/^IR[\s-]*/i, "");
         modal.querySelector("#bankAccountModalTitle").textContent = "ویرایش حساب بانکی";
         modal.querySelector("#bankAccountModalSubmitBtn").textContent = "ذخیره تغییرات";
-
+        
         if (original.customerId && selectedBankAccountPersonRole() > 0) {
             const customer = await sendApiRequest({
                 url: "/Customer/GetCustomer",
@@ -2386,7 +2425,7 @@ async function toggleAddBankAccountModal(options = {}) {
         typeSelect.value = String(bankAccountType);
         typeSelect.dispatchEvent(new Event("change"));
     }
-
+    
     // For a new supplier/customer account, preselect the person from the
     // originating request without loading every Customer into TomSelect.
     if (!original && customerId && selectedBankAccountPersonRole() > 0) {
@@ -2400,7 +2439,7 @@ async function toggleAddBankAccountModal(options = {}) {
             personSelect.setValue(personId, true);
         }
     }
-
+    
     ModalToggle(modal, "show");
 }
 
@@ -2408,7 +2447,7 @@ async function submitAddBankAccount() {
     const modal = getBankAccountModal();
     if (!modal || bankAccountModalState.saving) return;
     if (!await mySer.CheckValidForm("addBankAccountForm")) return;
-
+    
     const cartNumber = modal.querySelector("#cartNumberId").value.trim();
     const accountNumber = modal.querySelector("#accountNumberId").value.trim();
     const shebaNumber = modal.querySelector("#shebaNumberId").value.trim().replace(/^IR[\s-]*/i, "");
@@ -2417,7 +2456,7 @@ async function submitAddBankAccount() {
         toastifyError("حداقل یکی از موارد شماره کارت، شماره حساب یا شماره شبا باید وارد شود.");
         return;
     }
-
+    
     const personRole = selectedBankAccountPersonRole();
     const personSelect = modal.querySelector("#bankAccountCustomerId");
     const customerId = personRole ? (personSelect.tomselect?.getValue() || personSelect.value) : null;
@@ -2425,7 +2464,7 @@ async function submitAddBankAccount() {
         personSelect.tomselect?.focus();
         return;
     }
-
+    
     const model = {
         ...(bankAccountModalState.original || {}),
         ...mySer.convertFormToJSON("addBankAccountForm"),
@@ -2433,6 +2472,12 @@ async function submitAddBankAccount() {
         shebaNumber: shebaNumber ? `IR ${shebaNumber}` : "",
     };
     const isEdit = !!bankAccountModalState.original;
+    
+    
+    model.active = modal.querySelector("#bankAccountActiveId").checked;
+    model.showToCustomer = Number(model.bankAccountType) === 1 && modal.querySelector("#bankAccountShowToCustomerId").checked;
+    
+    
     const submitButton = modal.querySelector("#bankAccountModalSubmitBtn");
     bankAccountModalState.saving = true;
     submitButton.disabled = true;
@@ -2445,7 +2490,7 @@ async function submitAddBankAccount() {
             successMsg: isEdit ? "با موفقیت ویرایش شد" : "اطلاعات حساب با موفقیت ثبت شد",
         });
         if (!response || response.status !== 200) return;
-
+        
         // Saved accounts must be visible to all bank selectors after SPA navigation.
         Object.keys(bankAccountsCache).forEach(key => delete bankAccountsCache[key]);
         const onSaved = bankAccountModalState.onSaved;
@@ -2470,7 +2515,7 @@ const taminDropdownContainers = new WeakSet();
 function showTaminDropdown() {
     const container = window.PageRuntime?.current?.document ?? document;
     if (taminDropdownContainers.has(container)) return;
-
+    
     Dropdown.setupDelegate({
         container,
         toggleSelector: ".taminDropdownToggle",
@@ -3394,7 +3439,7 @@ const showAttachments = async (id, typeAtt) => {
         onError: () => {
             containerPreview.innerHTML = "خطای دریافت اطلاعات!";
         },
-        showError: false
+        showError: false,
     });
     
     
@@ -3631,12 +3676,12 @@ async function showExternalSoftwareModal(ids, config) {
     
     externalSoftwareList.innerHTML = "";
     toggleElementsDisabled(sendToSoftwareBtn);
-
+    
     let blocked = false;
     const result = await sendApiRequest({
         url: "/Home/GetAllExternalSoftware",
         method: "POST",
-        headers: { RequestVerificationToken: externalSoftwareModalElm.querySelector('[name="__RequestVerificationToken"]').value },
+        headers: { RequestVerificationToken: externalSoftwareModalElm.querySelector("[name=\"__RequestVerificationToken\"]").value },
         successMsg: null,
         data: { entityIds, mapType: config.mapType },
         onSuccess: (res) => {
@@ -3670,17 +3715,17 @@ function renderExternalSoftwares(softwares) {
 
             <span class="external-software-icon">
                 ${software.isDisabled && !software.isAlreadySent
-                    ? '<i class="fas fa-ban" aria-hidden="true"></i>'
-                    : '<i class="fas fa-check software-check-icon" aria-hidden="true"></i>'}
+        ? "<i class=\"fas fa-ban\" aria-hidden=\"true\"></i>"
+        : "<i class=\"fas fa-check software-check-icon\" aria-hidden=\"true\"></i>"}
             </span>
 
             <span class="external-software-info">
                 <span class="external-software-title">${escapeHtml(software.title)}</span>
                 ${software.isDisabled ? `<small class="text-muted">(${escapeHtml(
-                    software.isAlreadySent ? "قبلاً ارسال شده" : software.disabledReason || "امکان ثبت در این مقصد وجود ندارد")})</small>` : ""}
+        software.isAlreadySent ? "قبلاً ارسال شده" : software.disabledReason || "امکان ثبت در این مقصد وجود ندارد")})</small>` : ""}
             </span>
 
-            ${software.isDisabled && !software.isAlreadySent ? "" : '<i class="fa-solid fa-circle-check external-software-check" aria-hidden="true"></i>'}
+            ${software.isDisabled && !software.isAlreadySent ? "" : "<i class=\"fa-solid fa-circle-check external-software-check\" aria-hidden=\"true\"></i>"}
         </label>
     `).join("");
     
