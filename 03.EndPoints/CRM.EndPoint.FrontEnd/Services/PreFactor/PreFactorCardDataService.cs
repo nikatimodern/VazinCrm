@@ -45,7 +45,7 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFa
 
         if (openDealActions.Count > 0)
         {
-            var open = rows.Where(row => !IsDealClosed(row)).ToArray();
+            var open = rows.Where(row => !IsDealClosed(row, details.GetValueOrDefault(row.Id))).ToArray();
             foreach (var action in openDealActions.Distinct(StringComparer.Ordinal))
             {
                 var candidates = loadDetails ? WorkflowCandidates(open, action) : open;
@@ -64,7 +64,8 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFa
         foreach (var row in rows)
         {
             ct.ThrowIfCancellationRequested();
-            cards.TryAdd(row.Id, CreateCard(row) with { Details = details.GetValueOrDefault(row.Id) });
+            var cardDetails = details.GetValueOrDefault(row.Id);
+            cards.TryAdd(row.Id, CreateCard(row, cardDetails) with { Details = cardDetails });
         }
 
         return new PreFactorCardBatch(rows, cards, permittedActions, customers);
@@ -81,10 +82,10 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFa
         _ => rows
     };
 
-    private static bool IsDealClosed(PreFactor row) =>
-        row.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
+    private static bool IsDealClosed(PreFactor row, PreFactorCardDetails? details) =>
+        details?.DealFinanciallyApproved ?? (row.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده);
 
-    private static PreFactorCardViewModel CreateCard(PreFactor row) => new(
+    private static PreFactorCardViewModel CreateCard(PreFactor row, PreFactorCardDetails? details) => new(
         row.Id,
         row.SerialNumber,
         row.DealSerialNumber,
@@ -105,7 +106,7 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFa
         row.HasReturned,
         row.ReturnFromPftype,
         row.IsDeleted,
-        IsDealClosed(row),
+        IsDealClosed(row, details),
         row.CurrencyTypeTxt ?? "ريال",
         new PreFactorCardSourceAmounts(
             row.SumTotalAmount, row.TotalTax, row.Discount, row.SumTotalAmountTax,

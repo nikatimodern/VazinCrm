@@ -102,6 +102,10 @@
 @if (canViewPreFactor) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorContainerModal.cshtml" />
 }
+@if (canViewPreFactor && !await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted) &&
+     await DocumentAccess.HasAnyAsync("PreFactor", "SendToCustomer", Context.RequestAborted)) {
+    <partial name="~/Views/PreFactor/Modals/_PreFactorMobileModal.cshtml" />
+}
 @if (await DocumentAccess.CanOpenPreFactorExpertEditorAsync(Context.RequestAborted)) {
     <partial name="~/Views/PreFactor/Modals/_PreFactorChangeUsersModal.cshtml" />
 }

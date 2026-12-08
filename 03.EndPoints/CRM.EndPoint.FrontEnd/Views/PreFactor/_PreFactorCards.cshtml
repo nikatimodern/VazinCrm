@@ -167,7 +167,7 @@
 
                         <section class="pf-accepted-card__section pf-accepted-card__customer" aria-label="اطلاعات مشتری">
                             <h3><span>اطلاعات مشتری</span><i class="fa fa-user" aria-hidden="true"></i></h3>
-                            <div class="pf-accepted-card__row"><span>کد مشتری</span><strong>@(card.LinkedCustomerCode ?? "-")</strong></div>
+                            <div class="pf-accepted-card__row"><span>کد مشتری</span><strong>@(card.LinkedCustomerCode ?? card.StoredCustomerCode ?? "-")</strong></div>
                             <div class="pf-accepted-card__row"><span>مشتری</span><strong>@item.Customer @(string.IsNullOrWhiteSpace(item.Customer) || string.IsNullOrWhiteSpace(item.AgentName) ? "" : " | ")@item.AgentName</strong></div>
                             <div class="pf-accepted-card__row"><span>کارشناس فروش</span><strong>@(card.SalesExpert ?? "-")</strong></div>
                             <div class="pf-accepted-card__row"><span>کارشناس تأمین</span><strong>@(card.SupplyExpert ?? "-")</strong></div>
@@ -292,11 +292,11 @@
                                         <section class="pf-compact-section pf-compact-section--assignment" aria-label="واگذاری و ارسال">
                                             <div class="pf-compact-group">
                                                 @if (showAssign) {
-                                                <form id="@item.Id" class="pf-compact-assignment">
-                                                <select aria-label="کارشناس تأمین" id="S_@item.Id" name="S_@item.Id" class="test form-select form-select-sm" required>
+                                                <form id="@(operationsId)-assignment" class="pf-compact-assignment">
+                                                <select aria-label="کارشناس تأمین" name="S_@item.Id" class="test form-select form-select-sm" required>
                                                 @foreach (var i in Model.UserTamin) { <option value="@i.Id">@i.FullName</option> }
                                                 </select>
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id')">واگذاری به تأمین</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id', null, this)">واگذاری به تأمین</button>
                                                 </form>
                                                 }
                                                 @if (showResendTamin) {

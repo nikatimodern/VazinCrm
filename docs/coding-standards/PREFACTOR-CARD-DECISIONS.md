@@ -163,7 +163,7 @@
 | ۱ | 5 | حذف TaminStep (۲۴) | کد + Migration 20261207074000_RemovePreFactorTaminStep در cfc4ffacddd97d130160b12e1d3a74d5e26db14a؛ DB اجرا نشده؛ [گزارش](PREFACTOR-CARD-STAGE-5.md) |
 | ۲ Frontend | 6 | استقلال JS و مودال‌ها (۹۰–۹۲) | پیاده‌سازی ۶.۱، ۶.۲ و ۶.۳؛ [۶.۱](PREFACTOR-CARD-STAGE-6.1.md)، [۶.۲](PREFACTOR-CARD-STAGE-6.2.md)، [۶.۳](PREFACTOR-CARD-STAGE-6.3.md)؛ پذیرش عملی باز |
 | ۲ | 7 | کارت واحد (۱–۱۱،۲۶–۲۸،۳۰–۳۷ به‌جز ۲۹،۴۱–۴۵،۸۱،۸۴–۸۶،۸۹ و ارائه سایر داده‌ها/عملیات) | پیاده‌سازی و بازبینی‌های کاربر انجام شده؛ [گزارش](PREFACTOR-CARD-STAGE-7.md)؛ CI موفق، پذیرش عملی کامل نشده |
-| ۳ انتقال | 8 | جایگزینی همه مصرف‌کنندگان و حذف کارت‌های رول‌محور پس از انتقال | ۸.۱ بررسی استاتیک انجام شد؛ ۸.۲ مرحله بعد، نیازمند دستور صریح کاربر |
+| ۳ آمادگی | 8 | تطبیق قابلیت‌ها و رفع نواقص فقط در کارت مشترک | بررسی منبع و اصلاحات؛ پذیرش عملی باز؛ [گزارش](PREFACTOR-CARD-STAGE-8.md) |
 | ۳ | 9 | تب‌های ماژول‌محور و فیلترها | باقی‌مانده |
 | ۴ پذیرش | 10 | حذف legacy، تست نهایی و کارایی (۹۳ و همه موارد) | باقی‌مانده |
 
@@ -313,3 +313,7 @@
 - ۸.۷: بررسی Refresh/مودال و همه مصرف‌کنندگان، Build، تست و ثبت مستندات.
 
 مرحله ۹ برای حذف پوسته تب‌های رول‌محور و انتقال به ماژول‌هاست؛ فهرست نهایی تب‌ها نیازمند تصویب کاربر. مرحله ۱۰ پذیرش و پاک‌سازی بقایای احتمالی است. پیش از اولین انتقال، هویت DOM مستقل هر نمونه کارت، اطلاعات معتبر قفل مالی سفارش، مدل/تنظیمات مشترک و حفظ شمارنده و ترتیب فیلترها بررسی و اصلاح شوند. عدم دسترسی به SQL و مرورگر واقعی مانع ادعای پذیرش کامل است. هیچ Merge، Migration، Grant یا شروع ۸.۲ در این مرحله انجام نشده است.
+
+## Latest user decision — stage 8 scope correction (2026-12-08)
+
+Do not connect the common card to old role-oriented pre-factor tabs. Stage 8 verifies all old card capabilities against the single shared card and fixes gaps only in common infrastructure. No role partials or other modules are deleted in this stage. Once the user confirms readiness, replace the pre-factor sections with one module-oriented PreFactors tab and delete the role-specific pre-factor partials and proven-unused references. Retain all other module sections, including statements, requests, transfers, deals and supply invoices, for stages 9/10. The earlier 8.2–8.7 transfer sequence is superseded. See [Stage 8 review](PREFACTOR-CARD-STAGE-8.md). No main merge, migration, grant changes or stage 9 without instruction.

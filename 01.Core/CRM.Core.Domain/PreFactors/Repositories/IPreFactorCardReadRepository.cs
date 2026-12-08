@@ -20,6 +20,7 @@ public sealed record PreFactorCardDetails(
     PreFactorSupplySummary? Supply, IReadOnlyList<int> OrderNumbers, int ErpInvoiceCount,
     int ExternalInvoiceCount, int? LegacyFirstConnectorInvoiceCount, bool ExternalLookupIncomplete)
 {
+    public bool? DealFinanciallyApproved { get; init; }
     public int DepositCount { get; init; }
     public int AttachmentCount { get; init; }
     public int ExternalTransferCount { get; init; }

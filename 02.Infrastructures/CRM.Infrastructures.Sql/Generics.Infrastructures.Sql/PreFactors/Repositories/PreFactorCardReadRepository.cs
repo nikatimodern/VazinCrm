@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Accountancies.Enum;
+using CRM.Core.Domain.Deals.Enums;
 using CRM.Core.Domain.Attachments.Enum;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.ExternalSoftwares;
@@ -27,7 +28,7 @@ public sealed class PreFactorCardReadRepository(
     CRMContextDb db, IDocumentAccess access, Sepidar1ContextDb first, Sepidar2ContextDb second)
     : IPreFactorCardReadRepository
 {
-    private sealed record Parent(Guid Id, int Serial, DateTime Created, decimal FinalAmount, bool Deleted);
+    private sealed record Parent(Guid Id, int Serial, DateTime Created, decimal FinalAmount, bool Deleted, bool DealFinanciallyApproved);
     private sealed record ExternalSummary(int Count, int? FirstDirectCount, bool Incomplete);
 
     public async Task<IReadOnlyDictionary<Guid, PreFactorCardDetails>> GetAsync(
@@ -48,7 +49,8 @@ public sealed class PreFactorCardReadRepository(
         {
             var parents = await (await access.PreFactorsAsync(db.PreFactors.IgnoreQueryFilters().AsNoTracking()
                     .Where(p => page.Contains(p.Id)), "View", ct))
-                .Select(p => new Parent(p.Id, p.SerialNumber, p.CreateDate, p.PaymentAmount, p.IsDeleted))
+                .Select(p => new Parent(p.Id, p.SerialNumber, p.CreateDate, p.PaymentAmount, p.IsDeleted,
+                    p.Deal != null && p.Deal.FinancialStatus == DealFinancialStausEnum.تایید_شده))
                 .ToListAsync(ct);
             if (parents.Count == 0) continue;
             var visibleIds = parents.Select(p => p.Id).ToArray();
@@ -94,7 +96,12 @@ public sealed class PreFactorCardReadRepository(
                     parent.FinalAmount, payment?.Paid ?? 0m, payment?.Count ?? 0, state,
                     supplies.GetValueOrDefault(parent.Id), orders.GetValueOrDefault(parent.Id) ?? [],
                     factors.GetValueOrDefault(parent.Id), externalSummary?.Count ?? 0,
-                    externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true) { DepositCount = payment?.Deposits ?? 0, AttachmentCount = attachmentCounts.GetValueOrDefault(parent.Id), ExternalTransferCount = transferCounts.GetValueOrDefault(parent.Id) };
+                    externalSummary?.FirstDirectCount, externalSummary?.Incomplete == true) {
+                    DealFinanciallyApproved = parent.DealFinanciallyApproved,
+                    DepositCount = payment?.Deposits ?? 0,
+                    AttachmentCount = attachmentCounts.GetValueOrDefault(parent.Id),
+                    ExternalTransferCount = transferCounts.GetValueOrDefault(parent.Id)
+                };
             }
         }
         return result;

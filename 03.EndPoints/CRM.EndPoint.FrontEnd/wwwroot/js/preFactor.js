@@ -1113,11 +1113,11 @@ const cancelAttachment = () => {
 };
 
 
-const regUtamin = async (pfId, type) => {
+const regUtamin = async (pfId, type, button) => {
     if (window.AccessLive && !window.AccessLive.can("PreFactor", "assignTamin")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
-    if (!await mySer.CheckValidForm(pfId)) return;
-    
-    const el = document.getElementById("S_" + pfId);
+    const form = button ? button.closest(".pf-compact-assignment") : document.getElementById(pfId);
+    const el = button ? form?.querySelector("select") : document.getElementById("S_" + pfId);
+    if (!form || !el || !await mySer.CheckValidForm(form.id) || !el.value) return;
     
     await sendApiRequest({
         url: "/Factor/UtaminReg",
@@ -1141,18 +1141,30 @@ const resendRegUtamin = async (pfId, userTaminId, type) => {
 
 let smsSendedPfId;
 let typeSubmitSmsSendPf;
+let smsPhoneReadVersion = 0;
 const showMobileModal = async (id, type) => {
     if (window.AccessLive && !window.AccessLive.can("PreFactor", "sendToCustomer")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
+    const modal = document.getElementById("MobileModal");
+    const input = modal?.querySelector("#mobileid");
+    const submit = modal?.querySelector("[data-pf-send]");
+    if (!input || !submit) return;
+    const version = ++smsPhoneReadVersion;
     typeSubmitSmsSendPf = type;
-    smsSendedPfId = id;
-    
-    ModalToggle("MobileModal");
-    
+    smsSendedPfId = null;
+    input.value = "";
+    submit.disabled = true;
+
+    ModalToggle("MobileModal", "show");
+
     await sendApiRequest({
         url: "/Factor/GetCustomerPhone",
         params: { id },
         onSuccess: async (res) => {
-            if (smsSendedPfId === id && document.getElementById("mobileid")) document.getElementById("mobileid").value = res.data;
+            if (version !== smsPhoneReadVersion || !modal.isConnected) return;
+            input.value = String(res.data ?? "").trim();
+            if (!input.value) return;
+            smsSendedPfId = id;
+            submit.disabled = false;
         },
     });
 };
@@ -1160,15 +1172,29 @@ const showMobileModal = async (id, type) => {
 const SendToCustomer = async () => {
     if (window.AccessLive && !window.AccessLive.can("PreFactor", "sendToCustomer")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
     const id = smsSendedPfId;
-    const toNumber = document.getElementById("mobileid").value;
+    const modal = document.getElementById("MobileModal");
+    const input = modal?.querySelector("#mobileid");
+    const submit = modal?.querySelector("[data-pf-send]");
+    const toNumber = input?.value.trim();
+    if (!id || !toNumber || !submit || submit.disabled) return;
+    const version = smsPhoneReadVersion;
+    submit.disabled = true;
+    try {
     await sendApiRequest({
         url: "/Factor/SendToCustomer",
         params: { id, toNumber },
         onSuccess: async () => {
             await window.PreFactorChanges.publish(id);
-            ModalToggle("MobileModal", "hide");
+            if (version === smsPhoneReadVersion && modal.isConnected) {
+                smsSendedPfId = null;
+                ModalToggle("MobileModal", "hide");
+            }
         },
     });
+    } finally {
+        if (version === smsPhoneReadVersion && modal.isConnected && smsSendedPfId === id)
+            submit.disabled = false;
+    }
 };
 
 

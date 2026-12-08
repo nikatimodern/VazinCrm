@@ -134,7 +134,7 @@ var allowedStages = new Dictionary<string, int[]>
     ["SendToCustomer"] = [2,3], ["ApproveCustomerManual"] = [3], ["ApproveSales"] = [4],
     ["RejectSales"] = [4], ["ApproveFinancial"] = [5], ["RejectFinancial"] = [5],
     ["Complete"] = [6], ["UndoComplete"] = [7], ["Close"] = [4,11], ["RestoreInvalid"] = [11],
-    ["CreateOrder"] = [4,5,6], ["CreateFactor"] = [6,7]
+    ["CreateOrder"] = [4,5,6], ["CreateFactor"] = [6,7], ["EditSalesAmount"] = [1,2,3,4,5,6,7]
 };
 foreach (var (operation, stages) in allowedStages)
     foreach (var stage in Enumerable.Range(0,12))
@@ -143,6 +143,13 @@ foreach (var (operation, stages) in allowedStages)
         Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(wf, operation) == stages.Contains(stage),
             $"PreFactor workflow {operation}/{stage}");
     }
+wf.Pftype = 1; wf.UserTaminId = Guid.NewGuid();
+Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(wf, "ResendTamin"), "Assigned supply expert can receive another notification");
+wf.UserTaminId = null;
+Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(wf, "ResendTamin"), "No resend without assigned expert");
+Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.SalesPaymentSatisfied(false, 0), "Optional sales payment does not block approval");
+Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.SalesPaymentSatisfied(true, 0), "Required deposit blocks sales approval");
+Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.SalesPaymentSatisfied(true, 1), "Existing deposit satisfies sales approval requirement");
 wf.Pftype = 6; wf.AcceptedFinancial = true;
 Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(wf, "UndoFinancial"), "Undo financial only after approval");
 wf.IsDeleted = true;

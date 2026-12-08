@@ -2,6 +2,8 @@
 
 Date: 2026-12-08. Audited AccLevel HEAD `6c9f3b6efc4162ce612914503dc4cb28715f962d`. Code baseline `707550ff16122972ad7d2f87f14bf30cbf39080b`; [CI run 47842538868](https://github.com/nikatimodern/VazinCrm/actions/runs/47842538868) was verified successful for that code baseline. Stage 8.1 is a static discovery and implementation plan; no application code, permission assignments, SQL schema, or database changed. Stages 8.2 onward are not started.
 
+> Historical audit: the user's subsequent decision supersedes the transfer sequence below. Stage 8 now reviews and fixes the common card only, with no role-tab migration or deletion until acceptance. Preserve all non-pre-factor modules for stages 9/10. See [current stage 8 review](PREFACTOR-CARD-STAGE-8.md).
+
 ## User decision and scope
 
 The user explicitly instructed that role-specific pre-factor card partials must be deleted, not retained as compatibility implementations until stage 10. Transfer capabilities to the existing shared card, verify references and behavior, then remove each obsolete card and its proven-unused dependencies in the corresponding stage. Do not redesign any old card or create another implementation. Existing active role-named tab shells and their non-pre-factor modules are retained until stage 9, when they too must be replaced with module-oriented shells and removed. The disabled sales-expert workspace is not to be re-enabled. Stage 10 is residual cleanup and final acceptance, not a reason to retain unused role-specific code. This decision supersedes the older roadmap wording that deferred deletion of legacy cards.

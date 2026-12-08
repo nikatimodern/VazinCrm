@@ -2,7 +2,11 @@
 
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.
 
-## Stage 8.1 dependency audit — 2026-12-08 (latest handoff)
+## Stage 8 — common card readiness review (latest user decision, 2026-12-08)
+
+Do not migrate any old role-based pre-factor tab to the common card. Stage 8 is parity review and corrections in the common implementation only. The existing card is the destination. After the user verifies completeness, remove the obsolete role-specific **pre-factor** partials and their proven-unused references when the module-oriented PreFactors tab replaces them. Keep all other legacy module sections (Accountancy, requests, transfers, deals, SupplyFactor and so on) intact for stages 9/10. No deletion until the user's acceptance. [Stage 8 review](PREFACTOR-CARD-STAGE-8.md) records the source comparison and corrections. Build/CI status must be checked on the current code commit; real browser, SQL and performance verification remain open. No stage 9, main merge, migration execution or grant changes.
+
+## Stage 8.1 dependency audit — 2026-12-08 (historical; migration sequence superseded)
 
 The user approved starting 8.1 and clarified that role-specific **card partials must be removed immediately after their consumer is transferred and verified**, not retained until stage 10. [Stage 8.1 audit](PREFACTOR-CARD-STAGE-8.1.md) records the verified source paths, query and projection differences, shared-card coverage, migration/deletion plan and open runtime gates. 8.1 static audit completed; no application code changed. Next 8.2 (supply) requires explicit instruction. Before migration resolve shared multi-host identity (duplicate accordion/form/select IDs and global assignment lookup), provide authoritative Deal financial state, preserve current list filters/order/count contracts, and verify shared modal hosts. No role partial redesign. Active role-named tab shells stay only until stage 9, then are removed after their module capabilities move. No merge to main, database migration execution or grant changes. No new Build/SQL/browser performance acceptance is claimed.
 
