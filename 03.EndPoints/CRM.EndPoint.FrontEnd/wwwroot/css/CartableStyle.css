@@ -2493,7 +2493,7 @@
 .pf-unified-card .pf-compact-operations .pf-accepted-card__invoice-selected-label:not(.d-none) { color:var(--pf-operation-accent); font-size:10px; }
 .pf-unified-card .pf-compact-more { display:none; min-width:0; transition:none; animation:none; }
 .pf-unified-card .pf-compact-more.is-open { display:block; }
-.pf-unified-card .pf-compact-operations__heading { display:none; }
+.pf-unified-card .pf-compact-more__heading { display:none; }
 .pf-unified-card .pf-compact-more__content {
     direction:rtl; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
     padding:6px 0 2px; margin-top:4px; border-top:1px solid var(--pf-border);
@@ -2544,59 +2544,52 @@
     background:#F0F1F7; border-color:#C9CED6; color:#838E98;
 }
 
-/* The same operation controls stay in the compact lower bar or form a third
-   section at sufficient card width. Fixed document buttons never collapse. */
+/* Responsive shared workflow: the card's own width, not the viewport or host tab,
+   determines whether the same action panel is a disclosure or a third section. */
 @container accepted-prefactor (min-width:1200px) {
-    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more) {
         --pf-wide-action-rail:32px;
         grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr) minmax(0,1.15fr) var(--pf-wide-action-rail);
         grid-template-areas:
             "facts facts facts actions"
             "customer financial operations actions"
             "progress progress progress actions"
+            "workflow workflow workflow workflow"
             "description description description description";
     }
-    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations):has(.pf-accepted-card__action-list > button:nth-of-type(9)) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more):has(.pf-accepted-card__action-list > button:nth-of-type(9)) {
         --pf-wide-action-rail:64px;
     }
-    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations):not(:has(> .pf-accepted-card__actions)) {
-        grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr) minmax(0,1.15fr);
-        grid-template-areas:
-            "facts facts facts"
-            "customer financial operations"
-            "progress progress progress"
-            "description description description";
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more):not(:has(> .pf-accepted-card__actions)) {
+        --pf-wide-action-rail:0px;
     }
-    .pf-unified-card .pf-accepted-card__content:has(> .pf-compact-operations) > .pf-accepted-card__body {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more):not(:has(> .pf-compact-operations .pf-compact-group--fixed)) {
+        grid-template-areas:
+            "facts facts facts actions"
+            "customer financial operations actions"
+            "progress progress progress actions"
+            "description description description description";
+    }
+    .pf-unified-card .pf-accepted-card__content:has(> .pf-compact-operations > .pf-compact-more) > :is(.pf-accepted-card__body,.pf-compact-operations) {
         display:contents;
     }
-    .pf-unified-card .pf-accepted-card__content > .pf-compact-operations {
-        display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
-        grid-area:operations; align-self:stretch; min-width:0; gap:0;
-        padding:5px 9px; border:1px solid var(--pf-border); border-radius:7px; background:#fff;
+    .pf-unified-card .pf-accepted-card__content:has(> .pf-compact-operations > .pf-compact-more) .pf-compact-operations__header {
+        grid-area:workflow;
     }
-    .pf-unified-card .pf-compact-operations .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
-    .pf-unified-card .pf-compact-operations .pf-compact-toggle {
+    .pf-unified-card .pf-compact-operations:has(> .pf-compact-more) .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
+    .pf-unified-card .pf-compact-operations:has(> .pf-compact-more) .pf-compact-toggle {
         display:none;
     }
-    .pf-unified-card .pf-compact-operations__heading {
+    .pf-unified-card .pf-compact-operations > .pf-compact-more {
+        display:block; grid-area:operations; align-self:stretch;
+        padding:5px 9px; border:1px solid var(--pf-border); border-radius:7px; background:#fff;
+    }
+    .pf-unified-card .pf-compact-more__heading {
         display:flex; align-items:center; justify-content:space-between; gap:6px;
         margin:0 0 2px; padding-bottom:4px; border-bottom:1px solid var(--pf-border);
         color:var(--pf-operation-accent); font:13px/1.5 IRANSansBold;
     }
-    .pf-unified-card .pf-compact-operations__heading i { font-size:14px; font-weight:400; }
-    .pf-unified-card .pf-compact-operations__header {
-        padding-block:4px; min-height:0;
-    }
-    .pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed {
-        flex:1 1 100%; margin:0; justify-content:flex-start;
-    }
-    .pf-unified-card .pf-compact-operations:has(.pf-compact-group--fixed) > .pf-compact-more {
-        border-top:1px solid var(--pf-border);
-    }
-    .pf-unified-card .pf-compact-operations > .pf-compact-more {
-        display:block; min-width:0;
-    }
+    .pf-unified-card .pf-compact-more__heading i { font-size:14px; font-weight:400; }
     .pf-unified-card .pf-compact-more__content {
         display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
         padding:0; margin:0; border:0; gap:0;
@@ -2614,5 +2607,5 @@
     .pf-unified-card .pf-compact-more :is(.pf-compact-primary,.pf-compact-secondary) > .pf-compact-section + .pf-compact-section {
         border-top:1px solid var(--pf-border);
     }
-    .pf-unified-card .pf-compact-operations .pf-compact-btn { max-width:100%; white-space:normal; height:auto; }
+    .pf-unified-card .pf-compact-more .pf-compact-btn { max-width:100%; white-space:normal; height:auto; }
 }

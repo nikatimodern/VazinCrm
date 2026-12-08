@@ -200,7 +200,6 @@
                     }
                     @if (canRenderWorkflow) {
                         <div class="pf-accepted-card__workflow pf-compact-operations" aria-label="عملیات پیش‌فاکتور">
-                            <h3 class="pf-compact-operations__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                             <div class="pf-compact-operations__header">
                             @if (showMore) {
                                 <button type="button" class="pf-compact-btn pf-compact-btn--neutral pf-compact-toggle collapsed"
@@ -248,6 +247,7 @@
                             </div>
                             @if (showMore) {
                                 <section id="@operationsId" class="pf-compact-more" aria-label="عملیات">
+                                    <h3 class="pf-compact-more__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                                     <div class="pf-compact-more__content">
                                     @if (showApproveGroup || showReturnGroup || showAssignmentGroup) {
                                     <div class="pf-compact-primary" role="group" aria-label="عملیات فرآیند">
