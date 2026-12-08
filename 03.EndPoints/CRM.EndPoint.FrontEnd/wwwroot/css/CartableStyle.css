@@ -938,15 +938,11 @@
 		font-size: 12px;
 	}
 	
-	#TContentId, #SalesAdminPfactorContentId {
-		max-height: calc(100dvh - 236px) !important;
-	}
-	
 	#PfAcceptedList, #fAcceptedList {
 		max-height: calc(100dvh - 249px) !important;
 	}
 	
-	#FinancialExpertPfContentId, #MDRequestAmountContentId {
+	#MDRequestAmountContentId {
 		max-height: calc(100dvh - 293px) !important;
 	}
 	
@@ -956,11 +952,6 @@
 	
 	:is(#FinancialRequestContentId, #MDRequestAmountContentId).selection-mode {
 		max-height: calc(100dvh - 396px) !important;
-	}
-	
-	.salesExperts-list {
-		height: auto !important;
-		max-height: calc(100dvh - 212px) !important;
 	}
 	
 	.progressTracker {
@@ -1214,15 +1205,6 @@
 #cartableWorkspace :is(#financialExpertsTabs, #ManagingDirectorTabs, #taminExpertsTabs) .cartable-tab-count { position:static; min-width:24px; height:22px; padding:2px 6px; border-radius:6px; background:#F3EDFC; color:#5811B4; font:500 11px/1.5 IRANSansMedium; }
 #cartableWorkspace :is(#financialExpertsTabs, #ManagingDirectorTabs, #taminExpertsTabs) .active .cartable-tab-count { background:rgb(255 255 255 / 16%); color:#fff; }
 #cartableWorkspace :is(#tabContentFinancialExperts, #tabContentManagingDirector, #tabContentTaminExperts) { border-top:1px solid #DDE1E8; }
-.pf-accepted-card__content.InfoDataItem_Prefactor.pf-finance-card { grid-template-areas:"facts" "body" "actions" "description"; }
-.pf-finance-card__controls { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:6px; padding-top:7px; border-top:1px solid var(--pf-border); }
-#cartableWorkspace :is(#CSalesAdminId, #CFinancialExpertId) .pf-accepted-card__financial > .pf-finance-card__controls { border-top:0; padding-top:0; }
-.pf-finance-card__controls > button { display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:5px; min-height:28px; padding:4px 9px; border:1px solid var(--pf-border); border-radius:5px; background:var(--pf-card-background); color:var(--pf-operation-accent); font:500 12px/1.5 IRANSansMedium; }
-.pf-finance-card__controls > .pf-finance-card__button { background:var(--pf-operation-accent); color:#fff; }
-.pf-finance-card__invoice > span { display:inline-flex; align-items:center; justify-content:center; min-width:20px; min-height:20px; padding-inline:4px; border-radius:5px; background:#FCE8F0; color:#A41350; font-size:11px; }
-.pf-finance-card__invoice > .pf-finance-card__md-count { background:#F3EDFC; color:#5811B4; }
-@container accepted-prefactor (min-width:992px) { .pf-accepted-card__content.InfoDataItem_Prefactor.pf-finance-card { grid-template-areas:"facts actions" "body actions" "description description"; } }
-
 /* Financial requests: scoped presentation; shared request workflows remain unchanged. */
 :is(#FinancialRequestContentId, #MDRequestAmountContentId) { container:financial-request-list / inline-size; }
 #FinancialRequestTab-pane .financial-request-batch { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:5px 10px; border:1px solid #5811B4; border-radius:6px; background:#5811B4; color:#fff; font:500 12px/1.5 IRANSansMedium; }
@@ -1282,7 +1264,6 @@
 :is(#FinancialDealContentId, #MDTransferContentId, #taminInvoiceContentId, #FinancialExpertInvoiceContentId) .page-item.disabled .page-link { color:#838E98; background:#F0F1F7; }
 :is(#FinancialDealContentId, #MDTransferContentId, #taminInvoiceContentId, #FinancialExpertInvoiceContentId) :is(button,a):focus-visible { outline:2px solid #5811B4; outline-offset:2px; }
 
-.pf-finance-card__controls > .pf-finance-card__reject { background:#FCE8F0; border-color:#A41350; color:#A41350; }
 
 /* Finance invoice toolbar uses the same compact CRM palette as supply. */
 #cartableWorkspace #FinancialInvoiceTab-pane .cartable-invoice-toolbar {
@@ -1371,33 +1352,7 @@
 #cartableWorkspace #FinancialExpertInvoiceContentId .paymentTable .buttonBlue2:hover {
     background: #E8DAFC;
 }
-/* Supply pre-factor voucher numbers: compact, wrapping chips for one-to-many order heads. */
-.supply-card__order-numbers {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 4px;
-    direction: rtl;
-}
-.supply-card__order-number {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 7px;
-    border: 1px solid var(--pf-border);
-    border-radius: 5px;
-    background: var(--pf-card-background);
-    color: var(--pf-operation-accent);
-    font: 11px/1.8 IRANSansMedium;
-    white-space: nowrap;
-}
-/* Supply workflow and remaining cartable tables. */
-.supply-card__warning { padding:4px 7px; border-radius:5px; background:#FCE8F0; color:#A41350; font-size:12px; }
-.supply-card__controls { border-top:0; padding-top:0; }
-.supply-card__controls button { width:auto; min-height:28px; padding:4px 8px !important; border:1px solid var(--pf-border); border-radius:5px; background:var(--pf-card-background); color:var(--pf-operation-accent); font:500 12px/1.5 IRANSansMedium; }
-.supply-card__controls .btn-secondary, .supply-card__controls .buttonGreen { background:var(--pf-operation-accent); color:#fff; }
-.supply-card__controls .btn-success { background:#00665C; border-color:#00665C; color:#fff; }
-.supply-card__controls .btn-success:hover { background:#004944; border-color:#004944; color:#fff; }
-.supply-card__controls .btn-outline-danger { border-color:#A41350; background:#FCE8F0; color:#A41350; }
+/* Remaining cartable tables. */
 #cartableWorkspace :is(#MDTransferContentId,#taminInvoiceContentId,#FinancialExpertInvoiceContentId) .buttonGreen2 { background:#00665C; color:#fff; box-shadow:none; border-radius:5px; }
 #cartableWorkspace :is(#MDTransferContentId,#taminInvoiceContentId,#FinancialExpertInvoiceContentId) :is(.buttonCancel3,.buttonCancel2) { background:#A41350; color:#fff; box-shadow:none; border-radius:5px; }
 #cartableWorkspace :is(#MDTransferContentId,#taminInvoiceContentId,#FinancialExpertInvoiceContentId) .buttonGray { background:#F3EDFC; color:#5811B4; border:1px solid #DDE1E8; box-shadow:none; border-radius:5px; }
@@ -1431,25 +1386,6 @@
     }
 }
 #CPrefactorFactorId .cartable-document-scroll { flex:1; min-height:0; max-height:none !important; overflow:auto; width:100%; display:flex; justify-content:center; }
-
-/* A filter-aware supply empty state fills the list area on every viewport size. */
-#cartableWorkspace #CTaminExpertId #TContentId.cartable-supply-empty {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: clamp(160px, 45dvh, 460px);
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-    text-align: center;
-}
-
-#cartableWorkspace #CTaminExpertId .cartable-supply-empty__message {
-    max-width: 100%;
-    margin: 0;
-    color: #545961;
-    font: 500 13px/1.8 IRANSansMedium;
-    overflow-wrap: anywhere;
-}
 
 /* All Cartable roles share the same viewport contract. */
 #mainWrapper:has(#cartableWorkspace) { height:100dvh; min-height:0; }
@@ -1540,13 +1476,9 @@
     overflow-y: auto;
 }
 
-/* The wrapper has no layout effect on desktop; only mobile combines tabs and controls. */
+/* Supply navigation wrapper. */
 #cartableWorkspace .cartable-tamin-nav-row {
     display: contents;
-}
-
-#cartableWorkspace .cartable-tamin-top-controls {
-    display: none;
 }
 
 /* Desktop keeps the original search and radio controls unchanged. */
@@ -1667,110 +1599,7 @@
         color: #fff !important;
     }
 
-    /* The magnifier stays in the subtab row; opening search creates a full-width second row. */
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-nav-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 23px auto;
-        grid-template-rows: auto auto;
-        align-items: center;
-        width: 100%;
-        min-width: 0;
-        column-gap: 4px;
-        row-gap: 0;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-nav-row:has(.cartable-mobile-search.is-search-open) {
-        row-gap: 3px;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-nav-row > #taminExpertsTabs {
-        grid-column: 1;
-        grid-row: 1;
-        width: auto;
-        min-width: 0;
-    }
-
-    /* contents lets the input participate in the outer grid without duplicating it. */
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls,
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .search-group.cartable-mobile-search {
-        display: contents;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .search-icon {
-        grid-column: 2;
-        grid-row: 1;
-        position: static;
-        inset: auto;
-        width: 23px;
-        height: 23px;
-        padding: 3px;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .cartable-mobile-status-filter {
-        grid-column: 3;
-        grid-row: 1;
-        display: flex;
-        min-width: 0;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .search-group.cartable-mobile-search input {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        display: none;
-        width: 100%;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .search-group.cartable-mobile-search.is-search-open input {
-        display: block;
-        box-sizing: border-box;
-        height: 32px;
-        min-height: 32px;
-        padding-inline: 10px 34px !important;
-        visibility: visible;
-        opacity: 1;
-        pointer-events: auto;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .cartable-mobile-search-clear {
-        display: none;
-        grid-column: 1 / -1;
-        grid-row: 2;
-        z-index: 1;
-        justify-self: end;
-        align-self: center;
-        align-items: center;
-        justify-content: center;
-        width: 26px;
-        height: 26px;
-        margin-inline-end: 4px;
-        padding: 0;
-        border: 0;
-        border-radius: 5px;
-        background: transparent;
-        color: #545961;
-        cursor: pointer;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .cartable-mobile-search.is-search-open.has-search-value .cartable-mobile-search-clear {
-        display: inline-flex;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .cartable-mobile-search-clear:focus-visible {
-        outline: 2px solid var(--cartable-secondary);
-        outline-offset: -2px;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .cartable-mobile-status-filter.is-open > .filter-switch {
-        inset-inline-start: auto;
-        inset-inline-end: 0;
-    }
-
     #cartableWorkspace #CTaminExpertId .cartable-column-count {
-        display: none;
-    }
-
-    /* Invoices retain their existing filters within their own tab. */
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-nav-row:has(#TaminInvoiceTab.active) .cartable-tamin-top-controls {
         display: none;
     }
 
@@ -1785,18 +1614,7 @@
         padding-block: 0 !important;
     }
 
-    /* Remove unused vertical space between supply filters and their lists. */
-    #cartableWorkspace #TaminPrefactorTab-pane > .gap-3 {
-        row-gap: 0 !important;
-    }
-
-    /* Once the search and status move into the tab row, remove their empty old row. */
-    #cartableWorkspace #CTaminExpertId:has(.cartable-tamin-top-controls > .cartable-mobile-status-filter)
-    #TaminPrefactorTab-pane .cartable-list-toolbar {
-        display: none;
-    }
-
-    #cartableWorkspace #CTaminExpertId :is(#TaminPrefactorTab-pane, #TaminInvoiceTab-pane) .cartable-list-toolbar {
+    #cartableWorkspace #CTaminExpertId #TaminInvoiceTab-pane .cartable-list-toolbar {
         padding-bottom: 0;
     }
 
@@ -2015,75 +1833,6 @@
         margin-inline-start: auto;
     }
 
-    /* Supply pre-factor status is a small dropdown on mobile, keeping the original radios. */
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter {
-        position: relative;
-        flex: 0 0 auto;
-        max-width: none;
-        z-index: 5;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter__toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        min-height: 30px;
-        padding: 3px 7px;
-        border: 1px solid var(--cartable-border);
-        border-radius: 6px;
-        background: #F0F1F7;
-        color: var(--cartable-primary);
-        font: 500 11px/1.5 IRANSansMedium;
-        white-space: nowrap;
-        cursor: pointer;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter__toggle:focus-visible {
-        outline: 2px solid var(--cartable-secondary);
-        outline-offset: 2px;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter__toggle svg {
-        flex-shrink: 0;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter > .filter-switch {
-        display: none;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter.is-open > .filter-switch {
-        position: absolute;
-        display: flex;
-        flex-direction: column;
-        flex-wrap: nowrap;
-        align-items: stretch;
-        inset-block-start: calc(100% + 3px);
-        inset-inline-start: 0;
-        z-index: 20;
-        width: max-content;
-        min-width: 148px;
-        max-width: min(200px, calc(100vw - 32px));
-        box-sizing: border-box;
-        padding: 4px;
-        border: 1px solid var(--cartable-border);
-        border-radius: 7px;
-        background: #fff;
-        box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter .filter-switch-item,
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter .filter-switch label {
-        width: 100%;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-mobile-status-filter .filter-switch label {
-        min-height: 30px;
-        display: flex;
-        align-items: center;
-        padding-inline: 8px;
-        cursor: pointer;
-    }
-
     /* The search grows in-flow and moves sibling filters to the next flex row. */
     #cartableWorkspace .cartable-pane .search-group.cartable-mobile-search {
         flex: 0 0 34px;
@@ -2114,7 +1863,7 @@
         pointer-events: auto;
     }
 
-    /* Match supply subtabs and their filter/search controls to the 23px role tabs. */
+    /* Match supply subtabs to the 23px main tabs. */
     #cartableWorkspace #CTaminExpertId #taminExpertsTabs .nav-link {
         box-sizing: border-box;
         height: 23px;
@@ -2124,18 +1873,6 @@
         line-height: 1.3;
     }
 
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .cartable-mobile-status-filter__toggle {
-        box-sizing: border-box;
-        height: 23px;
-        min-height: 23px;
-        padding: 1px 5px;
-        font-size: 11px;
-        line-height: 1.3;
-    }
-
-    #cartableWorkspace #CTaminExpertId .cartable-tamin-top-controls .search-icon svg {
-        width: 14px;
-    }
 
 }
 
@@ -2377,15 +2114,9 @@
 .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) {
     grid-template-areas: "facts" "body" "progress" "actions" "workflow" "description";
 }
-.pf-accepted-card__content.InfoDataItem_Prefactor.pf-finance-card:has(> .pf-card-operation-bar:has(button, select)) {
-    grid-template-areas: "facts" "body" "actions" "workflow" "description";
-}
 @container accepted-prefactor (min-width: 992px) {
     .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-card-operation-bar:has(button, select)) {
         grid-template-areas: "facts actions" "body actions" "progress actions" "workflow workflow" "description description";
-    }
-    .pf-accepted-card__content.InfoDataItem_Prefactor.pf-finance-card:has(> .pf-card-operation-bar:has(button, select)) {
-        grid-template-areas: "facts actions" "body actions" "workflow workflow" "description description";
     }
 }
 

@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Cartables.Abstractions;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactors;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSupply;
 using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.AppUsers.Repositories;
 using CRM.Core.Domain.PreFactors.Rules;
