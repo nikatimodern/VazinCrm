@@ -5,7 +5,7 @@ function initCartableViewport() {
     let frame = 0;
     const update = () => {
         frame = 0;
-        root.querySelectorAll(".cartable-document-scroll, .salesExperts-list, #FinancialExpertPfContentId, #FinancialRequestContentId, #MDRequestAmountContentId, #TContentId, #SalesAdminPfactorContentId, .dt-scroll-body").forEach(region => {
+        root.querySelectorAll(".cartable-document-scroll, #FinancialRequestContentId, #MDRequestAmountContentId, .dt-scroll-body").forEach(region => {
             region.classList.add("cartable-viewport-scroll");
             for (let parent = region.parentElement; parent && parent !== root; parent = parent.parentElement) {
                 parent.classList.add("cartable-viewport-fill");
@@ -125,98 +125,6 @@ function initCartableMobileSearch() {
     }, { once: true });
 }
 
-/** Present the existing supply pre-factor radio filters as a compact mobile dropdown. */
-function initCartableMobileStatusFilter() {
-    const filter = document.querySelector("#TaminPrefactorTab-pane .cartable-mobile-status-filter");
-    if (!filter) return;
-
-    const toggle = filter.querySelector(".cartable-mobile-status-filter__toggle");
-    const selectedLabel = filter.querySelector(".cartable-mobile-status-filter__selected");
-    const options = filter.querySelector(".filter-switch");
-    const mobile = window.matchMedia("(max-width: 767px)");
-
-    const syncLabel = () => {
-        const checked = filter.querySelector('input[name="TFilter"]:checked');
-        selectedLabel.textContent = checked?.dataset.statusLabel ?? "همه";
-    };
-    const close = () => {
-        filter.classList.remove("is-open");
-        toggle.setAttribute("aria-expanded", "false");
-    };
-
-    toggle.addEventListener("click", () => {
-        const open = filter.classList.toggle("is-open");
-        toggle.setAttribute("aria-expanded", String(open));
-    });
-
-    // A click also closes when the chosen radio was already selected.
-    options.addEventListener("click", event => {
-        if (!event.target.matches('input[name="TFilter"]')) return;
-        syncLabel();
-        close();
-    });
-    options.addEventListener("change", syncLabel);
-
-    const onOutsideClick = event => {
-        if (!filter.contains(event.target)) close();
-    };
-    const onEscape = event => {
-        if (event.key !== "Escape" || !filter.classList.contains("is-open")) return;
-        close();
-        toggle.focus();
-    };
-    const onViewportChange = () => close();
-
-    document.addEventListener("pointerdown", onOutsideClick);
-    document.addEventListener("keydown", onEscape);
-    mobile.addEventListener("change", onViewportChange);
-    window.PageRuntime?.current?.signal?.addEventListener("abort", () => {
-        document.removeEventListener("pointerdown", onOutsideClick);
-        document.removeEventListener("keydown", onEscape);
-        mobile.removeEventListener("change", onViewportChange);
-    }, { once: true });
-
-    syncLabel();
-}
-
-/** Keep supply pre-factor controls in the top row on mobile without cloning inputs. */
-function initCartableTaminMobileToolbar() {
-    const root = document.getElementById("CTaminExpertId");
-    const destination = root?.querySelector(".cartable-tamin-top-controls");
-    const pane = root?.querySelector("#TaminPrefactorTab-pane");
-    const search = pane?.querySelector(".cartable-list-toolbar__search");
-    const status = pane?.querySelector(".cartable-mobile-status-filter");
-    if (!destination || !search || !status) return;
-
-    const originalSearchParent = search.parentElement;
-    const originalStatusParent = status.parentElement;
-    const searchNext = search.nextSibling;
-    const statusNext = status.nextSibling;
-    const mobile = window.matchMedia("(max-width: 767px)");
-
-    const update = () => {
-        if (mobile.matches) {
-            destination.append(search, status);
-        } else {
-            if (search.parentElement !== originalSearchParent) {
-                originalSearchParent.insertBefore(search, searchNext);
-            }
-            if (status.parentElement !== originalStatusParent) {
-                originalStatusParent.insertBefore(status, statusNext);
-            }
-        }
-    };
-
-    update();
-    mobile.addEventListener("change", update);
-    window.PageRuntime?.current?.signal?.addEventListener("abort", () => {
-        mobile.removeEventListener("change", update);
-        // Restore the original markup for page-navigation cleanup.
-        if (search.parentElement !== originalSearchParent) originalSearchParent.insertBefore(search, searchNext);
-        if (status.parentElement !== originalStatusParent) originalStatusParent.insertBefore(status, statusNext);
-    }, { once: true });
-}
-
 let filConfigSession = null;
 let fromWarning = false;
 
@@ -225,8 +133,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     enableMomentumScrollScope(document.getElementById("cartableWorkspace"));
     initCartableViewport();
     initCartableMobileSearch();
-    initCartableMobileStatusFilter();
-    initCartableTaminMobileToolbar();
     showTaminDropdown();
     
     //////////////////////preFactor//////////////////////
@@ -246,21 +152,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     initSearchInput("f_searchId", () => refreshFactorPartial(true));
     initChangeRadio("f_type", refreshFactorPartial);
     
-    //////////////////////saleAdmin//////////////////////
-    initSearchInput("SalesAdminSearchId", GetPreFactorSalesAdmin);
-    initChangeRadio("SalesAdminFilter", GetPreFactorSalesAdmin);
-    
-    //////////////////////tamin pf//////////////////////
-    initSearchInput("TSearchId", GetPreFactorTaminExpert);
-    initChangeRadio("TFilter", GetPreFactorTaminExpert);
-    
     //////////////////////tamin inv//////////////////////
     initSearchInput("taminInvoiceSearchId", GetInvoicesTaminExpert);
     initChangeRadio("taminInvoiceFilter", GetInvoicesTaminExpert);
-    
-    //////////////////////financial pf//////////////////////
-    initSearchInput("FinancialExpertSearchId", GetPreFactorFinancialExpert);
-    initChangeRadio("financialExpertFilter", GetPreFactorFinancialExpert);
     
     //////////////////////financial inv//////////////////////
     initSearchInput("FinancialExpertInvoiceSearchId", GetInvoicesFinancialExpert);
@@ -307,9 +201,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     
     //const tabId = location.hash?.split("=")[1];
     const { tab = "TPrefactorFactorId", sub } = getUrlParams();
-    // A temporarily unavailable tab (including a bookmarked URL) falls back to the default.
-    const selected = document.getElementById(tab);
-    const activeTab = selected && !selected.classList.contains("d-none") ? tab : document.querySelector("#CartableTabs .TCar:not(.d-none)")?.id;
+    // Redirect old pre-factor bookmarks to the replacement module when authorized.
+    const oldPreFactorTab = ["TSalesAdminId", "TSalesExpertId"].includes(tab) ||
+        (tab === "TFinancialExpertId" && sub === "FinancialPrefactorTab") ||
+        (tab === "TTaminExpertId" && sub === "TaminPrefactorTab");
+    const requestedTab = oldPreFactorTab ? "TPreFactorsId" : tab;
+    const selected = document.getElementById(requestedTab);
+    const activeTab = selected && !selected.classList.contains("d-none") ? requestedTab : document.querySelector("#CartableTabs .TCar:not(.d-none)")?.id;
     GetCartable(activeTab, activeTab === tab ? sub : undefined);
 });
 
@@ -361,53 +259,6 @@ const exportExcelFactors = async () => {
 };
 
 
-/*const ShowActiveCartable = (name) => {
-    switch (name) {
-        case "Admin":
-            TPrefactorFactorElm?.classList.remove("d-none");
-            TFinancialAdminElm?.classList.remove("d-none");
-            TFinancialExpertElm?.classList.remove("d-none");
-            TSalesExpertElm?.classList.remove("d-none");
-            TSalesAdminElm?.classList.remove("d-none");
-            TTaminExpertElm?.classList.remove("d-none");
-            TManagingDirectorElm?.classList.remove("d-none");
-            
-            break;
-        case "FinancialExpert":
-            TPrefactorFactorElm?.classList.remove("d-none");
-            TFinancialExpertElm?.classList.remove("d-none");
-            break;
-        
-        case "FinancialAdmin":
-            TFinancialAdminElm?.classList.remove("d-none");
-            break;
-        
-        case "SalesExpert":
-            TPrefactorFactorElm?.classList.remove("d-none");
-            TSalesExpertElm?.classList.remove("d-none");
-            break;
-        
-        case "SalesAdmin":
-            TPrefactorFactorElm?.classList.remove("d-none");
-            TSalesAdminElm?.classList.remove("d-none");
-            break;
-        
-        case "TaminExpert":
-        case "TaminAdmin":
-            TPrefactorFactorElm?.classList.remove("d-none");
-            TTaminExpertElm?.classList.remove("d-none");
-            break;
-        
-        
-        case "ManagingDirector":
-            TPrefactorFactorElm?.classList.remove("d-none");
-            TTaminExpertElm?.classList.remove("d-none");
-            TManagingDirectorElm?.classList.remove("d-none");
-            break;
-        
-    }
-};*/
-
 const canCartableSubTab = (id) => {
     const tab = document.getElementById(id);
     return !!tab && !!document.getElementById(`${id}-pane`);
@@ -457,7 +308,6 @@ const GetCartable = (tabId, subId) => {
                 case "TFinancialExpertId":
                     document.getElementById("CFinancialExpertId")?.classList.remove("d-none");
                     await openCartableSubTab(subId, [
-                        ["FinancialPrefactorTab", GetPreFactorFinancialExpert],
                         ["FinancialInvoiceTab", GetInvoicesFinancialExpert],
                         ["FinancialRequestTab", GetRequestFinancialExpert],
                         ["FinancialDealTab", GetDealFinancialExpert]
@@ -468,20 +318,9 @@ const GetCartable = (tabId, subId) => {
                     document.getElementById("CFinancialAdminId")?.classList.remove("d-none");
                     break;
                 
-                case "TSalesExpertId":
-                    document.getElementById("CSalesExpertId")?.classList.remove("d-none");
-                    await GetSelesExpertPartial();
-                    break;
-                
-                case "TSalesAdminId":
-                    document.getElementById("CSalesAdminId")?.classList.remove("d-none");
-                    await GetPreFactorSalesAdmin();
-                    break;
-                
                 case "TTaminExpertId":
                     document.getElementById("CTaminExpertId")?.classList.remove("d-none");
                     await openCartableSubTab(subId, [
-                        ["TaminPrefactorTab", GetPreFactorTaminExpert],
                         ["TaminInvoiceTab", GetInvoicesTaminExpert]
                     ]);
                     break;
@@ -597,107 +436,6 @@ const exportStandalonePreFactors = async () => {
     });
 };
 
-const GetSelesExpertPartial = async () => {
-    await sendApiRequest({
-        url: "/Cartable/GetSelesExpertPartial",
-        skeleton: { target: "#CSalesExpertId" },
-        onSuccess: (res) => {
-            document.getElementById("CSalesExpertId").innerHTML = res.data;
-            removeSalesExpertsTabsDesktop();
-        },
-    });
-};
-
-const GetPreFactorSalesAdmin = async (showLoading = true) => {
-    if (!document.getElementById("TSalesAdminId")) return;
-    const val = document.getElementById("SalesAdminSearchId").value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='SalesAdminFilter']:checked").value;
-    if (type === undefined) return;
-    
-    const read = window.PreFactorChanges.beginRead(document.getElementById("SalesAdminPfactorContentId"), window.PageRuntime?.current?.signal);
-    if (!read) return;
-    await sendApiRequest({
-        url: "/Cartable/GetPreFactorSalesAdmin",
-        signal: read.signal,
-        skeleton: showLoading ? { target: "#SalesAdminPfactorContentId" } : null,
-        showLoading: showLoading !== false,
-        params: { serVal: val, type },
-        onSuccess: (res) => {
-            if (!read.isCurrent()) return;
-            document.getElementById("SalesAdminPfactorContentId").innerHTML = res.data.html;
-            document.getElementById("S_CountId").textContent = res.data.count;
-            document.getElementById("SalesAdminFooterId").classList.toggle("d-none", !res.data.count);
-            updateFilterSwitchState({
-                wrapperSelector: "#CSalesAdminId",
-                filterData: res.data.filterCounts,
-                currentFilterValue: type,
-                searchValue: val,
-                onChange: async () => {
-                    await GetPreFactorSalesAdmin();
-                },
-            });
-        },
-    });
-};
-
-
-const GetPreFactorTaminExpert = async (showLoading = true) => {
-    if (!canCartableSubTab("TaminPrefactorTab")) return;
-    if (document.getElementById("cartableWorkspace")?.dataset.pfTamin === "false") return;
-    const val = document.getElementById("TSearchId")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='TFilter']:checked")?.value;
-    if (type === undefined) return;
-    
-    setUrlParams({ sub: "TaminPrefactorTab" });
-    ShowTab("#TaminPrefactorTab");
-    
-    const read = window.PreFactorChanges.beginRead(document.getElementById("TContentId"), window.PageRuntime?.current?.signal);
-    if (!read) return;
-    await sendApiRequest({
-        url: "/Cartable/GetPreFactorTaminExpert",
-        signal: read.signal,
-        skeleton: showLoading ? { target: "#TContentId" } : null,
-        showLoading: showLoading !== false,
-        params: { serVal: val, type },
-        onSuccess: (res) => {
-            if (!read.isCurrent()) return;
-            const container = document.getElementById("TContentId");
-            const isEmpty = Number(res.data.count) === 0;
-            container.classList.toggle("cartable-supply-empty", isEmpty);
-
-            if (isEmpty) {
-                const status = {
-                    "-1": "هیچ پیش‌فاکتوری وجود ندارد.",
-                    "1": "هیچ پیش‌فاکتوری در انتظار تأیید وجود ندارد.",
-                    "2": "هیچ پیش‌فاکتور تأییدشده‌ای وجود ندارد.",
-                };
-                const selectedStatus = document.querySelector('input[name="TFilter"]:checked')?.dataset.statusLabel ?? "همه";
-                const message = document.createElement("p");
-                message.className = "cartable-supply-empty__message";
-                message.setAttribute("role", "status");
-                message.textContent = val
-                    ? `برای «${val}» در وضعیت «${selectedStatus}» نتیجه‌ای یافت نشد.`
-                    : (status[type] ?? "هیچ پیش‌فاکتوری یافت نشد.");
-                container.replaceChildren(message);
-            } else {
-                container.innerHTML = res.data.html;
-            }
-
-            document.getElementById("T_CountId").textContent = res.data.count;
-            updateFilterSwitchState({
-                wrapperSelector: "#TaminPrefactorTab-pane",
-                filterData: res.data.filterCounts,
-                currentFilterValue: type,
-                searchValue: val,
-                onChange: async () => {
-                    await GetPreFactorTaminExpert();
-                },
-            });
-        },
-    });
-};
-
-
 const GetInvoicesTaminExpert = async () => {
     if (!canCartableSubTab("TaminInvoiceTab")) return;
     const val = document.getElementById("taminInvoiceSearchId")?.value.trim() ?? "";
@@ -779,42 +517,6 @@ const GetTransferManagingDirector = async () => {
     } else {
         getAllTransfersDt("#mdTransferTable", true);
     }
-};
-
-
-const GetPreFactorFinancialExpert = async (showLoading = true) => {
-    if (!canCartableSubTab("FinancialPrefactorTab")) return;
-    if (document.getElementById("cartableWorkspace")?.dataset.pfFinancial === "false") return;
-    const val = document.getElementById("FinancialExpertSearchId")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='financialExpertFilter']:checked")?.value;
-    if (type === undefined) return;
-    
-    setUrlParams({ sub: "FinancialPrefactorTab" });
-    ShowTab("#FinancialPrefactorTab");
-    
-    const read = window.PreFactorChanges.beginRead(document.getElementById("FinancialExpertPfContentId"), window.PageRuntime?.current?.signal);
-    if (!read) return;
-    await sendApiRequest({
-        url: "/Cartable/GetPreFactorFinancialExpert",
-        signal: read.signal,
-        skeleton: showLoading ? { target: "#FinancialExpertPfContentId" } : null,
-        showLoading: showLoading !== false,
-        params: { serVal: val, type },
-        onSuccess: (res) => {
-            if (!read.isCurrent()) return;
-            document.getElementById("FinancialExpertPfContentId").innerHTML = res.data.html || "";
-            document.getElementById("FinancialExpertCount").textContent = res.data.count;
-            updateFilterSwitchState({
-                wrapperSelector: "#FinancialPrefactorTab-pane",
-                filterData: res.data.filterCounts,
-                currentFilterValue: type,
-                searchValue: val,
-                onChange: async () => {
-                    await GetPreFactorFinancialExpert();
-                },
-            });
-        },
-    });
 };
 
 
@@ -1212,15 +914,6 @@ if (financialRequestContentElm) {
 ////////////////////////////////////////////////////////
 
 
-const acceptSalesAdmin = async (id) => {
-    await sendApiRequest({
-        url: "/Factor/AcceptSalesAdmin",
-        params: { id },
-        successMsg: "پیش فاکتور تایید شد",
-        onSuccess: GetPreFactorSalesAdmin,
-    });
-};
-
 const showPrefac = async (pfNumber) => {
     if (!document.getElementById("allPreFactorTab-pane")) return;
     document.getElementById("f0").checked = true;
@@ -1257,56 +950,15 @@ function removeTabAllFactorsDesktop() {
 window.addEventListener("resize", removeTabAllFactorsDesktop);
 
 
-function removeSalesExpertsTabsDesktop() {
-    if (window.innerWidth >= 1400) {
-        document.getElementById("tabContentSalesExperts")?.classList.remove("tab-content");
-        document.getElementById("notSendedTab-pane")?.classList.remove("tab-pane", "fade");
-        document.getElementById("rejectedPfTab-pane")?.classList.remove("tab-pane", "fade");
-        document.getElementById("acceptingTab-pane")?.classList.remove("tab-pane", "fade");
-        document.getElementById("FinancialSendedTab-pane")?.classList.remove("tab-pane", "fade");
-        document.getElementById("notValidTab-pane")?.classList.remove("tab-pane", "fade");
-    } else {
-        document.getElementById("tabContentSalesExperts")?.classList.add("tab-content");
-        document.getElementById("notSendedTab-pane")?.classList.add("tab-pane", "fade");
-        document.getElementById("rejectedPfTab-pane")?.classList.add("tab-pane", "fade");
-        document.getElementById("acceptingTab-pane")?.classList.add("tab-pane", "fade");
-        document.getElementById("FinancialSendedTab-pane")?.classList.add("tab-pane", "fade");
-        document.getElementById("notValidTab-pane")?.classList.add("tab-pane", "fade");
-    }
-}
-window.addEventListener("resize", removeSalesExpertsTabsDesktop);
-
-
-// const dropdownPFactorFilterList =  document.querySelector('.dropdown-pFactor-filterList');
-// document.getElementById('dropdown-pFactor-filterList-toggle').addEventListener('click', (e) => {
-//     e.stopPropagation();
-//     dropdownPFactorFilterList.classList.toggle('show')
-// })
-// document.addEventListener("click", function (e) {
-//     if (!dropdownPFactorFilterList.contains(e.target)) {
-//         dropdownPFactorFilterList.classList.remove("show");
-//     }
-// });
-// if(document.querySelector('.dropdown-pFactor-filterList #pfFilterAll').checked)
-
 // Refresh only the currently active pre-factor list; the server applies the current filters and Scope.
 window.PreFactorChanges.subscribe("cartable", async ids => {
     if (window.AccessLive?.can("PreFactor", "View") === false) return;
     const activeTab = document.querySelector(".TCar.TCarActive")?.id;
-    const { sub } = getUrlParams();
     if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
         await GetPreFactorPartial(false);
         if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
     } else if (activeTab === "TPreFactorsId" && document.getElementById("CPreFactorsId")) {
         await GetStandalonePreFactors(false, Number(document.getElementById("CPreFactorsId").dataset.page || 1));
         if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
-    } else if (activeTab === "TSalesExpertId" && document.getElementById("CSalesExpertId")) {
-        await GetSelesExpertPartial();
-    } else if (activeTab === "TSalesAdminId" && document.getElementById("SalesAdminPfactorContentId")) {
-        await GetPreFactorSalesAdmin(false);
-    } else if (activeTab === "TTaminExpertId" && sub === "TaminPrefactorTab" && document.getElementById("TContentId")) {
-        await GetPreFactorTaminExpert(false);
-    } else if (activeTab === "TFinancialExpertId" && sub === "FinancialPrefactorTab" && document.getElementById("FinancialExpertPfContentId")) {
-        await GetPreFactorFinancialExpert(false);
     }
 }, { signal: window.PageRuntime?.current?.signal });

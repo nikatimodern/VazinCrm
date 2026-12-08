@@ -7,23 +7,15 @@
         <ul class="nav nav-pills" id="financialExpertsTabs" role="tablist">
             @if (access.FinancialInvoice) {
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link @(!access.FinancialPreFactor ? "active" : "") position-relative" onclick="GetInvoicesFinancialExpert()" id="FinancialInvoiceTab" data-bs-target="#FinancialInvoiceTab-pane" type="button" role="tab">
+                    <button class="nav-link active position-relative" onclick="GetInvoicesFinancialExpert()" id="FinancialInvoiceTab" data-bs-target="#FinancialInvoiceTab-pane" type="button" role="tab">
                         صورتحساب ها
-                        <span class="badge-count cartable-tab-count d-none"></span>
-                    </button>
-                </li>
-            }
-            @if (access.FinancialPreFactor) {
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active position-relative" onclick="GetPreFactorFinancialExpert()" id="FinancialPrefactorTab" data-bs-target="#FinancialPrefactorTab-pane" type="button" role="tab">
-                        پیش‌فاکتور ها
                         <span class="badge-count cartable-tab-count d-none"></span>
                     </button>
                 </li>
             }
             @if (access.FinancialRequest) {
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link @(!access.FinancialPreFactor && !access.FinancialInvoice ? "active" : "") position-relative" onclick="GetRequestFinancialExpert()" id="FinancialRequestTab" data-bs-target="#FinancialRequestTab-pane" type="button" role="tab">
+                    <button class="nav-link @(!access.FinancialInvoice ? "active" : "") position-relative" onclick="GetRequestFinancialExpert()" id="FinancialRequestTab" data-bs-target="#FinancialRequestTab-pane" type="button" role="tab">
                         درخواست ها
                         <span class="badge-count cartable-tab-count d-none"></span>
                     </button>
@@ -31,7 +23,7 @@
             }
             @if (access.FinancialDeal) {
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link @(!access.FinancialPreFactor && !access.FinancialInvoice && !access.FinancialRequest ? "active" : "") position-relative" onclick="GetDealFinancialExpert()" id="FinancialDealTab" data-bs-target="#FinancialDealTab-pane" type="button" role="tab">
+                    <button class="nav-link @(!access.FinancialInvoice && !access.FinancialRequest ? "active" : "") position-relative" onclick="GetDealFinancialExpert()" id="FinancialDealTab" data-bs-target="#FinancialDealTab-pane" type="button" role="tab">
                         سفارشات
                         <span class="badge-count cartable-tab-count d-none"></span>
                     </button>
@@ -41,7 +33,7 @@
         <div class="parent-all-financialExperts tab-content p-2 px-1 px-sm-2 col-12" id="tabContentFinancialExperts">
 
             @if (access.FinancialInvoice) {
-                <div class="tab-pane fade @(!access.FinancialPreFactor ? "show active" : "") border-0" id="FinancialInvoiceTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
+                <div class="tab-pane fade show active border-0" id="FinancialInvoiceTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
                     <div class="w-100">
                         <div class="cartable-list-toolbar cartable-invoice-toolbar">
 
@@ -106,64 +98,9 @@
                 </div>
             }
 
-            @if (access.FinancialPreFactor) {
-                <div class="tab-pane fade show active border-0" id="FinancialPrefactorTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
-
-                    <div class="d-flex flex-column align-items-center w-100 gap-1">
-                        <div class="cartable-list-toolbar">
-
-                            <div class="cartable-column-count">
-                                تعداد: <span id="FinancialExpertCount"></span>
-                            </div>
-
-                            <div class="search-group cartable-list-toolbar__search">
-                                <input class="form-control" type="text" id="FinancialExpertSearchId" aria-label="جستجوی پیش‌فاکتورهای مالی" placeholder="جستجو در پیش‌فاکتورها…" />
-                                <div class="search-icon">
-                                    <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
-                                </div>
-                            </div>
-
-                            <div class="d-flex gap-2">
-                                <ul class="filter-switch filter-switch-sm">
-                                    <li class="filter-switch-item">
-                                        <input type="radio" name="financialExpertFilter" id="financialExpertFilterAll" value="-1" />
-                                        <label for="financialExpertFilterAll">همه</label>
-                                    </li>
-                                    <li class="filter-switch-item">
-                                        <input type="radio" name="financialExpertFilter" id="financialExpertFilter1" value="1" checked />
-                                        <label for="financialExpertFilter1">
-                                            در انتظار تایید
-                                            <span class="badge-count filter-count-badge"></span>
-                                        </label>
-                                    </li>
-                                    <li class="filter-switch-item">
-                                        <input type="radio" name="financialExpertFilter" id="financialExpertFilter2" value="2" />
-                                        <label for="financialExpertFilter2">
-                                            تایید شده
-                                            <span class="badge-count filter-count-badge"></span>
-                                        </label>
-                                    </li>
-                                    <li class="filter-switch-item">
-                                        <input type="radio" name="financialExpertFilter" id="financialExpertFilter3" value="3" />
-                                        <label for="financialExpertFilter3">
-                                            رد شده
-                                            <span class="badge-count filter-count-badge"></span>
-                                        </label>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-
-
-                        <div class="w-100" id="FinancialExpertPfContentId" style="max-height:72dvh; overflow:auto;">
-                        </div>
-                    </div>
-
-                </div>
-            }
 
             @if (access.FinancialRequest) {
-                <div class="tab-pane fade @(!access.FinancialPreFactor && !access.FinancialInvoice ? "show active" : "") border-0" id="FinancialRequestTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
+                <div class="tab-pane fade @(!access.FinancialInvoice ? "show active" : "") border-0" id="FinancialRequestTab-pane" role="tabpanel" tabindex="0" style="flex-direction:column;width:100%">
 
                     <div class="w-100">
                         <div class="cartable-list-toolbar">
@@ -256,7 +193,7 @@
             }
 
             @if (access.FinancialDeal) {
-                <div class="tab-pane fade @(!access.FinancialPreFactor && !access.FinancialInvoice && !access.FinancialRequest ? "show active" : "") border-0" id="FinancialDealTab-pane" role="tabpanel" tabindex="0">
+                <div class="tab-pane fade @(!access.FinancialInvoice && !access.FinancialRequest ? "show active" : "") border-0" id="FinancialDealTab-pane" role="tabpanel" tabindex="0">
                     <div class="w-100">
                         <div id="FinancialDealContentId">
                             <table class="table table-bordered table-hover table-striped nowrap w-100" id="DealTable">
@@ -285,14 +222,3 @@
         </div>
     </div>
 </div>
-
-
-@if (await DocumentAccess.HasViewAsync("SupplyFactor", Context.RequestAborted)) {
-    if (await DocumentAccess.HasAnyAsync("SupplyFactor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("SupplyFactor", "Edit", Context.RequestAborted)) {
-        <partial name="~/Views/Supply/Modals/_SupplyFactorModal.cshtml" />
-        <partial name="~/Views/Supply/Modals/_SupplyFactorItemModal.cshtml" />
-    }
-    <partial name="~/Views/Supply/Modals/_SupplyFactorContainerModal.cshtml" />
-}
-
-

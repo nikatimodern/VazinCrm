@@ -729,9 +729,6 @@ async function refreshInvoiceSuccess() {
                 break;
             case "TFinancialExpertId": //5 مالی
                 switch (sub) {
-                    case "FinancialPrefactorTab":
-                        await GetPreFactorFinancialExpert();
-                        break;
                     case "FinancialInvoiceTab":
                         await GetInvoicesFinancialExpert();
                         break;
@@ -740,8 +737,8 @@ async function refreshInvoiceSuccess() {
             case "TTaminExpertId": //5 تامین
                 await GetInvoicesTaminExpert();
                 break;
-            case "TSalesExpertId": //3 کارشناس فروش
-                await GetSelesExpertPartial();
+            case "TPreFactorsId":
+                await GetStandalonePreFactors(false, Number(document.getElementById("CPreFactorsId")?.dataset.page || 1));
                 break;
         }
     }

@@ -56,22 +56,4 @@ public sealed class CartablePresentation(IViewRenderService views, IAccountUserR
         autoOpenFactorId = data.AutoOpenFactorId,
         html = await views.RenderToStringAsync("FactorPartial", new FactorsViewModel { Factors = data.Factors, _Setting = data.Setting, ExternalGroups = data.ExternalGroups }, new Dictionary<string, object> { { "PassType", passType } })
     };
-    public async Task<object> SupplyAsync(CartableSupplyResult data, CancellationToken ct) => new
-    {
-        count = data.Data.PreFactors.Count,
-        html = await views.RenderToStringAsync("GetPreFactorTaminExpert", new TaminViewModel { PreFactors = data.Data.PreFactors, Setting = data.Setting, UserId = data.UserId, IsAdmin = data.IsAdmin, OrderNumbers = data.Data.OrderNumbers }),
-        filterCounts = data.Data.FilterCounts
-    };
-    public async Task<object> FinancialAsync(CartableFinancialData data, CancellationToken ct) => new
-    {
-        count = data.Data.Count,
-        html = await views.RenderToStringAsync("GetPreFactorFinancialExpert", data.Data.Select(x => new PreFactorFinancialExpertVModel { PreFactor = x.PreFactor, NotAcceptedFiAccCount = x.NotAcceptedFiAccCount, NotAcceptedMdAccCount = x.NotAcceptedMdAccCount, TotalAccCount = x.TotalAccCount, AllStatementsApproved = x.AllStatementsApproved, CanShowAccountancyTotals = x.CanShowAccountancyTotals, ReceiveAmount = x.ReceiveAmount }).ToList()),
-        filterCounts = data.FilterCounts
-    };
-    public async Task<object> SalesAsync(CartableSalesData data, CancellationToken ct) => new
-    {
-        count = data.Data.Count,
-        html = await views.RenderToStringAsync("GetPreFactorSalesAdmin", data.Data.Select(x => new PreFactorSalesAdminViewModel { PreFactor = x.PreFactor, CanShowAccountancyTotals = x.CanShowAccountancyTotals, ReceiveAmount = x.ReceiveAmount, SumTotalAmountTax = x.SumTotalAmountTax, PaymentAmount = x.PaymentAmount }).ToList()),
-        filterCounts = data.FilterCounts
-    };
 }

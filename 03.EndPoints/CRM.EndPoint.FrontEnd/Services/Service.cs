@@ -166,17 +166,21 @@ namespace CRM.EndPoint.FrontEnd.Services {
             var requests = await documentAccess.ApplyAsync(db.RequestAmounts.AsNoTracking(), "View", ct);
             var transfers = await documentAccess.ApplyAsync(db.Transfers.AsNoTracking(), "View", ct);
 
-            if (permissions.SalesPreFactor)
-                countObj.SalesAdmin = await (await documentAccess.PreFactorsAsync(pf, "ApproveSales", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);
+            // The three pending approval stages are disjoint; count only record-authorized rows.
+            if (permissions.PreFactor)
+            {
+                if (permissions.SalesPreFactor)
+                    countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveSales", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);
+                if (permissions.SupplyPreFactor)
+                    countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveTamin", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین, ct);
+                if (permissions.FinancialPreFactor)
+                    countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial != true, ct);
+            }
 
             if (permissions.Supply)
             {
-                var supplyPf = await documentAccess.PreFactorsAsync(pf, "ApproveTamin", ct);
-
                 countObj.Tamin = new SubCartableCountVModel
                 {
-                    PreFactorCount = permissions.SupplyPreFactor
-                        ? await supplyPf.CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین, ct) : 0,
                     InvoiceCount = permissions.SupplyInvoice
                         ? await accPf.OnlyTamin().CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0
                 };
@@ -186,8 +190,6 @@ namespace CRM.EndPoint.FrontEnd.Services {
             {
                 countObj.Financial = new SubCartableCountVModel
                 {
-                    PreFactorCount = permissions.FinancialPreFactor
-                        ? await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial == null, ct) : 0,
                     InvoiceCount = permissions.FinancialInvoice
                         ? await accPf.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
                     RequestCount = permissions.FinancialRequest

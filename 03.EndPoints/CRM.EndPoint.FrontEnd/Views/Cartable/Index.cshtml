@@ -3,19 +3,14 @@
     var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
     var canViewPreFactor = access.PreFactor;
     var canViewFactor = access.Factor;
-    var canFinancialPreFactor = access.FinancialPreFactor;
-    var canTaminPreFactor = access.SupplyPreFactor;
     var canAccessFinancialExpert = access.Financial;
     var canAccessFinancialAdmin = false; // Temporarily disabled.
-    var canAccessSalesExpert = false; // Temporarily disabled on all viewport sizes.
-    var showSalesExpertCartableTab = false;
-    var canAccessSalesAdmin = access.SalesPreFactor;
     var canAccessTaminExpert = access.Supply;
     var canAccessManagingDirector = access.Managing;
 }
 
 
-<div data-access-primary="Cartable" data-access-entities="Cartable PreFactor Factor OrderHead Supply SupplyFactor Accountancy RequestAmount Payment Check Transfer Cash CashGroup Deal" id="cartableWorkspace" data-pf-view="@canViewPreFactor.ToString().ToLowerInvariant()" data-factor-view="@canViewFactor.ToString().ToLowerInvariant()" data-pf-financial="@canFinancialPreFactor.ToString().ToLowerInvariant()" data-pf-tamin="@canTaminPreFactor.ToString().ToLowerInvariant()">
+<div data-access-primary="Cartable" data-access-entities="Cartable PreFactor Factor OrderHead Supply SupplyFactor Accountancy RequestAmount Payment Check Transfer Cash CashGroup Deal" id="cartableWorkspace" data-pf-view="@canViewPreFactor.ToString().ToLowerInvariant()" data-factor-view="@canViewFactor.ToString().ToLowerInvariant()">
     <div id="CartableTabs" class="d-flex justify-content-center flex-wrap-reverse">
         @if (canViewPreFactor || canViewFactor) {
             <div class="TCar" id="TPrefactorFactorId" onclick="GetCartable('TPrefactorFactorId')">
@@ -24,6 +19,7 @@
         }
         @if (canViewPreFactor) {
             <div class="TCar" id="TPreFactorsId" onclick="GetCartable('TPreFactorsId')">
+                <span class="badge-count cartable-tab-count d-none"></span>
                 <p>پیش‌فاکتورها</p>
             </div>
         }
@@ -36,18 +32,6 @@
         @if (canAccessFinancialAdmin) {
             <div class="TCar d-none" id="TFinancialAdminId" onclick="GetCartable('TFinancialAdminId')">
                 <p>مدیر مالی</p>
-            </div>
-        }
-        @if (showSalesExpertCartableTab && canAccessSalesExpert) {
-            <div class="TCar" id="TSalesExpertId" onclick="GetCartable('TSalesExpertId')">
-                <span class="badge-count cartable-tab-count d-none"></span>
-                <p>کارشناس فروش</p>
-            </div>
-        }
-        @if (canAccessSalesAdmin) {
-            <div class="TCar" id="TSalesAdminId" onclick="GetCartable('TSalesAdminId')">
-                <span class="badge-count cartable-tab-count d-none"></span>
-                <p>مدیر فروش</p>
             </div>
         }
         @if (canAccessTaminExpert) {
@@ -80,13 +64,7 @@
             <partial name="_CartableFinancialAdmin" /> @*کارتابل مدیر مالی*@
         }
 
-        @if (showSalesExpertCartableTab && canAccessSalesExpert) {
-            <partial name="_CartableSalesExpert" /> @*کارتابل کارشناس فروش*@
-        }
 
-        @if (canAccessSalesAdmin) {
-            <partial name="_CartableSalesAdmin" /> @*کارتابل مدیر فروش*@
-        }
 
         @if (canAccessTaminExpert) {
             <partial name="_CartableTaminExpert" /> @*کارتابل کارشناس تامین*@
@@ -165,8 +143,16 @@
 }
 
 
+@if (await DocumentAccess.HasViewAsync("SupplyFactor", Context.RequestAborted)) {
+    if (await DocumentAccess.HasAnyAsync("SupplyFactor", "Create", Context.RequestAborted) || await DocumentAccess.HasAnyAsync("SupplyFactor", "Edit", Context.RequestAborted)) {
+        <partial name="~/Views/Supply/Modals/_SupplyFactorModal.cshtml" />
+        <partial name="~/Views/Supply/Modals/_SupplyFactorItemModal.cshtml" />
+    }
+    <partial name="~/Views/Supply/Modals/_SupplyFactorContainerModal.cshtml" />
+}
+
 @section Scripts {
-    <script src="~/js/cartable/cartable.js?release=7.5.6" data-page-bindings="filConfigSession,fromWarning,exportExcelPreFactors,exportExcelFactors,GetCartable,GetPreFactorPartial,GetStandalonePreFactors,exportStandalonePreFactors,GetSelesExpertPartial,GetPreFactorSalesAdmin,GetPreFactorTaminExpert,GetInvoicesTaminExpert,GetRequestManagingDirector,GetTransferManagingDirector,GetPreFactorFinancialExpert,GetInvoicesFinancialExpert,financialRequestContentElm,requestSelection,GetRequestFinancialExpert,dealTbl,dealModel,GetDealFinancialExpert,getAllDealsDt,closeDeal,activeDeal,toggleFinancialStatusDeal,acceptSalesAdmin,showPrefac,showFac,removeTabAllFactorsDesktop,removeSalesExpertsTabsDesktop" asp-append-version="true"></script>
+    <script src="~/js/cartable/cartable.js?release=7.5.6" data-page-bindings="filConfigSession,fromWarning,exportExcelPreFactors,exportExcelFactors,GetCartable,GetPreFactorPartial,GetStandalonePreFactors,exportStandalonePreFactors,GetInvoicesTaminExpert,GetRequestManagingDirector,GetTransferManagingDirector,GetInvoicesFinancialExpert,financialRequestContentElm,requestSelection,GetRequestFinancialExpert,dealTbl,dealModel,GetDealFinancialExpert,getAllDealsDt,closeDeal,activeDeal,toggleFinancialStatusDeal,showPrefac,showFac,removeTabAllFactorsDesktop" asp-append-version="true"></script>
     <script src="~/js/Transfer.js?release=7.5.6" data-page-bindings="transferTbl,transferModel,transferData,transferAttachment,transferModal,transferFields,showModalTransfer,setTransferModalUI,loadTransferAccounts,cancelTransferModal,submitTransferModal,getAllTransfersDt,editTransfer,deleteTransfer,changeStatusTransfer" asp-append-version="true"></script>
     <script src="~/js/deal/deal-documents.js?release=7.5.6" data-page-bindings="currentDealDocumentData,showModalDealPreFactors,showModalDealFactors,showModalDealReports,showModalDealOrders,showModalDealSupplyFactors,showModalDealInvoices,getPreFactorFromDeal,getReportFromDeal,getSupplyFactorsFromDeal,getOrdersFromDeal,getInvoicesFromDeal,refreshDealPreFactors,refreshDealFactors,refreshDealReports,refreshDealOrders,refreshDealSupplyFactors,deletedPrefactorToggle" asp-append-version="true"></script>
 

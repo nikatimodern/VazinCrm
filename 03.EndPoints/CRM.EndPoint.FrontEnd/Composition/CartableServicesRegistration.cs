@@ -12,15 +12,11 @@ using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactors;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSupply;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFinancial;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSales;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableOwnPreFactors;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableModalFactors;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableEnvelope;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartablePreFactorsHtml;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactorsHtml;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableModalFactorsHtml;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSupplyHtml;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFinancialHtml;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSalesHtml;
 
 namespace CRM.EndPoint.FrontEnd.Composition;
 public static class CartableServicesRegistration
@@ -35,15 +31,11 @@ public static class CartableServicesRegistration
         services.AddScoped<IQueryHandler<GetCartableSupplyQuery, CartableSupplyResult>, GetCartableSupplyQueryHandler>();
         services.AddScoped<IQueryHandler<GetCartableFinancialQuery, CartableFinancialData>, GetCartableFinancialQueryHandler>();
         services.AddScoped<IQueryHandler<GetCartableSalesQuery, CartableSalesData>, GetCartableSalesQueryHandler>();
-        services.AddScoped<IQueryHandler<GetCartableOwnPreFactorsQuery, List<PreFactor>>, GetCartableOwnPreFactorsQueryHandler>();
         services.AddScoped<IQueryHandler<GetCartableModalFactorsQuery, CartableFactorData>, GetCartableModalFactorsQueryHandler>();
         services.AddScoped<IQueryHandler<GetCartableEnvelopeQuery, object>, GetCartableEnvelopeQueryHandler>();
         services.AddScoped<IQueryHandler<GetCartablePreFactorsHtmlQuery, object>, GetCartablePreFactorsHtmlQueryHandler>();
         services.AddScoped<IQueryHandler<GetCartableFactorsHtmlQuery, object>, GetCartableFactorsHtmlQueryHandler>();
         services.AddScoped<IQueryHandler<GetCartableModalFactorsHtmlQuery, object>, GetCartableModalFactorsHtmlQueryHandler>();
-        services.AddScoped<IQueryHandler<GetCartableSupplyHtmlQuery, object>, GetCartableSupplyHtmlQueryHandler>();
-        services.AddScoped<IQueryHandler<GetCartableFinancialHtmlQuery, object>, GetCartableFinancialHtmlQueryHandler>();
-        services.AddScoped<IQueryHandler<GetCartableSalesHtmlQuery, object>, GetCartableSalesHtmlQueryHandler>();
         return services;
     }
 }

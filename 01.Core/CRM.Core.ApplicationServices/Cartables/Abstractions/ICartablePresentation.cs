@@ -7,7 +7,4 @@ public interface ICartablePresentation
 {
     Task<object> PreFactorsAsync(CartablePreFactors data, CancellationToken ct);
     Task<object> FactorsAsync(CartableFactorData data, int passType, CancellationToken ct);
-    Task<object> SupplyAsync(CartableSupplyResult data, CancellationToken ct);
-    Task<object> FinancialAsync(CartableFinancialData data, CancellationToken ct);
-    Task<object> SalesAsync(CartableSalesData data, CancellationToken ct);
 }

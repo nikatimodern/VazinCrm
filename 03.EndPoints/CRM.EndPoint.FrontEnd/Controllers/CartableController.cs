@@ -19,15 +19,11 @@ using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactors;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSupply;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFinancial;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSales;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableOwnPreFactors;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableModalFactors;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableEnvelope;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartablePreFactorsHtml;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFactorsHtml;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableModalFactorsHtml;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSupplyHtml;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFinancialHtml;
-using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSalesHtml;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
 [Authorize]
@@ -205,30 +201,6 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
         return ExcelExportService.ExportToExcel(factors, columns, "PreFactors");
     }
 
-    [HttpGet, Authorize]
-    public async Task<IActionResult> GetPreFactorTaminExpert(string serVal, int type, CancellationToken ct)
-    {
-        if (!(await documentAccess.GetCartableAccessAsync(ct)).SupplyPreFactor) return Forbid();
-        return Ok(await dispatcher.QueryAsync(new GetCartableSupplyHtmlQuery(serVal, type), ct));
-    }
-    [HttpGet, Authorize]
-    public async Task<IActionResult> GetPreFactorFinancialExpert(string serVal, int type = 1, CancellationToken ct = default)
-    {
-        if (!(await documentAccess.GetCartableAccessAsync(ct)).FinancialPreFactor) return Forbid();
-        return Ok(await dispatcher.QueryAsync(new GetCartableFinancialHtmlQuery(serVal, type), ct));
-    }
-    [HttpGet]
-    public async Task<IActionResult> GetSelesExpertPartial(CancellationToken ct)
-    {
-        if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
-        return PartialView(await dispatcher.QueryAsync(new GetCartableOwnPreFactorsQuery(), ct));
-    }
-    [HttpGet, Authorize]
-    public async Task<IActionResult> GetPreFactorSalesAdmin(string serVal, int type, CancellationToken ct)
-    {
-        if (!(await documentAccess.GetCartableAccessAsync(ct)).SalesPreFactor) return Forbid();
-        return Ok(await dispatcher.QueryAsync(new GetCartableSalesHtmlQuery(serVal, type), ct));
-    }
     [HttpPost]
     public async Task<IActionResult> FactorPartial([FromBody] FactorVModel model, CancellationToken ct)
     {

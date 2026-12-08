@@ -1519,7 +1519,7 @@ const setDateTime = async () => {
                     await refreshDealPreFactors();
                 } else if (invoicePassType === 5) {
                     await getAllReceiptsPreFactor(pfactorID);
-                    await GetPreFactorFinancialExpert();
+                    await window.PreFactorChanges.publish(pfactorID);
                 }
                 
                 toastifySuccess("ثبت با موفقیت انجام شد");
@@ -1946,16 +1946,16 @@ const setCountEmail = (emailsCount) => {
 
 const setCountEnvelope = (countObj) => {
     const countResult = {
-        salesAdmin: {
-            count: countObj.salesAdmin || 0,
-            id: "TSalesAdminId",
+        preFactors: {
+            count: countObj.preFactorCount || 0,
+            id: "TPreFactorsId",
         },
         tamin: {
-            count: (countObj.tamin?.invoiceCount || 0) + (countObj.tamin?.preFactorCount || 0),
+            count: countObj.tamin?.invoiceCount || 0,
             id: "TTaminExpertId",
         },
         financial: {
-            count: (countObj.financial?.invoiceCount || 0) + (countObj.financial?.preFactorCount || 0) + (countObj.financial?.requestCount || 0),
+            count: (countObj.financial?.invoiceCount || 0) + (countObj.financial?.requestCount || 0),
             id: "TFinancialExpertId",
         },
         managingDirector: {
@@ -1981,10 +1981,8 @@ const setCountEnvelope = (countObj) => {
     // sub tabs
     setBadge("#MDRequestAmountTab .badge-count", countObj.managingDirector?.requestCount || 0);
     setBadge("#MDTransferTab .badge-count", countObj.managingDirector?.transferCount || 0);
-    setBadge("#FinancialPrefactorTab .badge-count", countObj.financial?.preFactorCount || 0);
     setBadge("#FinancialInvoiceTab .badge-count", countObj.financial?.invoiceCount || 0);
     setBadge("#FinancialRequestTab .badge-count", countObj.financial?.requestCount || 0);
-    setBadge("#TaminPrefactorTab .badge-count", countObj.tamin?.preFactorCount || 0);
     setBadge("#TaminInvoiceTab .badge-count", countObj.tamin?.invoiceCount || 0);
 };
 

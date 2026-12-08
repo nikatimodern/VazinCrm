@@ -253,7 +253,7 @@ test("completion without OrderHead.View does not request child records", async (
 test("standalone pre-factor approval radio updates request and server counters", async () => {
     const cartableSource = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
     const start = cartableSource.indexOf("function standalonePreFactorFilter");
-    const end = cartableSource.indexOf("const GetSelesExpertPartial", start);
+    const end = cartableSource.indexOf("const GetInvoicesTaminExpert", start);
     assert.ok(start >= 0 && end > start);
     const controls = {
         "#preFactorListStage": { value: "0" },
