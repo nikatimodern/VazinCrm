@@ -274,3 +274,5 @@ The user requested width-dependent presentation for the same shared card, includ
 - Latest correction: remove the gray group background and radius; fixed document buttons retain their original appearance, distinguished only by their top position, spacing and the existing divider.
 
 - Latest wide-card adjustment: the operations column spans both the information row and tracker row, while the tracker spans only the equal customer and financial columns. Keep the same grid on all wide cards, including no-workflow cards, with the original fixed document buttons at the top and no additional background or placeholder. Compact layout unchanged.
+
+- Latest user clarification: retain the wide operations column spanning both rows, but place the unchanged fixed related-document buttons at the bottom of that section on every wide card. Workflow groups stay at the top; a divider separates them from fixed controls only if both exist. The fixed group is bottom-aligned even when no workflow actions are present. No background, placeholder or extra heading. Use CSS visual reading order where supported; compact disclosure and all authorization gates are unchanged.

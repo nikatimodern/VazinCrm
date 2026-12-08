@@ -2546,7 +2546,7 @@
 }
 
 /* Wide cards keep a stable operations column spanning details and tracker.
-   Fixed related-document buttons retain their common style and top position. */
+   Fixed related-document buttons retain their common style at the bottom. */
 @container accepted-prefactor (min-width:1200px) {
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
         --pf-wide-action-rail:32px;
@@ -2574,6 +2574,7 @@
     .pf-unified-card .pf-accepted-card__content > .pf-compact-operations {
         grid-area:operations; display:flex; flex-direction:column; align-items:stretch;
         justify-content:flex-start; align-self:stretch; min-width:0; gap:0;
+        reading-flow:flex-visual;
         padding:5px 9px; border:1px solid var(--pf-border); border-radius:7px; background:#fff;
     }
     .pf-unified-card .pf-compact-operations__heading {
@@ -2583,7 +2584,7 @@
     }
     .pf-unified-card .pf-compact-operations__heading i { font-size:14px; font-weight:400; }
     .pf-unified-card .pf-compact-operations__header {
-        padding-block:4px; min-height:0; margin-block:3px 4px;
+        order:2; padding-block:4px 0; min-height:0; margin-block:auto 0;
     }
     .pf-unified-card .pf-accepted-card__content > .pf-accepted-card__progress {
         align-self:stretch; display:flex; flex-direction:column; justify-content:center;
@@ -2600,9 +2601,9 @@
         justify-content:flex-start;
     }
     .pf-unified-card .pf-compact-operations > .pf-compact-more {
-        display:block; min-width:0;
+        order:1; display:block; min-width:0;
     }
-    .pf-unified-card .pf-compact-operations:has(.pf-compact-group--fixed) > .pf-compact-more {
+    .pf-unified-card .pf-compact-operations:has(> .pf-compact-more) > .pf-compact-operations__header:has(.pf-compact-group--fixed) {
         border-top:1px solid var(--pf-border);
     }
     .pf-unified-card .pf-compact-more__content {

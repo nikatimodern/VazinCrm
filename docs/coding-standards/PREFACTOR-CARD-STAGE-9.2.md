@@ -52,3 +52,5 @@ User requested only All and Pending Approval. All uses the authorized base list;
 - Remove the gray background behind the fixed document button group; keep only spacing and the divider from workflow actions.
 
 - Wide operations section now spans the information and progress rows. Tracker is limited to the first two columns. Preserve the established top fixed-document group, button styles, and empty-state behavior for all cards; only the 1200px container layout changes.
+
+- Final wide layout clarification: keep the row-spanning Operations column, with workflow actions above and the original fixed document group anchored to its bottom in every wide card. Use a divider only when both groups exist. No empty-state text or background; compact layout unchanged.
