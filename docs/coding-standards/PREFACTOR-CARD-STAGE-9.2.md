@@ -40,3 +40,5 @@ Replaced the overlapping permission-history predicates. Pending continues to be 
 ## Simplified approval queue (supersedes approval history)
 
 User requested only All and Pending Approval. All uses the authorized base list; Pending is its intersection with the current-stage record-level ApproveTamin, ApproveSales or ApproveFinancial policy. The pending counter, stage/search filters, page size 50, scoped export and current-page count are preserved. Removed Approved/Rejected radio options, endpoint status values 2/3, obsolete history predicates and their dedicated tests. No workflow mutation changes or other cartable changes.
+
+- Shared card responsive operations: CSS container query at 1200px promotes the same expandable operations panel into a third section next to customer/financial details. Narrow containers retain accordion and all fixed document buttons remain below. No permission/behavior changes, no duplicate buttons. See checkpoint.

@@ -246,7 +246,8 @@
                             }
                             </div>
                             @if (showMore) {
-                                <div id="@operationsId" class="pf-compact-more" hidden inert>
+                                <section id="@operationsId" class="pf-compact-more" aria-label="عملیات">
+                                    <h3 class="pf-compact-more__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                                     <div class="pf-compact-more__content">
                                     @if (showApproveGroup || showReturnGroup || showAssignmentGroup) {
                                     <div class="pf-compact-primary" role="group" aria-label="عملیات فرآیند">
@@ -342,7 +343,7 @@
                                     </div>
                                     }
                                     </div>
-                                </div>
+                                </section>
                             }
                         </div>
                     }

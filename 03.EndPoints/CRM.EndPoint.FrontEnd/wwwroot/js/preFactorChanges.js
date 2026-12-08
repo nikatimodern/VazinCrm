@@ -90,13 +90,12 @@ window.PreFactorChanges = (() => {
         }));
     }
 
-    // Immediate local disclosure: hidden toggles display once, with no layout animation.
+    // CSS owns panel visibility: compact disclosure state or a permanently visible wide section.
     function setOperationsOpen(toggle, panel, open) {
         if (!toggle || !panel) return false;
         toggle.setAttribute("aria-expanded", String(open));
         toggle.classList.toggle("collapsed", !open);
-        panel.hidden = !open;
-        panel.inert = !open;
+        panel.classList.toggle("is-open", open);
         return true;
     }
 

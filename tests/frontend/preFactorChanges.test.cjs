@@ -138,7 +138,7 @@ test("operation disclosure toggles immediately, stays local and supports rapid r
         const values = new Set();
         return { toggle: (key, enabled) => enabled ? values.add(key) : values.delete(key), contains: key => values.has(key) };
     };
-    const panel = { id: "local-operations", hidden: true, inert: true };
+    const panel = { id: "local-operations", classList: classList() };
     const attributes = new Map([["aria-controls", panel.id], ["aria-expanded", "false"]]);
     const toggle = {
         classList: classList(),
@@ -148,21 +148,17 @@ test("operation disclosure toggles immediately, stays local and supports rapid r
     };
     changes.toggleOperations(toggle);
     assert.equal(attributes.get("aria-expanded"), "true");
-    assert.equal(panel.hidden, false);
-    assert.equal(panel.inert, false);
+    assert.equal(panel.classList.contains("is-open"), true);
     changes.toggleOperations(toggle);
     assert.equal(attributes.get("aria-expanded"), "false");
-    assert.equal(panel.hidden, true);
-    assert.equal(panel.inert, true);
+    assert.equal(panel.classList.contains("is-open"), false);
     for (let i = 0; i < 20; i++) {
         changes.toggleOperations(toggle);
-        assert.equal(panel.hidden, i % 2 !== 0);
-        assert.equal(panel.inert, panel.hidden);
+        assert.equal(panel.classList.contains("is-open"), i % 2 === 0);
     }
     attributes.set("aria-controls", "another-card");
     changes.toggleOperations(toggle);
-    assert.equal(panel.hidden, true);
-    assert.equal(panel.inert, true);
+    assert.equal(panel.classList.contains("is-open"), false);
 });
 
 // The related-order list is deliberately independent of registration permission.
