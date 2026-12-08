@@ -1051,7 +1051,7 @@
 #cartableWorkspace .TCar:is(:hover,.TCarActive) { background:var(--cartable-primary); border-color:var(--cartable-primary); color:#fff !important; }
 #cartableWorkspace .CartableContent { border:1px solid var(--cartable-border); border-radius:12px; background:#fff; padding:4px; }
 #cartableWorkspace #CPreFactorsId:not(.d-none) { overflow:hidden; }
-#cartableWorkspace #CPreFactorsId .cartable-document-scroll { width:100%; min-height:0; overflow:auto; }
+#cartableWorkspace #CPreFactorsId .cartable-document-scroll { flex:1 1 auto; width:100%; min-height:0; overflow:auto; }
 #cartableWorkspace #CPreFactorsId .pf-list-toolbar { gap:8px; padding:0 0 6px; align-items:center; }
 #cartableWorkspace #CPreFactorsId .pf-list-search-filters { display:flex; align-items:center; flex:1 1 520px; gap:6px; min-width:0; flex-wrap:wrap; }
 #cartableWorkspace #CPreFactorsId .pf-list-search-filters .search-group { flex:1 1 220px; max-width:340px; }

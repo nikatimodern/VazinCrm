@@ -58,3 +58,5 @@ User requested only All and Pending Approval. All uses the authorized base list;
 - Wide-card refinement: align the fixed document footer with the tracker via CSS row subgrid; use the approved teal accent on the operations outline and heading, and a stronger 2px accent separator for the fixed document group. Preserve original buttons and the compact layout. No empty-state text or group background.
 
 - Restore the original heading placement and style in the wide Operations section. Use inherited card-specific accents, not a hardcoded green, and explicitly stretch the main subgrid item to prevent vertical centering. Preserve footer/tracker alignment and all button styles.
+
+- Standalone pre-factor pagination now scrolls with the card list instead of occupying a fixed bottom strip. Keep the count/search/filter toolbar fixed. The scroll wrapper owns the cards, empty state and pager; the existing render target remains cards-only. A successful page change resets scroll to the top, while same-page refresh preserves it. Regression assertions cover both behaviors.

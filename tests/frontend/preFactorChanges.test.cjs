@@ -259,7 +259,7 @@ test("standalone pre-factor approval radio updates request and server counters",
         "#preFactorListStage": { value: "0" },
         "#preFactorListSearch": { value: "  sample  " },
         'input[name="preFactorApprovalFilter"]:checked': { value: "1" },
-        "[data-pf-list-cards]": {}, "[data-pf-list-count]": {}, "[data-pf-list-page]": {}, "[data-pf-list-pages]": {},
+        "[data-pf-list-scroll]": { scrollTop: 500 }, "[data-pf-list-cards]": {}, "[data-pf-list-count]": {}, "[data-pf-list-page]": {}, "[data-pf-list-pages]": {},
         "[data-pf-list-prev]": {}, "[data-pf-list-next]": {}, "[data-pf-list-empty]": {}
     };
     const badges = [1].map(key => ({ dataset: { pfApprovalCount: String(key) } }));
@@ -290,6 +290,7 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(rendered.length, 0);
     requests[1].onSuccess({ data: { html: "current", count: 2, totalCount: 2, page: 1, pageSize: 50, filterCounts: { "1": 3, "-1": 2 } } });
     assert.equal(rendered[0], "current");
+    assert.equal(controls["[data-pf-list-scroll]"].scrollTop, 500);
     assert.equal(badges[0].textContent, Number(3).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-count]"].textContent, Number(2).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-page]"].textContent, Number(1).toLocaleString("fa-IR"));
@@ -300,6 +301,7 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(Object.hasOwn(requests[2].data, "pageSize"), false);
     await handlers.GetStandalonePreFactors(true, 2);
     requests[3].onSuccess({ data: { html: "second page", count: 20, totalCount: 70, page: 2, pageSize: 50, filterCounts: { "1": 3, "-1": 70 } } });
+    assert.equal(controls["[data-pf-list-scroll]"].scrollTop, 0);
     assert.equal(controls["[data-pf-list-count]"].textContent, Number(20).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-pages]"].textContent, Number(2).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-prev]"].disabled, false);

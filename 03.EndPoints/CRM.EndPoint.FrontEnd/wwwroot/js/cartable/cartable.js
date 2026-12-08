@@ -556,8 +556,13 @@ const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
         onSuccess: res => {
             if (!read.isCurrent()) return;
             const data = res.data;
+            const pageChanged = Number(pane.dataset.page || 1) !== Number(data.page);
             window.PreFactorChanges.renderList(container, data.html);
             pane.dataset.page = String(data.page);
+            if (pageChanged) {
+                const scroll = pane.querySelector("[data-pf-list-scroll]");
+                if (scroll) scroll.scrollTop = 0;
+            }
             const format = value => Number(value || 0).toLocaleString("fa-IR");
             pane.querySelector("[data-pf-list-count]").textContent = format(data.count);
             pane.querySelectorAll("[data-pf-approval-count]").forEach(badge => {
