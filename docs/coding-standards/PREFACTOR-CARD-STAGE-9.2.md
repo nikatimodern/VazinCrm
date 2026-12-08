@@ -48,3 +48,5 @@ User requested only All and Pending Approval. All uses the authorized base list;
 - Wide-card document mini tiles (latest decision): the fixed document buttons return to the top of the stable Operations section, with a different visual hierarchy (icon/count, light semantic background and label). Keep existing workflow groups below and show no placeholder message. Full-width tracker; compact containers unaffected. Existing button conditions and handlers retained.
 
 - User rejected the Mini Card styling. Restored the original shared document buttons across all widths. In the wide operations section only, a subtle group surface and divider distinguish the fixed top group from variable actions; no individual button restyling, extra labels or placeholder message.
+
+- Remove the gray background behind the fixed document button group; keep only spacing and the divider from workflow actions.

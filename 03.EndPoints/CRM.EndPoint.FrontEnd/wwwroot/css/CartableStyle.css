@@ -2583,8 +2583,7 @@
     }
     .pf-unified-card .pf-compact-operations__heading i { font-size:14px; font-weight:400; }
     .pf-unified-card .pf-compact-operations__header {
-        padding:4px; min-height:0; margin-block:3px 4px;
-        background:var(--color-background,#F0F1F7); border-radius:5px;
+        padding-block:4px; min-height:0; margin-block:3px 4px;
     }
     .pf-unified-card .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
     .pf-unified-card .pf-compact-operations .pf-compact-toggle {
