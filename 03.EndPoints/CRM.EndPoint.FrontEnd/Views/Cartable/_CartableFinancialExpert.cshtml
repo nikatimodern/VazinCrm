@@ -21,14 +21,6 @@
                     </button>
                 </li>
             }
-            @if (access.FinancialDeal) {
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link @(!access.FinancialInvoice && !access.FinancialRequest ? "active" : "") position-relative" onclick="GetDealFinancialExpert()" id="FinancialDealTab" data-bs-target="#FinancialDealTab-pane" type="button" role="tab">
-                        سفارشات
-                        <span class="badge-count cartable-tab-count d-none"></span>
-                    </button>
-                </li>
-            }
         </ul>
         <div class="parent-all-financialExperts tab-content p-2 px-1 px-sm-2 col-12" id="tabContentFinancialExperts">
 
@@ -192,33 +184,6 @@
                 </div>
             }
 
-            @if (access.FinancialDeal) {
-                <div class="tab-pane fade @(!access.FinancialInvoice && !access.FinancialRequest ? "show active" : "") border-0" id="FinancialDealTab-pane" role="tabpanel" tabindex="0">
-                    <div class="w-100">
-                        <div id="FinancialDealContentId">
-                            <table class="table table-bordered table-hover table-striped nowrap w-100" id="DealTable">
-                                <thead>
-                                <tr>
-                                    <th>شماره سفارش</th>
-                                    <th>عنوان سفارش</th>
-                                    <th>تاریخ ثبت</th>
-                                    <th>در اختیار</th>
-                                    <th>مشتری</th>
-                                    <th>وضعیت</th>
-                                    <th>پیش‌فاکتور</th>
-                                    <th>فاکتور</th>
-                                    <th>واریزی</th>
-                                    <th>حواله</th>
-                                    @* <th>فاکتور تامین</th> *@
-                                    <th>عملیات</th>
-                                </tr>
-                                </thead>
-                                <tbody></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            }
         </div>
     </div>
 </div>

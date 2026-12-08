@@ -3,10 +3,10 @@
     var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
     var canViewPreFactor = access.PreFactor;
     var canViewFactor = access.Factor;
-    var canAccessFinancialExpert = access.Financial;
+    var canAccessFinancialExpert = access.FinancialInvoice || access.FinancialRequest;
     var canAccessFinancialAdmin = false; // Temporarily disabled.
     var canAccessTaminExpert = access.Supply;
-    var canAccessManagingDirector = access.Managing;
+    var canAccessManagingDirector = access.ManagingRequest;
 }
 
 
@@ -46,6 +46,17 @@
                 <p>مدیر عامل</p>
             </div>
         }
+        @if (access.FinancialDeal) {
+            <div class="TCar" id="TDealsId" onclick="GetCartable('TDealsId')">
+                <p>سفارشات</p>
+            </div>
+        }
+        @if (access.ManagingTransfer) {
+            <div class="TCar" id="TTransfersId" onclick="GetCartable('TTransfersId')">
+                <span class="badge-count cartable-tab-count d-none"></span>
+                <p>انتقالات</p>
+            </div>
+        }
     </div>
     <div class="CartableContent mx-auto">
 
@@ -72,6 +83,12 @@
 
         @if (canAccessManagingDirector) {
             <partial name="_CartableManagingDirector" /> @*کارتابل مدیر عامل*@
+        }
+        @if (access.FinancialDeal) {
+            <partial name="_CartableDeals" />
+        }
+        @if (access.ManagingTransfer) {
+            <partial name="_CartableTransfers" />
         }
     </div>
 </div>

@@ -8,6 +8,11 @@ void Check(bool condition, string name)
     Console.WriteLine("PASS " + name);
     checks++;
 }
+Check(new CartableAccessState { FinancialDeal = true }.PreferredTab == "TDealsId", "Deal-only capability opens the independent module");
+Check(new CartableAccessState { ManagingTransfer = true }.PreferredTab == "TTransfersId", "Transfer-only capability opens the independent module");
+Check(new CartableAccessState { FinancialInvoice = true, FinancialDeal = true }.PreferredTab == "TFinancialExpertId", "Remaining invoice queue remains the default");
+Check(new CartableAccessState { ManagingRequest = true, ManagingTransfer = true }.PreferredTab == "TManagingDirectorId", "Remaining request queue remains the default");
+Check(new CartableAccessState().PreferredTab == null, "No work queue has no preferred tab");
 var me = Guid.NewGuid().ToString();
 var selected = Guid.NewGuid().ToString();
 var other = Guid.NewGuid().ToString();

@@ -1959,8 +1959,12 @@ const setCountEnvelope = (countObj) => {
             id: "TFinancialExpertId",
         },
         managingDirector: {
-            count: (countObj.managingDirector?.requestCount || 0) + (countObj.managingDirector?.transferCount || 0),
+            count: countObj.managingDirector?.requestCount || 0,
             id: "TManagingDirectorId",
+        },
+        transfers: {
+            count: countObj.managingDirector?.transferCount || 0,
+            id: "TTransfersId",
         },
     };
     let sumCount = Object.values(countResult).reduce((sum, c) => sum + (c.count || 0), 0);
@@ -1980,7 +1984,6 @@ const setCountEnvelope = (countObj) => {
     
     // sub tabs
     setBadge("#MDRequestAmountTab .badge-count", countObj.managingDirector?.requestCount || 0);
-    setBadge("#MDTransferTab .badge-count", countObj.managingDirector?.transferCount || 0);
     setBadge("#FinancialInvoiceTab .badge-count", countObj.financial?.invoiceCount || 0);
     setBadge("#FinancialRequestTab .badge-count", countObj.financial?.requestCount || 0);
     setBadge("#TaminInvoiceTab .badge-count", countObj.tamin?.invoiceCount || 0);

@@ -307,3 +307,25 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(controls["[data-pf-list-prev]"].disabled, false);
     assert.equal(controls["[data-pf-list-next]"].disabled, true);
 });
+
+test("module bookmarks resolve only to rendered cartable tabs", () => {
+    const js = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
+    const start = js.indexOf("function resolveCartableLocation");
+    const end = js.indexOf("const canCartableSubTab", start);
+    assert.ok(start >= 0 && end > start);
+    const tabs = new Set(["TDealsId", "TTransfersId", "TPreFactorsId", "TFinancialExpertId"]);
+    const context = { document: {
+        getElementById: id => tabs.has(id) ? { classList: { contains: () => false } } : null,
+        querySelector: () => ({ id: Array.from(tabs)[0] })
+    } };
+    const resolve = vm.runInNewContext(js.slice(start, end) + "\nresolveCartableLocation", context);
+    assert.equal(resolve("TFinancialExpertId", "FinancialDealTab").tab, "TDealsId");
+    assert.equal(resolve("TFinancialExpertId", "FinancialDealTab").sub, undefined);
+    assert.equal(resolve("TManagingDirectorId", "MDTransferTab").tab, "TTransfersId");
+    assert.equal(resolve("TSalesAdminId").tab, "TPreFactorsId");
+    assert.equal(resolve("TFinancialExpertId", "FinancialInvoiceTab").sub, "FinancialInvoiceTab");
+    tabs.delete("TFinancialExpertId");
+    assert.equal(resolve("TFinancialExpertId").tab, "TDealsId");
+    tabs.delete("TTransfersId");
+    assert.notEqual(resolve("TManagingDirectorId", "MDTransferTab").tab, "TTransfersId");
+});
