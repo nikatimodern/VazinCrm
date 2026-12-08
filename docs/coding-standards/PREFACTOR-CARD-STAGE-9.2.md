@@ -20,3 +20,7 @@ Baseline 05a0c881cf8d5750b66ee5b8f19da972eb1ff10e; CI 48000274105 succeeded. Use
 ## Toolbar compact layout (second user review)
 
 - Removed the redundant heading row, title and displayed-row badge. The inline page-size selector is the only size display; approval queue badges remain. Moved stage selector into the opposite-side action group next to advanced filter, with consistent RTL select styling. Reused the established project Excel SVG, isolated local icon sizing and corrected the refresh SVG. Pagination uses the project primary/secondary palette, RTL direction arrows, active-page chip and disabled controls; page navigation and server totals unchanged. No query, card or permission changes.
+
+## Fixed page size (latest user decision)
+
+Removed the page-size selector and its client/model/options input. Standalone repository uses a fixed 50-row page size with the existing server-side count, clamp, Skip/Take. Excel remains unpaged and scoped. Restored a single actual current-page count in a separate upper-left row, with no total or duplicate heading. Existing approval radios, toolbar controls and pagination styles unchanged.

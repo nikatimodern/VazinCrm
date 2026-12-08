@@ -537,7 +537,6 @@ function standalonePreFactorFilter(page = 1) {
         stage: stage === "" ? null : Number(stage),
         approvalStatus: Number(pane.querySelector('input[name="preFactorApprovalFilter"]:checked')?.value ?? -1),
         page: Math.max(1, page),
-        pageSize: Number(pane.querySelector("#preFactorListSize").value),
         standalone: true,
         filt: window.preFactorListFilter?.filterVar || null
     };
@@ -560,6 +559,7 @@ const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
             window.PreFactorChanges.renderList(container, data.html);
             pane.dataset.page = String(data.page);
             const format = value => Number(value || 0).toLocaleString("fa-IR");
+            pane.querySelector("[data-pf-list-count]").textContent = format(data.count);
             pane.querySelectorAll("[data-pf-approval-count]").forEach(badge => {
                 badge.textContent = format(data.filterCounts?.[badge.dataset.pfApprovalCount]);
             });

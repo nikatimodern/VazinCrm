@@ -159,7 +159,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             foreach (var queue in queues)
                 counts[queue.Key] = await queue.Value.CountAsync(ct);
         var total = counts[selectedStatus];
-        var size = Math.Clamp(options.PageSize, 1, 100);
+        const int size = 50;
         var page = Math.Clamp(options.Page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
         var ordered = query.OrderByDescending(p => p.ModifyDate).ThenByDescending(p => p.CreateDate).ThenBy(p => p.Id);
         var data = scope.ExportExcel

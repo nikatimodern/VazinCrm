@@ -262,9 +262,8 @@ test("standalone pre-factor approval radio updates request and server counters",
     const controls = {
         "#preFactorListStage": { value: "0" },
         "#preFactorListSearch": { value: "  sample  " },
-        "#preFactorListSize": { value: "25" },
         'input[name="preFactorApprovalFilter"]:checked': { value: "1" },
-        "[data-pf-list-cards]": {}, "[data-pf-list-page]": {}, "[data-pf-list-pages]": {},
+        "[data-pf-list-cards]": {}, "[data-pf-list-count]": {}, "[data-pf-list-page]": {}, "[data-pf-list-pages]": {},
         "[data-pf-list-prev]": {}, "[data-pf-list-next]": {}, "[data-pf-list-empty]": {}
     };
     const badges = [1, 2, 3].map(key => ({ dataset: { pfApprovalCount: String(key) } }));
@@ -284,6 +283,7 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(filter.approvalStatus, 1);
     assert.equal(filter.stage, 0);
     assert.equal(Object.hasOwn(filter, "_type"), false);
+    assert.equal(Object.hasOwn(filter, "pageSize"), false);
     assert.equal(filter.page, 2);
     assert.equal(filter.filt.CusFilterChd, true);
     await handlers.GetStandalonePreFactors();
@@ -292,12 +292,20 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(requests[1].data.approvalStatus, 3);
     requests[0].onSuccess({ data: { html: "stale" } });
     assert.equal(rendered.length, 0);
-    requests[1].onSuccess({ data: { html: "current", count: 2, totalCount: 2, page: 1, pageSize: 25, filterCounts: { "-1": 10, "1": 3, "2": 5, "3": 2 } } });
+    requests[1].onSuccess({ data: { html: "current", count: 2, totalCount: 2, page: 1, pageSize: 50, filterCounts: { "-1": 10, "1": 3, "2": 5, "3": 2 } } });
     assert.equal(rendered[0], "current");
     assert.equal(badges[0].textContent, Number(3).toLocaleString("fa-IR"));
+    assert.equal(controls["[data-pf-list-count]"].textContent, Number(2).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-page]"].textContent, Number(1).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-pages]"].textContent, Number(1).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-next]"].disabled, true);
     await handlers.exportStandalonePreFactors();
     assert.equal(requests[2].data.approvalStatus, 3);
+    assert.equal(Object.hasOwn(requests[2].data, "pageSize"), false);
+    await handlers.GetStandalonePreFactors(true, 2);
+    requests[3].onSuccess({ data: { html: "second page", count: 20, totalCount: 70, page: 2, pageSize: 50, filterCounts: { "1": 70, "2": 0, "3": 70 } } });
+    assert.equal(controls["[data-pf-list-count]"].textContent, Number(20).toLocaleString("fa-IR"));
+    assert.equal(controls["[data-pf-list-pages]"].textContent, Number(2).toLocaleString("fa-IR"));
+    assert.equal(controls["[data-pf-list-prev]"].disabled, false);
+    assert.equal(controls["[data-pf-list-next]"].disabled, true);
 });

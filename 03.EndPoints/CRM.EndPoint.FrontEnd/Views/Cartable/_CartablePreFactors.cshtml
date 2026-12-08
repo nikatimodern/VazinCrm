@@ -6,6 +6,9 @@
         await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveFinancial", ct);
 }
 <div class="cartable-pane w-100 d-none p-2" id="CPreFactorsId" data-page="1">
+    <div class="pf-list-count-row">
+        <span class="cartable-column-count" aria-live="polite">تعداد: <span data-pf-list-count>—</span></span>
+    </div>
     <div class="cartable-list-toolbar pf-list-toolbar">
         <div class="pf-list-search-filters">
         <div class="search-group cartable-list-toolbar__search">
@@ -36,15 +39,6 @@
         </div>
         </div>
         <div class="cartable-list-toolbar__actions pf-list-actions">
-            <label class="pf-list-size-control d-flex align-items-center gap-1" for="preFactorListSize">
-                نمایش
-                <select id="preFactorListSize" class="form-select form-select-sm pf-list-select pf-list-page-size" data-pf-list-filter aria-label="تعداد پیش‌فاکتور در صفحه">
-                    <option value="25">۲۵</option>
-                    <option value="50" selected>۵۰</option>
-                    <option value="100">۱۰۰</option>
-                </select>
-                پیش‌فاکتور
-            </label>
             <select id="preFactorListStage" class="form-select form-select-sm pf-list-select pf-list-stage" data-pf-list-filter aria-label="مرحله پیش‌فاکتور">
             <option value="">همه مراحل</option>
             <option value="0">در انتظار واگذاری به تأمین</option>
