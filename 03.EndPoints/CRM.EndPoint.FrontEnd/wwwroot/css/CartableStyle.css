@@ -2612,7 +2612,7 @@
     .pf-unified-card .pf-compact-operations__heading i { font-size:14px; font-weight:400; }
     .pf-unified-card .pf-compact-operations__header {
         grid-row:2; align-self:stretch; justify-content:center;
-        box-sizing:border-box; min-height:44px; margin:0; padding:4px 9px;
+        box-sizing:border-box; min-height:44px; margin:0; padding:4px 7px;
         border-top:1px solid var(--pf-operations-accent);
     }
     .pf-unified-card .pf-accepted-card__content > .pf-accepted-card__progress {
@@ -2656,6 +2656,6 @@
 /* Give operations a narrower column only when the card has ample width. */
 @container accepted-prefactor (min-width:1400px) {
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
-        --pf-wide-operations-size:.85fr;
+        --pf-wide-operations-size:.8fr;
     }
 }
