@@ -2546,6 +2546,19 @@
     background:#F0F1F7; border-color:#C9CED6; color:#838E98;
 }
 
+/* Keep the lower operation row inside the information column when the
+   action icons occupy a separate rail and the accordion is still in use. */
+@container accepted-prefactor (992px <= width < 1200px) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__actions):has(> .pf-compact-operations) {
+        grid-template-areas:
+            "facts actions"
+            "body actions"
+            "progress actions"
+            "workflow actions"
+            "description description";
+    }
+}
+
 /* Wide operations use the parent grid's two rows, so the document footer
    and tracker share the exact same row height without measuring the DOM. */
 @container accepted-prefactor (min-width:1200px) {
