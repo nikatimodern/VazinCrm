@@ -14,8 +14,8 @@ public static class OrderFinancialLock
 {
     public static IQueryable<OrderHead> Unlocked(IQueryable<OrderHead> heads, CRMContextDb db)
     {
-        var closed = db.Deals.IgnoreQueryFilters().Where(d => d.FinancialStatus == DealFinancialStausEnum.تایید_شده);
-        var parents = db.PreFactors.IgnoreQueryFilters();
+        var closed = db.Deals.Where(d => d.FinancialStatus == DealFinancialStausEnum.تایید_شده);
+        var parents = db.PreFactors.AsQueryable();
         return heads.Where(h => !h.IsDeleted &&
             !closed.Any(d => d.Id == h.DealId) &&
             !parents.Any(p => p.Id == h.Prefactor && closed.Any(d => d.Id == p.DealId)));
@@ -23,9 +23,9 @@ public static class OrderFinancialLock
 
     public static async Task<bool> IsClosedAsync(CRMContextDb db, Guid? preFactorId, Guid? dealId, CancellationToken ct)
     {
-        var closed = db.Deals.IgnoreQueryFilters().Where(d => d.FinancialStatus == DealFinancialStausEnum.تایید_شده);
+        var closed = db.Deals.Where(d => d.FinancialStatus == DealFinancialStausEnum.تایید_شده);
         if (dealId.HasValue && await closed.AnyAsync(d => d.Id == dealId.Value, ct)) return true;
-        return preFactorId.HasValue && await db.PreFactors.IgnoreQueryFilters().AnyAsync(
+        return preFactorId.HasValue && await db.PreFactors.AnyAsync(
             p => p.Id == preFactorId.Value && closed.Any(d => d.Id == p.DealId), ct);
     }
 }
