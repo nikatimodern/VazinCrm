@@ -37,7 +37,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     public async Task<SupplyResult> GetSupplyFactorAllocationsAsync(Guid id, CancellationToken cancellationToken)
     {
         var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", cancellationToken);
-        var visibleFactors = await access.FactorsAsync(db.Factors.IgnoreQueryFilters().AsNoTracking(), "View", cancellationToken);
+        var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", cancellationToken);
         var manageableSupplyFactors = await access.ApplyAsync(visibleSupplyFactors, "ManageAllocations", cancellationToken);
         var editableFactors = await access.FactorsAsync(visibleFactors.Where(f => !f.IsDeleted), "Edit", cancellationToken);
         var canCreate = await manageableSupplyFactors.AnyAsync(f => f.Id == id, cancellationToken);
@@ -164,7 +164,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     public async Task<SupplyResult> GetSalesFactorAllocationsAsync(Guid id, CancellationToken cancellationToken)
     {
         var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", cancellationToken);
-        var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.IgnoreQueryFilters().AsNoTracking(), "View", cancellationToken);
+        var visibleSupplyFactors = await access.ApplyAsync(db.SupplyFactors.AsNoTracking(), "View", cancellationToken);
         var manageableSupplyFactors = await access.ApplyAsync(visibleSupplyFactors.Where(f => !f.IsDeleted), "ManageAllocations", cancellationToken);
         var editableFactors = await access.FactorsAsync(visibleFactors, "Edit", cancellationToken);
         var canEditSales = await editableFactors.AnyAsync(f => f.Id == id, cancellationToken);

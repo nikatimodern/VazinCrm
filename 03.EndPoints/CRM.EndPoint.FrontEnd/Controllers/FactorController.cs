@@ -2723,17 +2723,17 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     model.HasReturned = persisted.HasReturned;
                     model.ReturnFromPftype = persisted.ReturnFromPftype;
                 }
-                // Do not attach an existing record belonging to another document.
+                // A submitted existing ID must belong to an active child of this document.
                 model.Deal = null;
                 model.CustomerEntity = null;
                 model.Factors = null;
                 var descriptionIds = model.Descriptions?.Where(x => x.Id.HasValue && x.Id.Value > 0).Select(x => x.Id.Value).Distinct().ToArray() ?? Array.Empty<int>();
-                if (await db.PreFactorDescriptions.IgnoreQueryFilters().AsNoTracking().AnyAsync(x =>
-                    x.Id.HasValue && descriptionIds.Contains(x.Id.Value) && x.PrefactorId != model.Id, AccessCt)) return Forbid();
+                if (descriptionIds.Length > 0 && await db.PreFactorDescriptions.AsNoTracking().CountAsync(x =>
+                    x.Id.HasValue && descriptionIds.Contains(x.Id.Value) && x.PrefactorId == model.Id, AccessCt) != descriptionIds.Length) return Forbid();
                 if (model.PreFactorItems == null) return BadRequest();
                 var existingItemIds = model.PreFactorItems.Where(x => x.Id != Guid.Empty).Select(x => x.Id).Distinct().ToArray();
-                if (await db.PreFactorItems.IgnoreQueryFilters().AsNoTracking().AnyAsync(
-                        x => existingItemIds.Contains(x.Id) && x.PrefactorId != model.Id, AccessCt))
+                if (existingItemIds.Length > 0 && await db.PreFactorItems.AsNoTracking().CountAsync(
+                        x => existingItemIds.Contains(x.Id) && x.PrefactorId == model.Id, AccessCt) != existingItemIds.Length)
                     return Forbid();
                 if (model.Id == Guid.Empty)
                 {
@@ -2974,12 +2974,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (unlinkSepidar && !await HasDocument("Factor", "EditFinancial")) return Forbid();
                 model.Deal = null;
                 var descriptionIds = model.Descriptions?.Where(x => x.Id.HasValue && x.Id.Value > 0).Select(x => x.Id.Value).Distinct().ToArray() ?? Array.Empty<int>();
-                if (await db.FactorDescriptions.IgnoreQueryFilters().AsNoTracking().AnyAsync(x =>
-                    x.Id.HasValue && descriptionIds.Contains(x.Id.Value) && x.factorId != model.Id, AccessCt)) return Forbid();
+                if (descriptionIds.Length > 0 && await db.FactorDescriptions.AsNoTracking().CountAsync(x =>
+                    x.Id.HasValue && descriptionIds.Contains(x.Id.Value) && x.factorId == model.Id, AccessCt) != descriptionIds.Length) return Forbid();
                 if (model.FactorItems == null) return BadRequest();
                 var existingItemIds = model.FactorItems.Where(x => x.Id != Guid.Empty).Select(x => x.Id).Distinct().ToArray();
-                if (await db.FactorItems.IgnoreQueryFilters().AsNoTracking().AnyAsync(
-                        x => existingItemIds.Contains(x.Id) && x.factorId != model.Id, AccessCt))
+                if (existingItemIds.Length > 0 && await db.FactorItems.AsNoTracking().CountAsync(
+                        x => existingItemIds.Contains(x.Id) && x.factorId == model.Id, AccessCt) != existingItemIds.Length)
                     return Forbid();
                 if (model.Id == Guid.Empty)
                 {

@@ -32,7 +32,7 @@ public sealed class PreFactorCardReadRepository(
     private sealed record ExternalSummary(int Count, int? FirstDirectCount, bool Incomplete);
 
     public async Task<IReadOnlyDictionary<Guid, PreFactorCardDetails>> GetAsync(
-        IReadOnlyCollection<Guid> ids, bool includeExternal, CancellationToken ct)
+        IReadOnlyCollection<Guid> ids, bool includeExternal, CancellationToken ct, bool includeDeleted = false)
     {
         var result = new Dictionary<Guid, PreFactorCardDetails>();
         if (ids.Count == 0) return result;
@@ -45,12 +45,15 @@ public sealed class PreFactorCardReadRepository(
             if (await access.HasAnyAsync("PreFactor", action, ct)) transferActions.Add(action);
         var viewExternal = includeExternal && await access.CanViewExternalInvoicesAsync(ct);
 
-        var closedDeals = db.Deals.IgnoreQueryFilters().AsNoTracking()
-            .Where(d => d.FinancialStatus == DealFinancialStausEnum.تایید_شده);
+        var closedDeals = db.Deals.AsNoTracking()
+            .Where(d => !d.IsDeleted && d.FinancialStatus == DealFinancialStausEnum.تایید_شده);
+        // Only the explicit deleted-card selection may load a deleted pre-factor.
+        var preFactors = db.PreFactors.AsNoTracking();
+        if (includeDeleted) preFactors = preFactors.IgnoreQueryFilters().Where(p => p.IsDeleted);
         // Bound parameter counts and result size; query count depends on pages/connectors, never individual cards.
         foreach (var page in ids.Where(id => id != Guid.Empty).Distinct().Chunk(500))
         {
-            var parents = await (await access.PreFactorsAsync(db.PreFactors.IgnoreQueryFilters().AsNoTracking()
+            var parents = await (await access.PreFactorsAsync(preFactors
                     .Where(p => page.Contains(p.Id)), "View", ct))
                 .Select(p => new Parent(p.Id, p.SerialNumber, p.CreateDate, p.PaymentAmount, p.IsDeleted,
                     closedDeals.Any(d => d.Id == p.DealId)))

@@ -29,7 +29,6 @@ internal sealed class CustomerEntityPolicy(AccessPolicyContext context) : Entity
             !owners.ExcludedOwnerIds.Contains(owner);
     }
 
-    protected override IQueryable<Customer> Records => Context.Database.Customers.IgnoreQueryFilters().AsNoTracking();
     public override Task<DealOwnerAccess> OwnersAsync(string action, CancellationToken ct) =>
         Context.OwnersAsync(Key(action), async () =>
         {

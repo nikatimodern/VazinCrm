@@ -36,5 +36,5 @@ public sealed record PreFactorCardDetails(
 public interface IPreFactorCardReadRepository
 {
     Task<IReadOnlyDictionary<Guid, PreFactorCardDetails>> GetAsync(
-        IReadOnlyCollection<Guid> ids, bool includeExternal, CancellationToken ct);
+        IReadOnlyCollection<Guid> ids, bool includeExternal, CancellationToken ct, bool includeDeleted = false);
 }

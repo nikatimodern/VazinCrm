@@ -453,13 +453,19 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 entity.ModifyDateTxt = dataNowPersian;
             }
 
+            // Deleted customers are visible for authorization only inside the recycle-bin restore operation.
+            var restoreCustomers = db.Customers.IgnoreQueryFilters();
+            async Task<bool> CanRestoreCustomer(Guid id, string action) =>
+                await (await documentAccess.CustomersAsync(restoreCustomers.AsNoTracking().Where(c => c.Id == id),
+                    action, HttpContext.RequestAborted)).AnyAsync(HttpContext.RequestAborted);
+
             switch (eType)
             {
                 case EntityTypeEnum.Customer:
                 {
-                    var customer = await db.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(f => f.Id == eId && f.IsDeleted);
+                    var customer = await restoreCustomers.FirstOrDefaultAsync(f => f.Id == eId && f.IsDeleted);
                     if (customer == null) return NotFound();
-                    if (!await documentAccess.CanCustomerAsync(customer.Id, "Edit", HttpContext.RequestAborted)) return Forbid();
+                    if (!await CanRestoreCustomer(customer.Id, "Edit")) return Forbid();
                     await _logSystemService.LogChange(customer, null, LogActionEnum.بازیابی, user);
                     SetMainFields(customer);
 
@@ -479,9 +485,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                     if (preF.CustomerId != null)
                     {
-                        var cus = await db.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(f => f.Id == preF.CustomerId);
-                        if (cus == null || !await documentAccess.CanCustomerAsync(cus.Id, "View", HttpContext.RequestAborted)) return Forbid();
-                        if (cus.IsDeleted && !await documentAccess.CanCustomerAsync(cus.Id, "Edit", HttpContext.RequestAborted)) return Forbid();
+                        var cus = await restoreCustomers.FirstOrDefaultAsync(f => f.Id == preF.CustomerId);
+                        if (cus == null || !await CanRestoreCustomer(cus.Id, "View")) return Forbid();
+                        if (cus.IsDeleted && !await CanRestoreCustomer(cus.Id, "Edit")) return Forbid();
                         if (cus.IsDeleted)
                         {
                             await _logSystemService.LogChange(cus, null, LogActionEnum.بازیابی, user);
@@ -515,9 +521,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                     if (fac.CustomerId != null)
                     {
-                        var cusf = await db.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(f => f.Id == fac.CustomerId);
-                        if (cusf == null || !await documentAccess.CanCustomerAsync(cusf.Id, "View", HttpContext.RequestAborted)) return Forbid();
-                        if (cusf.IsDeleted && !await documentAccess.CanCustomerAsync(cusf.Id, "Edit", HttpContext.RequestAborted)) return Forbid();
+                        var cusf = await restoreCustomers.FirstOrDefaultAsync(f => f.Id == fac.CustomerId);
+                        if (cusf == null || !await CanRestoreCustomer(cusf.Id, "View")) return Forbid();
+                        if (cusf.IsDeleted && !await CanRestoreCustomer(cusf.Id, "Edit")) return Forbid();
                         if (cusf.IsDeleted)
                         {
                             await _logSystemService.LogChange(cusf, null, LogActionEnum.بازیابی, user);

@@ -30,7 +30,14 @@ public sealed class PreFactorCardDataService(DocumentAccessPolicy access, IPreFa
         IReadOnlyDictionary<Guid, PreFactorCardDetails> details = new Dictionary<Guid, PreFactorCardDetails>();
         if (loadDetails)
         {
-            details = await detailsRepository.GetAsync(rows.Select(row => row.Id).ToArray(), includeExternal, ct);
+            var activeIds = rows.Where(row => !row.IsDeleted).Select(row => row.Id).ToArray();
+            var deletedIds = rows.Where(row => row.IsDeleted).Select(row => row.Id).ToArray();
+            var loaded = (await detailsRepository.GetAsync(activeIds, includeExternal, ct))
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+            if (deletedIds.Length > 0)
+                foreach (var pair in await detailsRepository.GetAsync(deletedIds, includeExternal, ct, includeDeleted: true))
+                    loaded[pair.Key] = pair.Value;
+            details = loaded;
             rows = rows.Where(row => details.ContainsKey(row.Id)).ToArray();
         }
         var permittedActions = new Dictionary<string, IReadOnlySet<Guid>>(StringComparer.Ordinal);
