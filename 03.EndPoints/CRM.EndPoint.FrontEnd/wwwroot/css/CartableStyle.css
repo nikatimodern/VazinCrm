@@ -1066,7 +1066,7 @@
 #cartableWorkspace #CPreFactorsId .pf-list-page-btn:focus-visible { outline:2px solid var(--cartable-secondary); outline-offset:2px; }
 #cartableWorkspace #CPreFactorsId .pf-list-actions { margin-inline-start:auto; gap:6px; flex-wrap:wrap; justify-content:flex-end; max-width:100%; }
 #cartableWorkspace #CPreFactorsId .pf-list-stage { min-width:150px; flex:0 1 auto; }
-#cartableWorkspace #CPreFactorsId .pf-list-count-row { display:flex; justify-content:flex-end; align-items:stretch; gap:4px; flex-shrink:0; padding:0 4px 6px; direction:rtl; }
+#cartableWorkspace #CPreFactorsId .pf-list-count-row { display:flex; justify-content:flex-end; align-items:stretch; gap:4px; flex-shrink:0; padding:0 0 6px; direction:rtl; }
 #cartableWorkspace #CPreFactorsId .pf-list-status-row { display:flex; flex:0 1 auto; min-width:0; max-width:100%; margin:0; }
 #cartableWorkspace #CPreFactorsId .pf-list-status-row .filter-switch { display:flex; flex-wrap:wrap; gap:3px; margin:0; padding:3px; max-width:100%; }
 #cartableWorkspace #CPreFactorsId .pf-list-status-row .filter-switch label { display:flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:3px 8px; white-space:nowrap; }
