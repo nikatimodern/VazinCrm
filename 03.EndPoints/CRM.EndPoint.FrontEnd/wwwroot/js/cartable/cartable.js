@@ -232,6 +232,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     //////////////////////preFactor//////////////////////
     initSearchInput("searchId", GetPreFactorPartial);
     initChangeRadio("financeFilter", GetPreFactorPartial);
+    initSearchInput("preFactorListSearch", () => GetStandalonePreFactors());
+    const pfList = document.getElementById("CPreFactorsId");
+    pfList?.querySelectorAll("[data-pf-list-filter]").forEach(el =>
+        el.addEventListener("change", () => GetStandalonePreFactors()));
+    pfList?.querySelector("[data-pf-list-prev]")?.addEventListener("click", () =>
+        GetStandalonePreFactors(true, Number(pfList.dataset.page || 1) - 1));
+    pfList?.querySelector("[data-pf-list-next]")?.addEventListener("click", () =>
+        GetStandalonePreFactors(true, Number(pfList.dataset.page || 1) + 1));
     
     //////////////////////factor//////////////////////
     initSearchInput("f_searchId", () => refreshFactorPartial(true));
@@ -440,6 +448,11 @@ const GetCartable = (tabId, subId) => {
                     await Promise.all(promises);
                     break;
                 
+                case "TPreFactorsId":
+                    document.getElementById("CPreFactorsId")?.classList.remove("d-none");
+                    await GetStandalonePreFactors(true, Number(document.getElementById("CPreFactorsId")?.dataset.page || 1));
+                    break;
+
                 case "TFinancialExpertId":
                     document.getElementById("CFinancialExpertId")?.classList.remove("d-none");
                     await openCartableSubTab(subId, [
@@ -511,6 +524,62 @@ const GetPreFactorPartial = async (showLoading = true) => {
             document.getElementById("CountId").innerText = res.data.count;
             document.getElementById("CountMobileId").innerText = res.data.count;
         },
+    });
+};
+
+function standalonePreFactorFilter(page = 1) {
+    const pane = document.getElementById("CPreFactorsId");
+    if (!pane) return null;
+    const stage = pane.querySelector("#preFactorListStage").value;
+    return {
+        serVal: pane.querySelector("#preFactorListSearch").value.trim(),
+        _type: Number(pane.querySelector("#preFactorListInvoice").value),
+        stage: stage === "" ? null : Number(stage),
+        page: Math.max(1, page),
+        pageSize: Number(pane.querySelector("#preFactorListSize").value),
+        standalone: true,
+        filt: window.preFactorListFilter?.filterVar || null
+    };
+}
+
+const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
+    const pane = document.getElementById("CPreFactorsId");
+    if (!pane || window.AccessLive?.can("PreFactor", "View") === false) return;
+    const container = pane.querySelector("[data-pf-list-cards]");
+    const model = standalonePreFactorFilter(page);
+    const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
+    if (!read || !model) return;
+    await sendApiRequest({
+        url: "/Cartable/PreFactorListPartial", method: "POST", data: model, signal: read.signal,
+        skeleton: showLoading !== false ? { target: container, retry: () => GetStandalonePreFactors(true, page) } : null,
+        showLoading, successMsg: null,
+        onSuccess: res => {
+            if (!read.isCurrent()) return;
+            const data = res.data;
+            window.PreFactorChanges.renderList(container, data.html);
+            pane.dataset.page = String(data.page);
+            pane.querySelector("[data-pf-list-count]").textContent = data.count + " از " + data.totalCount;
+            const pages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
+            pane.querySelector("[data-pf-list-page]").textContent = data.page + " / " + pages;
+            pane.querySelector("[data-pf-list-prev]").disabled = data.page <= 1;
+            pane.querySelector("[data-pf-list-next]").disabled = data.page >= pages;
+            pane.querySelector("[data-pf-list-empty]").hidden = data.count !== 0;
+        }
+    });
+};
+
+const exportStandalonePreFactors = async () => {
+    if (window.AccessLive?.can("PreFactor", "ExportExcel") === false) return;
+    const model = standalonePreFactorFilter();
+    if (!model) return;
+    await sendApiRequest({
+        url: "/Cartable/PrefactorExportToExcel", method: "POST", data: model,
+        responseType: "blob", successMsg: null,
+        onSuccess: response => {
+            const url = URL.createObjectURL(response.data);
+            triggerDownload(url, "PrefactorsExcel.xlsx");
+            URL.revokeObjectURL(url);
+        }
     });
 };
 
@@ -1213,6 +1282,9 @@ window.PreFactorChanges.subscribe("cartable", async ids => {
     const { sub } = getUrlParams();
     if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
         await GetPreFactorPartial(false);
+        if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
+    } else if (activeTab === "TPreFactorsId" && document.getElementById("CPreFactorsId")) {
+        await GetStandalonePreFactors(false, Number(document.getElementById("CPreFactorsId").dataset.page || 1));
         if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
     } else if (activeTab === "TSalesExpertId" && document.getElementById("CSalesExpertId")) {
         await GetSelesExpertPartial();

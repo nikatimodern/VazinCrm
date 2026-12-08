@@ -22,6 +22,11 @@
                 <p>پیش فاکتور و فاکتور</p>
             </div>
         }
+        @if (canViewPreFactor) {
+            <div class="TCar" id="TPreFactorsId" onclick="GetCartable('TPreFactorsId')">
+                <p>پیش‌فاکتورها</p>
+            </div>
+        }
         @if (canAccessFinancialExpert) {
             <div class="TCar" id="TFinancialExpertId" onclick="GetCartable('TFinancialExpertId')">
                 <span class="badge-count cartable-tab-count d-none"></span>
@@ -64,6 +69,9 @@
             <partial name="_CartablePreFactorFactor" /> @*کارتابل پیش فاکتور و فاکتور*@
         }
 
+        @if (canViewPreFactor) {
+            <partial name="_CartablePreFactors" />
+        }
         @if (canAccessFinancialExpert) {
             <partial name="_CartableFinancialExpert" /> @*کارتابل کارشناس مالی*@
         }
@@ -158,7 +166,7 @@
 
 
 @section Scripts {
-    <script src="~/js/cartable/cartable.js?release=7.5.6" data-page-bindings="filConfigSession,fromWarning,exportExcelPreFactors,exportExcelFactors,GetCartable,GetPreFactorPartial,GetSelesExpertPartial,GetPreFactorSalesAdmin,GetPreFactorTaminExpert,GetInvoicesTaminExpert,GetRequestManagingDirector,GetTransferManagingDirector,GetPreFactorFinancialExpert,GetInvoicesFinancialExpert,financialRequestContentElm,requestSelection,GetRequestFinancialExpert,dealTbl,dealModel,GetDealFinancialExpert,getAllDealsDt,closeDeal,activeDeal,toggleFinancialStatusDeal,acceptSalesAdmin,showPrefac,showFac,removeTabAllFactorsDesktop,removeSalesExpertsTabsDesktop" asp-append-version="true"></script>
+    <script src="~/js/cartable/cartable.js?release=7.5.6" data-page-bindings="filConfigSession,fromWarning,exportExcelPreFactors,exportExcelFactors,GetCartable,GetPreFactorPartial,GetStandalonePreFactors,exportStandalonePreFactors,GetSelesExpertPartial,GetPreFactorSalesAdmin,GetPreFactorTaminExpert,GetInvoicesTaminExpert,GetRequestManagingDirector,GetTransferManagingDirector,GetPreFactorFinancialExpert,GetInvoicesFinancialExpert,financialRequestContentElm,requestSelection,GetRequestFinancialExpert,dealTbl,dealModel,GetDealFinancialExpert,getAllDealsDt,closeDeal,activeDeal,toggleFinancialStatusDeal,acceptSalesAdmin,showPrefac,showFac,removeTabAllFactorsDesktop,removeSalesExpertsTabsDesktop" asp-append-version="true"></script>
     <script src="~/js/Transfer.js?release=7.5.6" data-page-bindings="transferTbl,transferModel,transferData,transferAttachment,transferModal,transferFields,showModalTransfer,setTransferModalUI,loadTransferAccounts,cancelTransferModal,submitTransferModal,getAllTransfersDt,editTransfer,deleteTransfer,changeStatusTransfer" asp-append-version="true"></script>
     <script src="~/js/deal/deal-documents.js?release=7.5.6" data-page-bindings="currentDealDocumentData,showModalDealPreFactors,showModalDealFactors,showModalDealReports,showModalDealOrders,showModalDealSupplyFactors,showModalDealInvoices,getPreFactorFromDeal,getReportFromDeal,getSupplyFactorsFromDeal,getOrdersFromDeal,getInvoicesFromDeal,refreshDealPreFactors,refreshDealFactors,refreshDealReports,refreshDealOrders,refreshDealSupplyFactors,deletedPrefactorToggle" asp-append-version="true"></script>
 

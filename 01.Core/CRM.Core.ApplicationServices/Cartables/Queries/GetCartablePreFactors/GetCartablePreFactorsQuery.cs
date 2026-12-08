@@ -10,7 +10,8 @@ using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
 
 namespace CRM.Core.ApplicationServices.Cartables.Queries.GetCartablePreFactors;
-public sealed record GetCartablePreFactorsQuery(QueryFilterInput? Filter, bool ExportExcel = false, bool PrepareLegacyDetails = true) : IQuery<CartablePreFactors>;
+public sealed record GetCartablePreFactorsQuery(QueryFilterInput? Filter, bool ExportExcel = false, bool PrepareLegacyDetails = true,
+    CartablePreFactorListOptions? ListOptions = null) : IQuery<CartablePreFactors>;
 public sealed class GetCartablePreFactorsQueryHandler(ICartableRepository repository, CurrentActor actor, IApplicationDates dates, ICartableEffects effects) : IQueryHandler<GetCartablePreFactorsQuery, CartablePreFactors>
 {
     public async Task<CartablePreFactors> HandleAsync(GetCartablePreFactorsQuery request, CancellationToken ct)
@@ -18,7 +19,13 @@ public sealed class GetCartablePreFactorsQueryHandler(ICartableRepository reposi
         var current = await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
         var scope = new CartableReadScope(current.User.Id, false, false, request.ExportExcel);
-        var factors = await repository.GetPreFactorsAsync(filter, scope, effects.ParseNumber(filter.Search), ct);
+        var searchNumber = effects.ParseNumber(filter.Search);
+        if (request.ListOptions is { } options)
+        {
+            var page = await repository.GetPreFactorPageAsync(filter, scope, searchNumber, options, ct);
+            return new(page.Data, await repository.GetSettingsAsync(ct)) { Page = page };
+        }
+        var factors = await repository.GetPreFactorsAsync(filter, scope, searchNumber, ct);
         if (!request.ExportExcel && request.PrepareLegacyDetails) await effects.FillPreFactorDetailsAsync(factors, ct);
         return new(factors, await repository.GetSettingsAsync(ct));
     }

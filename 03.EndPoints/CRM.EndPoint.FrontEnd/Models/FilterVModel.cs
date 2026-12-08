@@ -9,6 +9,13 @@ namespace CRM.EndPoint.FrontEnd.Models {
         public FilterV filt { get; set; }
     }
 
+    public class PreFactorListFilterVModel : FilterVModel {
+        public int? Stage { get; set; }
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 50;
+        public bool Standalone { get; set; }
+    }
+
     public class ReportFilterVModel : FilterVModel {
         public Guid? ResultCallId { get; set; }
         public Guid? FinalResultCallId { get; set; }

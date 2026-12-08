@@ -317,3 +317,7 @@
 ## Latest user decision — stage 8 scope correction (2026-12-08)
 
 Do not connect the common card to old role-oriented pre-factor tabs. Stage 8 verifies all old card capabilities against the single shared card and fixes gaps only in common infrastructure. No role partials or other modules are deleted in this stage. Once the user confirms readiness, replace the pre-factor sections with one module-oriented PreFactors tab and delete the role-specific pre-factor partials and proven-unused references. Retain all other module sections, including statements, requests, transfers, deals and supply invoices, for stages 9/10. The earlier 8.2–8.7 transfer sequence is superseded. See [Stage 8 review](PREFACTOR-CARD-STAGE-8.md). No main merge, migration, grant changes or stage 9 without instruction.
+
+## Stage 9.1 — 2026-12-08
+
+User approved starting stage 9 after stage 8 review. Final stage-8 CI run 47999140204 succeeded. First slice is the independent PreFactors module tab with scoped paged search/stage and invoice filters, common renderer, and related-invoice modal. The combined tab remains; existing role-specific pre-factor sections are not migrated and are removed after the replacement is verified. All other module sections remain. [Stage 9.1](PREFACTOR-CARD-STAGE-9.1.md). No main merge, grant or migration changes.

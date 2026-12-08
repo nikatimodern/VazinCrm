@@ -11,14 +11,15 @@ using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSupply;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableFinancial;
 using CRM.Core.ApplicationServices.Cartables.Queries.GetCartableSales;
 using CRM.Core.Domain.Querying;
+using CRM.Core.Domain.Cartables.Repositories;
 
 namespace CRM.Core.ApplicationServices.Cartables.Queries.GetCartablePreFactorsHtml;
-public sealed record GetCartablePreFactorsHtmlQuery(QueryFilterInput? Filter) : IQuery<object>;
+public sealed record GetCartablePreFactorsHtmlQuery(QueryFilterInput? Filter, CartablePreFactorListOptions? ListOptions = null) : IQuery<object>;
 public sealed class GetCartablePreFactorsHtmlQueryHandler(ICqrsDispatcher dispatcher, ICartablePresentation presentation) : IQueryHandler<GetCartablePreFactorsHtmlQuery, object>
 {
     public async Task<object> HandleAsync(GetCartablePreFactorsHtmlQuery request, CancellationToken ct)
     {
-        var data = await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(request.Filter, PrepareLegacyDetails: false), ct);
+        var data = await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(request.Filter, PrepareLegacyDetails: false, ListOptions: request.ListOptions), ct);
         return await presentation.PreFactorsAsync(data, ct);
     }
 }

@@ -10,6 +10,8 @@
     var isDealView = ViewData["DealCards"] as bool? ?? false;
     var isCustomerProfile = ViewData["CustomerProfileCards"] as bool? ?? false;
     var passType = isDealView ? 4 : isCustomerProfile ? 1 : 0;
+    var standalone = ViewData["StandalonePreFactorCards"] is true;
+    var cardHost = standalone ? "list" : passType.ToString();
     var externalCustomer = await DocumentAccess.IsExternalCustomerAsync(Context.RequestAborted);
 }
 
@@ -117,7 +119,7 @@
             var showMore = showApproveGroup || showReturnGroup || showAssignmentGroup || showPricingGroup || showProductionGroup;
             var showFixed = canViewStatements || showCombinedFactors || showOrderButton;
             var canRenderWorkflow = showMore || showFixed;
-            var operationsId = $"pf-operations-{passType}-{item.Id:N}";
+            var operationsId = $"pf-operations-{cardHost}-{item.Id:N}";
             var acceptedDateOnly = card.AcceptedDateText?.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(part => part.Contains('/')) ?? card.AcceptedDateText;
             var canShowCustomer = item.CustomerId.HasValue && visibleCustomers.Contains(item.CustomerId.Value);
@@ -229,11 +231,11 @@
                                 </button>
                             }
                             @if (showCombinedFactors) {
-                                @if (!isDealView && !isCustomerProfile) {
+                                @if (!isDealView && !isCustomerProfile && !standalone) {
                                     <span class="pf-accepted-card__invoice-selected-label d-none" role="status">انتخاب شده</span>
                                 }
                                 <button type="button" class="pf-compact-btn pf-compact-btn--positive pf-accepted-card__factor-button pf-accepted-card__view-factors-btn @(!hasErpInvoices ? "pf-accepted-card__view-factors-btn--empty" : "")"
-                                        aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber" data-pf-pass-type="@passType"
+                                        aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber" data-pf-pass-type="@passType" data-pf-invoice-modal="@standalone.ToString().ToLowerInvariant()"
                                         disabled="@(!hasErpInvoices)" title="@factorButtonTitle" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>
                                     مشاهده فاکتورها

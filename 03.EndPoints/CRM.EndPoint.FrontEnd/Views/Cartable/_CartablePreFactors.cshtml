@@ -1,0 +1,60 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+<div class="cartable-pane w-100 d-none p-2" id="CPreFactorsId" data-page="1">
+    <div class="cartable-column-heading">
+        <h2>پیش‌فاکتورها</h2>
+        <span class="cartable-column-count">تعداد: <span data-pf-list-count>—</span></span>
+    </div>
+    <div class="cartable-list-toolbar">
+        <div class="search-group cartable-list-toolbar__search">
+            <input class="form-control" type="text" id="preFactorListSearch" aria-label="جستجوی پیش‌فاکتورها" placeholder="جستجو پیش‌فاکتور، مشتری، حواله…" />
+            <div class="search-icon">
+                <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.328a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
+            </div>
+        </div>
+        <select id="preFactorListStage" class="form-select form-select-sm pf-list-select" data-pf-list-filter aria-label="مرحله پیش‌فاکتور">
+            <option value="">همه مراحل</option>
+            <option value="0">در انتظار واگذاری به تأمین</option>
+            <option value="1">در انتظار تأیید تأمین</option>
+            <option value="2">در انتظار ارسال به مشتری</option>
+            <option value="3">در انتظار تأیید مشتری</option>
+            <option value="4">در انتظار تأیید مدیر فروش</option>
+            <option value="5">در انتظار تأیید مالی</option>
+            <option value="6">در انتظار تولید</option>
+            <option value="7">تحویل شده</option>
+            <option value="8">بسته شده</option>
+            <option value="10">برگشت خورده از فروش (قدیمی)</option>
+            <option value="11">فاقد اعتبار</option>
+            <option value="12">برگشتی فعلی</option>
+            <option value="13">رد شده از مالی</option>
+        </select>
+        <select id="preFactorListInvoice" class="form-select form-select-sm pf-list-select" data-pf-list-filter aria-label="وضعیت صدور فاکتور">
+            <option value="0">همه فاکتورها</option>
+            <option value="6">فاکتور شده</option>
+            <option value="5">فاکتور نشده</option>
+        </select>
+        <select id="preFactorListSize" class="form-select form-select-sm pf-list-select" data-pf-list-filter aria-label="تعداد در صفحه">
+            <option value="25">۲۵ در صفحه</option>
+            <option value="50" selected>۵۰ در صفحه</option>
+            <option value="100">۱۰۰ در صفحه</option>
+        </select>
+        <div class="cartable-list-toolbar__actions">
+            <button type="button" class="btnFilter" aria-label="فیلتر پیشرفته" data-filterVarConfig="preFactorListFilter" data-filterCallBack="GetStandalonePreFactors" data-filterContentId="preFactorListChips" data-filterInpSearchId="preFactorListSearch" onclick="ShowFilterPopup(this)">
+                <i class="fa fa-filter" aria-hidden="true"></i>
+            </button>
+            @if (await DocumentAccess.CanExportExcelAsync("PreFactor", Context.RequestAborted)) {
+                <button type="button" class="buttonExcel" data-document-permission="PreFactor.ExportExcel" aria-label="خروجی اکسل" onclick="exportStandalonePreFactors()">
+                    <i class="fa fa-file-excel" aria-hidden="true"></i>
+                </button>
+            }
+            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="تازه‌سازی" onclick="GetStandalonePreFactors(true, Number(document.getElementById('CPreFactorsId').dataset.page || 1))"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+        </div>
+    </div>
+    <div class="cartable-filter-chips"><div id="preFactorListChips" class="ContentFilter"></div></div>
+    <div class="cartable-document-scroll" data-pf-list-cards></div>
+    <div class="pf-list-empty" data-pf-list-empty hidden>پیش‌فاکتوری یافت نشد.</div>
+    <div class="pf-list-pagination">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-pf-list-prev disabled>قبلی</button>
+        <span data-pf-list-page>۱ / ۱</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-pf-list-next disabled>بعدی</button>
+    </div>
+</div>

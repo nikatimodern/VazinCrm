@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Workspaces.Queries.GetWorkspacePage;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.Cartables.Repositories;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.EndPoint.FrontEnd.Models;
 using CRM.EndPoint.FrontEnd.Models.Cartable;
@@ -51,10 +52,24 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
         return Ok(await dispatcher.QueryAsync(new GetCartablePreFactorsHtmlQuery(model.ToApplicationFilter()), ct));
     }
     [HttpPost, Authorize]
-    public async Task<IActionResult> PrefactorExportToExcel([FromBody] FilterVModel model, CancellationToken ct)
+    public async Task<IActionResult> PreFactorListPartial([FromBody] PreFactorListFilterVModel model, CancellationToken ct)
+    {
+        if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
+        if (model == null || !ValidPreFactorListStage(model.Stage)) return BadRequest();
+        return Ok(await dispatcher.QueryAsync(new GetCartablePreFactorsHtmlQuery(model.ToApplicationFilter(),
+            new CartablePreFactorListOptions(model.Stage, model.Page, model.PageSize)), ct));
+    }
+
+    private static bool ValidPreFactorListStage(int? stage) => !stage.HasValue || stage.Value is >= 0 and <= 13 and not 9;
+
+    [HttpPost, Authorize]
+    public async Task<IActionResult> PrefactorExportToExcel([FromBody] PreFactorListFilterVModel model, CancellationToken ct)
     {
         if (!await documentAccess.CanExportExcelAsync("PreFactor", ct)) return Forbid();
-        var preFactors = (await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(model.ToApplicationFilter(), ExportExcel: true), ct)).Data;
+        if (model == null || !ValidPreFactorListStage(model.Stage)) return BadRequest();
+        var listOptions = model.Standalone ? new CartablePreFactorListOptions(model.Stage, model.Page, model.PageSize) : null;
+        var preFactors = (await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(model.ToApplicationFilter(),
+            ExportExcel: true, ListOptions: listOptions), ct)).Data;
         var columns = new List<ExcelColumnConfig<PreFactor>>
         {
             new()

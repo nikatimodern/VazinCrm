@@ -79,7 +79,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             factor.ExternalTransferCount = transferCounts.GetValueOrDefault(factor.Id);
         }
     }
-    public async Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct)
+    private async Task<IQueryable<PreFactor>> ScopedPreFactorListAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct)
     {
         var pListQ = await access.PreFactorsAsync(db.PreFactors.Include(p => p.Deal).Include(p => p.CustomerEntity).OrderByDescending(p => p.DateMiladi).ThenByDescending(p => p.CreateDate), "View", ct);
         if (scope.ExportExcel) pListQ = await access.PreFactorsAsync(pListQ, "ExportExcel", ct);
@@ -104,13 +104,37 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             6 => pListQ.Where(f => visibleFactors.Any(x => x.PfactorID == f.Id)),
             _ => pListQ
         };
-        if (!filter.HasFilter)
-        {
-            pListQ = pListQ.Take(50);
-        }
+        return pListQ.AsNoTracking();
+    }
 
-        var pList = await pListQ.AsNoTracking().ToListAsync(ct);
-        return pList;
+    public async Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct)
+    {
+        var query = await ScopedPreFactorListAsync(filter, scope, searchNumber, ct);
+        if (!filter.HasFilter) query = query.Take(50);
+        return await query.ToListAsync(ct);
+    }
+
+    public async Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, CartableReadScope scope, int searchNumber,
+        CartablePreFactorListOptions options, CancellationToken ct)
+    {
+        var query = await ScopedPreFactorListAsync(filter, scope, searchNumber, ct);
+        if (options.Stage is int stage)
+            query = stage switch
+            {
+                12 => query.Where(p => p.HasReturned && p.Pftype >= 0 && p.Pftype <= 7 &&
+                    p.PrePftype >= 0 && p.PrePftype <= 7 && p.PrePftype > p.Pftype &&
+                    p.ReturnFromPftype >= 1 && p.ReturnFromPftype <= 7 && !p.IsDeleted),
+                13 => query.Where(p => p.AcceptedFinancial == false),
+                _ => query.Where(p => p.Pftype == stage)
+            };
+        var total = await query.CountAsync(ct);
+        var size = Math.Clamp(options.PageSize, 1, 100);
+        var page = Math.Clamp(options.Page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
+        var ordered = query.OrderByDescending(p => p.ModifyDate).ThenByDescending(p => p.CreateDate).ThenBy(p => p.Id);
+        var data = scope.ExportExcel
+            ? await ordered.ToListAsync(ct)
+            : await ordered.Skip((page - 1) * size).Take(size).ToListAsync(ct);
+        return new(data, total, page, size);
     }
 
     public async Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct)

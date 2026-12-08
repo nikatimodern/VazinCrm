@@ -12,7 +12,12 @@ using CRM.Core.Domain.Sepidar.Invoices.Entities;
 namespace CRM.Core.Domain.Cartables.Repositories;
 public sealed record CartableExternalInvoiceGroup(Guid SoftwareId, string Title, IList<Invoice> Invoices, bool Unavailable = false, IReadOnlyDictionary<int, Guid[]>? ParentIds = null);
 public sealed record CartableReadScope(string UserId, bool ReadAll, bool SupplyAdmin, bool ExportExcel = false);
-public sealed record CartablePreFactors(IList<PreFactor> Data, ASetting? Setting);
+public sealed record CartablePreFactorListOptions(int? Stage, int Page = 1, int PageSize = 50);
+public sealed record CartablePreFactorPage(IList<PreFactor> Data, int TotalCount, int Page, int PageSize);
+public sealed record CartablePreFactors(IList<PreFactor> Data, ASetting? Setting)
+{
+    public CartablePreFactorPage? Page { get; init; }
+}
 public sealed record CartableSupplyData(List<PreFactor> PreFactors, Dictionary<int, int> FilterCounts, Dictionary<Guid, List<int>> OrderNumbers);
 public sealed record CartableFinancialData(List<CartableFinancialRow> Data, Dictionary<int, int> FilterCounts);
 public sealed record CartableSalesData(List<CartableSalesRow> Data, Dictionary<int, int> FilterCounts);
@@ -40,6 +45,8 @@ public interface ICartableRepository
 {
     Task<ASetting?> GetSettingsAsync(CancellationToken ct);
     Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct);
+    Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, CartableReadScope scope, int searchNumber,
+        CartablePreFactorListOptions options, CancellationToken ct);
     Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct);
     Task<IReadOnlyList<CartableExternalInvoiceGroup>> GetExternalInvoiceGroupsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct);
     Task<IList<Factor>> GetMappedFactorsByInvoiceNumberAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int number, IReadOnlyList<CartableExternalInvoiceGroup> groups, CancellationToken ct);
