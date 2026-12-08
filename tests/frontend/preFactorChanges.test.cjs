@@ -334,3 +334,64 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
     tabs.delete("TTransfersId");
     assert.notEqual(resolve("TManagingDirectorId", "MDTransferTab").tab, "TTransfersId");
 });
+
+
+test("invoice filters, pagination, stale responses and permission denial", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
+    const start = source.indexOf("const GetCartableInvoices = async");
+    const end = source.indexOf("const GetRequestManagingDirector", start);
+    assert.ok(start >= 0 && end > start);
+    const controls = {
+        "#cartableInvoiceSearch": { value: "  sample  " },
+        "#cartableInvoiceAccType": { value: "2" },
+        "#cartableInvoicePayType": { value: "4" },
+        "input[name='cartableInvoiceFilter']:checked": { value: "1" },
+        "#cartableInvoiceContent": { querySelector: () => null },
+        "#cartableInvoiceCount": {},
+        "[data-invoice-page]": {},
+        "[data-invoice-pages]": {},
+        "[data-invoice-prev]": {},
+        "[data-invoice-next]": {},
+        "[data-invoice-scroll]": { scrollTop: 300 }
+    };
+    const pane = { dataset: { page: "1" }, classList: { contains: () => false }, querySelector: key => controls[key] };
+    const requests = [];
+    let current = 0, allowed = true;
+    const context = {
+        document: { getElementById: () => pane },
+        window: {
+            AccessLive: { can: () => allowed },
+            PreFactorChanges: { beginRead: () => {
+                const version = ++current;
+                return { isCurrent: () => version === current };
+            } }
+        },
+        sendApiRequest: async req => { requests.push(req); },
+        updateFilterSwitchState: () => {},
+        initPaymentPartial: () => {}
+    };
+    const load = vm.runInNewContext(source.slice(start, end) + "\nGetCartableInvoices", context);
+    await load(1);
+    await load(2);
+    assert.equal(requests[1].params.serVal, "sample");
+    assert.equal(requests[1].params.accType, "2");
+    assert.equal(requests[1].params.payType, "4");
+    assert.equal(requests[1].params.type, "1");
+    assert.equal(requests[1].params.page, 2);
+    requests[0].onSuccess({ data: { html: "stale", page: 1, count: 50, totalCount: 51, pageSize: 50 } });
+    assert.notEqual(controls["#cartableInvoiceContent"].innerHTML, "stale");
+    const result = { data: { html: "current", page: 2, count: 1, totalCount: 51, pageSize: 50 } };
+    requests[1].onSuccess(result);
+    assert.equal(pane.dataset.page, "2");
+    assert.equal(controls["#cartableInvoiceContent"].innerHTML, "current");
+    assert.equal(controls["[data-invoice-scroll]"].scrollTop, 0);
+    assert.equal(controls["[data-invoice-next]"].disabled, true);
+    assert.equal(controls["[data-invoice-prev]"].disabled, false);
+    controls["[data-invoice-scroll]"].scrollTop = 100;
+    await load(2);
+    requests[2].onSuccess(result);
+    assert.equal(controls["[data-invoice-scroll]"].scrollTop, 100);
+    allowed = false;
+    await load(1);
+    assert.equal(requests.length, 3);
+});

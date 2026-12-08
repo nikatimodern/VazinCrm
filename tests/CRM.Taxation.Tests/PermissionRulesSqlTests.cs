@@ -182,9 +182,11 @@ public sealed partial class TaxationSqlTests
         }
 
         Assert.False(await Access().CanAsync("Accountancy", "Approve", cash.Id, Ct));
+        Assert.False((await Access().GetCartableAccessAsync(Ct)).Invoice);
         prerequisite.IsAllowed = true;
         await users.SaveChangesAsync(Ct);
         var access = Access();
+        Assert.True((await access.GetCartableAccessAsync(Ct)).Invoice);
         Assert.True(await access.CanAsync("Accountancy", "ApproveDepositCash", cash.Id, Ct));
         Assert.True(await access.AllowsRowAsync(cash, "Approve", Ct));
         Assert.Equal(cash.Id, Assert.Single(await access.AllowedIdsAsync("Accountancy", "Approve", [cash.Id, cheque.Id], Ct)));
@@ -1050,6 +1052,31 @@ public sealed partial class TaxationSqlTests
         Assert.Empty(empty.Items);
         Assert.Equal(0, empty.TotalCount);
         Assert.Equal(1, empty.Page);
+
+        Accountancy Return(string owner, AccStatusEnum status) => new()
+        {
+            Id = Guid.NewGuid(), pfid = sales.Id, InvoiceType = InvoiceTypeEnum.پیش_فاکتور,
+            AccType = AcEnum.برگشتی, PayType = PayTypeEnum.تهاتری, BackWard = 1m,
+            UserCreatorID = owner, Status = status
+        };
+        db.Accountancies.AddRange(Enumerable.Range(0, 51).Select(_ => Return(actor.Id, AccStatusEnum.در_دست_تایید)));
+        db.Accountancies.AddRange(Return(other.Id, AccStatusEnum.در_دست_تایید),
+            Return(actor.Id, AccStatusEnum.تایید_شده), Return(actor.Id, AccStatusEnum.رد_شده));
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var page1 = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
+            1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 1);
+        var page2 = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
+            1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 2);
+        Assert.Equal(51, page1.TotalCount);
+        Assert.Equal(53, page1.FilterCounts[-1]);
+        Assert.Equal(51, page1.FilterCounts[1]);
+        Assert.Equal(1, page1.FilterCounts[2]);
+        Assert.Equal(1, page1.FilterCounts[3]);
+        Assert.Equal(50, page1.Items.Count);
+        Assert.Single(page2.Items);
+        Assert.Empty(page1.Items.Select(row => row.Id).Intersect(page2.Items.Select(row => row.Id)));
+        Assert.All(page1.Items.Concat(page2.Items), row => Assert.Equal(actor.Id, row.UserCreatorID));
     }
 
     private sealed record RuleSubject(string UserId) : IAccessSubject
