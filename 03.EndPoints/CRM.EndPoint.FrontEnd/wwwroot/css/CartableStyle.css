@@ -1424,6 +1424,12 @@
 #CPrefactorFactorId .cartable-column-heading { flex-shrink:0; }
 #CPrefactorFactorId .InfoData { flex:1; min-height:0; justify-content:flex-start !important; }
 #CPrefactorFactorId .cartable-list-toolbar { flex-shrink:0; }
+/* Compact toolbar buttons in the two-column document workspace; retain shared SVG sizes. */
+@media (min-width:768px) {
+    #CPrefactorFactorId .cartable-list-toolbar__actions > .crm-toolbar-icon:not(.crm-toolbar-icon--refresh) {
+        width:32px; min-width:32px; height:32px; flex-basis:32px; padding:2px;
+    }
+}
 #CPrefactorFactorId .cartable-document-scroll { flex:1; min-height:0; max-height:none !important; overflow:auto; width:100%; display:flex; justify-content:center; }
 
 /* A filter-aware supply empty state fills the list area on every viewport size. */
