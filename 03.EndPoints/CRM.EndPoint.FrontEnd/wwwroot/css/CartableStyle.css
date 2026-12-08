@@ -2493,6 +2493,7 @@
 .pf-unified-card .pf-compact-operations .pf-accepted-card__invoice-selected-label:not(.d-none) { color:var(--pf-operation-accent); font-size:10px; }
 .pf-unified-card .pf-compact-more { display:none; min-width:0; transition:none; animation:none; }
 .pf-unified-card .pf-compact-more.is-open { display:block; }
+.pf-unified-card .pf-compact-operations__main { display:contents; }
 .pf-unified-card .pf-compact-operations__heading,
 .pf-unified-card .pf-compact-empty { display:none; }
 .pf-unified-card .pf-compact-more__content {
@@ -2545,8 +2546,8 @@
     background:#F0F1F7; border-color:#C9CED6; color:#838E98;
 }
 
-/* Wide cards keep a stable operations column spanning details and tracker.
-   Fixed related-document buttons retain their common style at the bottom. */
+/* Wide operations use the parent grid's two rows, so the document footer
+   and tracker share the exact same row height without measuring the DOM. */
 @container accepted-prefactor (min-width:1200px) {
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
         --pf-wide-action-rail:32px;
@@ -2571,40 +2572,52 @@
     .pf-unified-card .pf-accepted-card__content > .pf-accepted-card__body {
         display:contents;
     }
-    .pf-unified-card .pf-accepted-card__content > .pf-compact-operations {
-        grid-area:operations; display:flex; flex-direction:column; align-items:stretch;
-        justify-content:flex-start; align-self:stretch; min-width:0; gap:0;
-        reading-flow:flex-visual;
-        padding:5px 9px; border:1px solid var(--pf-border); border-radius:7px; background:#fff;
+    .pf-unified-card .pf-accepted-card__content > .pf-compact-operations,
+    .pf-unified-card .pf-compact-empty {
+        --pf-operations-accent:var(--color-primary-action,#00665C);
+        grid-area:operations; align-self:stretch; min-width:0;
+        padding:0; border:0; border-radius:7px; background:#fff;
+        /* An inset outline does not subtract from the shared row heights. */
+        outline:1px solid var(--pf-operations-accent); outline-offset:-1px;
     }
-    .pf-unified-card .pf-compact-operations__heading {
+    .pf-unified-card .pf-accepted-card__content > .pf-compact-operations {
+        display:grid; grid-template-columns:minmax(0,1fr);
+        grid-template-rows:minmax(0,1fr) auto; grid-template-rows:subgrid;
+        gap:normal; reading-flow:grid-rows;
+    }
+    .pf-unified-card .pf-compact-operations__main {
+        grid-row:1; display:block; min-width:0; padding:5px 9px;
+    }
+    .pf-unified-card .pf-compact-operations__heading,
+    .pf-unified-card .pf-compact-empty > h3 {
         display:flex; align-items:center; justify-content:space-between; gap:6px;
-        margin:0 0 2px; padding-bottom:4px; border-bottom:1px solid var(--pf-border);
-        color:var(--pf-operation-accent); font:13px/1.5 IRANSansBold;
+        margin:0 0 4px; padding:4px 7px; border:0; border-radius:4px;
+        background:var(--color-primary-light,#E7F3F0);
+        color:var(--pf-operations-accent); font:13px/1.5 IRANSansBold;
     }
     .pf-unified-card .pf-compact-operations__heading i { font-size:14px; font-weight:400; }
     .pf-unified-card .pf-compact-operations__header {
-        order:2; padding-block:4px 0; min-height:0; margin-block:auto 0;
+        grid-row:2; align-self:stretch; justify-content:center;
+        box-sizing:border-box; min-height:44px; margin:0; padding:4px 9px;
+        border-top:2px solid var(--pf-operations-accent);
     }
     .pf-unified-card .pf-accepted-card__content > .pf-accepted-card__progress {
         align-self:stretch; display:flex; flex-direction:column; justify-content:center;
+        box-sizing:border-box; min-height:44px;
     }
     .pf-unified-card .pf-compact-operations__header:not(:has(.pf-compact-group--fixed)),
     .pf-unified-card .pf-compact-operations .pf-compact-toggle {
         display:none;
     }
     .pf-unified-card .pf-compact-empty {
-        grid-area:operations; display:block; align-self:stretch;
+        display:block; padding:5px 9px;
     }
     .pf-unified-card .pf-compact-operations__header .pf-compact-group--fixed {
         flex:1 1 100%; max-width:100%; min-width:0; margin:0;
-        justify-content:flex-start;
+        justify-content:center;
     }
-    .pf-unified-card .pf-compact-operations > .pf-compact-more {
-        order:1; display:block; min-width:0;
-    }
-    .pf-unified-card .pf-compact-operations:has(> .pf-compact-more) > .pf-compact-operations__header:has(.pf-compact-group--fixed) {
-        border-top:1px solid var(--pf-border);
+    .pf-unified-card .pf-compact-operations__main > .pf-compact-more {
+        display:block; min-width:0;
     }
     .pf-unified-card .pf-compact-more__content {
         display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;

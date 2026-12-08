@@ -205,7 +205,6 @@
                     }
                     @if (canRenderWorkflow) {
                         <div class="pf-accepted-card__workflow pf-compact-operations" aria-label="عملیات پیش‌فاکتور">
-                            <h3 class="pf-compact-operations__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                             <div class="pf-compact-operations__header">
                             @if (showMore) {
                                 <button type="button" class="pf-compact-btn pf-compact-btn--neutral pf-compact-toggle collapsed"
@@ -251,6 +250,8 @@
                                 </div>
                             }
                             </div>
+                            <div class="pf-compact-operations__main">
+                            <h3 class="pf-compact-operations__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                             @if (showMore) {
                                 <section id="@operationsId" class="pf-compact-more" aria-label="عملیات">
                                     <div class="pf-compact-more__content">
@@ -350,6 +351,7 @@
                                     </div>
                                 </section>
                             }
+                            </div>
                         </div>
                     }
                     @if (!externalCustomer && (!string.IsNullOrWhiteSpace(item.CommentText) || isDealClosed || (item.Pftype == (int)PreFactorEnum.بسته_شده && !string.IsNullOrWhiteSpace(item.ExpireValidateDesc)))) {
