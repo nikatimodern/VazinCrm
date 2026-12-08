@@ -493,6 +493,7 @@ const GetCartableInvoices = async (page = 1) => {
     await sendApiRequest({
         skeleton: { target: container, retry: () => GetCartableInvoices(params.page) },
         url: "/Accountancy/GetCartableInvoicesPartial",
+        successMsg: null,
         method: "POST", signal: read.signal, data: params,
         onSuccess: (res) => {
             if (!read.isCurrent()) return;
