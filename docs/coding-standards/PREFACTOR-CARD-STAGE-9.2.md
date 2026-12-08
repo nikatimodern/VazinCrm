@@ -24,3 +24,7 @@ Baseline 05a0c881cf8d5750b66ee5b8f19da972eb1ff10e; CI 48000274105 succeeded. Use
 ## Fixed page size (latest user decision)
 
 Removed the page-size selector and its client/model/options input. Standalone repository uses a fixed 50-row page size with the existing server-side count, clamp, Skip/Take. Excel remains unpaged and scoped. Restored a single actual current-page count in a separate upper-left row, with no total or duplicate heading. Existing approval radios, toolbar controls and pagination styles unchanged.
+
+## Count row and icon refinement
+
+Moved refresh into the separate upper-left current-page count row. It retains the current page and filters, stretches to the adjacent count chip height, and uses the same purple surface/radius with a compact icon. Added a dedicated Excel SVG class (26px desktop / 22px mobile) without changing the icon-button outer dimensions or other icons. Changes limited to standalone tab styling/markup.
