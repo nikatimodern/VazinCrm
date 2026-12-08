@@ -2551,7 +2551,8 @@
 @container accepted-prefactor (min-width:1200px) {
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
         --pf-wide-action-rail:32px;
-        grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr) var(--pf-wide-action-rail);
+        --pf-wide-operations-size:1fr;
+        grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,var(--pf-wide-operations-size)) var(--pf-wide-action-rail);
         grid-template-areas:
             "facts facts facts actions"
             "customer financial operations actions"
@@ -2562,7 +2563,7 @@
         --pf-wide-action-rail:64px;
     }
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body):not(:has(> .pf-accepted-card__actions)) {
-        grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr);
+        grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,var(--pf-wide-operations-size));
         grid-template-areas:
             "facts facts facts"
             "customer financial operations"
@@ -2599,7 +2600,7 @@
     .pf-unified-card .pf-compact-operations__header {
         grid-row:2; align-self:stretch; justify-content:center;
         box-sizing:border-box; min-height:44px; margin:0; padding:4px 9px;
-        border-top:2px solid var(--pf-operations-accent);
+        border-top:1px solid var(--pf-operations-accent);
     }
     .pf-unified-card .pf-accepted-card__content > .pf-accepted-card__progress {
         align-self:stretch; display:flex; flex-direction:column; justify-content:center;
@@ -2637,4 +2638,11 @@
         border-top:1px solid var(--pf-border);
     }
     .pf-unified-card .pf-compact-more .pf-compact-btn { max-width:100%; white-space:normal; height:auto; }
+}
+
+/* Give operations a narrower column only when the card has ample width. */
+@container accepted-prefactor (min-width:1500px) {
+    .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-accepted-card__body) {
+        --pf-wide-operations-size:.85fr;
+    }
 }
