@@ -1198,6 +1198,16 @@
 #cartableWorkspace .cartable-filter-chips .ContentFilter {
 	width: 100%;
 }
+/* Reserve space only for visible filter chips, including after the last chip is removed. */
+#cartableWorkspace .cartable-pane .cartable-filter-chips:has(.ContentFilterItem),
+#cartableWorkspace .cartable-pane .cartable-filter-chips:has(.cartable-prefactor-filter-chip:not(.d-none)),
+#cartableWorkspace .cartable-pane .ContentFilter:not(.cartable-filter-chips .ContentFilter):has(.ContentFilterItem) {
+    padding-block-end: 6px;
+}
+#cartableWorkspace .cartable-pane .cartable-filter-chips:not(:has(.ContentFilterItem, .cartable-prefactor-filter-chip:not(.d-none))),
+#cartableWorkspace .cartable-pane .ContentFilter:not(.cartable-filter-chips .ContentFilter):not(:has(.ContentFilterItem)) {
+    display: none !important;
+}
 
 #cartableWorkspace :is(#financialExpertsTabs, #ManagingDirectorTabs) { display:flex; flex-wrap:wrap; gap:5px; border:none; padding:4px 0 10px; }
 #cartableWorkspace :is(#financialExpertsTabs, #ManagingDirectorTabs) .nav-link { display:flex; align-items:center; gap:7px; min-height:34px; padding:5px 12px; border:1px solid #DDE1E8; border-radius:7px; background:#F0F1F7; color:#004944; font:500 13px/1.5 IRANSansMedium; }
@@ -1867,10 +1877,7 @@
 #cartableWorkspace #allFactorTab-pane .cartable-filter-chips > #f_ContentFilterId > * {
     margin-block: 0;
 }
-#cartableWorkspace #allFactorTab-pane .cartable-filter-chips:has(> .cartable-prefactor-filter-chip:not(.d-none)),
-#cartableWorkspace #allFactorTab-pane .cartable-filter-chips:has(> #f_ContentFilterId:not(:empty)) {
-    padding-bottom: 5px;
-}
+
 
 
 /* Accounting connection names must fit without clipping in split Cartable panes. */
@@ -2291,6 +2298,7 @@
 
 /* Registration is separate from the shared filter/export toolbar. */
 #cartableWorkspace #CInvoicesId .invoice-registration-row {
-    flex:0 0 auto; align-self:flex-end; margin-inline-start:0; margin-bottom:6px; flex-wrap:wrap;
+    flex:0 0 auto; width:100%; align-self:stretch; direction:rtl;
+    justify-content:flex-start; margin-inline:0; margin-bottom:6px; flex-wrap:wrap;
 }
 #cartableWorkspace #CInvoicesId .pf-list-toolbar { flex:0 0 auto; flex-wrap:wrap; }

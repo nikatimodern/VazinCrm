@@ -823,6 +823,7 @@ function getAllDealsDt() {
         const dtSearch = document.querySelector("#FinancialDealContentId .dt-search");
         const searchInput = dtSearch?.querySelector("input");
         if (!searchInput) return;
+        searchInput.placeholder = "شماره سفارش، نام یا کد مشتری، شرکت، عنوان، توضیحات…";
         
         const filterButton = `
             <div class="btnFilter pe-md-2" data-filterVarConfig="dealConfigFilter" data-filterCallBack="GetDealFinancialExpert" data-filterContentId="contentDealFilterId" onclick="ShowFilterPopup(this)">

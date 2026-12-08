@@ -9,7 +9,7 @@
             <div class="cartable-list-toolbar pf-list-toolbar">
                 <div class="pf-list-search-filters">
                     <div class="search-group cartable-list-toolbar__search">
-                    <input class="form-control" type="text" id="cartableInvoiceSearch" placeholder="جستجو..." />
+                    <input class="form-control" type="text" id="cartableInvoiceSearch" aria-label="جستجو شماره ثبت، پیش‌فاکتور، مشتری، ثبت‌کننده" placeholder="جستجو شماره ثبت، پیش‌فاکتور، مشتری، ثبت‌کننده…" />
                     <div class="search-icon">
                         <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
                     </div>
@@ -53,7 +53,6 @@
                     }
                 </div>
             </div>
-            <div class="cartable-filter-chips"><div id="cartableInvoiceChips" class="ContentFilter"></div></div>
                 @if (await DocumentAccess.HasViewAsync("PreFactor", Context.RequestAborted) && await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
                     <div class="d-flex align-items-center gap-1 cartable-invoice-actions invoice-registration-row">
                         <button type="button" class="buttonGreen0 deposit-btn py-1 px-2" onclick="showModalPreFactorList(1)">
@@ -64,6 +63,7 @@
                         </button>
                     </div>
                 }
+            <div class="cartable-filter-chips"><div id="cartableInvoiceChips" class="ContentFilter"></div></div>
             <div class="cartable-document-scroll invoice-list-scroll" data-invoice-scroll>
                 <div class="w-100 mt-1" id="cartableInvoiceContent"></div>
                 <nav class="pf-list-pagination" aria-label="صفحه‌بندی صورتحساب‌ها">
