@@ -6,21 +6,6 @@
         await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveFinancial", ct);
 }
 <div class="cartable-pane w-100 d-none p-2" id="CPreFactorsId" data-page="1">
-    <div class="cartable-column-heading">
-        <h2>پیش‌فاکتورها</h2>
-        <div class="pf-list-heading-controls d-flex align-items-center gap-2">
-            <label class="d-flex align-items-center gap-1" for="preFactorListSize">
-                نمایش
-                <select id="preFactorListSize" class="form-select form-select-sm pf-list-select pf-list-page-size" data-pf-list-filter aria-label="تعداد پیش‌فاکتور در صفحه">
-                    <option value="25">۲۵</option>
-                    <option value="50" selected>۵۰</option>
-                    <option value="100">۱۰۰</option>
-                </select>
-                پیش‌فاکتور
-            </label>
-            <span class="cartable-column-count">تعداد: <span data-pf-list-count>—</span></span>
-        </div>
-    </div>
     <div class="cartable-list-toolbar pf-list-toolbar">
         <div class="pf-list-search-filters">
         <div class="search-group cartable-list-toolbar__search">
@@ -49,7 +34,18 @@
                 </li>
             </ul>
         </div>
-        <select id="preFactorListStage" class="form-select form-select-sm pf-list-select" data-pf-list-filter aria-label="مرحله پیش‌فاکتور">
+        </div>
+        <div class="cartable-list-toolbar__actions pf-list-actions">
+            <label class="pf-list-size-control d-flex align-items-center gap-1" for="preFactorListSize">
+                نمایش
+                <select id="preFactorListSize" class="form-select form-select-sm pf-list-select pf-list-page-size" data-pf-list-filter aria-label="تعداد پیش‌فاکتور در صفحه">
+                    <option value="25">۲۵</option>
+                    <option value="50" selected>۵۰</option>
+                    <option value="100">۱۰۰</option>
+                </select>
+                پیش‌فاکتور
+            </label>
+            <select id="preFactorListStage" class="form-select form-select-sm pf-list-select pf-list-stage" data-pf-list-filter aria-label="مرحله پیش‌فاکتور">
             <option value="">همه مراحل</option>
             <option value="0">در انتظار واگذاری به تأمین</option>
             <option value="1">در انتظار تأیید تأمین</option>
@@ -62,25 +58,31 @@
             <option value="8">بسته شده</option>
             <option value="11">فاقد اعتبار</option>
         </select>
-        </div>
-        <div class="cartable-list-toolbar__actions pf-list-actions">
             <button type="button" class="btnFilter pf-list-icon-btn" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته" data-filterVarConfig="preFactorListFilter" data-filterCallBack="GetStandalonePreFactors" data-filterContentId="preFactorListChips" data-filterInpSearchId="preFactorListSearch" onclick="ShowFilterPopup(this)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>
             </button>
             @if (await DocumentAccess.CanExportExcelAsync("PreFactor", Context.RequestAborted)) {
-                <button type="button" class="buttonExcel pf-list-icon-btn" data-document-permission="PreFactor.ExportExcel" title="خروجی اکسل" aria-label="خروجی اکسل" onclick="exportStandalonePreFactors()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 13l5 5m0-5-5 5"/></svg>
+                <button type="button" class="pf-list-icon-btn pf-list-icon-btn--excel" data-document-permission="PreFactor.ExportExcel" title="خروجی اکسل" aria-label="خروجی اکسل" onclick="exportStandalonePreFactors()">
+                    <svg aria-hidden="true" focusable="false" fill="currentColor" viewBox="0 0 256 256"><path d="M156,208a8,8,0,0,1-8,8H120a8,8,0,0,1-8-8V152a8,8,0,0,1,16,0v48h20A8,8,0,0,1,156,208ZM92.65,145.49a8,8,0,0,0-11.16,1.86L68,166.24,54.51,147.35a8,8,0,1,0-13,9.3L58.17,180,41.49,203.35a8,8,0,0,0,13,9.3L68,193.76l13.49,18.89a8,8,0,0,0,13-9.3L77.83,180l16.68-23.35A8,8,0,0,0,92.65,145.49Zm98.94,25.82c-4-1.16-8.14-2.35-10.45-3.84-1.25-.82-1.23-1-1.12-1.9a4.54,4.54,0,0,1,2-3.67c4.6-3.12,15.34-1.72,19.82-.56a8,8,0,0,0,4.07-15.48c-2.11-.55-21-5.22-32.83,2.76a20.58,20.58,0,0,0-8.95,14.95c-2,15.88,13.65,20.41,23,23.11,12.06,3.49,13.12,4.92,12.78,7.59-.31,2.41-1.26,3.33-2.15,3.93-4.6,3.06-15.16,1.55-19.54.35A8,8,0,0,0,173.93,214a60.63,60.63,0,0,0,15.19,2c5.82,0,12.3-1,17.49-4.46a20.81,20.81,0,0,0,9.18-15.23C218,179,201.48,174.17,191.59,171.31ZM40,112V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88v24a8,8,0,1,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0ZM160,80h28.68L160,51.31Z"></path></svg>
                 </button>
             }
-            <button type="button" class="pf-list-icon-btn" title="تازه‌سازی" aria-label="تازه‌سازی" onclick="GetStandalonePreFactors(true, Number(document.getElementById('CPreFactorsId').dataset.page || 1))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M4.6 9a8 8 0 0 1 13.2-4L20 12M4 12l2.2 7A8 8 0 0 0 19.4 15"/></svg></button>
+            <button type="button" class="pf-list-icon-btn" title="تازه‌سازی" aria-label="تازه‌سازی" onclick="GetStandalonePreFactors(true, Number(document.getElementById('CPreFactorsId').dataset.page || 1))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-13.66-5.66L3 9"/><path d="M3 3v6h6"/><path d="M4 13a8 8 0 0 0 13.66 5.66L21 15"/><path d="M15 15h6v6"/></svg></button>
         </div>
     </div>
     <div class="cartable-filter-chips"><div id="preFactorListChips" class="ContentFilter"></div></div>
     <div class="cartable-document-scroll" data-pf-list-cards></div>
     <div class="pf-list-empty" data-pf-list-empty hidden>پیش‌فاکتوری یافت نشد.</div>
-    <div class="pf-list-pagination">
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-pf-list-prev disabled>قبلی</button>
-        <span data-pf-list-page>۱ / ۱</span>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-pf-list-next disabled>بعدی</button>
-    </div>
+    <nav class="pf-list-pagination" aria-label="صفحه‌بندی پیش‌فاکتورها">
+        <button type="button" class="pf-list-page-btn" data-pf-list-prev disabled aria-label="صفحه قبلی">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            قبلی
+        </button>
+        <span class="pf-list-page-position" aria-live="polite">
+            صفحه <span class="pf-list-page-current" data-pf-list-page>۱</span> از <span data-pf-list-pages>۱</span>
+        </span>
+        <button type="button" class="pf-list-page-btn" data-pf-list-next disabled aria-label="صفحه بعدی">
+            بعدی
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
+    </nav>
 </div>

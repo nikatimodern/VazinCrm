@@ -560,12 +560,12 @@ const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
             window.PreFactorChanges.renderList(container, data.html);
             pane.dataset.page = String(data.page);
             const format = value => Number(value || 0).toLocaleString("fa-IR");
-            pane.querySelector("[data-pf-list-count]").textContent = format(data.count);
             pane.querySelectorAll("[data-pf-approval-count]").forEach(badge => {
                 badge.textContent = format(data.filterCounts?.[badge.dataset.pfApprovalCount]);
             });
             const pages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
-            pane.querySelector("[data-pf-list-page]").textContent = format(data.page) + " / " + format(pages);
+            pane.querySelector("[data-pf-list-page]").textContent = format(data.page);
+            pane.querySelector("[data-pf-list-pages]").textContent = format(pages);
             pane.querySelector("[data-pf-list-prev]").disabled = data.page <= 1;
             pane.querySelector("[data-pf-list-next]").disabled = data.page >= pages;
             const empty = pane.querySelector("[data-pf-list-empty]");

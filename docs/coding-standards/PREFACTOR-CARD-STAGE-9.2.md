@@ -16,3 +16,7 @@ Baseline 05a0c881cf8d5750b66ee5b8f19da972eb1ff10e; CI 48000274105 succeeded. Use
 - Stage filter offers ordinary Pftype stages 0–8 and 11 only; removed deleted and legacy/synthetic return/rejection options. The Rejected radio continues to use the existing queue rule.
 - Removed issued/not-issued selector and its standalone query behavior (including Excel); combined workspace filters remain unchanged.
 - Moved existing status radios beside search within the compact toolbar, with responsive wrapping. Approval scope and shared cards unchanged.
+
+## Toolbar compact layout (second user review)
+
+- Removed the redundant heading row, title and displayed-row badge. The inline page-size selector is the only size display; approval queue badges remain. Moved stage selector into the opposite-side action group next to advanced filter, with consistent RTL select styling. Reused the established project Excel SVG, isolated local icon sizing and corrected the refresh SVG. Pagination uses the project primary/secondary palette, RTL direction arrows, active-page chip and disabled controls; page navigation and server totals unchanged. No query, card or permission changes.
