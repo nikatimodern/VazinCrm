@@ -27,12 +27,11 @@ document.addEventListener("change", (e) => {
     }
 });
 
-const initPaymentPartial = (type) => {
+const initPaymentPartial = (type, internalScroll = true) => {
     const isMobile = window.innerWidth < 767;
     $(`#allPaymentTable${type}`).DataTable({
         paging: false,
-        scrollCollapse: true,
-        scrollY: "calc(100dvh - 400px)",
+        ...(internalScroll ? { scrollCollapse: true, scrollY: "calc(100dvh - 400px)" } : {}),
         responsive: true,
         ordering: false,
         searching: false,
@@ -707,7 +706,7 @@ async function refreshInvoiceSuccess() {
     if (sharedPfId) {
         await window.PreFactorChanges.publish(sharedPfId);
         if (typeof GetCartableInvoices === "function" && document.getElementById("CInvoicesId")?.classList.contains("d-none") === false)
-            await GetCartableInvoices();
+            await GetCartableInvoices(Number(document.getElementById("CInvoicesId")?.dataset.page || 1));
         if (typeof getAllDetailAmount === "function") getAllDetailAmount();
         return;
     }
@@ -730,7 +729,7 @@ async function refreshInvoiceSuccess() {
                 await GetPreFactorPartial();
                 break;
             case "TInvoicesId":
-                await GetCartableInvoices();
+                await GetCartableInvoices(Number(document.getElementById("CInvoicesId")?.dataset.page || 1));
                 break;
             case "TPreFactorsId":
                 await GetStandalonePreFactors(false, Number(document.getElementById("CPreFactorsId")?.dataset.page || 1));

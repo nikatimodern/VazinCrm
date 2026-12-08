@@ -1,12 +1,12 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
-<div class="cartable-pane col-12 p-2 d-none" id="CInvoicesId">
+<div class="cartable-pane col-12 p-2 d-none" id="CInvoicesId" data-page="1">
     <div class="w-100" id="CartableInvoicePane">
         <div class="w-100">
+            <div class="pf-list-count-row">
+                <span class="cartable-column-count" aria-live="polite">تعداد: <span id="cartableInvoiceCount">—</span></span>
+                <button type="button" class="crm-toolbar-icon crm-toolbar-icon--refresh" title="تازه‌سازی" aria-label="تازه‌سازی" data-invoice-refresh><partial name="~/Views/Shared/Icons/_ToolbarRefresh.cshtml" /></button>
+            </div>
             <div class="cartable-list-toolbar cartable-invoice-toolbar">
-    
-                <div class="cartable-column-count">
-                    تعداد: <span id="cartableInvoiceCount"></span>
-                </div>
     
     
                 <div class="search-group cartable-list-toolbar__search">
@@ -47,6 +47,20 @@
                     </ul>
                 </div>
     
+                <div class="cartable-list-toolbar__actions invoice-kind-filters">
+                    <select id="cartableInvoiceAccType" class="form-select form-select-sm pf-list-select" data-invoice-filter aria-label="نوع صورتحساب">
+                        <option value="">همه صورتحساب‌ها</option>
+                        <option value="1">واریزی</option>
+                        <option value="2">برگشتی</option>
+                    </select>
+                    <select id="cartableInvoicePayType" class="form-select form-select-sm pf-list-select" data-invoice-filter aria-label="نوع پرداخت">
+                        <option value="">همه انواع پرداخت</option>
+                        <option value="1">نقدی</option>
+                        <option value="2">چکی</option>
+                        <option value="3">اعتباری</option>
+                        <option value="4">تهاتری</option>
+                    </select>
+                </div>
                 @if (await DocumentAccess.HasViewAsync("PreFactor", Context.RequestAborted) && await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
                     <div class="d-flex align-items-center gap-1 justify-content-end cartable-invoice-actions">
                         <button type="button" class="buttonGreen0 deposit-btn py-1 px-2" onclick="showModalPreFactorList(1)">
@@ -59,7 +73,19 @@
                 }
             </div>
     
-            <div class="w-100 mt-1" id="cartableInvoiceContent">
+            <div class="cartable-document-scroll invoice-list-scroll" data-invoice-scroll>
+                <div class="w-100 mt-1" id="cartableInvoiceContent"></div>
+                <nav class="pf-list-pagination" aria-label="صفحه‌بندی صورتحساب‌ها">
+                    <button type="button" class="pf-list-page-btn" data-invoice-prev disabled aria-label="صفحه قبلی">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                        قبلی
+                    </button>
+                    <span class="pf-list-page-position" aria-live="polite">صفحه <span class="pf-list-page-current" data-invoice-page>۱</span> از <span data-invoice-pages>۱</span></span>
+                    <button type="button" class="pf-list-page-btn" data-invoice-next disabled aria-label="صفحه بعدی">
+                        بعدی
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                    </button>
+                </nav>
             </div>
         </div>
     </div>

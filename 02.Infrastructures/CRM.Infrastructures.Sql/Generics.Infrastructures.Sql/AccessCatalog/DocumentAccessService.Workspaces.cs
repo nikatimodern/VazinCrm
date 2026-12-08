@@ -131,6 +131,7 @@ public sealed partial class DocumentAccessService
             SupplyPreFactor = await Work("PreFactor", "ApproveTamin"),
             SalesPreFactor = await Work("PreFactor", "ApproveSales"),
             FinancialInvoice = canViewAccountancy,
+            CanApproveInvoice = canViewAccountancy && await policies.Accountancy.HasApprovalAsync(null, ct),
             SupplyInvoice = canViewAccountancy && await policies.Accountancy.HasApprovalAsync(false, ct),
             FinancialRequest = await Work("RequestAmount", "Pay"),
             FinancialDeal = await Work("Deal", "ApproveFinancial"),

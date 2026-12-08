@@ -16,13 +16,13 @@ using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Queries.GetAccountancyCartable;
-public sealed record GetAccountancyCartableQuery(string? Search, CartableEnum Cartable, int Type, PayTypeEnum? PayType) : IQuery<object>;
+public sealed record GetAccountancyCartableQuery(string? Search, CartableEnum Cartable, int Type, PayTypeEnum? PayType, AcEnum? AccType = null, int? Page = null) : IQuery<object>;
 public sealed class GetAccountancyCartableQueryHandler(IAccountancyRepository repository, CurrentActor actor, IAccountancyEffects effects) : IQueryHandler<GetAccountancyCartableQuery, object>
 {
     public async Task<object> HandleAsync(GetAccountancyCartableQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        var data = await repository.GetCartableAsync(request.Search, effects.ParseNumber(request.Search), request.Cartable, request.Type, request.PayType, ct);
+        var data = await repository.GetCartableAsync(request.Search, effects.ParseNumber(request.Search), request.Cartable, request.Type, request.PayType, ct, request.AccType, request.Page);
         var model = new PaymentPartialData
         {
             Items = data.Items,
@@ -34,7 +34,10 @@ public sealed class GetAccountancyCartableQueryHandler(IAccountancyRepository re
         {
             html = await effects.RenderPaymentsAsync(model, ct),
             count = data.Items.Count,
-            filterCounts = data.FilterCounts
+            filterCounts = data.FilterCounts,
+            page = data.Page,
+            pageSize = data.PageSize,
+            totalCount = data.TotalCount
         };
     }
 }

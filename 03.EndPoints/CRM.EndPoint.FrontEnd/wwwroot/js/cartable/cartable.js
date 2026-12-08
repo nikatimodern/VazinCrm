@@ -153,8 +153,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     initChangeRadio("f_type", refreshFactorPartial);
     
     //////////////////////invoices//////////////////////
-    initSearchInput("cartableInvoiceSearch", GetCartableInvoices);
-    initChangeRadio("cartableInvoiceFilter", GetCartableInvoices);
+    initSearchInput("cartableInvoiceSearch", () => GetCartableInvoices());
+    initChangeRadio("cartableInvoiceFilter", () => GetCartableInvoices());
+    const invoicePane = document.getElementById("CInvoicesId");
+    invoicePane?.querySelectorAll("[data-invoice-filter]").forEach(el =>
+        el.addEventListener("change", () => GetCartableInvoices()));
+    invoicePane?.querySelector("[data-invoice-refresh]")?.addEventListener("click", () =>
+        GetCartableInvoices(Number(invoicePane.dataset.page || 1)));
+    invoicePane?.querySelector("[data-invoice-prev]")?.addEventListener("click", () =>
+        GetCartableInvoices(Number(invoicePane.dataset.page || 1) - 1));
+    invoicePane?.querySelector("[data-invoice-next]")?.addEventListener("click", () =>
+        GetCartableInvoices(Number(invoicePane.dataset.page || 1) + 1));
     
     //////////////////////financial req//////////////////////
     initSearchInput("FinancialRequestSearchId", GetRequestFinancialExpert);
@@ -332,7 +341,7 @@ const GetCartable = (tabId, subId) => {
                 
                 case "TInvoicesId":
                     document.getElementById("CInvoicesId")?.classList.remove("d-none");
-                    await GetCartableInvoices();
+                    await GetCartableInvoices(Number(document.getElementById("CInvoicesId")?.dataset.page || 1));
                     break;
                 
                 case "TManagingDirectorId":
@@ -455,33 +464,51 @@ const exportStandalonePreFactors = async () => {
     });
 };
 
-const GetCartableInvoices = async () => {
+const GetCartableInvoices = async (page = 1) => {
     const pane = document.getElementById("CInvoicesId");
     if (!pane || pane.classList.contains("d-none") || window.AccessLive?.can("Accountancy", "View") === false) return;
-    const val = document.getElementById("cartableInvoiceSearch")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='cartableInvoiceFilter']:checked")?.value;
-    if (type === undefined) return;
-    
-    
+    const container = pane.querySelector("#cartableInvoiceContent");
+    const type = pane.querySelector("input[name='cartableInvoiceFilter']:checked")?.value;
+    if (!container || type === undefined) return;
+    const params = {
+        serVal: pane.querySelector("#cartableInvoiceSearch")?.value.trim() ?? "",
+        type, page: Math.max(1, Number(page) || 1)
+    };
+    const accType = pane.querySelector("#cartableInvoiceAccType")?.value;
+    const payType = pane.querySelector("#cartableInvoicePayType")?.value;
+    if (accType) params.accType = accType;
+    if (payType) params.payType = payType;
+    // Use the common cancellable DOM-read helper to reject out-of-order results.
+    const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
+    if (!read) return;
+    const table = container.querySelector("table.paymentTable");
+    if (table && $.fn.dataTable.isDataTable(table)) $(table).DataTable().destroy();
     await sendApiRequest({
-        skeleton: { target: "#cartableInvoiceContent" },
+        skeleton: { target: container, retry: () => GetCartableInvoices(params.page) },
         url: "/Accountancy/GetCartableInvoicesPartial",
-        params: { serVal: val, type },
+        signal: read.signal, params,
         onSuccess: (res) => {
-            if (!pane.isConnected) return;
+            if (!read.isCurrent()) return;
             const data = res.data;
-            document.getElementById("cartableInvoiceContent").innerHTML = data.html;
-            document.getElementById("cartableInvoiceCount").textContent = data.count;
+            const pageChanged = Number(pane.dataset.page || 1) !== Number(data.page);
+            pane.dataset.page = String(data.page);
+            container.innerHTML = data.html;
+            const format = value => Number(value || 0).toLocaleString("fa-IR");
+            pane.querySelector("#cartableInvoiceCount").textContent = format(data.count);
+            const pages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
+            pane.querySelector("[data-invoice-page]").textContent = format(data.page);
+            pane.querySelector("[data-invoice-pages]").textContent = format(pages);
+            pane.querySelector("[data-invoice-prev]").disabled = data.page <= 1;
+            pane.querySelector("[data-invoice-next]").disabled = data.page >= pages;
             updateFilterSwitchState({
                 wrapperSelector: "#CartableInvoicePane",
-                filterData: res.data.filterCounts,
+                filterData: data.filterCounts,
                 currentFilterValue: type,
-                searchValue: val,
-                onChange: async () => {
-                    await GetCartableInvoices();
-                },
+                searchValue: params.serVal,
+                onChange: () => GetCartableInvoices(),
             });
-            initPaymentPartial(55);
+            if (container.querySelector("table.paymentTable")) initPaymentPartial(55, false);
+            if (pageChanged) pane.querySelector("[data-invoice-scroll]").scrollTop = 0;
         },
     });
 };

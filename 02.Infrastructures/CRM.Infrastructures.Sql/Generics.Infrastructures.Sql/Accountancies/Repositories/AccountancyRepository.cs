@@ -177,13 +177,15 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
         return new(await query.ToListAsync(ct), pf, deal);
     }
 
-    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct)
+    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null)
     {
         var baseQuery = await access.ApplyAsync(db.Accountancies.AsNoTracking().Include(x => x.Deal).Include(x => x.AccountancyTransfer).ForPreFactor().OrderByDescending(x => x.CreateDate), "View", ct);
         // Listing is governed by View; approval permissions apply to individual actions.
         if (cartable == CartableEnum.کارشناس_تامین)
             baseQuery = baseQuery.OnlyTamin();
 
+        if (accType.HasValue)
+            baseQuery = baseQuery.Where(f => f.AccType == accType.Value);
         if (payType.HasValue)
         {
             baseQuery = baseQuery.Where(f => f.PayType == payType.Value);
@@ -209,13 +211,23 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
             3 => baseQuery.Where(f => f.Status == AccStatusEnum.رد_شده),
             _ => baseQuery
         };
-        if (string.IsNullOrWhiteSpace(serVal))
+        // Count and page the same View-scoped, filtered records. Stable ordering
+        // avoids gaps/duplicates for records with equal creation timestamps.
+        var totalCount = filterCounts.GetValueOrDefault(type, filterCounts[-1]);
+        if (page.HasValue)
         {
-            query = query.Take(100);
+            const int pageSize = AccountancyCartable.WorkQueuePageSize;
+            var lastPage = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+            var currentPage = Math.Clamp(page.Value, 1, lastPage);
+            var items = await query.OrderByDescending(row => row.CreateDate).ThenByDescending(row => row.Id)
+                .Skip((currentPage - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+            return new(items, filterCounts) { Page = currentPage, PageSize = pageSize, TotalCount = totalCount };
         }
-
+        // Keep the legacy endpoint's contract until its final retirement.
+        if (string.IsNullOrWhiteSpace(serVal))
+            query = query.Take(100);
         var accS = await query.ToListAsync(ct);
-        return new(accS, filterCounts);
+        return new(accS, filterCounts) { TotalCount = totalCount };
     }
 
     public async Task<AccountancyTable> GetTableAsync(TableRequest table, QueryFilter filter, int accType, int payType, string userId, bool readAll, CancellationToken ct)

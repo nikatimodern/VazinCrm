@@ -181,7 +181,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
             {
                 countObj.Financial = new SubCartableCountVModel
                 {
-                    InvoiceCount = permissions.FinancialInvoice
+                    InvoiceCount = permissions.Invoice
                         ? await accPf.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
                     RequestCount = permissions.FinancialRequest
                         ? await (await documentAccess.ApplyAsync(requests, "Pay", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct) : 0

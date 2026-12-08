@@ -13,7 +13,13 @@ using CRM.Core.Domain.Querying;
 
 namespace CRM.Core.Domain.Accountancies.Repositories;
 public sealed record AccountancyDetails(Accountancy? AccData, List<Attachment> ListAttach);
-public sealed record AccountancyCartable(List<Accountancy> Items, Dictionary<int, int> FilterCounts);
+public sealed record AccountancyCartable(List<Accountancy> Items, Dictionary<int, int> FilterCounts)
+{
+    public const int WorkQueuePageSize = 50;
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; }
+    public int TotalCount { get; init; }
+}
 public sealed record AccountancyPayments(List<Accountancy> Items, PreFactor? PreFactor, Deal? Deal);
 public sealed record AccountancyTable(string? Draw, int RecordsFiltered, int RecordsTotal, List<Accountancy> Data);
 public sealed record BankAccountTable(string? Draw, int RecordsFiltered, int RecordsTotal, List<BankAccount> Data);
@@ -28,7 +34,7 @@ public interface IAccountancyRepository
     Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct);
     Task<PreFactor?> GetPreFactorAsync(Guid? id, CancellationToken ct);
     Task<InvoiceTotals?> GetTotalsAsync(int type, Guid? id, CancellationToken ct);
-    Task<AccountancyCartable> GetCartableAsync(string? search, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct);
+    Task<AccountancyCartable> GetCartableAsync(string? search, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null);
     Task<AccountancyPayments> GetPaymentsAsync(int type, Guid id, bool depositsOnly, bool realizedDepositsOnly, bool returnsOnly, CancellationToken ct);
     Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct);
     Task<AccountancyTable> GetTableAsync(TableRequest table, QueryFilter filter, int accType, int payType, string userId, bool readAll, CancellationToken ct);

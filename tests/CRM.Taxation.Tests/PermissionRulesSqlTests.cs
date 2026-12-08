@@ -1037,6 +1037,19 @@ public sealed partial class TaxationSqlTests
         Assert.All(invoices.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
         Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.تهاتری);
         Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.چکی);
+        Assert.False((await access.GetCartableAccessAsync(Ct)).Invoice);
+        var filtered = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
+            1, PayTypeEnum.تهاتری, Ct, AcEnum.واریزی, 99);
+        Assert.Equal(1, filtered.Page);
+        Assert.Equal(50, filtered.PageSize);
+        Assert.Equal(2, filtered.TotalCount);
+        Assert.Equal(2, filtered.FilterCounts[1]);
+        Assert.All(filtered.Items, row => Assert.Equal(PayTypeEnum.تهاتری, row.PayType));
+        var empty = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
+            1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 2);
+        Assert.Empty(empty.Items);
+        Assert.Equal(0, empty.TotalCount);
+        Assert.Equal(1, empty.Page);
     }
 
     private sealed record RuleSubject(string UserId) : IAccessSubject

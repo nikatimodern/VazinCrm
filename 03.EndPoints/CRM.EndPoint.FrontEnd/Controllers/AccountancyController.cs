@@ -121,11 +121,13 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetCartableInvoicesPartial(string serVal, int type = 1, PayTypeEnum? payType = null, CancellationToken ct = default)
+    public async Task<IActionResult> GetCartableInvoicesPartial(string? serVal, int type = 1, PayTypeEnum? payType = null, AcEnum? accType = null, int page = 1, CancellationToken ct = default)
     {
-        if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();
-        if (type is not (-1 or 1 or 2 or 3)) return BadRequest();
-        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, CartableEnum.کارشناس_مالی, type, payType), ct));
+        if (!(await access.GetCartableAccessAsync(ct)).Invoice) return Forbid();
+        if (!ModelState.IsValid || type is not (-1 or 1 or 2 or 3) || page < 1 ||
+            (payType.HasValue && !Enum.IsDefined(typeof(PayTypeEnum), payType.Value)) ||
+            (accType.HasValue && accType.Value is not (AcEnum.واریزی or AcEnum.برگشتی))) return BadRequest();
+        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, CartableEnum.کارشناس_مالی, type, payType, accType, page), ct));
     }
 
     public async Task<IActionResult> GetAllPaymentCartablePartial(string serVal, CartableEnum cartable, int type = 1, PayTypeEnum? payType = null, CancellationToken ct = default)
@@ -133,7 +135,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();
         if ((int)cartable != 7 && cartable != CartableEnum.کارشناس_تامین) return BadRequest();
         var cartableAccess = await access.GetCartableAccessAsync(ct);
-        if ((int)cartable == 7 ? !cartableAccess.FinancialInvoice : !cartableAccess.SupplyInvoice) return Forbid();
+        if (!cartableAccess.Invoice || (cartable == CartableEnum.کارشناس_تامین && !cartableAccess.SupplyInvoice)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, cartable, type, payType), ct));
     }
     [HttpGet]
