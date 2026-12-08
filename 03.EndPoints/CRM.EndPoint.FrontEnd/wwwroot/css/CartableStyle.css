@@ -2549,7 +2549,7 @@
 @container accepted-prefactor (min-width:1200px) {
     .pf-unified-card .pf-accepted-card__content.InfoDataItem_Prefactor:has(> .pf-compact-operations > .pf-compact-more) {
         --pf-wide-action-rail:32px;
-        grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr) minmax(0,1.15fr) var(--pf-wide-action-rail);
+        grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr) var(--pf-wide-action-rail);
         grid-template-areas:
             "facts facts facts actions"
             "customer financial operations actions"
