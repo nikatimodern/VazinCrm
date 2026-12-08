@@ -321,3 +321,7 @@ Do not connect the common card to old role-oriented pre-factor tabs. Stage 8 ver
 ## Stage 9.1 — 2026-12-08
 
 User approved starting stage 9 after stage 8 review. Final stage-8 CI run 47999140204 succeeded. First slice is the independent PreFactors module tab with scoped paged search/stage and invoice filters, common renderer, and related-invoice modal. The combined tab remains; existing role-specific pre-factor sections are not migrated and are removed after the replacement is verified. All other module sections remain. [Stage 9.1](PREFACTOR-CARD-STAGE-9.1.md). No main merge, grant or migration changes.
+
+## Stage 9.2 — operational pre-factor list (2026-12-08)
+
+User requested fast status radio filters like the financial workspace: all, pending, approved, rejected; pending must use effective per-record approval authority. Toolbar redesigned in local project theme, SVG controls and working advanced filter configuration. Counts and Excel follow the same filtered query. Default pending for approval capabilities, all for view-only. Approval history categories are read-only and can overlap if several approval levels apply. See [Stage 9.2](PREFACTOR-CARD-STAGE-9.2.md). No role card deletion or other module changes yet.

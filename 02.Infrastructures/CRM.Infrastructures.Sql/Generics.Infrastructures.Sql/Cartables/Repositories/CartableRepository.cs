@@ -127,14 +127,52 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
                 13 => query.Where(p => p.AcceptedFinancial == false),
                 _ => query.Where(p => p.Pftype == stage)
             };
-        var total = await query.CountAsync(ct);
+        // A pending queue is the intersection of View and exact record approval authority.
+        // Never use a role name or a capability flag alone to select pending records.
+        var candidates = db.PreFactors.AsNoTracking().Where(p => !p.IsDeleted);
+        var pendingSupply = (await access.PreFactorsAsync(candidates.Where(p => p.Pftype == 1), "ApproveTamin", ct)).Select(p => p.Id);
+        var pendingSales = (await access.PreFactorsAsync(candidates.Where(p => p.Pftype == 4), "ApproveSales", ct)).Select(p => p.Id);
+        var pendingFinancial = (await access.PreFactorsAsync(candidates.Where(p => p.Pftype == 5 && p.AcceptedFinancial != true), "ApproveFinancial", ct)).Select(p => p.Id);
+        var pending = query.Where(p => pendingSupply.Contains(p.Id) || pendingSales.Contains(p.Id) || pendingFinancial.Contains(p.Id));
+
+        // History is read-only under the existing parent View scope. Stage-dependent write
+        // conditions must not hide a record after its approval stage has been passed.
+        var supply = await access.HasCapabilityAsync("PreFactor", "ApproveTamin", ct);
+        var sales = await access.HasCapabilityAsync("PreFactor", "ApproveSales", ct);
+        var financial = await access.HasCapabilityAsync("PreFactor", "ApproveFinancial", ct);
+        var viewOnly = !supply && !sales && !financial;
+        var approved = query.Where(p =>
+            (supply && p.Pftype >= 2 && p.Pftype <= 7) ||
+            (sales && p.Pftype >= 5 && p.Pftype <= 7) ||
+            ((financial || viewOnly) && (p.AcceptedFinancial == true || p.Pftype == 6 || p.Pftype == 7)));
+        var rejected = query.Where(p =>
+            ((financial || viewOnly) && p.AcceptedFinancial == false) ||
+            ((sales || viewOnly) && p.Pftype == (int)PreFactorEnum.برگشت_خورده_از_طرف_مدیر_فروش) ||
+            (p.HasReturned && p.Pftype >= 0 && p.Pftype <= 7 && p.PrePftype >= 0 && p.PrePftype <= 7 &&
+                p.PrePftype > p.Pftype && !p.IsDeleted &&
+                (((supply || viewOnly) && p.ReturnFromPftype >= 1 && p.ReturnFromPftype <= 3) ||
+                 ((sales || viewOnly) && p.ReturnFromPftype == 4) ||
+                 ((financial || viewOnly) && p.ReturnFromPftype >= 5 && p.ReturnFromPftype <= 6))));
+        var queues = new Dictionary<int, IQueryable<PreFactor>>
+        {
+            [-1] = query, [1] = pending, [2] = approved, [3] = rejected
+        };
+        var selectedStatus = queues.ContainsKey(options.ApprovalStatus) ? options.ApprovalStatus : -1;
+        query = queues[selectedStatus];
+        var counts = new Dictionary<int, int>();
+        if (scope.ExportExcel)
+            counts[selectedStatus] = await query.CountAsync(ct);
+        else
+            foreach (var queue in queues)
+                counts[queue.Key] = await queue.Value.CountAsync(ct);
+        var total = counts[selectedStatus];
         var size = Math.Clamp(options.PageSize, 1, 100);
         var page = Math.Clamp(options.Page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
         var ordered = query.OrderByDescending(p => p.ModifyDate).ThenByDescending(p => p.CreateDate).ThenBy(p => p.Id);
         var data = scope.ExportExcel
             ? await ordered.ToListAsync(ct)
             : await ordered.Skip((page - 1) * size).Take(size).ToListAsync(ct);
-        return new(data, total, page, size);
+        return new(data, total, page, size) { FilterCounts = counts };
     }
 
     public async Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct)

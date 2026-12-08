@@ -17,6 +17,8 @@ public interface IDocumentReadAccess
     Task<IQueryable<T>> ApplyPreFactorRelatedViewAsync<T>(IQueryable<T> query, CancellationToken ct)
         where T : CRM.Framework.Domain.BaseEntity => Task.FromResult(query.Where(row => false));
     Task<bool> HasAsync(string entity, string action, CancellationToken ct);
+    // Capability selects relevant workflow history; exact record policies still authorize every pending row.
+    Task<bool> HasCapabilityAsync(string entity, string action, CancellationToken ct) => Task.FromResult(false);
     bool IsEnforced(string entity);
     Task<bool> CanChangePreFactorExpertAsync(System.Guid id, string action, CancellationToken ct);
     Task<IQueryable<Accountancy>> ReceivedChecksAsync(IQueryable<Accountancy> query, CancellationToken ct);

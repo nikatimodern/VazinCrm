@@ -44,6 +44,7 @@ public sealed class CartablePresentation(IViewRenderService views, IAccountUserR
             totalCount = data.Page?.TotalCount ?? data.Data.Count,
             page = data.Page?.Page ?? 1,
             pageSize = data.Page?.PageSize ?? data.Data.Count,
+            filterCounts = data.Page?.FilterCounts,
             html = await views.RenderToStringAsync("PreFactorAcceptedPartial",
                 new PrefactorViewModel { data = data.Data, _Setting = data.Setting, UserTamin = supplyUsers },
                 new Dictionary<string, object> { ["StandalonePreFactorCards"] = data.Page != null })

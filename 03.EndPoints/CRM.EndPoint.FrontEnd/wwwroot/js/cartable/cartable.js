@@ -234,6 +234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     initChangeRadio("financeFilter", GetPreFactorPartial);
     initSearchInput("preFactorListSearch", () => GetStandalonePreFactors());
     const pfList = document.getElementById("CPreFactorsId");
+    if (pfList) window.preFactorListFilter = {};
     pfList?.querySelectorAll("[data-pf-list-filter]").forEach(el =>
         el.addEventListener("change", () => GetStandalonePreFactors()));
     pfList?.querySelector("[data-pf-list-prev]")?.addEventListener("click", () =>
@@ -535,6 +536,7 @@ function standalonePreFactorFilter(page = 1) {
         serVal: pane.querySelector("#preFactorListSearch").value.trim(),
         _type: Number(pane.querySelector("#preFactorListInvoice").value),
         stage: stage === "" ? null : Number(stage),
+        approvalStatus: Number(pane.querySelector('input[name="preFactorApprovalFilter"]:checked')?.value ?? -1),
         page: Math.max(1, page),
         pageSize: Number(pane.querySelector("#preFactorListSize").value),
         standalone: true,
@@ -558,12 +560,20 @@ const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
             const data = res.data;
             window.PreFactorChanges.renderList(container, data.html);
             pane.dataset.page = String(data.page);
-            pane.querySelector("[data-pf-list-count]").textContent = data.count + " از " + data.totalCount;
+            const format = value => Number(value || 0).toLocaleString("fa-IR");
+            pane.querySelector("[data-pf-list-count]").textContent = format(data.count) + " از " + format(data.totalCount);
+            pane.querySelectorAll("[data-pf-approval-count]").forEach(badge => {
+                badge.textContent = format(data.filterCounts?.[badge.dataset.pfApprovalCount]);
+            });
             const pages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
-            pane.querySelector("[data-pf-list-page]").textContent = data.page + " / " + pages;
+            pane.querySelector("[data-pf-list-page]").textContent = format(data.page) + " / " + format(pages);
             pane.querySelector("[data-pf-list-prev]").disabled = data.page <= 1;
             pane.querySelector("[data-pf-list-next]").disabled = data.page >= pages;
-            pane.querySelector("[data-pf-list-empty]").hidden = data.count !== 0;
+            const empty = pane.querySelector("[data-pf-list-empty]");
+            empty.hidden = data.count !== 0;
+            empty.textContent = model.approvalStatus === 1
+                ? "پیش‌فاکتوری در انتظار تأیید شما یافت نشد."
+                : "پیش‌فاکتوری با این فیلترها یافت نشد.";
         }
     });
 };

@@ -252,3 +252,50 @@ test("completion without OrderHead.View does not request child records", async (
     assert.equal(h.pending.length, 0);
     assert.equal(h.confirmations.length, 1);
 });
+
+// The standalone operational list sends status with every list/export request and renders the server's scoped counts.
+test("standalone pre-factor approval radio updates request and server counters", async () => {
+    const cartableSource = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
+    const start = cartableSource.indexOf("function standalonePreFactorFilter");
+    const end = cartableSource.indexOf("const GetSelesExpertPartial", start);
+    assert.ok(start >= 0 && end > start);
+    const controls = {
+        "#preFactorListStage": { value: "0" },
+        "#preFactorListSearch": { value: "  sample  " },
+        "#preFactorListInvoice": { value: "5" },
+        "#preFactorListSize": { value: "25" },
+        'input[name="preFactorApprovalFilter"]:checked': { value: "1" },
+        "[data-pf-list-cards]": {}, "[data-pf-list-count]": {}, "[data-pf-list-page]": {},
+        "[data-pf-list-prev]": {}, "[data-pf-list-next]": {}, "[data-pf-list-empty]": {}
+    };
+    const badges = [-1, 1, 2, 3].map(key => ({ dataset: { pfApprovalCount: String(key) } }));
+    const pane = { dataset: {}, querySelector: key => controls[key], querySelectorAll: () => badges };
+    const requests = [], rendered = [];
+    let version = 0;
+    const context = {
+        document: { getElementById: () => pane },
+        window: { preFactorListFilter: { filterVar: { CusFilterChd: true } }, PreFactorChanges: {
+            beginRead: () => { const own = ++version; return { isCurrent: () => own === version, signal: {} }; },
+            renderList: (_, html) => rendered.push(html)
+        } },
+        sendApiRequest: async request => requests.push(request)
+    };
+    const handlers = vm.runInNewContext(cartableSource.slice(start, end) + "\n({ standalonePreFactorFilter, GetStandalonePreFactors, exportStandalonePreFactors })", context);
+    const filter = handlers.standalonePreFactorFilter(2);
+    assert.equal(filter.approvalStatus, 1);
+    assert.equal(filter.stage, 0);
+    assert.equal(filter.page, 2);
+    assert.equal(filter.filt.CusFilterChd, true);
+    await handlers.GetStandalonePreFactors();
+    controls['input[name="preFactorApprovalFilter"]:checked'].value = "3";
+    await handlers.GetStandalonePreFactors();
+    assert.equal(requests[1].data.approvalStatus, 3);
+    requests[0].onSuccess({ data: { html: "stale" } });
+    assert.equal(rendered.length, 0);
+    requests[1].onSuccess({ data: { html: "current", count: 2, totalCount: 2, page: 1, pageSize: 25, filterCounts: { "-1": 10, "1": 3, "2": 5, "3": 2 } } });
+    assert.equal(rendered[0], "current");
+    assert.equal(badges[1].textContent, Number(3).toLocaleString("fa-IR"));
+    assert.equal(controls["[data-pf-list-next]"].disabled, true);
+    await handlers.exportStandalonePreFactors();
+    assert.equal(requests[2].data.approvalStatus, 3);
+});

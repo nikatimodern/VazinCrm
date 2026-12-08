@@ -1,3 +1,7 @@
+## Stage 9.2 — operational pre-factor queue and toolbar (2026-12-08)
+
+Stage 9.1 CI 48000274105 succeeded. User requested the old financial pre-factor radio controls in the new independent tab and exact approval-scope pending lists, plus a toolbar UI/UX correction after inspecting the running page. [Stage 9.2](PREFACTOR-CARD-STAGE-9.2.md) describes the implementation and verification. Pending uses record-authorized ApproveTamin/ApproveSales/ApproveFinancial queries (union semantics, View intersection, actual workflow stage), not role membership. Historical status uses authorized View and relevant capability levels. The default is pending for an approval-capable user and all for View-only. No old partials, other modules, permission grants, schema or main branch changed.
+
 # AccLevel continuation checkpoint
 
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.

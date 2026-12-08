@@ -36,9 +36,7 @@ public interface IDocumentAccess : IDocumentReadAccess
         Task.FromResult<DealDocumentCreationAccess?>(null);
     Task<bool> CanChatAsync(Guid id, CancellationToken ct);
     Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct);
-    // Presentation readiness only; mutations still require record authorization.
-    Task<bool> HasCapabilityAsync(string entity, string action, CancellationToken ct);
-    Task<bool> CanUseMappingWorkspaceAsync(CancellationToken ct);
+     Task<bool> CanUseMappingWorkspaceAsync(CancellationToken ct);
     Task<bool> HasDashboardSourceViewAsync(string entity, CancellationToken ct);
     Task<IQueryable<T>> ApplyDashboardOwnersAsync<T>(IQueryable<T> query, string action, string ownerProperty, CancellationToken ct) where T : class;
     Task<bool> IsExternalCustomerAsync(CancellationToken ct);

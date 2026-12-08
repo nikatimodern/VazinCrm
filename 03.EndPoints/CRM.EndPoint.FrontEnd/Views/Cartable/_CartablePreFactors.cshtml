@@ -1,10 +1,17 @@
 @inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@{
+    var ct = Context.RequestAborted;
+    var hasApproval = await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveTamin", ct) ||
+        await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveSales", ct) ||
+        await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveFinancial", ct);
+}
 <div class="cartable-pane w-100 d-none p-2" id="CPreFactorsId" data-page="1">
     <div class="cartable-column-heading">
         <h2>پیش‌فاکتورها</h2>
         <span class="cartable-column-count">تعداد: <span data-pf-list-count>—</span></span>
     </div>
-    <div class="cartable-list-toolbar">
+    <div class="cartable-list-toolbar pf-list-toolbar">
+        <div class="pf-list-search-filters">
         <div class="search-group cartable-list-toolbar__search">
             <input class="form-control" type="text" id="preFactorListSearch" aria-label="جستجوی پیش‌فاکتورها" placeholder="جستجو پیش‌فاکتور، مشتری، حواله…" />
             <div class="search-icon">
@@ -37,17 +44,38 @@
             <option value="50" selected>۵۰ در صفحه</option>
             <option value="100">۱۰۰ در صفحه</option>
         </select>
-        <div class="cartable-list-toolbar__actions">
-            <button type="button" class="btnFilter" aria-label="فیلتر پیشرفته" data-filterVarConfig="preFactorListFilter" data-filterCallBack="GetStandalonePreFactors" data-filterContentId="preFactorListChips" data-filterInpSearchId="preFactorListSearch" onclick="ShowFilterPopup(this)">
-                <i class="fa fa-filter" aria-hidden="true"></i>
+        </div>
+        <div class="cartable-list-toolbar__actions pf-list-actions">
+            <button type="button" class="btnFilter pf-list-icon-btn" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته" data-filterVarConfig="preFactorListFilter" data-filterCallBack="GetStandalonePreFactors" data-filterContentId="preFactorListChips" data-filterInpSearchId="preFactorListSearch" onclick="ShowFilterPopup(this)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>
             </button>
             @if (await DocumentAccess.CanExportExcelAsync("PreFactor", Context.RequestAborted)) {
-                <button type="button" class="buttonExcel" data-document-permission="PreFactor.ExportExcel" aria-label="خروجی اکسل" onclick="exportStandalonePreFactors()">
-                    <i class="fa fa-file-excel" aria-hidden="true"></i>
+                <button type="button" class="buttonExcel pf-list-icon-btn" data-document-permission="PreFactor.ExportExcel" title="خروجی اکسل" aria-label="خروجی اکسل" onclick="exportStandalonePreFactors()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 13l5 5m0-5-5 5"/></svg>
                 </button>
             }
-            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="تازه‌سازی" onclick="GetStandalonePreFactors(true, Number(document.getElementById('CPreFactorsId').dataset.page || 1))"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+            <button type="button" class="pf-list-icon-btn" title="تازه‌سازی" aria-label="تازه‌سازی" onclick="GetStandalonePreFactors(true, Number(document.getElementById('CPreFactorsId').dataset.page || 1))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M4.6 9a8 8 0 0 1 13.2-4L20 12M4 12l2.2 7A8 8 0 0 0 19.4 15"/></svg></button>
         </div>
+    </div>
+    <div class="pf-list-status-row">
+        <ul class="filter-switch filter-switch-sm" role="group" aria-label="وضعیت تأیید پیش‌فاکتورها">
+            <li class="filter-switch-item">
+                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalAll" value="-1" checked="@(!hasApproval)" data-pf-list-filter />
+                <label for="preFactorApprovalAll">همه <span class="pf-list-status-count" data-pf-approval-count="-1">—</span></label>
+            </li>
+            <li class="filter-switch-item">
+                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalPending" value="1" checked="@hasApproval" data-pf-list-filter />
+                <label for="preFactorApprovalPending">در انتظار تأیید <span class="pf-list-status-count" data-pf-approval-count="1">—</span></label>
+            </li>
+            <li class="filter-switch-item">
+                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalApproved" value="2" data-pf-list-filter />
+                <label for="preFactorApprovalApproved">تأیید شده <span class="pf-list-status-count" data-pf-approval-count="2">—</span></label>
+            </li>
+            <li class="filter-switch-item">
+                <input type="radio" name="preFactorApprovalFilter" id="preFactorApprovalRejected" value="3" data-pf-list-filter />
+                <label for="preFactorApprovalRejected">رد شده <span class="pf-list-status-count" data-pf-approval-count="3">—</span></label>
+            </li>
+        </ul>
     </div>
     <div class="cartable-filter-chips"><div id="preFactorListChips" class="ContentFilter"></div></div>
     <div class="cartable-document-scroll" data-pf-list-cards></div>

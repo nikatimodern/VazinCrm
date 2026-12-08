@@ -55,19 +55,20 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     public async Task<IActionResult> PreFactorListPartial([FromBody] PreFactorListFilterVModel model, CancellationToken ct)
     {
         if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
-        if (model == null || !ValidPreFactorListStage(model.Stage)) return BadRequest();
+        if (model == null || !ValidPreFactorListStage(model.Stage) || !ValidPreFactorApprovalStatus(model.ApprovalStatus)) return BadRequest();
         return Ok(await dispatcher.QueryAsync(new GetCartablePreFactorsHtmlQuery(model.ToApplicationFilter(),
-            new CartablePreFactorListOptions(model.Stage, model.Page, model.PageSize)), ct));
+            new CartablePreFactorListOptions(model.Stage, model.Page, model.PageSize, model.ApprovalStatus)), ct));
     }
 
     private static bool ValidPreFactorListStage(int? stage) => !stage.HasValue || stage.Value is >= 0 and <= 13 and not 9;
+    private static bool ValidPreFactorApprovalStatus(int status) => status is -1 or 1 or 2 or 3;
 
     [HttpPost, Authorize]
     public async Task<IActionResult> PrefactorExportToExcel([FromBody] PreFactorListFilterVModel model, CancellationToken ct)
     {
         if (!await documentAccess.CanExportExcelAsync("PreFactor", ct)) return Forbid();
-        if (model == null || !ValidPreFactorListStage(model.Stage)) return BadRequest();
-        var listOptions = model.Standalone ? new CartablePreFactorListOptions(model.Stage, model.Page, model.PageSize) : null;
+        if (model == null || !ValidPreFactorListStage(model.Stage) || !ValidPreFactorApprovalStatus(model.ApprovalStatus)) return BadRequest();
+        var listOptions = model.Standalone ? new CartablePreFactorListOptions(model.Stage, model.Page, model.PageSize, model.ApprovalStatus) : null;
         var preFactors = (await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(model.ToApplicationFilter(),
             ExportExcel: true, ListOptions: listOptions), ct)).Data;
         var columns = new List<ExcelColumnConfig<PreFactor>>
