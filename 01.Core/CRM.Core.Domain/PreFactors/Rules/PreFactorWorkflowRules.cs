@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Enum;
 
@@ -34,23 +33,6 @@ public static class PreFactorWorkflowRules
             "EditSalesAmount" => row.Pftype is >= 1 and <= 7,
             _ => false
         };
-    }
-
-    // Compose these predicates before materialization so providers can translate them.
-    // The All tab is the authorized base list; the three operational tabs are mutually exclusive.
-    public static (IQueryable<PreFactor> Approved, IQueryable<PreFactor> Rejected) ApprovalHistory(
-        IQueryable<PreFactor> visible, IQueryable<Guid> pendingIds)
-    {
-        var history = visible.Where(p => !p.IsDeleted && !pendingIds.Contains(p.Id));
-        var approved = history.Where(p => p.Pftype == (int)PreFactorEnum.در_انتظار_تولید ||
-            p.Pftype == (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد);
-        // A return is current only while the last transition is backwards. Legacy stage 10
-        // and terminal statuses are not current rejection states.
-        var rejected = history.Where(p => p.Pftype >= 0 && p.Pftype <= 5 &&
-            (p.AcceptedFinancial == false ||
-             (p.HasReturned && p.PrePftype >= 0 && p.PrePftype <= 7 && p.PrePftype > p.Pftype &&
-              p.ReturnFromPftype >= 1 && p.ReturnFromPftype <= 6)));
-        return (approved, rejected);
     }
 
     // Terminal statuses do not prove that supply approval was reached.

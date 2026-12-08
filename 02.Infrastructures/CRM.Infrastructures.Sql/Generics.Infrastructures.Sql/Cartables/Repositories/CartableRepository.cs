@@ -9,7 +9,6 @@ using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.ASettings.Entities;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Enum;
-using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.Core.Domain.Accountancies.Enum;
@@ -129,18 +128,10 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         var pendingFinancial = (await access.PreFactorsAsync(candidates.Where(p => p.Pftype == 5 && p.AcceptedFinancial != true), "ApproveFinancial", ct)).Select(p => p.Id);
         var pending = query.Where(p => pendingSupply.Contains(p.Id) || pendingSales.Contains(p.Id) || pendingFinancial.Contains(p.Id));
 
-        // Current-state history is independent of which earlier approval gates a user can perform.
-        // An authorized pending task takes precedence over a return marker.
-        var (approved, rejected) = PreFactorWorkflowRules.ApprovalHistory(query, pending.Select(p => p.Id));
-        var queues = new Dictionary<int, IQueryable<PreFactor>>
-        {
-            [-1] = query, [1] = pending, [2] = approved, [3] = rejected
-        };
-        var selectedStatus = queues.ContainsKey(options.ApprovalStatus) ? options.ApprovalStatus : -1;
-        query = queues[selectedStatus];
+        var selectedStatus = options.ApprovalStatus == 1 ? 1 : -1;
+        if (selectedStatus == 1)
+            query = pending;
         var total = await query.CountAsync(ct);
-        // Only the pending radio displays an aggregate badge. The selected list still needs
-        // its total for server-side pagination; do not count hidden history badges.
         var counts = new Dictionary<int, int> { [selectedStatus] = total };
         if (!scope.ExportExcel && selectedStatus != 1)
             counts[1] = await pending.CountAsync(ct);

@@ -258,3 +258,5 @@ Stage 7 implementation and successive user UI corrections are recorded in [stage
 - Latest standalone PreFactors UI: fixed 50 rows per page on the server, no user page-size selector; current-page count restored in its own upper-left row. Excel remains unpaged; existing permissions, filter queues and pagination retained.
 
 - Latest operational queue correction: Pending exact record authority takes precedence; Approved is final stages 6/7; Rejected is active rejection/return in 0–5 excluding pending, never legacy stage 10. Only pending badge. All remains the unfiltered authorized list. See Stage 9.2.
+
+- Latest operational queue decision: retain only All (-1) and Pending Approval (1). Removed Approved/Rejected history logic and its UI; pending still uses exact current-stage approval access. Existing search, stage filter, count, 50-row pagination and scoped export retained. Supersedes the previous history categorization.

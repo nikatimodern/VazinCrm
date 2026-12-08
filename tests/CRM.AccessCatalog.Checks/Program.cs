@@ -158,34 +158,6 @@ Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.AllStatementsAppr
 Check(!CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.AllStatementsApproved(3,2), "Pending statement prevents approval");
 Check(CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.AllStatementsApproved(3,3), "All statements approved");
 
-// The operational queues use actual final approval and current returns, not role history.
-var queueRows = Enumerable.Range(0, 12).Select(stage => new CRM.Core.Domain.PreFactors.Entities.PreFactor
-{
-    Id = Guid.NewGuid(), Pftype = stage
-}).ToArray();
-var financialReturn = new CRM.Core.Domain.PreFactors.Entities.PreFactor { Id = Guid.NewGuid(), Pftype = 4,
-    AcceptedFinancial = false, HasReturned = true, PrePftype = 5, ReturnFromPftype = 5 };
-var salesReturn = new CRM.Core.Domain.PreFactors.Entities.PreFactor { Id = Guid.NewGuid(), Pftype = 2,
-    HasReturned = true, PrePftype = 4, ReturnFromPftype = 4 };
-var progressedReturn = new CRM.Core.Domain.PreFactors.Entities.PreFactor { Id = Guid.NewGuid(), Pftype = 3,
-    HasReturned = true, PrePftype = 2, ReturnFromPftype = 4 };
-var deletedApproved = new CRM.Core.Domain.PreFactors.Entities.PreFactor { Id = Guid.NewGuid(), Pftype = 6, IsDeleted = true };
-var returnedToSupply = new CRM.Core.Domain.PreFactors.Entities.PreFactor { Id = Guid.NewGuid(), Pftype = 1,
-    HasReturned = true, PrePftype = 2, ReturnFromPftype = 2 };
-var queueVisible = queueRows.Concat(new[] { financialReturn, salesReturn, progressedReturn, deletedApproved, returnedToSupply }).AsQueryable();
-var queuePending = new[] { queueRows[1].Id, queueRows[4].Id, queueRows[5].Id, financialReturn.Id, returnedToSupply.Id }.AsQueryable();
-var (queueApproved, queueRejected) = CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.ApprovalHistory(queueVisible, queuePending);
-Check(queueApproved.Select(p => p.Id).ToHashSet().SetEquals(new[] { queueRows[6].Id, queueRows[7].Id }),
-    "Operational approved queue contains only active final stages");
-Check(queueRejected.Select(p => p.Id).ToHashSet().SetEquals(new[] { salesReturn.Id }),
-    "Operational rejected queue excludes pending returns, historical return stage, and progressed returns");
-Check(!queueApproved.Select(p => p.Id).Intersect(queueRejected.Select(p => p.Id)).Any() &&
-    !queueApproved.Select(p => p.Id).Intersect(queuePending).Any() &&
-    !queueRejected.Select(p => p.Id).Intersect(queuePending).Any(), "Operational approval queues do not overlap");
-var (_, readOnlyRejected) = CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.ApprovalHistory(queueVisible, Array.Empty<Guid>().AsQueryable());
-Check(readOnlyRejected.Select(p => p.Id).ToHashSet().SetEquals(new[] { financialReturn.Id, salesReturn.Id, returnedToSupply.Id }),
-    "Current returned records are visible in rejection history when not actionable");
-
 var pricing = new CRM.Core.Domain.PreFactors.Entities.PreFactor
 {
     OfficialType = 1,

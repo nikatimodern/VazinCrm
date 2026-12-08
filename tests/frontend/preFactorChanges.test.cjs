@@ -287,12 +287,12 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(filter.page, 2);
     assert.equal(filter.filt.CusFilterChd, true);
     await handlers.GetStandalonePreFactors();
-    controls['input[name="preFactorApprovalFilter"]:checked'].value = "3";
+    controls['input[name="preFactorApprovalFilter"]:checked'].value = "-1";
     await handlers.GetStandalonePreFactors();
-    assert.equal(requests[1].data.approvalStatus, 3);
+    assert.equal(requests[1].data.approvalStatus, -1);
     requests[0].onSuccess({ data: { html: "stale" } });
     assert.equal(rendered.length, 0);
-    requests[1].onSuccess({ data: { html: "current", count: 2, totalCount: 2, page: 1, pageSize: 50, filterCounts: { "1": 3, "3": 2 } } });
+    requests[1].onSuccess({ data: { html: "current", count: 2, totalCount: 2, page: 1, pageSize: 50, filterCounts: { "1": 3, "-1": 2 } } });
     assert.equal(rendered[0], "current");
     assert.equal(badges[0].textContent, Number(3).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-count]"].textContent, Number(2).toLocaleString("fa-IR"));
@@ -300,10 +300,10 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(controls["[data-pf-list-pages]"].textContent, Number(1).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-next]"].disabled, true);
     await handlers.exportStandalonePreFactors();
-    assert.equal(requests[2].data.approvalStatus, 3);
+    assert.equal(requests[2].data.approvalStatus, -1);
     assert.equal(Object.hasOwn(requests[2].data, "pageSize"), false);
     await handlers.GetStandalonePreFactors(true, 2);
-    requests[3].onSuccess({ data: { html: "second page", count: 20, totalCount: 70, page: 2, pageSize: 50, filterCounts: { "1": 3, "3": 70 } } });
+    requests[3].onSuccess({ data: { html: "second page", count: 20, totalCount: 70, page: 2, pageSize: 50, filterCounts: { "1": 3, "-1": 70 } } });
     assert.equal(controls["[data-pf-list-count]"].textContent, Number(20).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-pages]"].textContent, Number(2).toLocaleString("fa-IR"));
     assert.equal(controls["[data-pf-list-prev]"].disabled, false);
