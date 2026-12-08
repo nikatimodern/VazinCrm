@@ -175,10 +175,9 @@
                             <div class="pf-accepted-card__row"><span>کارشناس تأمین</span><strong>@(card.SupplyExpert ?? "-")</strong></div>
                         </section>
 
-                        @if (!showMore) {
+                        @if (!canRenderWorkflow) {
                             <section class="pf-accepted-card__section pf-compact-empty" aria-label="عملیات">
                                 <h3><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
-                                <div class="pf-compact-empty__message">عملیات قابل انجامی وجود ندارد.</div>
                             </section>
                         }
                     </div>
@@ -206,6 +205,7 @@
                     }
                     @if (canRenderWorkflow) {
                         <div class="pf-accepted-card__workflow pf-compact-operations" aria-label="عملیات پیش‌فاکتور">
+                            <h3 class="pf-compact-operations__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                             <div class="pf-compact-operations__header">
                             @if (showMore) {
                                 <button type="button" class="pf-compact-btn pf-compact-btn--neutral pf-compact-toggle collapsed"
@@ -222,7 +222,7 @@
                                         disabled="@(!orderButtonEnabled)"
                                         title="@(!orderButtonEnabled ? "حواله‌ای وجود ندارد و ثبت در وضعیت فعلی پیش‌فاکتور مجاز نیست" : "حواله‌های تولید")"
                                         onclick="showPreFactorOrderCards(this)">
-                                    <i class="fa fa-industry" aria-hidden="true"></i> حواله تولید
+                                    <i class="fa fa-industry" aria-hidden="true"></i> <span class="pf-fixed-document-label">حواله تولید</span>
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد حواله‌های تولید"><bdi class="pf-accepted-card__counter-value">@details.OrderNumbers.Count</bdi></span>
                                 </button>
                             }
@@ -232,7 +232,7 @@
                                         title="@(!item.CustomerId.HasValue ? "ابتدا مشتری را مشخص کنید" : statementTitle)"
                                         onclick="@(item.CustomerId.HasValue ? $"ShowPreFactorInvoiceList('{item.Id}', '{item.SerialNumber}', {hideAddInvoiceBtns.ToString().ToLower()})" : null)">
                                     <i class="fa fa-wallet" aria-hidden="true"></i>
-                                    صورتحساب
+                                    <span class="pf-fixed-document-label">صورتحساب</span>
                                     <span class="pf-accepted-card__view-factors-count @statementClass" aria-label="@statementTitle"><bdi class="pf-accepted-card__counter-value">@details.VisibleStatementCount</bdi></span>
                                 </button>
                             }
@@ -244,7 +244,7 @@
                                         aria-pressed="false" data-pf-id="@item.Id" data-pf-serial="@item.SerialNumber" data-pf-pass-type="@passType" data-pf-invoice-modal="@standalone.ToString().ToLowerInvariant()"
                                         disabled="@(!hasErpInvoices)" title="@factorButtonTitle" onclick="showPreFactorInvoices(this)">
                                     <i class="fa fa-eye" aria-hidden="true"></i>
-                                    مشاهده فاکتورها
+                                    <span class="pf-fixed-document-label">مشاهده فاکتورها</span>
                                     <span class="pf-accepted-card__view-factors-count" aria-label="تعداد فاکتورهای ERP"><bdi class="pf-accepted-card__counter-value">@erpInvoiceCount</bdi></span>
                                 </button>
                             }
@@ -253,7 +253,6 @@
                             </div>
                             @if (showMore) {
                                 <section id="@operationsId" class="pf-compact-more" aria-label="عملیات">
-                                    <h3 class="pf-compact-more__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                                     <div class="pf-compact-more__content">
                                     @if (showApproveGroup || showReturnGroup || showAssignmentGroup) {
                                     <div class="pf-compact-primary" role="group" aria-label="عملیات فرآیند">
