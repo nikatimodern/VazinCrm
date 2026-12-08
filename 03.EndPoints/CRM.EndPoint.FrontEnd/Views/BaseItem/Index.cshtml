@@ -91,22 +91,29 @@
             <section class="InfoData bank-accounts-panel" aria-labelledby="bankAccountsHeading">
                 <div class="bank-accounts-toolbar">
                     <div class="bank-accounts-toolbar__filters">
-                        <input type="search" id="bankAccountSearchId" class="form-control form-control-sm bank-accounts-toolbar__search" placeholder="جستجو" aria-label="جستجو در حساب‌های بانکی" />
-                        <label for="bankAccountTypeId" class="bank-accounts-toolbar__filter-label">نمایش:</label>
-                        <select class="form-select form-select-sm" id="bankAccountTypeId" aria-label="فیلتر حساب‌های بانکی">
+                        <div class="bank-accounts-toolbar__search-wrap">
+                            <i class="fa fa-search" aria-hidden="true"></i>
+                            <input type="search" id="bankAccountSearchId" class="form-control form-control-sm bank-accounts-toolbar__search" placeholder="جستجوی نام، بانک، کارت، حساب یا شبا" aria-label="جستجو در حساب‌های بانکی" />
+                        </div>
+                        <div class="bank-accounts-toolbar__field">
+                            <label for="bankAccountTypeId" class="bank-accounts-toolbar__filter-label">مالک حساب:</label>
+                            <select class="form-select form-select-sm" id="bankAccountTypeId" aria-label="فیلتر حساب‌های بانکی">
                             <option value="-1" selected>همه</option>
                             @foreach (var accountType in Enum.GetValues<BankAccountTypeEnum>()) {
                                 <option value="@((int)accountType)">@(accountType.GetDescription())</option>
                             }
-                        </select>
-                        <label for="bankAccountPageSize" class="bank-accounts-toolbar__filter-label">نمایش</label>
-                        <select class="form-select form-select-sm" id="bankAccountPageSize" aria-label="تعداد ردیف حساب‌های بانکی در هر صفحه">
+                            </select>
+                        </div>
+                        <div class="bank-accounts-toolbar__field bank-accounts-toolbar__page-size">
+                            <label for="bankAccountPageSize" class="bank-accounts-toolbar__filter-label">تعداد:</label>
+                            <select class="form-select form-select-sm" id="bankAccountPageSize" aria-label="تعداد ردیف حساب‌های بانکی در هر صفحه">
                             <option value="5" selected>۵</option>
                             <option value="20">۲۰</option>
                             <option value="100">۱۰۰</option>
                             <option value="-1">همه</option>
-                        </select>
-                        <span class="bank-accounts-toolbar__filter-label">ردیف</span>
+                            </select>
+                            <span class="bank-accounts-toolbar__filter-label">ردیف</span>
+                        </div>
                     </div>
                     @if (canManageBankAccounts) {
                         <button type="button" class="buttonGreen2 bank-accounts-toolbar__add" onclick="openAddBankAccountFromSettings()">
@@ -123,7 +130,7 @@
                         <th>شماره کارت</th>
                         <th>شماره حساب</th>
                         <th>شماره شبا</th>
-                        <th>نوع حساب</th>
+                        <th>رسمیت حساب</th>
                         <th>وضعیت</th>
                         <th>نمایش به مشتری</th>
                         <th>عملیات</th>
@@ -576,43 +583,52 @@
         };
         let modelGetBankAccounts = { _type: -1 };
         const getAllBankAccount = () => {
+            const searchInput = document.getElementById("bankAccountSearchId");
+            const typeInput = document.getElementById("bankAccountTypeId");
+            const pageSizeInput = document.getElementById("bankAccountPageSize");
+            if ($.fn.dataTable.isDataTable("#bankAccountTable")) {
+                AllBankAccountTbl = $("#bankAccountTable").DataTable();
+                return;
+            }
+            modelGetBankAccounts._type = Number(typeInput.value);
             AllBankAccountTbl = $("#bankAccountTable").DataTable(
                 {
                     paging: true,
-                    pageLength: 5,
+                    pageLength: Number(pageSizeInput.value),
                     lengthMenu: [
                         [5, 20, 100, -1],
                         ["۵", "۲۰", "۱۰۰", "همه"],
                     ],
                     processing: true,
                     serverSide: true,
-                    filter: true,
-                    scrollCollapse: true,
-                    scrollY: "300px",
+                    searching: true,
+                    autoWidth: false,
+                    scrollX: true,
                     ordering: true,
-                    order: [[-1, "asc"]],
+                    order: [[0, "asc"]],
                     ajax: {
                         url: "/Accountancy/GetAllBankAccount",
                         type: "POST",
                         data: (d) => {
                             d.model = JSON.stringify(modelGetBankAccounts);
+                            d.search.value = searchInput.value.trim();
                         },
                     },
                     language: languageDatatable,
 
                     columnDefs: [
                         {
-                            targets: [1, 2, 3, 4, 5, 6, 7],
+                            targets: [1, 2, 3, 4, 5, 6, 7, 8],
                             orderable: false,
                         },
                     ],
 
                     columns: [
-                        { data: "accountName", name: "AccountName", autoWidth: true },
-                        { data: "bankName", name: "BankName", autoWidth: true },
-                        { data: "cartNumber", name: "CartNumber", autoWidth: true },
-                        { data: "accountNumber", name: "AccountNumber", autoWidth: true },
-                        { data: "shebaNumber", name: "ShebaNumber", autoWidth: true },
+                        { data: "accountName", name: "AccountName", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-name" },
+                        { data: "bankName", name: "BankName", defaultContent: "-", render: $.fn.dataTable.render.text() },
+                        { data: "cartNumber", name: "CartNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
+                        { data: "accountNumber", name: "AccountNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
+                        { data: "shebaNumber", name: "ShebaNumber", defaultContent: "-", render: $.fn.dataTable.render.text(), className: "bank-accounts-number" },
                         {
                             data: "officialType", name: "OfficialType", autoWidth: true,
                             render: function (data) {
@@ -624,12 +640,12 @@
                             render: function (data, type, row) {
                                 if (!canManageBankAccounts) return data ? "فعال" : "غیرفعال";
                                 return `
-                                <div class="d-flex flex-column justify-content-between align-items-center gap-2">
-                                    <label class="form-check-label ${data ? "" : "text-muted"}" for="activeBank">${data ? "فعال" : "غیرفعال"}</label>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="activeBank" ${data ? "checked" : ""} onchange="updateBankAccountActive(this, '${row.id}')">
-                                    </div>
-                                </div>`;
+                                <label class="bank-accounts-status ${data ? "is-active" : "is-inactive"}">
+                                    <span class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" aria-label="تغییر وضعیت حساب" ${data ? "checked" : ""} onchange="updateBankAccountActive(this, '${row.id}')">
+                                    </span>
+                                    <span>${data ? "فعال" : "غیرفعال"}</span>
+                                </label>`;
                             },
                         },
                         {
@@ -643,7 +659,7 @@
                                 const visible = data && row.active;
 
                                 return `
-                                    <button type="button" class="icon-button" title="${data ? "عدم نمایش به مشتری" : "نمایش به مشتری"}" 
+                                    <button type="button" class="icon-button bank-accounts-visibility" aria-label="${data ? "عدم نمایش به مشتری" : "نمایش به مشتری"}" title="${!row.active ? "حساب غیرفعال است" : data ? "عدم نمایش به مشتری" : "نمایش به مشتری"}" 
                                         ${!row.active || !canManageBankAccounts ? "disabled" : ""}
                                         onclick="updateBankAccountActive({ checked: ${!data} }, '${row.id}', 'showToCustomer')">
                                         <i class="fa ${visible ? "fa-eye text-success" : "fa-eye-slash text-muted"}"></i>
@@ -657,8 +673,8 @@
                                 if (!canManageBankAccounts) return "-";
                                 return `
                                 <div class="inline-flex-center gap-1">
-                                    <button type="button" class="icon-button icon-button--green" onclick='ShowUpdateBankAccountItem("${row.id}")'><i class="fa fa-pencil"></i></button>
-                                    <button type="button" class="icon-button icon-button--red" onclick='DelBankAccountItem("${row.id}")'><i class="fa fa-trash"></i></button>
+                                    <button type="button" title="ویرایش" aria-label="ویرایش حساب" class="icon-button icon-button--green" onclick='ShowUpdateBankAccountItem("${row.id}")'><i class="fa fa-pencil"></i></button>
+                                    <button type="button" title="حذف" aria-label="حذف حساب" class="icon-button icon-button--red" onclick='DelBankAccountItem("${row.id}")'><i class="fa fa-trash"></i></button>
                                 </div>
                             `;
                             },
@@ -677,11 +693,22 @@
                         topStart: null,
                     },
                 });
-            document.getElementById("bankAccountSearchId").addEventListener("input", debounce(event => {
-                AllBankAccountTbl.search(event.target.value).draw();
-            }, 300));
-            document.getElementById("bankAccountPageSize").addEventListener("change", event => {
-                AllBankAccountTbl.page.len(Number(event.target.value)).draw();
+            // Keep the search timer local to this table; no dependency on a global debounce.
+            let searchTimer;
+            $(searchInput).off(".bankAccounts").on("input.bankAccounts search.bankAccounts", () => {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => {
+                    AllBankAccountTbl.search(searchInput.value.trim()).draw();
+                }, 300);
+            });
+            $(typeInput).off(".bankAccounts").on("change.bankAccounts", () => {
+                clearTimeout(searchTimer);
+                modelGetBankAccounts._type = Number(typeInput.value);
+                AllBankAccountTbl.search(searchInput.value.trim()).draw();
+            });
+            $(pageSizeInput).off(".bankAccounts").on("change.bankAccounts", () => {
+                clearTimeout(searchTimer);
+                AllBankAccountTbl.search(searchInput.value.trim()).page.len(Number(pageSizeInput.value)).draw();
             });
         };
 
@@ -831,28 +858,21 @@
                 });
         };
         const DelBankAccountItemOk = async (id) => {
-
-            $("#FLshowLoading").css("display", "");
-            axios(`/Accountancy/DelBankAccountItem/${id}`).then(async (res) => {
-                if (res.status === 200) {
-                    AllBankAccountTbl.ajax.reload();
-                    toastifySuccess("با موفقیت حذف شد!");
-                }
+            try {
+                await sendApiRequest({
+                    url: `/Accountancy/DelBankAccountItem/${id}`,
+                    method: "GET",
+                    successMsg: "با موفقیت حذف شد!",
+                    onSuccess: () => AllBankAccountTbl?.ajax.reload(null, false),
+                });
+            } finally {
                 $("#FLshowLoading").css("display", "none");
-
-            }).catch(() => {
-                setTimeout(() => DelBankAccountItemOk(id), 3000);
-            });
-
+            }
         };
 
         const ShowUpdateBankAccountItem = async (id) => {
             await toggleAddBankAccountModal({ id, onSaved: refreshBankAccountTable });
         };
 
-        document.getElementById("bankAccountTypeId").addEventListener("change", (e) => {
-            modelGetBankAccounts._type = Number(e.target.value);
-            AllBankAccountTbl.ajax.reload();
-        });
     </script>
 }

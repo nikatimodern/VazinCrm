@@ -732,3 +732,138 @@
         font-size:13px;
     }
 }
+
+/* Company settings: compact bank-account toolbar and table, scoped to this section. */
+#settingsCompanyWorkspace .bank-accounts-section-title {
+    margin:0 0 7px;
+    color:var(--ops-primary,#004944);
+    font:700 16px/1.8 IRANSansBold,sans-serif;
+}
+#settingsCompanyWorkspace .bank-accounts-panel { display:block; min-width:0; padding:9px; }
+#settingsCompanyWorkspace .bank-accounts-toolbar {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin-bottom:9px;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__filters {
+    display:flex;
+    flex:1 1 auto;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:8px 14px;
+    min-width:0;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__search-wrap {
+    position:relative;
+    flex:1 1 270px;
+    min-width:200px;
+    max-width:440px;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__search-wrap > i {
+    position:absolute;
+    inset-inline-start:10px;
+    top:50%;
+    transform:translateY(-50%);
+    color:#667875;
+    pointer-events:none;
+    font-size:12px;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__search {
+    width:100%;
+    padding-inline-start:30px;
+    text-align:start;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__field {
+    display:flex;
+    flex:0 0 auto;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__filter-label {
+    flex:none;
+    margin:0;
+    color:var(--ops-primary,#004944);
+    font-size:12px;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__field .form-select { width:175px; }
+#settingsCompanyWorkspace .bank-accounts-toolbar__page-size .form-select { width:70px; }
+#settingsCompanyWorkspace .bank-accounts-toolbar :is(.form-control,.form-select) {
+    min-height:32px;
+    height:32px;
+    font-size:12px;
+}
+#settingsCompanyWorkspace .bank-accounts-toolbar__add {
+    display:inline-flex;
+    flex:0 0 auto;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    min-height:32px;
+    padding:4px 10px;
+    margin-inline-start:auto;
+    white-space:nowrap;
+    border:0;
+    font-size:12px;
+}
+#settingsCompanyWorkspace .bank-accounts-panel .dt-container {
+    padding:0;
+    border:0;
+    border-radius:0;
+}
+#settingsCompanyWorkspace .bank-accounts-panel .dt-scroll {
+    border:1px solid var(--ops-border,#DDE1E8);
+    border-radius:6px;
+    overflow:hidden;
+}
+#settingsCompanyWorkspace .bank-accounts-panel table { width:100% !important; margin:0 !important; }
+#settingsCompanyWorkspace .bank-accounts-panel table :is(th,td) {
+    vertical-align:middle;
+    text-align:center;
+}
+#settingsCompanyWorkspace .bank-accounts-panel table thead th { white-space:nowrap; padding:7px 8px; }
+#settingsCompanyWorkspace .bank-accounts-panel .dt-container table tbody td { padding:6px 8px !important; }
+#settingsCompanyWorkspace .bank-accounts-panel .bank-accounts-name { text-align:start; min-width:160px; }
+#settingsCompanyWorkspace .bank-accounts-panel .bank-accounts-number {
+    direction:ltr;
+    unicode-bidi:isolate;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+}
+#settingsCompanyWorkspace .bank-accounts-status {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    margin:0;
+    white-space:nowrap;
+    cursor:pointer;
+    font-size:12px;
+}
+#settingsCompanyWorkspace .bank-accounts-status.is-active { color:var(--ops-action,#00665C); }
+#settingsCompanyWorkspace .bank-accounts-status.is-inactive { color:#777; }
+#settingsCompanyWorkspace .bank-accounts-status .form-switch { padding:0; margin:0; min-height:0; }
+#settingsCompanyWorkspace .bank-accounts-status .form-check-input { float:none; margin:0; cursor:pointer; }
+#settingsCompanyWorkspace .bank-accounts-status .form-check-input:checked {
+    background-color:var(--ops-action,#00665C);
+    border-color:var(--ops-action,#00665C);
+}
+#settingsCompanyWorkspace .bank-accounts-panel .icon-button { min-width:27px; min-height:27px; }
+#settingsCompanyWorkspace .bank-accounts-visibility {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    background:transparent;
+    border:1px solid transparent;
+    border-radius:5px;
+}
+#settingsCompanyWorkspace .bank-accounts-visibility:not(:disabled):hover { background:#E7F3F0; border-color:#CCDAD6; }
+#settingsCompanyWorkspace .bank-accounts-visibility:disabled { opacity:.65; cursor:default; }
+#settingsCompanyWorkspace .bank-accounts-panel .dt-layout-row:last-child { margin:8px 0 0; align-items:center; }
+@media(max-width:767px) {
+    #settingsCompanyWorkspace .bank-accounts-toolbar__filters { flex-basis:100%; }
+    #settingsCompanyWorkspace .bank-accounts-toolbar__search-wrap { flex-basis:100%; max-width:none; }
+}

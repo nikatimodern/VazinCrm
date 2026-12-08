@@ -298,30 +298,26 @@ public sealed class AccountancyRepository(CRMContextDb db) : IAccountancyReposit
         var pageSize = table.Length;
         var sortColumn = table.SortColumn;
         var sortColumnDirection = table.SortDirection;
-        var searchValue = table.Search;
+        var searchValue = table.Search?.Trim();
         var recordsTotal = await db.BankAccounts.CountAsync(ct);
-        var dataF = db.BankAccounts.AsQueryable();
-        if (!(string.IsNullOrEmpty(sortColumn) && string.IsNullOrEmpty(sortColumnDirection)))
-        {
-            if (sortColumnDirection == "asc")
-            {
-                dataF = sortColumn switch
-                {
-                    "AccountName" => dataF.OrderBy(f => f.AccountName),
-                    _ => dataF.OrderBy(f => f.CreateDate)};
-            }
-            else
-            {
-                dataF = sortColumn switch
-                {
-                    "AccountName" => dataF.OrderByDescending(f => f.AccountName),
-                    _ => dataF.OrderByDescending(f => f.CreateDate)};
-            }
-        }
+        var dataF = db.BankAccounts.AsNoTracking();
 
-        if (!string.IsNullOrEmpty(searchValue))
+        if (!string.IsNullOrWhiteSpace(searchValue))
         {
-            dataF = dataF.Where(m => m.AccountName.Contains(searchValue));
+            var text = searchValue.Replace('ي', 'ی').Replace('ك', 'ک');
+            var number = string.Concat(text.Select(c => c >= '۰' && c <= '۹' ? (char)('0' + c - '۰')
+                : c >= '٠' && c <= '٩' ? (char)('0' + c - '٠') : c))
+                .Replace(" ", "").Replace("-", "").ToUpperInvariant();
+            dataF = dataF.Where(m =>
+                (m.AccountName ?? "").Replace("ي", "ی").Replace("ك", "ک").Contains(text) ||
+                (m.BankName ?? "").Replace("ي", "ی").Replace("ك", "ک").Contains(text) ||
+                (m.BankAccountTypeTxt ?? "").Replace("ي", "ی").Replace("ك", "ک").Contains(text) ||
+                (number.Length > 0 && (
+                    (m.CartNumber ?? "").Replace(" ", "").Replace("-", "").Contains(number) ||
+                    (m.AccountNumber ?? "").Replace(" ", "").Replace("-", "").Contains(number) ||
+                    (m.ShebaNumber ?? "").Replace(" ", "").Replace("-", "").ToUpper().Contains(number))) ||
+                (text == "رسمی" && m.OfficialType == 1) ||
+                ((text == "غیر رسمی" || text == "غیررسمی") && m.OfficialType != 1));
         }
 
         if (type.HasValue && type != -1)
@@ -331,9 +327,17 @@ public sealed class AccountancyRepository(CRMContextDb db) : IAccountancyReposit
 
         // Counts must be computed before Skip/Take for DataTables server-side paging.
         var recordsFiltered = await dataF.CountAsync(ct);
+        var ordered = (sortColumn, sortColumnDirection) switch
+        {
+            ("AccountName", "desc") => dataF.OrderByDescending(f => f.AccountName),
+            ("AccountName", _) => dataF.OrderBy(f => f.AccountName),
+            (_, "desc") => dataF.OrderByDescending(f => f.CreateDate),
+            _ => dataF.OrderBy(f => f.CreateDate)
+        };
+        var page = ordered.ThenBy(f => f.Id).Skip(Math.Max(0, skip));
         if (pageSize != -1)
-            dataF = dataF.Skip(skip).Take(pageSize);
-        var data = await dataF.ToListAsync(ct);
+            page = page.Take(Math.Max(1, pageSize));
+        var data = await page.ToListAsync(ct);
         return new(draw, recordsFiltered, recordsTotal, data);
     }
 }
