@@ -156,6 +156,16 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         return ExcelExportService.ExportToExcel(rows, columns, "Accountancy");
     }
 
+    // The received-check page is not the retired role-specific cartable.
+    [HttpGet, Authorize(Policy = "NotCustomerOnly")]
+    public async Task<IActionResult> GetReceivedCheckPaymentsPartial(string serVal, int type = 1, CancellationToken ct = default)
+    {
+        if (!await access.HasViewAsync("Check", ct) || !(await access.GetCartableAccessAsync(ct)).Invoice) return Forbid();
+        if (type is not (-1 or 1 or 2 or 3)) return BadRequest();
+        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal,
+            CartableEnum.کارشناس_مالی, type, PayTypeEnum.چکی), ct));
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetAllPaymentPartial(int type, Guid id, int passType, bool depositsOnly = false, bool realizedDepositsOnly = false, bool returnsOnly = false, CancellationToken ct = default)
     {

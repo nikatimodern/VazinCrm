@@ -444,7 +444,7 @@ test("unified request queue uses scoped server paging, clears batch selection an
                 return { isCurrent: () => version === current };
             } }
         },
-        requestSelection: { hideSelectionMode: () => cleared++, restoreSelection: () => {} },
+        requestSelection: { hideSelectionMode: () => cleared++, refresh: () => {} },
         sendApiRequest: async opts => { calls.push(opts); }
     };
     const load = vm.runInNewContext(source.slice(start, end) + "\nGetCartableRequestAmounts", context);

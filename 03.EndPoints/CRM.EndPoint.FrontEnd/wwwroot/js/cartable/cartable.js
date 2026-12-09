@@ -134,6 +134,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     initCartableViewport();
     initCartableMobileSearch();
     showTaminDropdown();
+    void refreshCounterCartable();
     
     //////////////////////preFactor//////////////////////
     initSearchInput("searchId", GetPreFactorPartial);
@@ -170,7 +171,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     initSearchInput("cartableRequestSearch", () => GetCartableRequestAmounts());
     initChangeRadio("cartableRequestFilter", () => GetCartableRequestAmounts());
     const requestPane = document.getElementById("CRequestAmountsId");
-    if (requestPane) window.cartableRequestAdvancedFilter = {};
+    if (requestPane) {
+        window.cartableRequestAdvancedFilter = {};
+        const defaultStatus = requestPane.dataset.defaultStatus;
+        requestPane.querySelectorAll("input[name='cartableRequestFilter']").forEach(radio =>
+            radio.checked = radio.value === defaultStatus);
+        initCartableRequestSelection(requestPane);
+    }
     requestPane?.querySelector("[data-request-filter]")?.addEventListener("change", () => GetCartableRequestAmounts());
     requestPane?.querySelector("[data-request-refresh]")?.addEventListener("click", () =>
         GetCartableRequestAmounts(Number(requestPane.dataset.page || 1)));
@@ -544,6 +551,7 @@ const GetCartableRequestAmounts = async (page = 1) => {
     const scroll = pane.querySelector("[data-request-scroll]");
     const batch = pane.querySelector("#requestSelectionModeBtn");
     if (batch) batch.disabled = true;
+    let loaded = false;
     try {
         await sendApiRequest({
             skeleton: { target: container, retry: () => GetCartableRequestAmounts(params.page) },
@@ -564,12 +572,13 @@ const GetCartableRequestAmounts = async (page = 1) => {
                 pane.querySelector("[data-request-next]").disabled = data.page >= pages;
                 pane.querySelectorAll("[data-request-status-count]").forEach(badge =>
                     badge.textContent = format(data.filterCounts?.[badge.dataset.requestStatusCount]));
-                requestSelection?.restoreSelection();
+                loaded = true;
+                requestSelection?.refresh();
                 if (pageChanged && scroll) scroll.scrollTop = 0;
             }
         });
     } finally {
-        if (read.isCurrent() && batch) batch.disabled = !container.querySelector(".card-checkbox");
+        if (read.isCurrent() && batch) batch.disabled = !loaded;
     }
 };
 
@@ -591,7 +600,6 @@ const GetCartableTransfers = async () => {
 };
 
 
-const requestContentElm = document.getElementById("cartableRequestContent");
 let requestSelection;
 
 let dealTbl;
@@ -902,22 +910,49 @@ const toggleFinancialStatusDeal = async (id, status) => {
 
 ////////////////////////////////////////////////////////
 
-if (requestContentElm && document.getElementById("requestSelectionModeBtn")) {
-    requestSelection = new SelectionManager({
-        container: requestContentElm,
+function initCartableRequestSelection(pane) {
+    const content = pane.querySelector("#cartableRequestContent");
+    const toggle = pane.querySelector("#requestSelectionModeBtn");
+    if (!content || !toggle || requestSelection) return;
+
+    const selection = new SelectionManager({
+        container: content,
         selectionBar: "#requestSelectionBar",
         toggleBtn: "#requestSelectionModeBtn",
         itemSelector: ".layered-card",
         checkboxSelector: ".card-checkbox",
-        onAction: async (selectedIds) => {
-            if (selectedIds.length === 0) {
+        onAction: async selectedIds => {
+            if (!selectedIds.length) {
                 toastifyError("لطفاً ابتدا درخواست‌های مورد نظر را انتخاب کنید.");
                 return;
             }
-            
             await showSetAmountPaymentItemModal(selectedIds);
         },
     });
+    requestSelection = selection;
+    // The document-level SelectionManager listener must not start an empty selection.
+    toggle.addEventListener("click", async event => {
+        event.stopPropagation();
+        if (toggle.disabled) return;
+        if (!content.querySelector(".card-checkbox")) {
+            const pending = pane.querySelector("input[name='cartableRequestFilter'][value='2']");
+            if (pending && !pending.checked) {
+                pending.checked = true;
+                await GetCartableRequestAmounts();
+            }
+        }
+        if (!pane.isConnected || toggle.disabled) return;
+        if (!content.querySelector(".card-checkbox")) {
+            toastifyError("در این صفحه درخواست قابل پرداخت وجود ندارد.");
+            return;
+        }
+        selection.refresh();
+        selection.showSelectionMode();
+    });
+    window.PageRuntime?.current?.signal?.addEventListener("abort", () => {
+        selection.destroy();
+        if (requestSelection === selection) requestSelection = undefined;
+    }, { once: true });
 }
 
 ////////////////////////////////////////////////////////

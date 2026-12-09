@@ -79,9 +79,9 @@
 
             try {
                 await sendApiRequest({
-                    url: `/Accountancy/GetAllPaymentCartablePartial`,
+                    url: `/Accountancy/GetReceivedCheckPaymentsPartial`,
                     skeleton: { target: "#receivedChecksContentId" },
-                    params: { serVal: val, type: type, cartable: 7, payType: 2 },
+                    params: { serVal: val, type: type },
                     onSuccess: function (res) {
                         const data = res.data;
                         document.getElementById("receivedChecksContentId").innerHTML = data.html;

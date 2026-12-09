@@ -1881,18 +1881,30 @@ const initializeHeaderAccess = () => {
 };
 
 
-function refreshCounterCartable() {
-    sendApiRequest({
-        url: `/Cartable/GetCountEnvelope`,
+let envelopeReadVersion = 0;
+async function refreshCounterCartable() {
+    const version = ++envelopeReadVersion;
+    const userId = window.userContext?.id;
+    const data = await sendApiRequest({
+        url: "/Cartable/GetCountEnvelope",
         showLoading: false,
-    }).then((data) => {
-        if (!data) return;
-        locationTabIdEnvelope = data.cartableTab || undefined;
-        setCountEnvelope(data.countObj);
-        setCountEmail(data.emailsCount);
-        setCountChat(data.chatsCount);
     });
+    if (!data || version !== envelopeReadVersion || userId !== window.userContext?.id) return;
+    locationTabIdEnvelope = data.cartableTab || undefined;
+    setCountEnvelope(data.countObj);
+    setCountEmail(data.emailsCount);
+    setCountChat(data.chatsCount);
 }
+
+window.addEventListener("erp:access-state", event => {
+    const relevant = ["cartable", "prefactor", "accountancy", "requestamount", "payment", "cashier", "transfer", "email", "chat"];
+    if (!event.detail?.entities?.some(entity => relevant.includes(entity))) return;
+    ++envelopeReadVersion;
+    if (window.AccessLive?.can("Cartable", "View") === false) setCountEnvelope({});
+    if (document.getElementById("CountEnvelopeId") || document.getElementById("CartableTabs") ||
+        document.getElementById("CountEmailId") || document.getElementById("CountChatId"))
+        void refreshCounterCartable();
+});
 
 
 const setCountChat = (chatsCount) => {
@@ -1951,22 +1963,23 @@ const setCountEmail = (emailsCount) => {
 };
 
 
-const setCountEnvelope = (countObj) => {
+const setCountEnvelope = (countObj = {}) => {
+    const countValue = value => Math.max(0, Number(value) || 0);
     const countResult = {
         preFactors: {
-            count: countObj.preFactorCount || 0,
+            count: countValue(countObj?.preFactorCount),
             id: "TPreFactorsId",
         },
         invoices: {
-            count: countObj.invoiceCount || 0,
+            count: countValue(countObj?.invoiceCount),
             id: "TInvoicesId",
         },
         requestAmounts: {
-            count: countObj.requestAmountCount || 0,
+            count: countValue(countObj?.requestAmountCount),
             id: "TRequestAmountsId",
         },
         transfers: {
-            count: countObj.transferCount || 0,
+            count: countValue(countObj?.transferCount),
             id: "TTransfersId",
         },
     };

@@ -438,8 +438,8 @@ async function submitSupplyFactorModal() {
                 getAllSupplyFactors();
             }
             
-            if (typeof GetDealFinancialExpert === "function") {
-                GetDealFinancialExpert();
+            if (typeof GetCartableDeals === "function") {
+                GetCartableDeals();
             }
             
             if (typeof refreshDealSupplyFactors === "function") {
@@ -495,8 +495,8 @@ const deleteSupplyFactor = async (id) => {
                 getAllSupplyFactors();
             }
             
-            if (typeof GetDealFinancialExpert === "function") {
-                GetDealFinancialExpert();
+            if (typeof GetCartableDeals === "function") {
+                GetCartableDeals();
             }
             
             if (typeof refreshDealSupplyFactors === "function") {

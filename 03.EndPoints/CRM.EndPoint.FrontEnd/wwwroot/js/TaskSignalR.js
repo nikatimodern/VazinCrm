@@ -127,7 +127,7 @@ connection.on("notifSystem", (text, link) => {
 
 let cartableRefreshTimer;
 connection.on("countOfPendingCartable", () => {
-    if (window.AccessLive?.can("Cartable", "View") === false || !document.getElementById("CountEnvelopeId")) return;
+    if (window.AccessLive?.can("Cartable", "View") === false || (!document.getElementById("CountEnvelopeId") && !document.getElementById("CartableTabs"))) return;
     clearTimeout(cartableRefreshTimer);
     cartableRefreshTimer = setTimeout(() => refreshCounterCartable(), 200);
 });
