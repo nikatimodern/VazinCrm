@@ -8,7 +8,7 @@
             .crm-mobile-density-exempt, .btn-close, .swal2-close,
             .buttonExcel, .buttonPrint, .btnFilter,
             .dt-paging-button, .cartable-mobile-search-clear,
-            .search-icon, .icon-button, .btn-icon
+            .search-icon, .icon-button, .btn-icon, .crm-action-icon, .crm-action-text
         ):not(:has(> svg:only-child, > i:only-child)),
         a.btn:not(.crm-mobile-density-exempt, .btn-close),
         input:is([type="button"], [type="submit"], [type="reset"]):not(.crm-mobile-density-exempt),

@@ -138,3 +138,6 @@ Search placeholders in compact toolbars should name at most two important search
 
 
 **No feature overrides for shared buttons:** once a control uses `crm-btn`, do not add page-, toolbar-, card-, or ID-specific CSS rules for its font, height, padding, colors, border, radius, hover or disabled state. Do not retain obsolete legacy button classes alongside it for visual styling. Use the shared `crm-btn--icon` variant for icon-only actions; position controls through their parent layout/utility classes. New shared variants require a reusable semantic or size need, not a single page exception. Keep status/card-specific accent semantics separate from ordinary action button styling.
+
+
+For inline status actions that are intentionally unframed, use the shared `crm-action-text` (bold purple clickable status) or `crm-action-icon` (bare neutral SVG icon) instead of a filled/outlined `crm-btn`. Use SVG rather than a typed multiplication sign for removal. Keep focus and hover affordances without a permanent background/border. In the accountancy status column, reject approval is a filled danger action; view and edit are separate actions. Viewing a realized credit payment opens its child Accountancy through the existing authorized parent lookup; settled/transferred cheque details open read-only, not the registration form.

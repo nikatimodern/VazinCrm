@@ -9620,6 +9620,29 @@ button.icon-action-counted[data-title-right] {
 }
 .crm-btn > svg { width:16px; height:16px; flex:none; }
 .crm-btn--icon { width:28px; padding:0; flex:0 0 auto; }
+
+/* Shared inline actions: status links and small SVG actions, not framed buttons. */
+.crm-action-text,
+.crm-action-icon {
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:0; margin:0; border:0; background:none; box-shadow:none;
+    color:var(--color-text-muted,#545961); cursor:pointer;
+    transition:color .15s;
+}
+.crm-action-text {
+    color:var(--color-secondary,#5811B4);
+    font-family:IRANSansBold; white-space:nowrap;
+}
+.crm-action-text:hover:not(:disabled) { text-decoration:underline; }
+.crm-action-icon { flex:0 0 auto; min-width:20px; min-height:20px; }
+.crm-action-icon svg { display:block; width:16px; height:16px; }
+.crm-action-icon:hover:not(:disabled) { color:var(--color-secondary,#5811B4); }
+:is(.crm-action-text,.crm-action-icon):focus-visible {
+    outline:2px solid var(--color-secondary,#5811B4); outline-offset:2px;
+}
+:is(.crm-action-text,.crm-action-icon):disabled {
+    color:var(--crm-btn-disabled-fg); cursor:not-allowed;
+}
 :is(.crm-btn,.crm-toolbar-icon):hover:not(:disabled) {
     background:var(--crm-btn-hover); border-color:var(--crm-btn-border);
     color:var(--crm-btn-hover-fg);

@@ -557,7 +557,7 @@ async function removeTransferInvoice(id) {
 
 async function showPayment(id, parent = false) {
     const data = await getAccountancy(id, parent);
-    if (!data) return;
+    if (!data?.accData) return;
     
     await getAllBankAccounts([{ element: "#ShowPaymentModal select[name='bankAccountId']", type: [1], isDisable: true, historicalId: data.accData.bankAccountId, historicalText: data.accData.bankAccountTxt }]);
     
@@ -578,6 +578,25 @@ async function showPayment(id, parent = false) {
     
     accData.reciveAmount = accData.accType === 2 ? accData.backWard : accData.credit;
     mySer.convertJsonToForm(accData, "ShowPaymentFormId");
+
+    // A credit settlement is a child Accountancy; cheque settlement and transfer
+    // are recorded on the cheque itself. Display those details without edit controls.
+    if (accData.payType === 2) {
+        const transfer = accData.accountancyTransfer;
+        paymentModalElm.querySelector(".beneficiaryWrapper").classList.toggle("d-none", !transfer);
+        paymentModalElm.querySelector("input[name='beneficiary']").value = transfer?.beneficiary ?? "";
+        const recipient = paymentModalElm.querySelector(".toNameWrapper");
+        recipient.classList.toggle("d-none", !transfer);
+        recipient.querySelector("label").classList.remove("d-none");
+        recipient.querySelector("label").textContent = "نام گیرنده";
+        recipient.querySelector("input").value = transfer?.toName ?? "";
+        const bankSelect = paymentModalElm.querySelector(".toBankAccountWrapperSelect");
+        const bankText = paymentModalElm.querySelector(".toBankAccountWrapperTxt");
+        bankSelect.classList.toggle("d-none", !!transfer || !accData.vosoled || !accData.bankAccountId);
+        bankText.classList.toggle("d-none", !!transfer || !accData.vosoled || !!accData.bankAccountId || !accData.bankAccountTxt);
+    } else {
+        paymentModalElm.querySelector(".toNameWrapper label").textContent = "واریز به نام";
+    }
     
     const attachList = data.listAttach;
     

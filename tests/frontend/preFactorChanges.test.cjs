@@ -591,3 +591,21 @@ test("envelope refresh uses latest response and renders newly mounted Cartable b
     await nextUser;
     assert.equal(envelope.textContent, 11);
 });
+
+
+test("payment status uses read-only child lookup and shared unframed status controls", () => {
+    const view = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/Views/Accountancy/GetAllPaymentPartial.cshtml"), "utf8");
+    const start = view.indexOf("case AccStatusEnum.در_دست_تایید:");
+    const end = view.indexOf("case AccStatusEnum.رد_شده:", start);
+    assert.ok(start >= 0 && end > start);
+    const status = view.slice(start, end);
+    assert.ok(status.includes('class="crm-btn crm-btn--danger" onclick="showModalNotAccept'));
+    assert.ok(status.includes('showPayment(\'@item.Id\', @(item.PayType == PayTypeEnum.اعتباری ? "true" : "false"))'));
+    assert.ok(status.includes('onclick="showPayment(\'@item.Id\')">منتقل شده'));
+    assert.ok(status.includes('class="crm-action-icon" aria-label="لغو وصول"'));
+    assert.ok(status.includes('class="crm-action-icon" aria-label="لغو انتقال"'));
+    assert.ok(status.includes('class="crm-action-icon" aria-label="بازگشت"'));
+    assert.ok(!status.includes("ShowEditVosolInvoiceModal"));
+    assert.ok(!status.includes("ShowEditTransferInvoiceModal"));
+    assert.ok(!status.includes(">×</button>"));
+});
