@@ -15,6 +15,7 @@ using CRM.Core.Domain.Querying;
 using CRM.Core.Domain.RequestAmounts.Repositories;
 using CRM.Core.Domain.Customers.Enum;
 using CRM.Core.Domain.Supplies.Models;
+using CRM.Infrastructures.Sql.Querying;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -168,7 +169,7 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
                 request.TargetPersonTxt = name;
     }
 
-    public async Task<RequestAmountList> GetListAsync(int type, string? search, int searchNumber, Guid? orderHeadId, string userId, bool readAll, CancellationToken ct)
+    public async Task<RequestAmountList> GetListAsync(int type, string? search, int searchNumber, Guid? orderHeadId, string userId, bool readAll, CancellationToken ct, RequestAmountTypeEnum? kind = null, int? page = null, QueryFilter? filter = null)
     {
         var baseQuery = await VisibleRequestsAsync(db.RequestAmounts.OrderByDescending(f => f.CreateDate).AsNoTracking(), ct);
         var visibleOrders = await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "View", ct);
@@ -195,12 +196,17 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
             baseQuery = baseQuery.Where(f => f.RequestNumber == searchNumber || f.Description.Contains(search) || f.TargetPersonTxt.Contains(search) || (f.RequestAmountType == RequestAmountTypeEnum.تنخواه && visibleCashiers.Any(c => c.Id == f.TargetPersonId && (c.UserTxt + " - " + c.Title).Contains(search))) || f.UserCreator.Contains(search) || f.RequestAmountSupplyFactor.Any(raSf => visibleSupplyFactors.Any(sf => sf.Id == raSf.SupplyFactorId && sf.SerialNumber == search)) || f.RequestAmountOrderHeads.Any(raOh => visibleOrders.Any(oh => oh.Id == raOh.OrderHeadId && oh.OrderNumber.ToString() == search)));
         }
 
+        if (kind.HasValue) baseQuery = baseQuery.Where(row => row.RequestAmountType == kind.Value);
+        if (filter?.HasFilter == true)
+            baseQuery = baseQuery.ApplyFilter(filter, row => row.TargetPersonId, row => row.CreateDate, row => row.UserCreatorID);
+        var statusCounts = await baseQuery.GroupBy(row => row.RequestStatus)
+            .Select(group => new { Status = group.Key, Count = group.Count() }).ToListAsync(ct);
         var filterCounts = new Dictionary<int, int>
         {
-            [-1] = await baseQuery.CountAsync(ct),
-            [1] = await baseQuery.Where(f => f.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل || f.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی).CountAsync(ct),
-            [2] = await baseQuery.Where(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت).CountAsync(ct),
-            [3] = await baseQuery.Where(f => f.RequestStatus == RequestStatusEnum.پرداخت_شده).CountAsync(ct),
+            [-1] = statusCounts.Sum(row => row.Count),
+            [1] = statusCounts.Where(row => row.Status is RequestStatusEnum.در_انتظار_تایید_مدیرعامل or RequestStatusEnum.در_انتظار_ارسال_به_مالی).Sum(row => row.Count),
+            [2] = statusCounts.Where(row => row.Status == RequestStatusEnum.در_انتظار_پرداخت).Sum(row => row.Count),
+            [3] = statusCounts.Where(row => row.Status == RequestStatusEnum.پرداخت_شده).Sum(row => row.Count),
         };
         var query = type switch
         {
@@ -209,6 +215,12 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
             3 => baseQuery.Where(f => f.RequestStatus == RequestStatusEnum.پرداخت_شده),
             _ => baseQuery
         };
+        var totalCount = filterCounts.GetValueOrDefault(type, filterCounts[-1]);
+        var pageSize = page.HasValue ? RequestAmountList.WorkQueuePageSize : 0;
+        var currentPage = page.HasValue
+            ? Math.Clamp(page.Value, 1, Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize))) : 1;
+        query = query.OrderByDescending(row => row.CreateDate).ThenByDescending(row => row.Id);
+        if (page.HasValue) query = query.Skip((currentPage - 1) * pageSize).Take(pageSize);
         var supplierFinancials = GetSupplierFinancialSummaries();
         if (!await access.HasAsync("SupplyFactor", "View", ct) ||
             !await access.HasAsync("Payment", "View", ct) ||
@@ -218,7 +230,7 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
             ra => ra.RequestAmountType == RequestAmountTypeEnum.تنخواه || ra.RequestAmountType == RequestAmountTypeEnum.عودت_به_مشتری ? null : ra.TargetPersonId,
             sf => (Guid?)sf.SupplierId, (ra, financials) => new { RequestAmount = ra, Financial = financials.FirstOrDefault() }).Select(x => new RequestAmountRow { RequestAmount = x.RequestAmount, SupplyFactorSerials = x.RequestAmount.RequestAmountSupplyFactor.Where(l => visibleSupplyFactors.Any(sf => sf.Id == l.SupplyFactorId)).Select(x => x.SupplyFactor.SerialNumber).ToList(), OrderHeadSerials = x.RequestAmount.RequestAmountOrderHeads.Where(l => visibleOrders.Any(h => h.Id == l.OrderHeadId)).Select(x => x.OrderHead.OrderNumber).ToList(), CustomerNames = x.RequestAmount.RequestAmountOrderHeads.Where(l => visibleOrders.Any(h => h.Id == l.OrderHeadId)).Select(x => x.OrderHead.CustomerTxt).ToList(), TotalPaymentAmount = x.RequestAmount.RequestAmountPayments.Sum(x => x.Amount), SupplierDebt = x.Financial != null ? x.Financial.SupplierDebt : 0, TotalSupplyFactor = x.Financial != null ? x.Financial.TotalSupplyAmount : 0, TotalSupplyPayment = x.Financial != null ? x.Financial.TotalPaidAmount : 0, }).ToListAsync(ct);
         await PopulateCashierTargetTextsAsync(data.Select(x => x.RequestAmount), ct);
-        return new(data, filterCounts);
+        return new(data, filterCounts) { Page = currentPage, PageSize = pageSize, TotalCount = totalCount };
     }
 
     public async Task<RequestAmountRow?> GetDetailsAsync(Guid id, CancellationToken ct)

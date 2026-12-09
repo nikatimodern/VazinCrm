@@ -11,6 +11,8 @@ using CRM.Core.Domain.RequestAmounts.Enums;
 using CRM.Core.Domain.Payments.Entities;
 using CRM.Core.Domain.Querying;
 using CRM.EndPoint.FrontEnd.Models.Supply;
+using CRM.EndPoint.FrontEnd.Models;
+using CRM.EndPoint.FrontEnd.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CRM.EndPoint.FrontEnd.Security;
@@ -267,6 +269,17 @@ public class RequestAmountController(ICqrsDispatcher dispatcher, DocumentAccessP
             data = result.Data.Select(row => new { row.Payment, row.RequestPaymentAmount,
                 capabilities = new { row.CanEdit, row.CanDelete } }) });
     }
+    [HttpPost]
+    public async Task<IActionResult> GetCartableRequestAmountsPartial([FromBody] CartableRequestAmountFilterVModel model, CancellationToken ct)
+    {
+        if (!(await access.GetCartableAccessAsync(ct)).RequestAmount) return Forbid();
+        if (model == null || !ModelState.IsValid || model.Type is not (-1 or 1 or 2 or 3) ||
+            model.Page < 1 || (model.Kind.HasValue && !Enum.IsDefined(model.Kind.Value))) return BadRequest();
+        if (model.filt != null) model.filt.CusFilterChd = false;
+        return Ok(await dispatcher.QueryAsync(new GetRequestAmountListQuery(model.Type,
+            model.serVal, null, model.Kind, model.Page, model.ToApplicationFilter()), ct));
+    }
+
     public async Task<IActionResult> GetAllRequestAmountsPartial(int type = -1, string search = "", Guid? orderHeadId = null, CancellationToken ct = default, Guid? pfId = null)
     {
         if (!await access.HasViewAsync("RequestAmount", ct)) return Forbid();

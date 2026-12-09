@@ -22,6 +22,12 @@ namespace CRM.EndPoint.FrontEnd.Models {
         public int Page { get; set; } = 1;
     }
 
+    public class CartableRequestAmountFilterVModel : FilterVModel {
+        public int Type { get; set; } = 1;
+        public CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum? Kind { get; set; }
+        public int Page { get; set; } = 1;
+    }
+
     public class ReportFilterVModel : FilterVModel {
         public Guid? ResultCallId { get; set; }
         public Guid? FinalResultCallId { get; set; }

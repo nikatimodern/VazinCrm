@@ -21,6 +21,9 @@ public sealed class RequestAmountEffects(FileSaver files, IHubContext<TaskHub> h
     {
         count = data.Data.Count,
         html = await views.RenderToStringAsync("GetAllRequestAmountsPartial", data.Data.Select(x => new RequestAmountVModel { RequestAmount = x.RequestAmount, SupplyFactorSerials = x.SupplyFactorSerials, OrderHeadSerials = x.OrderHeadSerials, CustomerNames = x.CustomerNames, TotalPaymentAmount = x.TotalPaymentAmount, SupplierDebt = x.SupplierDebt, TotalSupplyFactor = x.TotalSupplyFactor, TotalSupplyPayment = x.TotalSupplyPayment }).ToList()),
-        filterCounts = data.FilterCounts
+        filterCounts = data.FilterCounts,
+        page = data.Page,
+        pageSize = data.PageSize,
+        totalCount = data.TotalCount
     };
 }

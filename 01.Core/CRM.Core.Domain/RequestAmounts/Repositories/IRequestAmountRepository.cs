@@ -25,7 +25,13 @@ public class RequestAmountRow
     public decimal TotalSupplyPayment { get; set; }
 }
 
-public sealed record RequestAmountList(List<RequestAmountRow> Data, Dictionary<int, int> FilterCounts);
+public sealed record RequestAmountList(List<RequestAmountRow> Data, Dictionary<int, int> FilterCounts)
+{
+    public const int WorkQueuePageSize = 50;
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; }
+    public int TotalCount { get; init; }
+}
 public sealed class RequestPaymentRow
 {
     public Payment Payment { get; set; } = null !;
@@ -49,7 +55,7 @@ public interface IRequestAmountRepository
     Task<string?> GetTargetPersonTextAsync(RequestAmountTypeEnum type, Guid targetPersonId, CancellationToken ct);
     Task<decimal> GetPaidAmountAsync(Guid id, CancellationToken ct);
     Task<Dictionary<Guid, RequestPaymentBalance>> GetPaymentBalancesAsync(List<Guid> ids, Guid excludedPayment, CancellationToken ct);
-    Task<RequestAmountList> GetListAsync(int type, string? search, int searchNumber, Guid? orderHeadId, string userId, bool readAll, CancellationToken ct);
+    Task<RequestAmountList> GetListAsync(int type, string? search, int searchNumber, Guid? orderHeadId, string userId, bool readAll, CancellationToken ct, RequestAmountTypeEnum? kind = null, int? page = null, QueryFilter? filter = null);
     Task<RequestAmountRow?> GetDetailsAsync(Guid id, CancellationToken ct);
     Task<RequestPaymentsTable> GetPaymentsTableAsync(Guid id, TableRequest table, CancellationToken ct);
     Task<RequestAmountsTable> GetTableAsync(TableRequest table, int searchNumber, CancellationToken ct);

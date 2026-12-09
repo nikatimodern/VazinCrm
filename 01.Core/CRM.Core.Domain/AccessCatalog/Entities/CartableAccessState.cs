@@ -17,6 +17,7 @@ public sealed class CartableAccessState
     public bool ManagingRequest { get; init; }
     public bool ManagingTransfer { get; init; }
     public bool CanApproveInvoice { get; init; }
+    public bool RequestAmount => FinancialRequest || ManagingRequest;
     public bool Invoice => FinancialInvoice && CanApproveInvoice;
     public bool Financial => FinancialInvoice || FinancialRequest || FinancialDeal;
     public bool Supply => SupplyInvoice;
