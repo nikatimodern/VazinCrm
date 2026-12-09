@@ -409,3 +409,63 @@ test("invoice filters, pagination, stale responses and permission denial", async
     await exportRows();
     assert.equal(requests.length, 4);
 });
+
+
+test("unified request queue uses scoped server paging, clears batch selection and rejects stale results", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
+    const start = source.indexOf("function cartableRequestFilterModel");
+    const end = source.indexOf("const GetTransferManagingDirector", start);
+    assert.ok(start >= 0 && end > start);
+    const controls = {
+        "#cartableRequestSearch": { value: "  sample  " },
+        "#cartableRequestKind": { value: "2" },
+        "input[name='cartableRequestFilter']:checked": { value: "2" },
+        "#cartableRequestContent": { querySelector: () => ({}) },
+        "#cartableRequestCount": {},
+        "[data-request-page]": {},
+        "[data-request-pages]": {},
+        "[data-request-prev]": {},
+        "[data-request-next]": {},
+        "[data-request-scroll]": { scrollTop: 40 },
+        "#requestSelectionModeBtn": {}
+    };
+    const badges = [{ dataset: { requestStatusCount: "2" } }];
+    let allowed = true, current = 0, cleared = 0;
+    const calls = [];
+    const pane = { dataset: { page: "1" }, classList: { contains: () => false },
+        querySelector: key => controls[key], querySelectorAll: () => badges };
+    const context = {
+        document: { getElementById: () => pane },
+        window: {
+            AccessLive: { can: () => allowed },
+            cartableRequestAdvancedFilter: { filterVar: { DateFilterChk: true } },
+            PreFactorChanges: { beginRead: () => {
+                const version = ++current;
+                return { isCurrent: () => version === current };
+            } }
+        },
+        requestSelection: { hideSelectionMode: () => cleared++, restoreSelection: () => {} },
+        sendApiRequest: async opts => { calls.push(opts); }
+    };
+    const load = vm.runInNewContext(source.slice(start, end) + "\nGetCartableRequestAmounts", context);
+    await load(1);
+    await load(2);
+    assert.equal(cleared, 2);
+    assert.equal(calls[1].url, "/RequestAmount/GetCartableRequestAmountsPartial");
+    assert.equal(calls[1].data.serVal, "sample");
+    assert.equal(calls[1].data.kind, 2);
+    assert.equal(calls[1].data.type, 2);
+    assert.equal(calls[1].data.page, 2);
+    assert.equal(calls[1].data.filt.DateFilterChk, true);
+    calls[0].onSuccess({ data: { html: "stale" } });
+    assert.notEqual(controls["#cartableRequestContent"].innerHTML, "stale");
+    calls[1].onSuccess({ data: { html: "current", page: 2, pageSize: 50, totalCount: 51, count: 1, filterCounts: { "2": 51 } } });
+    assert.equal(pane.dataset.page, "2");
+    assert.equal(controls["#cartableRequestContent"].innerHTML, "current");
+    assert.equal(controls["[data-request-scroll]"].scrollTop, 0);
+    assert.equal(controls["[data-request-next]"].disabled, true);
+    assert.equal(badges[0].textContent, Number(51).toLocaleString("fa-IR"));
+    allowed = false;
+    await load(1);
+    assert.equal(calls.length, 2);
+});

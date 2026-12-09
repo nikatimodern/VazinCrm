@@ -4,20 +4,39 @@
 
 @{
     var index = 0;
+    var ct = Context.RequestAborted;
+    var rows = (Model ?? []).Select(item => item.RequestAmount).ToArray();
+    var ids = rows.Select(row => row.Id).ToArray();
+    async Task<IReadOnlySet<Guid>> Allowed(string action) =>
+        ids.Length == 0 || !await DocumentAccess.HasAnyAsync("RequestAmount", action, ct)
+            ? new HashSet<Guid>()
+            : await DocumentAccess.AllowedIdsAsync("RequestAmount", action, ids, ct);
+    var editIds = await Allowed("Edit");
+    var deleteIds = await Allowed("Delete");
+    var statusIds = await Allowed("ChangeStatus");
+    var approveIds = await Allowed("Approve");
+    var payIds = await Allowed("Pay");
+    var docTypeIds = await Allowed("ChangeDocType");
+    var canCreatePayment = await DocumentAccess.HasAsync("Payment", "Create", ct);
+    var canViewPayment = await DocumentAccess.HasViewAsync("Payment", ct);
+    var canEditPayment = await DocumentAccess.HasAnyAsync("Payment", "Edit", ct);
+    var canSeeDebt = await DocumentAccess.HasAsync("SupplyFactor", "View", ct) &&
+        await DocumentAccess.HasAsync("Payment", "View", ct) && await DocumentAccess.HasAsync("RequestAmount", "View", ct);
 }
 
 <div class="col-12 mx-auto d-flex flex-column" style="gap:12px">
     @foreach (var item in Model ?? []) {
         index += 1;
         var reqAmount = item.RequestAmount;
-        var ct = Context.RequestAborted;
-        var canEditRequest = await DocumentAccess.AllowsRowAsync(reqAmount, "Edit", ct);
-        var canDeleteRequest = await DocumentAccess.AllowsRowAsync(reqAmount, "Delete", ct);
-        var canChangeStatus = await DocumentAccess.AllowsRowAsync(reqAmount, "ChangeStatus", ct);
-        var canApproveRequest = await DocumentAccess.AllowsRowAsync(reqAmount, "Approve", ct);
-        var canPayRequest = await DocumentAccess.AllowsRowAsync(reqAmount, "Pay", ct) && await DocumentAccess.HasAsync("Payment", "Create", ct);
-        var canViewPayment = await DocumentAccess.HasViewAsync("Payment", ct);
-        var canSeeDebt = await DocumentAccess.HasAsync("SupplyFactor", "View", ct) && await DocumentAccess.HasAsync("Payment", "View", ct) && await DocumentAccess.HasAsync("RequestAmount", "View", ct);
+        var canEditRequest = editIds.Contains(reqAmount.Id);
+        var canDeleteRequest = deleteIds.Contains(reqAmount.Id);
+        var canApproveRequest = approveIds.Contains(reqAmount.Id);
+        var canPayRequest = payIds.Contains(reqAmount.Id) && canCreatePayment;
+        var canChangeStatus = statusIds.Contains(reqAmount.Id) && (reqAmount.RequestStatus switch {
+            RequestStatusEnum.ثبت_اولیه => true,
+            RequestStatusEnum.در_انتظار_تایید_مدیرعامل or RequestStatusEnum.در_انتظار_ارسال_به_مالی => canApproveRequest,
+            _ => payIds.Contains(reqAmount.Id)
+        });
         var isCreator = reqAmount.UserCreatorID == User.GetUserId();
         var supplyFactorSerials = item.SupplyFactorSerials;
         var orderHeadNumbers = item.OrderHeadSerials;
@@ -30,7 +49,7 @@
             _ => "تأمین‌کننده"
         };
         var isFullyPaid = item.TotalPaymentAmount >= reqAmount.AcceptedAmount;
-        var canEditDocType = await DocumentAccess.AllowsRowAsync(reqAmount, "ChangeDocType", ct);
+        var canEditDocType = docTypeIds.Contains(reqAmount.Id);
         var bgCssClass = status switch {
             RequestStatusEnum.در_انتظار_پرداخت => "layered-green-light",
             RequestStatusEnum.پرداخت_شده => "layered-green",
@@ -39,7 +58,7 @@
         };
 
         <div class="layered-card layered-card-pill @(bgCssClass)" data-id="@reqAmount.Id">
-            @if (canPayRequest && (status == RequestStatusEnum.در_انتظار_پرداخت || (status == RequestStatusEnum.پرداخت_شده && !isFullyPaid))) {
+            @if (canPayRequest && !isFullyPaid && (status == RequestStatusEnum.در_انتظار_پرداخت || status == RequestStatusEnum.پرداخت_شده)) {
                 <div class="layered-select-box col-auto py-2 px-1 ps-3">
                     <input type="checkbox" class="card-checkbox" />
                 </div>
@@ -188,7 +207,7 @@
                                     <span style="font-size: 10px;">ريال</span>
                                 </span>
                                 <span class="flex-center ps-2 ms-1" style="border-right: 1px solid whitesmoke">
-                                    <i class="fa @(await DocumentAccess.HasAnyAsync("Payment", "Edit", ct) ? "fa-pencil" : "fa-eye")" style="font-size: 10px;color: white"></i>
+                                    <i class="fa @(canEditPayment ? "fa-pencil" : "fa-eye")" style="font-size: 10px;color: white"></i>
                                 </span>
                             </button>
                         } else {
