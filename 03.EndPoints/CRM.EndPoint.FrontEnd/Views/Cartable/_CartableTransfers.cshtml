@@ -1,15 +1,15 @@
 <div class="cartable-pane col-12 p-2 d-none" id="CTransfersId">
-    <div class="w-100" id="MDTransferTab-pane">
+    <div class="w-100" id="cartableTransferPane">
     
         <div class="d-flex flex-column align-items-center w-100 gap-3">
             <div class="cartable-list-toolbar">
     
                 <div class="cartable-column-count">
-                    تعداد: <span id="MDTransferCount"></span>
+                    تعداد: <span id="cartableTransferCount"></span>
                 </div>
     
                 <div class="search-group cartable-list-toolbar__search">
-                    <input class="form-control" type="text" id="MDTransferSearchId" aria-label="جستجوی انتقالات" placeholder="شماره انتقال، حساب مبدأ یا مقصد، توضیحات…" />
+                    <input class="form-control" type="text" id="cartableTransferSearch" aria-label="جستجوی انتقالات" placeholder="شماره انتقال، حساب مبدأ یا مقصد، توضیحات…" />
                     <div class="search-icon">
                         <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
                     </div>
@@ -19,27 +19,27 @@
                 <div class="d-flex gap-2">
                     <ul class="filter-switch">
                         <li class="filter-switch-item">
-                            <input type="radio" name="MDTransferFilter" id="MDTransferFilterAll" value="-1" />
-                            <label for="MDTransferFilterAll">همه</label>
+                            <input type="radio" name="cartableTransferFilter" id="cartableTransferFilterAll" value="-1" />
+                            <label for="cartableTransferFilterAll">همه</label>
                         </li>
                         <li class="filter-switch-item">
-                            <input type="radio" name="MDTransferFilter" id="MDTransferFilter1" value="1" checked />
-                            <label for="MDTransferFilter1">
+                            <input type="radio" name="cartableTransferFilter" id="cartableTransferFilter1" value="1" checked />
+                            <label for="cartableTransferFilter1">
                                 در انتظار تایید
                                 <span class="badge-count filter-count-badge"></span>
                             </label>
                         </li>
                         <li class="filter-switch-item">
-                            <input type="radio" name="MDTransferFilter" id="MDTransferFilter2" value="2" />
-                            <label for="MDTransferFilter2">
+                            <input type="radio" name="cartableTransferFilter" id="cartableTransferFilter2" value="2" />
+                            <label for="cartableTransferFilter2">
                                 تایید شده
                                 <span class="badge-count filter-count-badge"></span>
                             </label>
                         </li>
     
                         @*<li class="filter-switch-item">
-                                        <input type="radio" name="MDTransferFilter" id="MDTransferFilter3" value="3" />
-                                        <label for="MDTransferFilter3">
+                                        <input type="radio" name="cartableTransferFilter" id="cartableTransferFilter3" value="3" />
+                                        <label for="cartableTransferFilter3">
                                             رد شده
                                             <span class="badge-count filter-count-badge"></span>
                                         </label>
@@ -50,8 +50,8 @@
             </div>
     
     
-            <div class="w-100" id="MDTransferContentId">
-                <partial name="~/Views/Transfer/_TransferTable.cshtml" model='"mdTransferTable"' />
+            <div class="w-100" id="cartableTransferContent">
+                <partial name="~/Views/Transfer/_TransferTable.cshtml" model='"cartableTransferTable"' />
             </div>
         </div>
     </div>

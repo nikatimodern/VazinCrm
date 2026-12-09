@@ -180,11 +180,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         GetCartableRequestAmounts(Number(requestPane.dataset.page || 1) + 1));
 
     //////////////////////financial deal//////////////////////
-    initChangeRadio("FinancialDealFilter", GetDealFinancialExpert, true);
+    initChangeRadio("cartableDealFilter", GetCartableDeals, true);
     
     //////////////////////MD transfer//////////////////////
-    initSearchInput("MDTransferSearchId", GetTransferManagingDirector);
-    initChangeRadio("MDTransferFilter", GetTransferManagingDirector);
+    initSearchInput("cartableTransferSearch", GetCartableTransfers);
+    initChangeRadio("cartableTransferFilter", GetCartableTransfers);
     
     //////////////////////////////////////////////////
     
@@ -338,12 +338,12 @@ const GetCartable = (tabId, subId) => {
 
                 case "TDealsId":
                     document.getElementById("CDealsId")?.classList.remove("d-none");
-                    await GetDealFinancialExpert();
+                    await GetCartableDeals();
                     break;
 
                 case "TTransfersId":
                     document.getElementById("CTransfersId")?.classList.remove("d-none");
-                    await GetTransferManagingDirector();
+                    await GetCartableTransfers();
                     break;
             }
         } else {
@@ -573,10 +573,10 @@ const GetCartableRequestAmounts = async (page = 1) => {
     }
 };
 
-const GetTransferManagingDirector = async () => {
+const GetCartableTransfers = async () => {
     if (!document.getElementById("TTransfersId") || document.getElementById("CTransfersId")?.classList.contains("d-none") !== false) return;
-    const val = document.getElementById("MDTransferSearchId")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='MDTransferFilter']:checked")?.value;
+    const val = document.getElementById("cartableTransferSearch")?.value.trim() ?? "";
+    const type = document.querySelector("input[type='radio'][name='cartableTransferFilter']:checked")?.value;
     if (type === undefined) return;
     
     
@@ -586,7 +586,7 @@ const GetTransferManagingDirector = async () => {
     if (transferTbl) {
         transferTbl.ajax.reload();
     } else {
-        getAllTransfersDt("#mdTransferTable", true);
+        getAllTransfersDt("#cartableTransferTable", true);
     }
 };
 
@@ -596,10 +596,10 @@ let requestSelection;
 
 let dealTbl;
 let dealModel = { filt: null, serVal: null };
-const GetDealFinancialExpert = async () => {
+const GetCartableDeals = async () => {
     if (!document.getElementById("TDealsId") || document.getElementById("CDealsId")?.classList.contains("d-none") !== false) return;
     
-    const type = document.querySelector("input[type='radio'][name='FinancialDealFilter']:checked")?.value ?? 0;
+    const type = document.querySelector("input[type='radio'][name='cartableDealFilter']:checked")?.value ?? 0;
     dealModel._type = Number(type);
     dealModel.filt = window.dealConfigFilter?.filterVar;
     
@@ -635,7 +635,7 @@ function getAllDealsDt() {
             },
             dataSrc: function (json) {
                 updateFilterSwitchState({
-                    wrapperSelector: "#FinancialDealTab-pane",
+                    wrapperSelector: "#cartableDealPane",
                     filterData: json.filterCounts,
                     currentFilterValue: dealModel._type,
                     searchValue: dealTbl.search(),
@@ -797,32 +797,32 @@ function getAllDealsDt() {
         initComplete: initFilterDealTable,
     });
     function initFilterDealTable() {
-        const dtSearch = document.querySelector("#FinancialDealContentId .dt-search");
+        const dtSearch = document.querySelector("#cartableDealContent .dt-search");
         const searchInput = dtSearch?.querySelector("input");
         if (!searchInput) return;
         searchInput.placeholder = "شماره سفارش، نام یا کد مشتری، شرکت، عنوان، توضیحات…";
         
         const filterButton = `
-            <div class="btnFilter pe-md-2" data-filterVarConfig="dealConfigFilter" data-filterCallBack="GetDealFinancialExpert" data-filterContentId="contentDealFilterId" onclick="ShowFilterPopup(this)">
+            <div class="btnFilter pe-md-2" data-filterVarConfig="dealConfigFilter" data-filterCallBack="GetCartableDeals" data-filterContentId="contentDealFilterId" onclick="ShowFilterPopup(this)">
                 <svg style="width:24px;height:24px;color:#333" viewBox="0 0 24 24" fill="currentColor" ><path fill-rule="evenodd" d="M3.792 2.938A49.069 49.069 0 0 1 12 2.25c2.797 0 5.54.236 8.209.688a1.857 1.857 0 0 1 1.541 1.836v1.044a3 3 0 0 1-.879 2.121l-6.182 6.182a1.5 1.5 0 0 0-.439 1.061v2.927a3 3 0 0 1-1.658 2.684l-1.757.878A.75.75 0 0 1 9.75 21v-5.818a1.5 1.5 0 0 0-.44-1.06L3.13 7.938a3 3 0 0 1-.879-2.121V4.774c0-.897.64-1.683 1.542-1.836Z" clip-rule="evenodd" /></svg>
             </div>
         `;
         const radioBtns = `
             <ul class="filter-switch mt-1 mt-md-0">
                 <li class="filter-switch-item">
-                    <input type="radio" name="FinancialDealFilter" id="FinancialDealFilterAll" value="-1" />
-                    <label for="FinancialDealFilterAll">همه</label>
+                    <input type="radio" name="cartableDealFilter" id="cartableDealFilterAll" value="-1" />
+                    <label for="cartableDealFilterAll">همه</label>
                 </li>
                 <li class="filter-switch-item">
-                    <input type="radio" name="FinancialDealFilter" id="FinancialDealFilter1" value="0" checked />
-                    <label for="FinancialDealFilter1">
+                    <input type="radio" name="cartableDealFilter" id="cartableDealFilter1" value="0" checked />
+                    <label for="cartableDealFilter1">
                         تایید نشده
                         <span class="badge-count filter-count-badge"></span>
                     </label>
                 </li>
                 <li class="filter-switch-item">
-                    <input type="radio" name="FinancialDealFilter" id="FinancialDealFilter2" value="1" />
-                    <label for="FinancialDealFilter2">
+                    <input type="radio" name="cartableDealFilter" id="cartableDealFilter2" value="1" />
+                    <label for="cartableDealFilter2">
                         تایید شده
                         <span class="badge-count filter-count-badge"></span>
                     </label>

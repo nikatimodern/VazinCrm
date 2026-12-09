@@ -156,14 +156,6 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         return ExcelExportService.ExportToExcel(rows, columns, "Accountancy");
     }
 
-    public async Task<IActionResult> GetAllPaymentCartablePartial(string serVal, CartableEnum cartable, int type = 1, PayTypeEnum? payType = null, CancellationToken ct = default)
-    {
-        if (!await access.HasViewAsync("Accountancy", ct)) return Forbid();
-        if ((int)cartable != 7 && cartable != CartableEnum.کارشناس_تامین) return BadRequest();
-        var cartableAccess = await access.GetCartableAccessAsync(ct);
-        if (!cartableAccess.Invoice || (cartable == CartableEnum.کارشناس_تامین && !cartableAccess.SupplyInvoice)) return Forbid();
-        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, cartable, type, payType), ct));
-    }
     [HttpGet]
     public async Task<IActionResult> GetAllPaymentPartial(int type, Guid id, int passType, bool depositsOnly = false, bool realizedDepositsOnly = false, bool returnsOnly = false, CancellationToken ct = default)
     {

@@ -414,7 +414,7 @@ test("invoice filters, pagination, stale responses and permission denial", async
 test("unified request queue uses scoped server paging, clears batch selection and rejects stale results", async () => {
     const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
     const start = source.indexOf("function cartableRequestFilterModel");
-    const end = source.indexOf("const GetTransferManagingDirector", start);
+    const end = source.indexOf("const GetCartableTransfers", start);
     assert.ok(start >= 0 && end > start);
     const controls = {
         "#cartableRequestSearch": { value: "  sample  " },
