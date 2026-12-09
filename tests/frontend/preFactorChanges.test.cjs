@@ -311,9 +311,9 @@ test("standalone pre-factor approval radio updates request and server counters",
 test("module bookmarks resolve only to rendered cartable tabs", () => {
     const js = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
     const start = js.indexOf("function resolveCartableLocation");
-    const end = js.indexOf("const canCartableSubTab", start);
+    const end = js.indexOf("const GetCartable =", start);
     assert.ok(start >= 0 && end > start);
-    const tabs = new Set(["TDealsId", "TTransfersId", "TPreFactorsId", "TFinancialExpertId", "TInvoicesId"]);
+    const tabs = new Set(["TDealsId", "TTransfersId", "TPreFactorsId", "TRequestAmountsId", "TInvoicesId"]);
     const context = { document: {
         getElementById: id => tabs.has(id) ? { classList: { contains: () => false } } : null,
         querySelector: () => ({ id: Array.from(tabs)[0] })
@@ -326,7 +326,10 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
     assert.equal(resolve("TFinancialExpertId", "FinancialInvoiceTab").tab, "TInvoicesId");
     assert.equal(resolve("TTaminExpertId", "TaminInvoiceTab").tab, "TInvoicesId");
     assert.equal(resolve("TTaminExpertId", "TaminPrefactorTab").tab, "TPreFactorsId");
-    tabs.delete("TFinancialExpertId");
+    assert.equal(resolve("TFinancialExpertId", "FinancialRequestTab").tab, "TRequestAmountsId");
+    assert.equal(resolve("TManagingDirectorId", "MDRequestAmountTab").tab, "TRequestAmountsId");
+    assert.equal(resolve("TManagingDirectorId").tab, "TRequestAmountsId");
+    tabs.delete("TRequestAmountsId");
     assert.equal(resolve("TFinancialExpertId").tab, "TInvoicesId");
     tabs.delete("TInvoicesId");
     assert.equal(resolve("TFinancialExpertId").tab, "TDealsId");
@@ -339,7 +342,7 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
 test("invoice filters, pagination, stale responses and permission denial", async () => {
     const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
     const start = source.indexOf("function cartableInvoiceFilterModel");
-    const end = source.indexOf("const GetRequestManagingDirector", start);
+    const end = source.indexOf("function cartableRequestFilterModel", start);
     assert.ok(start >= 0 && end > start);
     const controls = {
         '[data-document-permission="Accountancy.ExportExcel"]': {},

@@ -1,0 +1,118 @@
+@inject CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy DocumentAccess
+@using CRM.Core.Domain.RequestAmounts.Enums
+@{
+    var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
+    var canBatchPay = access.FinancialRequest && await DocumentAccess.HasAsync("Payment", "Create", Context.RequestAborted);
+    var initialStatus = access.ManagingRequest ? 1 : 2;
+}
+<div class="cartable-pane col-12 p-2 d-none" id="CRequestAmountsId" data-page="1">
+    <div class="w-100" id="CartableRequestAmountPane">
+        <div class="w-100">
+            <div class="pf-list-count-row">
+                <span class="cartable-column-count" aria-live="polite">تعداد: <span id="cartableRequestCount">—</span></span>
+                <button type="button" class="crm-toolbar-icon crm-toolbar-icon--refresh" title="تازه‌سازی" aria-label="تازه‌سازی" data-request-refresh><partial name="~/Views/Shared/Icons/_ToolbarRefresh.cshtml" /></button>
+            </div>
+            <div class="cartable-list-toolbar pf-list-toolbar">
+                <div class="pf-list-search-filters">
+                    <div class="search-group cartable-list-toolbar__search">
+                    <input class="form-control" type="text" id="cartableRequestSearch" aria-label="شماره درخواست، گیرنده، ثبت‌کننده، توضیحات، فاکتور تأمین یا حواله" placeholder="شماره درخواست، گیرنده، ثبت‌کننده، توضیحات، فاکتور تأمین یا حواله…" />
+                    <div class="search-icon">
+                        <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
+                    </div>
+                </div>
+                    <div class="pf-list-status-row">
+                        <ul class="filter-switch" role="group" aria-label="وضعیت درخواست‌های وجه">
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableRequestFilter" id="cartableRequestFilterAll" value="-1" />
+                                <label for="cartableRequestFilterAll">همه <span class="pf-list-status-count" data-request-status-count="-1">—</span></label>
+                            </li>
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableRequestFilter" id="cartableRequestFilter1" value="1" checked="@(initialStatus == 1)" />
+                                <label for="cartableRequestFilter1">در انتظار تأیید <span class="pf-list-status-count" data-request-status-count="1">—</span></label>
+                            </li>
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableRequestFilter" id="cartableRequestFilter2" value="2" checked="@(initialStatus == 2)" />
+                                <label for="cartableRequestFilter2">در انتظار پرداخت <span class="pf-list-status-count" data-request-status-count="2">—</span></label>
+                            </li>
+                            <li class="filter-switch-item">
+                                <input type="radio" name="cartableRequestFilter" id="cartableRequestFilter3" value="3" />
+                                <label for="cartableRequestFilter3">پرداخت شده <span class="pf-list-status-count" data-request-status-count="3">—</span></label>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="cartable-list-toolbar__actions pf-list-actions">
+                    <select id="cartableRequestKind" class="form-select form-select-sm pf-list-select" data-request-filter aria-label="نوع درخواست وجه">
+                        <option value="">همه انواع درخواست</option>
+                        @foreach (var kind in Enum.GetValues<RequestAmountTypeEnum>()) {
+                            <option value="@((int)kind)">@kind.ToString().Replace('_', ' ')</option>
+                        }
+                    </select>
+                    <button type="button" class="crm-toolbar-icon" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته" data-filterVarConfig="cartableRequestAdvancedFilter" data-filterCallBack="GetCartableRequestAmounts" data-filterContentId="cartableRequestChips" data-filterInpSearchId="cartableRequestSearch" onclick="ShowFilterPopup(this, ['cusFilterItem'])">
+                        <partial name="~/Views/Shared/Icons/_ToolbarFilter.cshtml" />
+                    </button>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1 flex-wrap request-registration-row">
+                @if (await DocumentAccess.HasAsync("RequestAmount", "Create", Context.RequestAborted)) {
+                    <button type="button" class="buttonGreen0 py-1 px-2" data-document-permission="RequestAmount.Create" onclick="showAddRequestAmountModal()">
+                        ثبت درخواست جدید
+                    </button>
+                }
+                @if (canBatchPay) {
+                    <div class="cartable-financial-batch-row">
+                            <button id="requestSelectionModeBtn" type="button" class="financial-request-batch">
+                            <svg style="width: 18px" viewBox="0 0 20 20" fill="currentColor"><path d="M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM1.49 15.326a.78.78 0 0 1-.358-.442 3 3 0 0 1 4.308-3.516 6.484 6.484 0 0 0-1.905 3.959c-.023.222-.014.442.025.654a4.97 4.97 0 0 1-2.07-.655ZM16.44 15.98a4.97 4.97 0 0 0 2.07-.654.78.78 0 0 0 .357-.442 3 3 0 0 0-4.308-3.517 6.484 6.484 0 0 1 1.907 3.96 2.32 2.32 0 0 1-.026.654ZM18 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5.304 16.19a.844.844 0 0 1-.277-.71 5 5 0 0 1 9.947 0 .843.843 0 0 1-.277.71A6.975 6.975 0 0 1 10 18a6.974 6.974 0 0 1-4.696-1.81Z" /></svg>
+                            <span style="line-height: 1">پرداخت گروهی</span>
+                        </button>
+                        </div>
+                }
+            </div>
+            @if (canBatchPay) {
+                <div id="requestSelectionBar" class="selection-bar d-none mt-2">
+                            <div class="d-none d-lg-flex align-items-center gap-3">
+                                <label class="d-flex align-items-center gap-3">
+                                    <input type="checkbox" class="select-all" />
+                                    <span>انتخاب همه این صفحه</span>
+                                </label>
+                            </div>
+
+                            <div class="col-12 col-lg-auto flex-center flex-wrap gap-3" style="color: #444;">
+                                <span class="selected-count fbold" style="color: var(--color8);">0</span>
+                                <span>مورد انتخاب شده</span>
+
+                                <button class="clear-selection link-green" style="font-size: 13px">
+                                    حذف انتخاب
+                                </button>
+                            </div>
+
+                            <div class="col-12 col-lg-auto d-flex align-items-center justify-content-between justify-content-lg-end gap-3">
+                                <button class="cancel-selection buttonCancel-white">
+                                    <svg style="width: 16px" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
+                                    انصراف
+                                </button>
+
+                                <button class="selection-action-btn buttonGreen0" disabled>
+                                    پرداخت همه (<span class="selected-count">0</span>)
+                                </button>
+                            </div>
+                        </div>
+            }
+            <div class="cartable-filter-chips"><div id="cartableRequestChips" class="ContentFilter"></div></div>
+            <div class="cartable-document-scroll request-list-scroll" data-request-scroll>
+                <div class="w-100 mt-1" id="cartableRequestContent"></div>
+                <nav class="pf-list-pagination" aria-label="صفحه‌بندی درخواست‌های وجه">
+                    <button type="button" class="pf-list-page-btn" data-request-prev disabled aria-label="صفحه قبلی">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                        قبلی
+                    </button>
+                    <span class="pf-list-page-position" aria-live="polite">صفحه <span class="pf-list-page-current" data-request-page>۱</span> از <span data-request-pages>۱</span></span>
+                    <button type="button" class="pf-list-page-btn" data-request-next disabled aria-label="صفحه بعدی">
+                        بعدی
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1068,7 +1068,7 @@ const ShowFilterPopup = (filterBtn, filterItemBlackList = []) => {
     
     // Seller
     if (selLabelElm && selChkElm) {
-        if (filterVarConfig === "cartableInvoiceAdvancedFilter") {
+        if (["cartableInvoiceAdvancedFilter", "cartableRequestAdvancedFilter"].includes(filterVarConfig)) {
             selLabelElm.textContent = "ثبت توسط";
             GetSelsOpId("selFilter", null, "#FilterFormId", 1);
         } else if (filterVarConfig === "cashConfigFilter") {
@@ -1961,13 +1961,9 @@ const setCountEnvelope = (countObj) => {
             count: countObj.financial?.invoiceCount || 0,
             id: "TInvoicesId",
         },
-        financial: {
-            count: countObj.financial?.requestCount || 0,
-            id: "TFinancialExpertId",
-        },
-        managingDirector: {
-            count: countObj.managingDirector?.requestCount || 0,
-            id: "TManagingDirectorId",
+        requestAmounts: {
+            count: (Number(countObj.financial?.requestCount) || 0) + (Number(countObj.managingDirector?.requestCount) || 0),
+            id: "TRequestAmountsId",
         },
         transfers: {
             count: countObj.managingDirector?.transferCount || 0,
@@ -1990,9 +1986,7 @@ const setCountEnvelope = (countObj) => {
         setBadge(el, count);
     });
     
-    // sub tabs
-    setBadge("#MDRequestAmountTab .badge-count", countObj.managingDirector?.requestCount || 0);
-    setBadge("#FinancialRequestTab .badge-count", countObj.financial?.requestCount || 0);
+
 };
 
 const setBadge = (target, count) => {

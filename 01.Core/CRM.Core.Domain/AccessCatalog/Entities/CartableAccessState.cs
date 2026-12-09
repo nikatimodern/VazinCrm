@@ -24,7 +24,7 @@ public sealed class CartableAccessState
     public bool Managing => ManagingRequest || ManagingTransfer;
     public bool CanOpen => PreFactor || Factor || Invoice || FinancialRequest || FinancialDeal || Managing;
     public string? PreferredTab => PreFactor && (SalesPreFactor || SupplyPreFactor || FinancialPreFactor) ? "TPreFactorsId" :
-        Invoice ? "TInvoicesId" : FinancialRequest ? "TFinancialExpertId" :
-        FinancialDeal ? "TDealsId" : ManagingRequest ? "TManagingDirectorId" :
+        Invoice ? "TInvoicesId" : RequestAmount ? "TRequestAmountsId" :
+        FinancialDeal ? "TDealsId" :
         ManagingTransfer ? "TTransfersId" : PreFactor || Factor ? "TPrefactorFactorId" : null;
 }

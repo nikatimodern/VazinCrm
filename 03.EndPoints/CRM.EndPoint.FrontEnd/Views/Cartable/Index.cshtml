@@ -3,9 +3,6 @@
     var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
     var canViewPreFactor = access.PreFactor;
     var canViewFactor = access.Factor;
-    var canAccessFinancialExpert = access.FinancialRequest;
-    var canAccessFinancialAdmin = false; // Temporarily disabled.
-    var canAccessManagingDirector = access.ManagingRequest;
 }
 
 
@@ -22,27 +19,16 @@
                 <p>پیش‌فاکتورها</p>
             </div>
         }
-        @if (canAccessFinancialExpert) {
-            <div class="TCar" id="TFinancialExpertId" onclick="GetCartable('TFinancialExpertId')">
-                <span class="badge-count cartable-tab-count d-none"></span>
-                <p>کارشناس مالی</p>
-            </div>
-        }
-        @if (canAccessFinancialAdmin) {
-            <div class="TCar d-none" id="TFinancialAdminId" onclick="GetCartable('TFinancialAdminId')">
-                <p>مدیر مالی</p>
-            </div>
-        }
         @if (access.Invoice) {
             <div class="TCar" id="TInvoicesId" onclick="GetCartable('TInvoicesId')">
                 <span class="badge-count cartable-tab-count d-none"></span>
                 <p>صورتحساب‌ها</p>
             </div>
         }
-        @if (canAccessManagingDirector) {
-            <div class="TCar" id="TManagingDirectorId" onclick="GetCartable('TManagingDirectorId')">
+        @if (access.RequestAmount) {
+            <div class="TCar" id="TRequestAmountsId" onclick="GetCartable('TRequestAmountsId')">
                 <span class="badge-count cartable-tab-count d-none"></span>
-                <p>مدیر عامل</p>
+                <p>درخواست‌های وجه</p>
             </div>
         }
         @if (access.FinancialDeal) {
@@ -66,22 +52,12 @@
         @if (canViewPreFactor) {
             <partial name="_CartablePreFactors" />
         }
-        @if (canAccessFinancialExpert) {
-            <partial name="_CartableFinancialExpert" /> @*کارتابل کارشناس مالی*@
-        }
-
-        @if (canAccessFinancialAdmin) {
-            <partial name="_CartableFinancialAdmin" /> @*کارتابل مدیر مالی*@
-        }
-
-
-
         @if (access.Invoice) {
             <partial name="_CartableInvoices" />
         }
 
-        @if (canAccessManagingDirector) {
-            <partial name="_CartableManagingDirector" /> @*کارتابل مدیر عامل*@
+        @if (access.RequestAmount) {
+            <partial name="_CartableRequestAmounts" />
         }
         @if (access.FinancialDeal) {
             <partial name="_CartableDeals" />
@@ -168,7 +144,7 @@
 }
 
 @section Scripts {
-    <script src="~/js/cartable/cartable.js?release=7.5.6" data-page-bindings="filConfigSession,fromWarning,exportExcelPreFactors,exportExcelFactors,GetCartable,GetPreFactorPartial,GetStandalonePreFactors,exportStandalonePreFactors,GetCartableInvoices,exportCartableInvoices,GetRequestManagingDirector,GetTransferManagingDirector,financialRequestContentElm,requestSelection,GetRequestFinancialExpert,dealTbl,dealModel,GetDealFinancialExpert,getAllDealsDt,closeDeal,activeDeal,toggleFinancialStatusDeal,showPrefac,showFac,removeTabAllFactorsDesktop" asp-append-version="true"></script>
+    <script src="~/js/cartable/cartable.js?release=7.5.6" data-page-bindings="filConfigSession,fromWarning,exportExcelPreFactors,exportExcelFactors,GetCartable,GetPreFactorPartial,GetStandalonePreFactors,exportStandalonePreFactors,GetCartableInvoices,exportCartableInvoices,GetCartableRequestAmounts,GetTransferManagingDirector,requestContentElm,requestSelection,dealTbl,dealModel,GetDealFinancialExpert,getAllDealsDt,closeDeal,activeDeal,toggleFinancialStatusDeal,showPrefac,showFac,removeTabAllFactorsDesktop" asp-append-version="true"></script>
     <script src="~/js/Transfer.js?release=7.5.6" data-page-bindings="transferTbl,transferModel,transferData,transferAttachment,transferModal,transferFields,showModalTransfer,setTransferModalUI,loadTransferAccounts,cancelTransferModal,submitTransferModal,getAllTransfersDt,editTransfer,deleteTransfer,changeStatusTransfer" asp-append-version="true"></script>
     <script src="~/js/deal/deal-documents.js?release=7.5.6" data-page-bindings="currentDealDocumentData,showModalDealPreFactors,showModalDealFactors,showModalDealReports,showModalDealOrders,showModalDealSupplyFactors,showModalDealInvoices,getPreFactorFromDeal,getReportFromDeal,getSupplyFactorsFromDeal,getOrdersFromDeal,getInvoicesFromDeal,refreshDealPreFactors,refreshDealFactors,refreshDealReports,refreshDealOrders,refreshDealSupplyFactors,deletedPrefactorToggle" asp-append-version="true"></script>
 

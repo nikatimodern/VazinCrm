@@ -5,7 +5,7 @@ function initCartableViewport() {
     let frame = 0;
     const update = () => {
         frame = 0;
-        root.querySelectorAll(".cartable-document-scroll, #FinancialRequestContentId, #MDRequestAmountContentId, .dt-scroll-body").forEach(region => {
+        root.querySelectorAll(".cartable-document-scroll, .dt-scroll-body").forEach(region => {
             region.classList.add("cartable-viewport-scroll");
             for (let parent = region.parentElement; parent && parent !== root; parent = parent.parentElement) {
                 parent.classList.add("cartable-viewport-fill");
@@ -166,16 +166,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     invoicePane?.querySelector("[data-invoice-next]")?.addEventListener("click", () =>
         GetCartableInvoices(Number(invoicePane.dataset.page || 1) + 1));
     
-    //////////////////////financial req//////////////////////
-    initSearchInput("FinancialRequestSearchId", GetRequestFinancialExpert);
-    initChangeRadio("FinancialRequestFilter", GetRequestFinancialExpert);
-    
+    //////////////////////request amounts//////////////////////
+    initSearchInput("cartableRequestSearch", () => GetCartableRequestAmounts());
+    initChangeRadio("cartableRequestFilter", () => GetCartableRequestAmounts());
+    const requestPane = document.getElementById("CRequestAmountsId");
+    if (requestPane) window.cartableRequestAdvancedFilter = {};
+    requestPane?.querySelector("[data-request-filter]")?.addEventListener("change", () => GetCartableRequestAmounts());
+    requestPane?.querySelector("[data-request-refresh]")?.addEventListener("click", () =>
+        GetCartableRequestAmounts(Number(requestPane.dataset.page || 1)));
+    requestPane?.querySelector("[data-request-prev]")?.addEventListener("click", () =>
+        GetCartableRequestAmounts(Number(requestPane.dataset.page || 1) - 1));
+    requestPane?.querySelector("[data-request-next]")?.addEventListener("click", () =>
+        GetCartableRequestAmounts(Number(requestPane.dataset.page || 1) + 1));
+
     //////////////////////financial deal//////////////////////
     initChangeRadio("FinancialDealFilter", GetDealFinancialExpert, true);
-    
-    //////////////////////MD req//////////////////////
-    initSearchInput("MDRequestAmountSearchId", GetRequestManagingDirector);
-    initChangeRadio("MDRequestAmountFilter", GetRequestManagingDirector);
     
     //////////////////////MD transfer//////////////////////
     initSearchInput("MDTransferSearchId", GetTransferManagingDirector);
@@ -274,28 +279,20 @@ function resolveCartableLocation(tab, sub) {
         requested = "TInvoicesId";
     } else if (tab === "TFinancialExpertId" && sub === "FinancialDealTab") {
         requested = "TDealsId";
-    } else if (tab === "TFinancialExpertId" && !sub && !visible(tab)) {
-        requested = visible("TInvoicesId") ? "TInvoicesId" : "TDealsId";
-    } else if (tab === "TManagingDirectorId" && (sub === "MDTransferTab" || (!sub && !visible(tab)))) {
+    } else if (tab === "TManagingDirectorId" && sub === "MDTransferTab") {
         requested = "TTransfersId";
+    } else if ((tab === "TFinancialExpertId" && (!sub || sub === "FinancialRequestTab")) ||
+               (tab === "TManagingDirectorId" && (!sub || sub === "MDRequestAmountTab"))) {
+        requested = visible("TRequestAmountsId") ? "TRequestAmountsId" :
+            tab === "TManagingDirectorId" ? "TTransfersId" : visible("TInvoicesId") ? "TInvoicesId" : "TDealsId";
     }
     const selected = visible(requested) ? requested : document.querySelector("#CartableTabs .TCar:not(.d-none)")?.id;
     return { tab: selected, sub: selected === tab ? sub : undefined };
 }
 
-const canCartableSubTab = (id) => {
-    const tab = document.getElementById(id);
-    return !!tab && !!document.getElementById(`${id}-pane`);
-};
-
-const openCartableSubTab = async (requested, options) => {
-    const selected = options.find(([id]) => id === requested && canCartableSubTab(id))
-        ?? options.find(([id]) => canCartableSubTab(id));
-    if (selected) await selected[1]();
-};
-
 const GetCartable = (tabId, subId) => {
     if (!tabId || !document.getElementById(tabId) || document.getElementById(tabId).classList.contains("d-none")) return;
+    if (tabId !== "TRequestAmountsId") requestSelection?.hideSelectionMode();
     setUrlParams({ tab: tabId, sub: subId });
     document.querySelectorAll(".cartable-pane").forEach(el => el.classList.add("d-none"));
     document.querySelectorAll(".TCar").forEach(async (item) => {
@@ -329,27 +326,14 @@ const GetCartable = (tabId, subId) => {
                     await GetStandalonePreFactors(true, Number(document.getElementById("CPreFactorsId")?.dataset.page || 1));
                     break;
 
-                case "TFinancialExpertId":
-                    document.getElementById("CFinancialExpertId")?.classList.remove("d-none");
-                    await openCartableSubTab(subId, [
-                        ["FinancialRequestTab", GetRequestFinancialExpert]
-                    ]);
-                    break;
-                
-                case "TFinancialAdminId":
-                    document.getElementById("CFinancialAdminId")?.classList.remove("d-none");
-                    break;
-                
                 case "TInvoicesId":
                     document.getElementById("CInvoicesId")?.classList.remove("d-none");
                     await GetCartableInvoices(Number(document.getElementById("CInvoicesId")?.dataset.page || 1));
                     break;
                 
-                case "TManagingDirectorId":
-                    document.getElementById("CManagingDirectorId")?.classList.remove("d-none");
-                    await openCartableSubTab(subId, [
-                        ["MDRequestAmountTab", GetRequestManagingDirector]
-                    ]);
+                case "TRequestAmountsId":
+                    document.getElementById("CRequestAmountsId")?.classList.remove("d-none");
+                    await GetCartableRequestAmounts(Number(document.getElementById("CRequestAmountsId")?.dataset.page || 1));
                     break;
 
                 case "TDealsId":
@@ -535,36 +519,59 @@ const exportCartableInvoices = async () => {
     });
 };
 
-const GetRequestManagingDirector = async () => {
-    if (!canCartableSubTab("MDRequestAmountTab")) return;
-    const val = document.getElementById("MDRequestAmountSearchId")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='MDRequestAmountFilter']:checked")?.value;
-    if (type === undefined) return;
-    
-    setUrlParams({ sub: "MDRequestAmountTab" });
-    ShowTab("#MDRequestAmountTab");
-    
-    await sendApiRequest({
-        skeleton: { target: "#MDRequestAmountContentId" },
-        url: "/RequestAmount/GetAllRequestAmountsPartial",
-        params: { serVal: val, type },
-        onSuccess: (res) => {
-            const data = res.data;
-            document.getElementById("MDRequestAmountContentId").innerHTML = data.html;
-            document.getElementById("MDRequestAmountCount").textContent = data.count;
-            updateFilterSwitchState({
-                wrapperSelector: "#MDRequestAmountTab-pane",
-                filterData: res.data.filterCounts,
-                currentFilterValue: type,
-                searchValue: val,
-                onChange: async () => {
-                    await GetRequestManagingDirector();
-                },
-            });
-        },
-    });
-};
+function cartableRequestFilterModel(pane, page = 1) {
+    if (!pane) return null;
+    const type = pane.querySelector("input[name='cartableRequestFilter']:checked")?.value;
+    if (type === undefined) return null;
+    const kind = pane.querySelector("#cartableRequestKind")?.value;
+    return {
+        serVal: pane.querySelector("#cartableRequestSearch")?.value.trim() ?? "",
+        type: Number(type), page: Math.max(1, Number(page) || 1),
+        kind: kind ? Number(kind) : null,
+        filt: window.cartableRequestAdvancedFilter?.filterVar || null
+    };
+}
 
+const GetCartableRequestAmounts = async (page = 1) => {
+    const pane = document.getElementById("CRequestAmountsId");
+    if (!pane || pane.classList.contains("d-none") || window.AccessLive?.can("RequestAmount", "View") === false) return;
+    const container = pane.querySelector("#cartableRequestContent");
+    const params = cartableRequestFilterModel(pane, page);
+    if (!container || !params) return;
+    const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
+    if (!read) return;
+    requestSelection?.hideSelectionMode();
+    const scroll = pane.querySelector("[data-request-scroll]");
+    const batch = pane.querySelector("#requestSelectionModeBtn");
+    if (batch) batch.disabled = true;
+    try {
+        await sendApiRequest({
+            skeleton: { target: container, retry: () => GetCartableRequestAmounts(params.page) },
+            url: "/RequestAmount/GetCartableRequestAmountsPartial", method: "POST",
+            signal: read.signal, data: params, successMsg: null,
+            onSuccess: res => {
+                if (!read.isCurrent()) return;
+                const data = res.data;
+                const pageChanged = Number(pane.dataset.page || 1) !== Number(data.page);
+                pane.dataset.page = String(data.page);
+                container.innerHTML = data.html;
+                const format = value => Number(value || 0).toLocaleString("fa-IR");
+                pane.querySelector("#cartableRequestCount").textContent = format(data.count);
+                const pages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
+                pane.querySelector("[data-request-page]").textContent = format(data.page);
+                pane.querySelector("[data-request-pages]").textContent = format(pages);
+                pane.querySelector("[data-request-prev]").disabled = data.page <= 1;
+                pane.querySelector("[data-request-next]").disabled = data.page >= pages;
+                pane.querySelectorAll("[data-request-status-count]").forEach(badge =>
+                    badge.textContent = format(data.filterCounts?.[badge.dataset.requestStatusCount]));
+                requestSelection?.restoreSelection();
+                if (pageChanged && scroll) scroll.scrollTop = 0;
+            }
+        });
+    } finally {
+        if (read.isCurrent() && batch) batch.disabled = !container.querySelector(".card-checkbox");
+    }
+};
 
 const GetTransferManagingDirector = async () => {
     if (!document.getElementById("TTransfersId") || document.getElementById("CTransfersId")?.classList.contains("d-none") !== false) return;
@@ -584,38 +591,8 @@ const GetTransferManagingDirector = async () => {
 };
 
 
-const financialRequestContentElm = document.getElementById("FinancialRequestContentId");
+const requestContentElm = document.getElementById("cartableRequestContent");
 let requestSelection;
-const GetRequestFinancialExpert = async () => {
-    if (!canCartableSubTab("FinancialRequestTab")) return;
-    const val = document.getElementById("FinancialRequestSearchId")?.value.trim() ?? "";
-    const type = document.querySelector("input[type='radio'][name='FinancialRequestFilter']:checked")?.value;
-    if (type === undefined) return;
-    
-    setUrlParams({ sub: "FinancialRequestTab" });
-    ShowTab("#FinancialRequestTab");
-    
-    await sendApiRequest({
-        skeleton: { target: "#FinancialRequestContentId" },
-        url: "/RequestAmount/GetAllRequestAmountsPartial",
-        params: { search: val, type },
-        onSuccess: (res) => {
-            const data = res.data;
-            financialRequestContentElm.innerHTML = data.html;
-            document.getElementById("FinancialRequestCount").textContent = data.count;
-            updateFilterSwitchState({
-                wrapperSelector: "#FinancialRequestTab-pane",
-                filterData: res.data.filterCounts,
-                currentFilterValue: type,
-                searchValue: val,
-                onChange: async () => {
-                    await GetRequestFinancialExpert();
-                },
-            });
-            requestSelection?.restoreSelection();
-        },
-    });
-};
 
 let dealTbl;
 let dealModel = { filt: null, serVal: null };
@@ -925,9 +902,9 @@ const toggleFinancialStatusDeal = async (id, status) => {
 
 ////////////////////////////////////////////////////////
 
-if (financialRequestContentElm) {
+if (requestContentElm && document.getElementById("requestSelectionModeBtn")) {
     requestSelection = new SelectionManager({
-        container: financialRequestContentElm,
+        container: requestContentElm,
         selectionBar: "#requestSelectionBar",
         toggleBtn: "#requestSelectionModeBtn",
         itemSelector: ".layered-card",

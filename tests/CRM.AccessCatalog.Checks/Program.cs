@@ -15,7 +15,9 @@ Check(new CartableAccessState { FinancialInvoice = true, CanApproveInvoice = tru
 Check(!new CartableAccessState { FinancialInvoice = true }.CanOpen, "Accountancy View alone cannot open a work queue");
 Check(!new CartableAccessState { CanApproveInvoice = true }.Invoice, "Approval without View cannot open invoices");
 Check(!new CartableAccessState { FinancialRequest = true }.Invoice, "Request payment does not expose invoices");
-Check(new CartableAccessState { ManagingRequest = true, ManagingTransfer = true }.PreferredTab == "TManagingDirectorId", "Remaining request queue remains the default");
+Check(new CartableAccessState { ManagingRequest = true, ManagingTransfer = true }.PreferredTab == "TRequestAmountsId", "Unified request queue remains the default");
+Check(new CartableAccessState { FinancialRequest = true }.PreferredTab == "TRequestAmountsId", "Payment-only user opens unified requests");
+Check(!new CartableAccessState().RequestAmount, "No request workflow capability means no request queue");
 Check(new CartableAccessState().PreferredTab == null, "No work queue has no preferred tab");
 var me = Guid.NewGuid().ToString();
 var selected = Guid.NewGuid().ToString();

@@ -915,11 +915,8 @@ async function refreshRequestAmountDom(orderHeadId = ohReqAmountId) {
     if (currentPath.includes("cartable")) {
         const { tab } = getUrlParams();
         switch (tab) {
-            case "TManagingDirectorId":
-                await GetRequestManagingDirector();
-                break;
-            case "TFinancialExpertId":
-                await GetRequestFinancialExpert();
+            case "TRequestAmountsId":
+                await GetCartableRequestAmounts(Number(document.getElementById("CRequestAmountsId")?.dataset.page || 1));
                 break;
         }
     } else if (currentPath.includes("order")) {
