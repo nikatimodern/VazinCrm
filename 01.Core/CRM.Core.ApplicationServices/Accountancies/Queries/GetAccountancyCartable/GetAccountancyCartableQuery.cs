@@ -15,13 +15,13 @@ using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Queries.GetAccountancyCartable;
-public sealed record GetAccountancyCartableQuery(string? Search, int Type, PayTypeEnum? PayType, AcEnum? AccType = null, int? Page = null, QueryFilterInput? Filter = null) : IQuery<object>;
+public sealed record GetAccountancyCartableQuery(string? Search, int Type, PayTypeEnum? PayType, AcEnum? AccType = null, int? Page = null, QueryFilterInput? Filter = null, bool ReceivedChecksOnly = false) : IQuery<object>;
 public sealed class GetAccountancyCartableQueryHandler(IAccountancyRepository repository, CurrentActor actor, IAccountancyEffects effects, IApplicationDates dates) : IQueryHandler<GetAccountancyCartableQuery, object>
 {
     public async Task<object> HandleAsync(GetAccountancyCartableQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        var data = await repository.GetCartableAsync(request.Search, effects.ParseNumber(request.Search), request.Type, request.PayType, ct, request.AccType, request.Page, QueryFilterResolver.Resolve(request.Filter, dates));
+        var data = await repository.GetCartableAsync(request.Search, effects.ParseNumber(request.Search), request.Type, request.PayType, ct, request.AccType, request.Page, QueryFilterResolver.Resolve(request.Filter, dates), receivedChecksOnly: request.ReceivedChecksOnly);
         var model = new PaymentPartialData
         {
             Items = data.Items,

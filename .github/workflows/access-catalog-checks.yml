@@ -97,7 +97,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           sqllocaldb start VazinTaxationStage2Tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries|FullyQualifiedName~UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging" --logger "console;verbosity=normal"
+          dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries|FullyQualifiedName~UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging|FullyQualifiedName~ReceivedChequeQueueIntersectsCheckAndAccountancyViewBeforeCounting" --logger "console;verbosity=normal"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify production publish excludes test-only projects and tools

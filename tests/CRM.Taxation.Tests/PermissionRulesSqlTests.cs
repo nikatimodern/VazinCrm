@@ -1181,6 +1181,70 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task ReceivedChequeQueueIntersectsCheckAndAccountancyViewBeforeCounting()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other);
+        AccessUserPermission Grant(string entity, int scope) => new()
+        {
+            UserId = actor.Id, IsAllowed = true, Scope = (byte)scope,
+            AccessPermission = new()
+            {
+                Key = "View", SupportsScope = true,
+                AccessEntity = new() { Key = entity, DbContextName = "Fixture", ModelFullName = entity }
+            }
+        };
+        var chequeGrant = Grant("Check", AccessScopes.Own);
+        var accountancyGrant = Grant("Accountancy", AccessScopes.All);
+        users.AccessUserPermissions.AddRange(chequeGrant, accountancyGrant);
+        await users.SaveChangesAsync(Ct);
+        var pf = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id };
+        db.PreFactors.Add(pf);
+        Accountancy Row(string owner, PayTypeEnum payType) => new()
+        {
+            Id = Guid.NewGuid(), pfid = pf.Id, InvoiceType = InvoiceTypeEnum.پیش_فاکتور,
+            AccType = AcEnum.واریزی, PayType = payType, credit = 100m, UserCreatorID = owner,
+            Status = AccStatusEnum.در_دست_تایید
+        };
+        var own = Row(actor.Id, PayTypeEnum.چکی);
+        var foreign = Row(other.Id, PayTypeEnum.چکی);
+        var deleted = Row(actor.Id, PayTypeEnum.چکی);
+        deleted.IsDeleted = true;
+        db.Accountancies.AddRange(own, foreign, deleted, Row(actor.Id, PayTypeEnum.نقدی));
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository Repository()
+        {
+            var scopes = new AccessScopeService(users);
+            return new(db, new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes)));
+        }
+        var repo = Repository();
+        var ordinary = await repo.GetCartableAsync(null, 0, -1, PayTypeEnum.چکی, Ct);
+        Assert.True(ordinary.Items.Select(row => row.Id).ToHashSet().SetEquals([own.Id, foreign.Id]));
+        var scoped = await repo.GetCartableAsync(null, 0, -1, null, Ct, page: 1, receivedChecksOnly: true);
+        Assert.Equal(own.Id, Assert.Single(scoped.Items).Id);
+        Assert.Equal(1, scoped.TotalCount);
+        Assert.Equal(1, scoped.FilterCounts[-1]);
+        Assert.Equal(1, scoped.FilterCounts[1]);
+        chequeGrant.Scope = AccessScopes.All;
+        accountancyGrant.Scope = AccessScopes.Own;
+        await users.SaveChangesAsync(Ct);
+        scoped = await Repository().GetCartableAsync(null, 0, -1, null, Ct, receivedChecksOnly: true);
+        Assert.Equal(own.Id, Assert.Single(scoped.Items).Id);
+        chequeGrant.IsAllowed = false;
+        await users.SaveChangesAsync(Ct);
+        var denied = await Repository().GetCartableAsync(null, 0, -1, null, Ct, receivedChecksOnly: true);
+        Assert.Empty(denied.Items);
+        Assert.All(denied.FilterCounts.Values, count => Assert.Equal(0, count));
+    }
+
+    [TaxationSqlFact]
     public async Task UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging()
     {
         await using var db = Open();

@@ -33,7 +33,7 @@ public interface IAccountancyRepository
     Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct);
     Task<PreFactor?> GetPreFactorAsync(Guid? id, CancellationToken ct);
     Task<InvoiceTotals?> GetTotalsAsync(int type, Guid? id, CancellationToken ct);
-    Task<AccountancyCartable> GetCartableAsync(string? search, int searchNumber, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null, QueryFilter? filter = null, bool exportExcel = false);
+    Task<AccountancyCartable> GetCartableAsync(string? search, int searchNumber, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null, QueryFilter? filter = null, bool exportExcel = false, bool receivedChecksOnly = false);
     Task<AccountancyPayments> GetPaymentsAsync(int type, Guid id, bool depositsOnly, bool realizedDepositsOnly, bool returnsOnly, CancellationToken ct);
     Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct);
     Task<AccountancyTable> GetTableAsync(TableRequest table, QueryFilter filter, int accType, int payType, string userId, bool readAll, CancellationToken ct);

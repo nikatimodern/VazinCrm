@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Core.Domain.Accountancies.Entities;
@@ -92,16 +93,18 @@ public sealed partial class DocumentAccessService
 
     public async Task<IQueryable<Accountancy>> ReceivedChecksAsync(IQueryable<Accountancy> query, CancellationToken ct)
     {
-
-        var owners = await OwnersAsync("Check.View", ct);
-        if (owners.AllowedOwnerIds is { Length: 0 }) return query.Where(x => false);
-        if (owners.AllowedOwnerIds is { } allowed) query = query.Where(x => allowed.Contains(x.UserCreatorID));
-        if (owners.ExcludedOwnerIds.Length > 0)
+        // Incoming cheques are Accountancy rows, not issued Check entities.
+        // Project only Check.View grant branches whose conditions/dependencies can
+        // be evaluated on the shared owner scope; never widen record-only grants.
+        if (!await HasViewAsync("Check", ct)) return query.Where(row => false);
+        IQueryable<Guid>? visible = null;
+        foreach (var owners in await policies.DestinationOwnersAsync("Check", "View", ct))
         {
-            var excluded = owners.ExcludedOwnerIds;
-            query = query.Where(x => !excluded.Contains(x.UserCreatorID));
+            if (owners.AllowedOwnerIds is { Length: 0 }) continue;
+            var ids = query.Where(DocumentOwnerAccessRules.For<Accountancy>(owners)).Select(row => row.Id);
+            visible = visible == null ? ids : visible.Union(ids);
         }
-        return query;
+        return visible == null ? query.Where(row => false) : query.Where(row => visible.Contains(row.Id));
     }
 
     public Task<bool> CanChangePreFactorExpertAsync(Guid id, string action, CancellationToken ct) =>

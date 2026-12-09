@@ -176,10 +176,12 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
         return new(await query.ToListAsync(ct), pf, deal);
     }
 
-    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null, QueryFilter? filter = null, bool exportExcel = false)
+    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null, QueryFilter? filter = null, bool exportExcel = false, bool receivedChecksOnly = false)
     {
         var baseQuery = await access.ApplyAsync(db.Accountancies.AsNoTracking().Include(x => x.Deal).Include(x => x.AccountancyTransfer).ForPreFactor().OrderByDescending(x => x.CreateDate), "View", ct);
         // Listing is governed by View; approval permissions apply to individual actions.
+        if (receivedChecksOnly)
+            baseQuery = await access.ReceivedChecksAsync(baseQuery.Where(row => row.PayType == PayTypeEnum.چکی), ct);
 
         if (accType.HasValue)
             baseQuery = baseQuery.Where(f => f.AccType == accType.Value);

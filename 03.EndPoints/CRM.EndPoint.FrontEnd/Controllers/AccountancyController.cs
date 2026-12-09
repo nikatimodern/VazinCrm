@@ -160,7 +160,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
     {
         if (!await access.HasViewAsync("Check", ct) || !await access.HasViewAsync("Accountancy", ct)) return Forbid();
         if (type is not (-1 or 1 or 2 or 3)) return BadRequest();
-        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, type, PayTypeEnum.چکی), ct));
+        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, type, PayTypeEnum.چکی, ReceivedChecksOnly: true), ct));
     }
 
     [HttpGet]
