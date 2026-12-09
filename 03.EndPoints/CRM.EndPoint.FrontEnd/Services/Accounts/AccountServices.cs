@@ -10,6 +10,8 @@ using CRM.Core.Domain.AppUsers.Repositories;
 using CRM.Core.Domain.LogSystems.Entities;
 using CRM.Core.Domain.Sms.Enums;
 using CRM.EndPoint.FrontEnd.IServices.Sms;
+using CRM.EndPoint.FrontEnd.Services.Images;
+using Microsoft.AspNetCore.Hosting;
 using CRM.EndPoint.FrontEnd.Models.Sms;
 using CRM.EndPoint.FrontEnd.Services.LogSystem;
 using CRM.EndPoint.FrontEnd.Services.SignalR;
@@ -102,15 +104,47 @@ public sealed class AccountOtpDelivery(ISmsQueue queue) : IAccountOtpDelivery
         return queue.QueueAsync(new SmsJob { PatternType = forgot ? SmsPatternType.OtpForgot : SmsPatternType.OtpLogin, Mobile = mobile, Code = code });
     }
 }
-public sealed class AccountImages(FileSaver files) : IAccountImages
+public sealed class AccountImages(IWebHostEnvironment environment, ILogger<AccountImages> logger) : IAccountImages
 {
-    public AccountImageResult Save(AccountUpload upload, string userId, string? oldUrl)
+    private const string UrlPrefix = "/Uploaded/UserImg/";
+    private string DirectoryPath => Path.Combine(environment.WebRootPath, "Uploaded", "UserImg");
+
+    public AccountImageResult Save(AccountUpload upload)
     {
-        using var stream = new MemoryStream(upload.Contents, false);
-        var file = new FormFile(stream, 0, stream.Length, "PersonImage", upload.FileName) { Headers = new HeaderDictionary(), ContentType = upload.ContentType };
-        var compressed = files.CompressImage(file);
-        var url = files.SaveImagePersonLogin(file, userId, oldUrl);
-        return new(compressed, url);
+        var compressed = ImageOptimizer.OptimizeSquareWebp(upload.Contents, ImageOptimizationOptions.Profile);
+        Directory.CreateDirectory(DirectoryPath);
+        var fileName = Guid.NewGuid().ToString("D") + ".webp";
+        var filePath = Path.Combine(DirectoryPath, fileName);
+        try
+        {
+            using var stream = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            stream.Write(compressed);
+        }
+        catch
+        {
+            Delete(UrlPrefix + fileName);
+            throw;
+        }
+        return new(compressed, UrlPrefix + fileName);
+    }
+
+    public void Delete(string? url)
+    {
+        if (url is null || !url.StartsWith(UrlPrefix, StringComparison.OrdinalIgnoreCase)) return;
+        var name = url[UrlPrefix.Length..];
+        if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(name), "D", out _) ||
+            name != Path.GetFileName(name) || name.Contains('/') || name.Contains('\\') ||
+            Path.GetExtension(name).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+            return;
+
+        try
+        {
+            File.Delete(Path.Combine(DirectoryPath, name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Unable to clean up a profile image.");
+        }
     }
 }
 public sealed class AccountNotifications(IHubContext<TaskHub> hub) : IAccountNotifications

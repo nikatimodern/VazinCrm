@@ -1604,70 +1604,120 @@ const cancelUpCustomer = () => {
 let cropper;
 let personImageFile = null;
 let delImgPerStatus = 0;
+let profileCropBusy = false;
+let profileSaveBusy = false;
+let cropSourceUrl = null;
+let profilePreviewUrl = null;
 const profileModal = document.getElementById("UserSetting");
 const cropModal = document.getElementById("cropModal");
 const inpPersonImg = profileModal.querySelector("#InpPersonImg");
 const personImgPreview = profileModal.querySelector(".profileModal-image");
 const personImgFileName = profileModal.querySelector(".profile-file-name");
 const deletePersonImgBtn = profileModal.querySelector(".profile-delete-image");
+const profileImageMaxBytes = 50 * 1024;
+const profileImageMaxSide = 400;
+
+function closeProfileCrop() {
+    cropper?.destroy();
+    cropper = null;
+    document.getElementById("cropImage").removeAttribute("src");
+    if (cropSourceUrl) URL.revokeObjectURL(cropSourceUrl);
+    cropSourceUrl = null;
+    cropModal.style.display = "none";
+    inpPersonImg.value = "";
+}
+
+function setProfilePreview(src, isObjectUrl = false) {
+    if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl);
+    profilePreviewUrl = isObjectUrl ? src : null;
+    personImgPreview.src = src;
+}
+
+async function encodeProfileImage(canvas) {
+    let candidate = canvas;
+    while (true) {
+        for (let quality = 80; quality >= 60; quality -= 5) {
+            const blob = await new Promise(resolve => candidate.toBlob(resolve, "image/webp", quality / 100));
+            if (!blob || blob.type !== "image/webp")
+                throw new Error("WebP encoding is unavailable.");
+            if (blob.size > 0 && blob.size <= profileImageMaxBytes) return blob;
+        }
+        if (candidate.width === 1) throw new Error("Image exceeds the size limit.");
+        const side = Math.max(1, Math.floor(candidate.width * 0.85));
+        const smaller = document.createElement("canvas");
+        smaller.width = smaller.height = side;
+        const context = smaller.getContext("2d");
+        if (!context) throw new Error("Canvas is unavailable.");
+        context.imageSmoothingQuality = "high";
+        context.drawImage(canvas, 0, 0, side, side);
+        candidate = smaller;
+    }
+}
+
 inpPersonImg.addEventListener("change", (e) => {
     const file = e.target.files[0];
-    if (!file) return;
-    
-    document.getElementById("cropImage").src = URL.createObjectURL(file);
+    if (!file || profileCropBusy || profileSaveBusy) return;
+    if (file.size > 32 * 1024 * 1024) {
+        toastifyError("حجم تصویر انتخابی نباید بیشتر از ۳۲ مگابایت باشد.");
+        inpPersonImg.value = "";
+        return;
+    }
+
+    cropper?.destroy();
+    if (cropSourceUrl) URL.revokeObjectURL(cropSourceUrl);
+    cropSourceUrl = URL.createObjectURL(file);
+    document.getElementById("cropImage").src = cropSourceUrl;
     cropModal.style.display = "flex";
-    
-    if (cropper) cropper.destroy();
     cropper = new Cropper(document.getElementById("cropImage"), {
-        aspectRatio: 1, viewMode: 2, dragMode: "move", background: false, autoCropArea: 1, autoCrop: true, //cropBoxResizable: false,
+        aspectRatio: 1, viewMode: 2, dragMode: "move", background: false, autoCropArea: 1, autoCrop: true,
     });
 });
 
-document.getElementById("cropOkBtn").addEventListener("click", () => {
-    if (!cropper) return;
-    const canvas = cropper.getCroppedCanvas();
-    if (!canvas) return;
-    
-    canvas.toBlob((blob) => {
-        if (!blob) return;
-        
-        personImageFile = new File([blob], "profile.jpg", { type: "image/jpeg" });
-        personImgPreview.src = URL.createObjectURL(personImageFile);
-        
+document.getElementById("cropOkBtn").addEventListener("click", async () => {
+    if (!cropper || profileCropBusy || profileSaveBusy) return;
+    profileCropBusy = true;
+    try {
         const originalFile = inpPersonImg.files?.[0];
-        if (originalFile) {
-            personImgFileName.value = originalFile.name;
-        }
-        
-        inpPersonImg.value = "";
+        const crop = cropper.getData();
+        const side = Math.floor(Math.min(crop.width, crop.height, profileImageMaxSide));
+        if (!Number.isFinite(side) || side < 1) throw new Error("Invalid crop.");
+        const canvas = cropper.getCroppedCanvas({ width: side, height: side, imageSmoothingQuality: "high" });
+        if (!canvas) throw new Error("Invalid crop canvas.");
+        const blob = await encodeProfileImage(canvas);
+        personImageFile = new File([blob], "profile.webp", { type: "image/webp" });
+        setProfilePreview(URL.createObjectURL(personImageFile), true);
+        personImgFileName.value = originalFile?.name ?? "";
         deletePersonImgBtn.classList.remove("d-none");
         delImgPerStatus = 2;
-        
-        cropper.destroy();
-        cropper = null;
-        
-        cropModal.style.display = "none";
-    }, "image/jpeg");
+        closeProfileCrop();
+    } catch (error) {
+        toastifyError("آماده‌سازی تصویر انجام نشد. تصویر دیگری انتخاب کنید.");
+    } finally {
+        profileCropBusy = false;
+    }
 });
 
 document.getElementById("cropCloseBtn").addEventListener("click", () => {
-    cropModal.style.display = "none";
-    inpPersonImg.value = "";
+    if (!profileCropBusy) closeProfileCrop();
 });
 
 function delPersonImage() {
-    personImgPreview.src = "/Img/User.png";
-    
+    if (profileSaveBusy || profileCropBusy) return;
+    setProfilePreview("/Img/User.png");
     inpPersonImg.value = "";
     personImgFileName.value = "";
-    
     personImageFile = null;
-    
     delImgPerStatus = 1;
     deletePersonImgBtn.classList.add("d-none");
 }
 
 async function SavePersonSetting() {
+    if (profileSaveBusy || profileCropBusy || cropModal.style.display === "flex") return;
+    const token = document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value;
+    if (!token) {
+        toastifyError("برای ثبت تغییرات، صفحه را دوباره بارگذاری کنید.");
+        return;
+    }
     const formData = new FormData();
     const firstName = document.getElementById("PFirstName").value;
     const lastName = document.getElementById("PLastName").value;
@@ -1676,21 +1726,31 @@ async function SavePersonSetting() {
     formData.append("LastName", lastName);
     formData.append("PhoneNumber", phoneNumber);
     formData.append("ImageStatus", delImgPerStatus);
-    formData.append("PersonImage", personImageFile);
-    
-    await sendApiRequest({
-        url: `/Account/UpPersonSetting`,
-        method: "POST",
-        data: formData,
-        successMsg: "تغییرات با موفقیت انجام شد.",
-        onSuccess: async () => {
-            document.getElementById("profileName").textContent = firstName + " " + lastName;
-            document.getElementById("profileImage").src = personImgPreview.src;
-            delImgPerStatus = 0;
-            ModalToggle(profileModal);
-        },
-    });
-    
+    formData.append("__RequestVerificationToken", token);
+    if (delImgPerStatus === 2 && personImageFile) formData.append("PersonImage", personImageFile);
+
+    profileSaveBusy = true;
+    try {
+        await sendApiRequest({
+            url: `/Account/UpPersonSetting`,
+            method: "POST",
+            data: formData,
+            successMsg: "تغییرات با موفقیت انجام شد.",
+            onSuccess: async (response) => {
+                const url = response.data?.personImageUrl || "/Img/User.png";
+                document.getElementById("profileName").textContent = firstName + " " + lastName;
+                setProfilePreview(url);
+                document.getElementById("profileImage").src = url;
+                deletePersonImgBtn.classList.toggle("d-none", !response.data?.personImageUrl);
+                personImageFile = null;
+                personImgFileName.value = "";
+                delImgPerStatus = 0;
+                ModalToggle(profileModal);
+            },
+        });
+    } finally {
+        profileSaveBusy = false;
+    }
 }
 function ShowModalUserSetting() {
     ModalToggle(profileModal);

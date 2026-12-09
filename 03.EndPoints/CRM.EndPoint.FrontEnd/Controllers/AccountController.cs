@@ -123,17 +123,33 @@ public class AccountController(ICqrsDispatcher requests) : Controller
         Ok(await requests.QueryAsync(new GetCurrentAccountQuery(), cancellationToken));
     [Authorize]
     [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(9 * 1024 * 1024)]
     public async Task<IActionResult> UpPersonSetting(UpPersonSettingViewModel model, CancellationToken cancellationToken)
     {
+        if (model is null || model.imageStatus is < 0 or > 2)
+            return BadRequest(new { message = "اطلاعات تصویر نامعتبر است." });
+
         AccountUpload upload = null;
-        if (model.imageStatus == 2 && model.PersonImage is not null)
+        if (model.imageStatus == 2)
         {
+            if (model.PersonImage is null || model.PersonImage.Length is <= 0 or > 8 * 1024 * 1024)
+                return BadRequest(new { message = "فایل تصویر نامعتبر است یا حجم مجاز را رعایت نمی‌کند." });
+
             using var stream = new MemoryStream();
             await model.PersonImage.CopyToAsync(stream, cancellationToken);
             upload = new(stream.ToArray(), model.PersonImage.FileName, model.PersonImage.ContentType);
         }
-        await requests.CommandAsync(new UpdateAccountProfileCommand(model.FirstName, model.LastName, model.PhoneNumber, model.imageStatus, upload), cancellationToken);
-        return Ok();
+
+        try
+        {
+            var result = await requests.CommandAsync(new UpdateAccountProfileCommand(model.FirstName, model.LastName, model.PhoneNumber, model.imageStatus, upload), cancellationToken);
+            return Ok(new { personImageUrl = result.PersonImageUrl });
+        }
+        catch (InvalidDataException)
+        {
+            return BadRequest(new { message = "تصویر قابل پردازش نیست. لطفاً تصویر دیگری انتخاب کنید." });
+        }
     }
     [Authorize]
     [HttpPost]
