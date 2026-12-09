@@ -278,7 +278,13 @@
             }
         };
         const restoreRecycleItem = async (entityId, entityType, entityTypeTxt, codeNumber) => {
-            const res = await fetch(`/ASetting/RestoreEntity?EId=${entityId}&EType=${entityType}`);
+            const params = new URLSearchParams({ eId: entityId, eType: entityType });
+            const token = document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value;
+            const res = await fetch(`/ASetting/RestoreEntity?${params}`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { RequestVerificationToken: token }
+            });
             if (res.ok) {
                 toastifySuccess(`${entityTypeTxt} با کد ${codeNumber} بازیابی شد `, 5000);
                 loadRecycleCards();

@@ -5,14 +5,15 @@ using Xunit;
 
 namespace CRM.Taxation.Tests;
 
-public sealed class AccountancyEndpointSecurityTests
+public sealed class MutationEndpointSecurityTests
 {
     [Theory]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveVosolInvoice))]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveTransferInvoice))]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.AddAccountancyTransfer))]
     [InlineData(typeof(FactorController), nameof(FactorController.VosolCheckInvoice))]
-    public void ChequeMutationsRequirePostAndAntiforgery(Type controller, string action)
+    [InlineData(typeof(ASettingController), nameof(ASettingController.RestoreEntity))]
+    public void SensitiveMutationsRequirePostAndAntiforgery(Type controller, string action)
     {
         var method = controller.GetMethod(action);
         Assert.NotNull(method);

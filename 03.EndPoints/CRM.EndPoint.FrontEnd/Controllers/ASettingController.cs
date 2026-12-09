@@ -437,10 +437,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
 
         [CRM.EndPoint.FrontEnd.Security.CatalogPermission("ASetting", "RestoreRecycleBin")]
-        [HttpGet]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> RestoreEntity(Guid eId, EntityTypeEnum eType)
         {
+            if (eId == Guid.Empty || !Enum.IsDefined(eType)) return BadRequest();
             var user = await userManager.GetUserAsync(HttpContext.User);
+            if (user == null) return Unauthorized();
             var dataNow = DateTime.Now;
             var dataNowPersian = dtService.GetDateTimePersian();
 
@@ -469,7 +471,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     await _logSystemService.LogChange(customer, null, LogActionEnum.بازیابی, user);
                     SetMainFields(customer);
 
-                    await db.SaveChangesAsync();
                     break;
                 }
                 case EntityTypeEnum.PreFactor:
@@ -508,7 +509,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     foreach (var acc in accS)
                         acc.Wallet = false;
 
-                    await db.SaveChangesAsync();
                     break;
                 }
                 case EntityTypeEnum.Factor:
@@ -545,7 +545,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         ac.IsDeleted = false;
                     */
 
-                    await db.SaveChangesAsync();
                     break;
                 }
                 case EntityTypeEnum.OrderHead:
@@ -556,7 +555,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     await _logSystemService.LogChange(orderH, null, LogActionEnum.بازیابی, user);
                     SetMainFields(orderH);
 
-                    await db.SaveChangesAsync();
                     break;
                 }
 
@@ -568,7 +566,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     await _logSystemService.LogChange(supplyFactor, null, LogActionEnum.بازیابی, user);
                     SetMainFields(supplyFactor);
 
-                    await db.SaveChangesAsync();
                     break;
                 }
                 case EntityTypeEnum.Payment:
@@ -579,7 +576,6 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     await _logSystemService.LogChange(payment, null, LogActionEnum.بازیابی, user);
                     SetMainFields(payment);
 
-                    await db.SaveChangesAsync();
                     break;
                 }
                 case EntityTypeEnum.RequestAmount:
@@ -590,11 +586,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     await _logSystemService.LogChange(requestAmount, null, LogActionEnum.بازیابی, user);
                     SetMainFields(requestAmount);
 
-                    await db.SaveChangesAsync();
                     break;
                 }
+                default:
+                    return BadRequest();
             }
 
+            if (!await documentAccess.IsWriteAuthorityCurrentAsync(HttpContext.RequestAborted)) return Forbid();
+            await db.SaveChangesAsync(HttpContext.RequestAborted);
             return Ok();
         }
 
