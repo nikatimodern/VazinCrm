@@ -61,6 +61,19 @@ public sealed class HumanResourcesController(ICqrsDispatcher dispatcher) : Contr
     }
 
     [HttpGet]
+    public async Task<IActionResult> ContractDossier(Guid employeeId, int contractPage = 1, string search = null,
+        int page = 1, int pageSize = 20, EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode,
+        HrDirectoryFilter filter = HrDirectoryFilter.All, CancellationToken ct = default)
+    {
+        if (employeeId == Guid.Empty) return BadRequest();
+        var result = await dispatcher.QueryAsync(new GetEmployeeDirectoryQuery(search, page, employeeId,
+            ContractPage: contractPage, Sort: sort, Editor: "contracts", Filter: filter, PageSize: pageSize,
+            IncludeCreateCandidates: false, EditorOnly: true), ct);
+        if (!result.CanView || result.Selected == null) return Forbid();
+        return PartialView("_ContractDossier", result);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> DirectorySearch(string search, int page = 1, int pageSize = 20,
         EmployeeDirectorySort sort = EmployeeDirectorySort.PersonnelCode, HrDirectoryFilter filter = HrDirectoryFilter.All,
         CancellationToken ct = default)

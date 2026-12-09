@@ -74,7 +74,8 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var lazyEditor = query.EditorOnly || query.LazyEditor;
         var loadEmployment = !lazyEditor || query.Editor is "employment" or "career";
         var loadOrganization = !lazyEditor || query.Editor == "organization";
-        var warningDays = query.EditorOnly ? 30 : await organization.GetWarningDaysAsync(ct);
+        var contractsOnly = query.EditorOnly && query.Editor == "contracts";
+        var warningDays = query.EditorOnly && !contractsOnly ? 30 : await organization.GetWarningDaysAsync(ct);
         var indicators = query.EditorOnly ? Array.Empty<HrDirectoryIndicators>() :
             await directory.GetIndicatorsAsync(rights.ViewEmployeeIds, rights.ContractViewEmployeeIds,
                 businessDate, warningDays, ct);
@@ -83,7 +84,7 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var filteredIds = indicators.Where(x => x.Matches(filter)).Select(x => x.EmployeeId).ToArray();
         var resultCount = query.EditorOnly || string.IsNullOrEmpty(search) ? filteredIds.Length : await directory.CountAsync(filteredIds, search, ct);
         var totalPages = resultCount == 0 ? 1 : (resultCount - 1) / pageSize + 1;
-        page = Math.Min(page, totalPages);
+        if (!contractsOnly) page = Math.Min(page, totalPages);
         var rows = query.EditorOnly ? Array.Empty<EmployeeDirectoryItem>() :
             await directory.SearchAsync(filteredIds, search, query.Sort, businessDate,
                 (page - 1) * pageSize, pageSize, ct);
@@ -92,7 +93,7 @@ public sealed class GetEmployeeDirectoryQueryHandler(IHrEmployeeAccess access,
         var canEdit = selected != null && rights.EditEmployeeIds.Contains(selected.Id);
         var canViewContracts = selected != null && rights.ContractViewEmployeeIds.Contains(selected.Id);
         var contractPage = Math.Clamp(query.ContractPage, 1, 100000);
-        var contractRows = canViewContracts && !query.EditorOnly
+        var contractRows = canViewContracts && (!query.EditorOnly || contractsOnly)
             ? await contracts.GetEmployeeContractsAsync(selected.Id, rights.ContractViewEmployeeIds, (contractPage - 1) * PageSize, PageSize + 1, ct)
             : Array.Empty<EmploymentContractItem>();
         var candidates = Array.Empty<EmployeeAccountCandidate>();

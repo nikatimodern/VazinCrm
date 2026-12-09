@@ -135,8 +135,13 @@
             !(editor === "contracts" && url.searchParams.has("contractPage") || editor === "history" && url.searchParams.has("historyPage"))) return;
         event.preventDefault();
         if (operationPending) return;
-        operationPending = true;
         const modal = link.closest(".modal");
+        if (editor === "contracts") {
+            if (modal.querySelector(".modal-body")?.getAttribute("aria-busy") !== "true")
+                void loadContractDossier(modal, url);
+            return;
+        }
+        operationPending = true;
         modal.dataset.hrSaving = "true";
         link.setAttribute("aria-busy", "true");
         try {
@@ -839,6 +844,7 @@
     }
 
     let editorOpening = false;
+    let contractBinding;
     const editorTabs = {
         hrPersonalPane: "employee", hrEmploymentPane: "employment",
         hrAssignmentPane: "organization", hrAccountPane: "account"
@@ -987,6 +993,109 @@
         void load();
     }
 
+    function removeContractDialog(modal) {
+        if (!modal) return;
+        disposeDateTimePickers(modal);
+        for (const select of modal.querySelectorAll("select")) {
+            if (select.tomselect) {
+                ownedSelects.delete(select.tomselect);
+                select.tomselect.destroy();
+            }
+        }
+        bootstrap.Modal.getInstance(modal)?.dispose();
+        modal.remove();
+    }
+
+    function rebindContractDialogs(initial = false, completedContract = false) {
+        contractBinding?.abort();
+        contractBinding = new AbortController();
+        const signal = AbortSignal.any([pageSignal, contractBinding.signal]);
+        bindContractDialogs(initial, completedContract, signal);
+    }
+
+    async function loadContractDossier(modal, url) {
+        const target = modal.querySelector(".modal-body");
+        if (!target || target.getAttribute("aria-busy") === "true") return;
+        const request = new AbortController();
+        const signal = AbortSignal.any([pageSignal, request.signal]);
+        modal.addEventListener("hide.bs.modal", () => request.abort(), { once: true, signal });
+        target.setAttribute("aria-busy", "true");
+        showEditorStatus(target);
+        try {
+            const endpoint = root.querySelector("[data-hr-contract-url]").dataset.hrContractUrl;
+            const requestUrl = new URL(endpoint, location.href);
+            requestUrl.search = url.search;
+            const html = await sendApiRequest({
+                url: requestUrl.href, responseType: "text", showLoading: false, showError: false,
+                headers: { Accept: "text/html" }, signal
+            });
+            if (signal.aborted || !modal.isConnected) return;
+            const doc = typeof html === "string" && new DOMParser().parseFromString(html, "text/html");
+            const fresh = doc && doc.querySelector("#hrEmployeeDossier");
+            const content = fresh?.querySelector(".modal-content");
+            if (!content || fresh.dataset.hrEmployeeId?.toLowerCase() !== url.searchParams.get("employeeId")?.toLowerCase())
+                throw new Error("Missing contract dossier.");
+            contractBinding?.abort();
+            removeContractDialog(root.querySelector("#hrContractEditor"));
+            const hadFocus = modal.contains(document.activeElement);
+            modal.querySelector(".modal-content").replaceWith(content);
+            modal.dataset.hrEmployeeId = fresh.dataset.hrEmployeeId;
+            modal.dataset.hrRequestedEditor = "contracts";
+            delete modal.dataset.initialized;
+            const editor = doc.querySelector("#hrContractEditor");
+            if (editor) {
+                root.append(editor);
+                if (typeof dateTimePicker === "function") dateTimePicker(editor);
+                checkHrAvatars(editor);
+            }
+            snapshotUrl = new URL(url.href);
+            snapshotUrl.searchParams.delete("lazyEditor");
+            rebindContractDialogs();
+            if (editor) {
+                const editorSignal = AbortSignal.any([pageSignal, contractBinding.signal]);
+                bindSelectResets(editor, editorSignal);
+                editor.addEventListener("shown.bs.modal", () => enhanceHrSelects(editor, editorSignal), { signal: editorSignal });
+                editor.addEventListener("hide.bs.modal", () => {
+                    editor.querySelectorAll("select").forEach(select => select.tomselect?.close());
+                }, { signal: editorSignal });
+            }
+            checkHrAvatars(modal);
+            if (hadFocus && !modal.contains(document.activeElement)) modal.focus({ preventScroll: true });
+            bootstrap.Modal.getInstance(modal)?.handleUpdate();
+        } catch (error) {
+            if (!signal.aborted) showEditorStatus(target, () => void loadContractDossier(modal, url));
+        } finally {
+            target.removeAttribute("aria-busy");
+            request.abort();
+        }
+    }
+
+    function openLazyContractDossier(url, trigger) {
+        if (editorOpening) return;
+        editorOpening = true;
+        contractBinding?.abort();
+        removeContractDialog(root.querySelector("#hrContractEditor"));
+        removeContractDialog(root.querySelector("#hrEmployeeDossier"));
+        const modal = document.createElement("div");
+        modal.id = "hrEmployeeDossier";
+        modal.className = "modal fade hr-employee-modal";
+        modal.tabIndex = -1;
+        modal.dir = "rtl";
+        modal.setAttribute("aria-hidden", "true");
+        modal.setAttribute("aria-labelledby", "hrEmployeeDossierTitle");
+        modal.innerHTML = '<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title hr-heading mb-0" id="hrEmployeeDossierTitle"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button></div><div class="modal-body"></div></div></div>';
+        modal.querySelector("h2").textContent = trigger.closest(".hr-personnel-card")?.querySelector(".hr-personnel-name")?.textContent.trim() || "قراردادهای پرسنلی";
+        modal.addEventListener("shown.bs.modal", () => { editorOpening = false; }, { once: true, signal: pageSignal });
+        modal.addEventListener("hidden.bs.modal", () => {
+            editorOpening = false;
+            if (!modal.querySelector(".modal-body")?.querySelector("[data-hr-dossier-editor]") && trigger.isConnected)
+                trigger.focus({ preventScroll: true });
+        }, { signal: pageSignal });
+        root.append(modal);
+        bootstrap.Modal.getOrCreateInstance(modal).show(trigger);
+        void loadContractDossier(modal, url);
+    }
+
     const mountedLazyEditor = root.querySelector('#hrEditEmployee[data-hr-lazy-editor="true"]');
     if (mountedLazyEditor) {
         const url = new URL(snapshotUrl);
@@ -1122,22 +1231,8 @@
                 if (!employeeId || !["employee", "contracts"].includes(editor)) return;
                 cancelSearch();
                 rememberState(url, applied);
-                if (editor === "employee") {
-                    openLazyEmployeeEditor(url, link);
-                    return;
-                }
-                operationPending = true;
-                list.setAttribute("aria-busy", "true");
-                try {
-                    // Carry the applied directory state, not the browser URL.
-                    // An employee can be opened even if the next search would exclude them.
-                    rememberState(url, applied);
-                    if (!await refreshHrFragments(url, { openEditor: editor }) && !runtimeSignal?.aborted)
-                        toastifyError("دریافت اطلاعات پرسنل انجام نشد.");
-                } finally {
-                    list.removeAttribute("aria-busy");
-                    operationPending = false;
-                }
+                if (editor === "employee") openLazyEmployeeEditor(url, link);
+                else openLazyContractDossier(url, link);
                 return;
             }
             if (link.closest(".hr-directory-paging")) {
@@ -1176,6 +1271,7 @@
         }, { signal: pageSignal });
     }
 
+    function bindContractDialogs(initial, completedContract, pageSignal) {
     const dossier = root.querySelector("#hrEmployeeDossier");
     if (dossier && !dossier.dataset.initialized) {
         dossier.dataset.initialized = "true";
@@ -1409,6 +1505,9 @@
     }
     }
 
+    rebindContractDialogs(initial, completedContract);
+    }
+
     // A server snapshot supplies fresh row versions, permissions, statistics and
     // form values. Keep live modal/dialog elements (Bootstrap owns their focus
     // trap/backdrop), replace only their content, then remount scoped handlers.
@@ -1472,6 +1571,8 @@
                 if (targetContent && sourceContent) targetContent.replaceWith(sourceContent);
                 if (next.hasAttribute("data-hr-requested-editor"))
                     existing.dataset.hrRequestedEditor = next.dataset.hrRequestedEditor;
+                if (next.id === "hrEmployeeDossier")
+                    existing.dataset.hrEmployeeId = next.dataset.hrEmployeeId;
                 if (next.id === "hrEditEmployee") {
                     for (const attribute of ["data-hr-lazy-editor", "data-hr-employee-id"]) {
                         if (next.hasAttribute(attribute)) existing.setAttribute(attribute, next.getAttribute(attribute));

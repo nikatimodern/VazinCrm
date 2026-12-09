@@ -1,0 +1,150 @@
+@model CRM.Core.ApplicationServices.HumanResources.Queries.GetEmployeeDirectory.EmployeeDirectoryPage
+@using CRM.Core.Domain.HumanResources.Entities
+@using CRM.Core.Domain.HumanResources.Services
+@using CRM.Core.Domain.HumanResources.Repositories
+@using System.Globalization
+@functions {
+    private static string PersianDate(DateOnly? date)
+    {
+        if (!date.HasValue) return "—";
+        var value = date.Value.ToDateTime(TimeOnly.MinValue);
+        var calendar = new PersianCalendar();
+        return $"{calendar.GetYear(value):0000}/{calendar.GetMonth(value):00}/{calendar.GetDayOfMonth(value):00}";
+    }
+    private static string DateStateLabel(ContractDateState state) => state switch
+    {
+        ContractDateState.Draft => "پیش‌نویس",
+        ContractDateState.Cancelled => "لغوشده",
+        ContractDateState.Terminated => "فسخ‌شده",
+        ContractDateState.Upcoming => "شروع نشده",
+        ContractDateState.Valid => "معتبر",
+        ContractDateState.ExpiringSoon => "نزدیک به انقضا",
+        ContractDateState.EndsToday => "انقضا در امروز",
+        ContractDateState.Expired => "منقضی‌شده",
+        _ => "نامشخص"
+    };
+    private static string DateStateClass(ContractDateState state) => state switch
+    {
+        ContractDateState.Valid => "hr-state-valid",
+        ContractDateState.ExpiringSoon => "hr-state-warning",
+        ContractDateState.EndsToday or ContractDateState.Expired or ContractDateState.Terminated => "hr-state-danger",
+        _ => "hr-state-neutral"
+    };
+}
+@{
+    var selected = Model.Selected;
+    var editor = Context.Request.Query["editor"].ToString();
+    var message = TempData["HrEmployeeMessage"] as string;
+    var success = TempData["HrEmployeeSuccess"] is true;
+}
+<div class="modal fade hr-employee-modal" id="hrEmployeeDossier" tabindex="-1" aria-labelledby="hrEmployeeDossierTitle" aria-hidden="true" dir="rtl"
+     data-hr-requested-editor="@editor" data-hr-employee-id="@selected.Id">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                @{
+                    var defaultPhoto = Url.Content("~/Img/User.png");
+                    var photo = string.IsNullOrWhiteSpace(selected.PersonImageUrl)
+                        ? defaultPhoto : Url.Content(selected.PersonImageUrl);
+                }
+                <div class="d-flex align-items-center gap-2">
+                    <img class="hr-employee-avatar" src="@photo" data-hr-avatar-fallback="@defaultPhoto" alt="" width="44" height="44" />
+                    <div class="d-flex flex-wrap align-items-baseline column-gap-3 row-gap-1">
+                        <h2 id="hrEmployeeDossierTitle" class="modal-title hr-heading mb-0">@selected.FirstName @selected.LastName</h2>
+                        <small class="text-muted">کد پرسنلی: <strong>@selected.PersonnelCode</strong> | حساب کاربری: @(selected.HasAccount ? "متصل" : "بدون حساب")</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                @if (message != null) {
+                    <p role="status" class="@(success ? "text-success" : "text-danger") mb-2">@message</p>
+                }
+<section>
+    <header class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <h2 class="hr-heading mb-0"><i class="fa fa-file-alt" aria-hidden="true"></i> قراردادهای پرسنلی</h2>
+        @if (Model.CanCreateContract) {
+            <button type="button" class="hr-action hr-primary" data-hr-dossier-editor="hrContractEditor" data-operation="1">
+                <i class="fa fa-plus" aria-hidden="true"></i> افزودن قرارداد
+            </button>
+        }
+    </header>
+    @if (!Model.CanViewContracts) {
+        <p class="text-muted mb-0">مشاهده قراردادها نیازمند مجوز مستقل است.</p>
+    } else {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 hr-table">
+                <thead><tr><th>شماره</th><th>نوع</th><th>شروع</th><th>پایان</th><th>وضعیت</th><th>زمان باقی‌مانده</th><th>عملیات</th></tr></thead>
+                <tbody>
+                @foreach (var contract in Model.Contracts) {
+                    var today = Model.BusinessDate.Value;
+                    var state = ContractExpiryPolicy.GetState(contract.Status, contract.StartDate, contract.EndDate, contract.TerminatedOn, today, Model.WarningDays);
+                    var remaining = contract.EndDate.HasValue ? contract.EndDate.Value.DayNumber - today.DayNumber : (int?)null;
+                    var showRemaining = contract.Status == EmploymentContractStatus.Approved && remaining.HasValue;
+                    <tr>
+                        <td>@contract.ContractNumber</td>
+                        <td>@(contract.Term == EmploymentContractTerm.FixedTerm ? "مدت‌دار" : "بدون تاریخ پایان")</td>
+                        <td>@PersianDate(contract.StartDate)</td><td>@PersianDate(contract.EndDate)</td>
+                        <td><span class="hr-state @DateStateClass(state)">@DateStateLabel(state)</span></td>
+                        <td>@(showRemaining ? (remaining.Value < 0 ? $"{Math.Abs(remaining.Value)} روز گذشته" : remaining.Value == 0 ? "امروز" : $"{remaining.Value} روز") : "—")</td>
+                        <td>
+                            <div class="d-flex gap-1 flex-wrap justify-content-center">
+                                @if (contract.Status == EmploymentContractStatus.Draft) {
+                                    @if (Model.CanEditContract) {
+                                        <button type="button" class="hr-action" data-hr-dossier-editor="hrContractEditor" data-operation="2"
+                                            data-contract-id="@contract.Id" data-row-version="@Convert.ToBase64String(contract.RowVersion)"
+                                            data-number="@contract.ContractNumber" data-term="@((int)contract.Term)"
+                                            data-agreement="@PersianDate(contract.AgreementDate)" data-start="@PersianDate(contract.StartDate)"
+                                            data-end="@(contract.EndDate.HasValue ? PersianDate(contract.EndDate) : "")">ویرایش</button>
+                                        <button type="button" class="hr-action" data-hr-dossier-editor="hrContractEditor" data-operation="5"
+                                            data-contract-id="@contract.Id" data-row-version="@Convert.ToBase64String(contract.RowVersion)" data-number="@contract.ContractNumber">لغو</button>
+                                    }
+                                    @if (Model.CanApproveContract) {
+                                        <button type="button" class="hr-action hr-primary" data-hr-dossier-editor="hrContractEditor" data-operation="4"
+                                            data-contract-id="@contract.Id" data-row-version="@Convert.ToBase64String(contract.RowVersion)" data-number="@contract.ContractNumber">تأیید</button>
+                                    }
+                                } else if (contract.Status == EmploymentContractStatus.Approved) {
+                                    @if (Model.CanCreateContract && contract.EndDate.HasValue) {
+                                        <button type="button" class="hr-action" data-hr-dossier-editor="hrContractEditor" data-operation="3"
+                                            data-contract-id="@contract.Id" data-row-version="@Convert.ToBase64String(contract.RowVersion)" data-number="@contract.ContractNumber"
+                                            data-start="@(contract.EndDate.Value == DateOnly.MaxValue ? "" : PersianDate(contract.EndDate.Value.AddDays(1)))">تمدید</button>
+                                    }
+                                    @if (Model.CanTerminateContract) {
+                                        <button type="button" class="hr-action" data-hr-dossier-editor="hrContractEditor" data-operation="6"
+                                            data-contract-id="@contract.Id" data-row-version="@Convert.ToBase64String(contract.RowVersion)" data-number="@contract.ContractNumber">فسخ</button>
+                                    }
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Contracts.Count == 0) {
+                    <tr><td colspan="7" class="text-center text-muted">قراردادی ثبت نشده است.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.ContractPage > 1 || Model.HasNextContractPage) {
+            <nav class="d-flex align-items-center justify-content-end gap-2 mt-2" aria-label="صفحه‌بندی قراردادها">
+                @if (Model.ContractPage > 1) {
+                    <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-editor="contracts" asp-route-contractPage="@(Model.ContractPage - 1)">قبلی</a>
+                }
+                <span class="small">صفحه @Model.ContractPage</span>
+                @if (Model.HasNextContractPage) {
+                    <a class="hr-action" asp-action="Index" asp-route-pageSize="@Model.PageSize" asp-route-sort="@Model.Sort" asp-route-filter="@Model.Filter" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-employeeId="@selected.Id" asp-route-editor="contracts" asp-route-contractPage="@(Model.ContractPage + 1)">بعدی</a>
+                }
+            </nav>
+        }
+        <small class="text-muted">بازهٔ هشدار @Model.WarningDays روز قبل از پایان قرارداد است.</small>
+    }
+</section>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="hr-action" data-bs-dismiss="modal">بستن</button>
+            </div>
+        </div>
+    </div>
+</div>
+@if (Model.CanViewContracts && (Model.CanCreateContract || Model.CanEditContract || Model.CanApproveContract || Model.CanTerminateContract)) {
+    @await Html.PartialAsync("_ContractEditor", Model)
+}
