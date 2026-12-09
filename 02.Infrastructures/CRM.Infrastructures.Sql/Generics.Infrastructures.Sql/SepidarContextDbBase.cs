@@ -89,6 +89,8 @@ public abstract class SepidarContextDbBase : DbContext {
         modelBuilder.Entity<InvoiceBrokerRecord>().Property(x => x.Rate).HasPrecision(26, 16);
         modelBuilder.Entity<InvoiceBrokerRecord>().Property(x => x.CommissionInBaseCurrency).HasPrecision(19, 4);
         modelBuilder.Entity<SalesInvoiceItemRecord>().ToTable("InvoiceItem", "SLS");
+        modelBuilder.Entity<SalesInvoiceItemRecord>().Property(x => x.Quantity).HasPrecision(19, 4);
+        modelBuilder.Entity<SalesInvoiceItemRecord>().Property(x => x.SecondaryQuantity).HasPrecision(19, 4);
         modelBuilder.Entity<ExtraData>().ToTable("ExtraData", "FMK");
         modelBuilder.Entity<SepidarConfiguration>().ToTable("Configuration", "FMK");
 

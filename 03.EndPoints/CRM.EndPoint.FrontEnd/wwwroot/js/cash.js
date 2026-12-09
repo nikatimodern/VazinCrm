@@ -46,9 +46,11 @@ function refreshCashView() {
     getBalanceCashier().then(data => initCashierBalanceUI(data));
 }
 
-async function getBalanceCashier() {
+async function getBalanceCashier(cashierId = null) {
     return await sendApiRequest({
         url: "/Cash/GetBalanceCashier",
+        params: cashierId ? { cashierId } : null,
+        showLoading: false,
     });
 }
 
@@ -169,6 +171,17 @@ const deleteCash = async (id) => {
 
 
 async function submitCashModal() {
+    const paymentDateInput = document.getElementById("cashCostDate");
+    const paymentDate = toEnglishDigits(paymentDateInput.value.trim());
+    const [year, month, day] = paymentDate.split("/").map(Number);
+    if (!isValidDate(paymentDate) ||
+        day > new persianDate().toCalendar("persian").toLeapYearMode("astronomical").daysInMonth(year, month)) {
+        paymentDateInput.classList.add("AlertReq");
+        paymentDateInput.focus();
+        toastifyError("تاریخ پرداخت معتبر نیست.");
+        return;
+    }
+    paymentDateInput.value = paymentDate;
     if (window.AccessLive?.can("Cash", cashData.id && cashData.id !== "00000000-0000-0000-0000-000000000000" ? "edit" : "create") === false) { toastifyError("مجوز ثبت تنخواه را ندارید."); return; }
     if (!await mySer.CheckValidForm("cashForm")) return;
     if (cashAttachments.every(item => item.isDeleted)) {
@@ -188,6 +201,24 @@ async function submitCashModal() {
     
     try {
         FLshowLoading();
+        const { data: today } = await axios.get("/Home/GetTodayDate", {
+            params: { _: Date.now() },
+        });
+        if (paymentDate > toEnglishDigits(today)) {
+            paymentDateInput.classList.add("AlertReq");
+            paymentDateInput.focus();
+            toastifyError("تاریخ پرداخت نمی‌تواند بعد از امروز باشد.");
+            return;
+        }
+        const accounts = await getBalanceCashier(model.cashierId);
+        const account = Array.isArray(accounts) ? accounts[0] : null;
+        const oldAmount = cashData.id && cashData.cashierId === model.cashierId
+            ? Number(cashData.amount || 0) + Number(cashData.fee || 0) : 0;
+        const increase = Number(model.amount || 0) + Number(model.fee || 0) - oldAmount;
+        if (account?.preventOverdraft && increase > 0 && increase > account.balance) {
+            toastifyError("موجودی تنخواه برای ثبت این هزینه کافی نیست.");
+            return;
+        }
         const res = await axios.post("/Cash/AddCash", model);
         if (res.status === 200) {
             toastifySuccess("با موفقیت ثبت شد");
@@ -196,8 +227,10 @@ async function submitCashModal() {
         }
     } catch (err) {
         console.log(err);
-        if (err.status === 404) {
-            toastifyError(err.response.data);
+        const status = err.response?.status ?? err.status;
+        const message = err.response?.data;
+        if (([400, 403, 404, 409].includes(status)) && typeof message === "string" && message.trim()) {
+            toastifyError(message);
         } else {
             toastifyError("خطای سرور");
         }
@@ -551,8 +584,17 @@ const initCashierBalanceUI = (data) => {
         container.textContent = "دسترسی به مانده کامل تنخواه ندارید.";
         return;
     }
-    
-    const balance = data.totalCredit - data.totalDebit;
+    if (!container) return;
+    container.querySelectorAll("[data-bs-toggle='popover']").forEach(el => bootstrap.Popover.getInstance(el)?.dispose());
+    if (!Array.isArray(data) || !data.length) {
+        container.replaceChildren();
+        return;
+    }
+    const selectedId = container.querySelector("select")?.value;
+    const accounts = data;
+    const selected = accounts.find(x => x.cashierId === selectedId) ?? accounts[0];
+    const balance = selected.balance;
+    data = selected;
     let statusClass = "";
     if (balance < 0) {
         statusClass = "cash-summary--negative";
@@ -560,13 +602,24 @@ const initCashierBalanceUI = (data) => {
         statusClass = "cash-summary--pending";
     }
     
-    const usedPercent =
-        data.totalCredit <= 0
-            ? 0
-            : Math.min(Math.round((data.totalDebit / data.totalCredit) * 100), 100);
-    
+    const { totalCredit, totalDebit } = data;
+    const usedPercent = totalCredit > 0 ? Math.max(0, Math.min(100, totalDebit / totalCredit * 100)) : 0;
+    const remainingPercent = 100 - usedPercent;
+    const hasFunds = totalCredit > 0;
+    const progressLabel = balance < 0
+        ? "کسری موجودی"
+        : !hasFunds ? "بدون موجودی"
+        : `مصرف‌شده: ${Math.round(usedPercent)}٪ | مانده: ${Math.round(remainingPercent)}٪`;
+    const segments = balance < 0
+        ? '<span class="cash-summary__segment cash-summary__segment--deficit" style="width:100%">کسری موجودی</span>'
+        : !hasFunds
+            ? '<span class="cash-summary__segment cash-summary__segment--empty" style="width:100%">بدون موجودی</span>'
+            : `<span class="cash-summary__segment cash-summary__segment--spent" style="width:${usedPercent}%">${usedPercent >= 25 ? Math.round(usedPercent) + "٪ مصرف" : ""}</span>
+               <span class="cash-summary__segment cash-summary__segment--remaining" style="width:${remainingPercent}%">${remainingPercent >= 25 ? Math.round(remainingPercent) + "٪ مانده" : ""}</span>`;
+
     container.innerHTML = `
         <div class="cash-summary ${statusClass}">
+            ${accounts.length > 1 ? `<select class="form-select form-select-sm mb-1" aria-label="انتخاب تنخواه"></select>` : ""}
 
             <div class="cash-summary__header">
 
@@ -578,6 +631,11 @@ const initCashierBalanceUI = (data) => {
                     <span>
                         هزینه شده:
                         <b>${data.totalDebit.toLocaleString()}</b>
+                        <span class="info-icon-popover" tabindex="0" role="button" aria-label="جزئیات هزینه‌ها"
+                              data-bs-toggle="popover" data-bs-placement="top" data-bs-html="true"
+                              data-bs-custom-class="cash-summary-popover">
+                            <i class="fa fa-info-circle"></i>
+                        </span>
                     </span>
                 </div>
                 <div class="cash-summary__balance-row">
@@ -590,12 +648,33 @@ const initCashierBalanceUI = (data) => {
 
             </div>
 
-            <div class="cash-summary__progress">
-                <div class="cash-summary__fill" style="width:${usedPercent}%" data-bs-toggle="popover" data-bs-content="${usedPercent}%" data-bs-custom-class="popover-sm" data-bs-placement="right"></div>
+            <div class="cash-summary__progress" role="img" aria-label="${progressLabel}" title="${progressLabel}">
+                ${segments}
             </div>
 
         </div>
     `;
+    container.querySelector("[data-bs-toggle=\'popover\']").dataset.bsContent = `
+        <div class="cash-summary-popover__row">
+            <i class="fas fa-check-circle cash-summary-popover__approved" aria-hidden="true"></i>
+            <span class="fMedium">هزینه تأییدشده</span><b dir="ltr">${data.approvedDebit.toLocaleString()}</b>
+        </div>
+        <div class="cash-summary-popover__row">
+            <i class="fas fa-clock cash-summary-popover__pending" aria-hidden="true"></i>
+            <span class="fMedium">هزینه تأییدنشده</span><b dir="ltr">${data.pendingDebit.toLocaleString()}</b>
+        </div>
+        <div class="cash-summary-popover__row">
+            <i class="fas fa-wallet cash-summary-popover__balance" aria-hidden="true"></i>
+            <span class="fMedium">مانده تأییدشده</span><b dir="ltr" class="${data.approvedBalance < 0 ? "cash-summary-popover__deficit" : ""}">${data.approvedBalance.toLocaleString()}</b>
+        </div>
+    `;
+
+    const selector = container.querySelector("select");
+    if (selector) {
+        accounts.forEach(account => selector.add(new Option(account.title, account.cashierId)));
+        selector.value = selected.cashierId;
+        selector.addEventListener("change", () => initCashierBalanceUI(accounts));
+    }
 };
 
 

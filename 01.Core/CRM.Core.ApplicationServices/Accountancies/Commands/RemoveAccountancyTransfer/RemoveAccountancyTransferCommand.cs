@@ -13,6 +13,8 @@ public sealed class RemoveAccountancyTransferCommandHandler(IAccountancyReposito
     public async Task<AccountancyOutcome> HandleAsync(RemoveAccountancyTransferCommand request, CancellationToken ct)
     {
         await using var guard = await financial.LockAsync(request.AccountancyId, ct);
+        if (await repository.GetAsync(request.AccountancyId, false, false, ct) == null)
+            return new(404);
         return await repository.RemoveTransferAsync(request.AccountancyId, ct) ? new(200) : new(404);
     }
 }

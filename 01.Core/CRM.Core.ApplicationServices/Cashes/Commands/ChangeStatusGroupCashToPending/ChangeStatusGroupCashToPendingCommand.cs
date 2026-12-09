@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
@@ -19,7 +20,7 @@ using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Commands.ChangeStatusGroupCashToPending;
 public sealed record ChangeStatusGroupCashToPendingCommand(List<Guid> ListIds) : ICommand<CashOutcome>;
-public sealed class ChangeStatusGroupCashToPendingCommandHandler(ICashRepository repository, CurrentActor actor, CashWorkflow workflow) : ICommandHandler<ChangeStatusGroupCashToPendingCommand, CashOutcome>
+public sealed class ChangeStatusGroupCashToPendingCommandHandler(ICashRepository repository, CurrentActor actor, CashWorkflow workflow, IDocumentAccess access) : ICommandHandler<ChangeStatusGroupCashToPendingCommand, CashOutcome>
 {
     public async Task<CashOutcome> HandleAsync(ChangeStatusGroupCashToPendingCommand request, CancellationToken ct)
     {
@@ -29,10 +30,23 @@ public sealed class ChangeStatusGroupCashToPendingCommandHandler(ICashRepository
         {
             if (listIds == null || listIds.Count == 0)
                 return new(400, "لیست انتخاب‌شده خالی است.");
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var cashes = await repository.GetByIdsAsync(listIds, ct);
-            if (cashes.Count == 0)
-                return new(400, "موردی برای ارسال یافت نشد.");
+            if (cashes.Count != listIds.Distinct().Count() || cashes.Any(c => c.Status != CashStatusEnum.ثبت_موقت))
+                return new(409, "تمام هزینه‌های انتخاب‌شده باید ثبت موقت باشند.");
+            if (!await access.HasAsync("CashGroup", "Create", ct)) return new(403);
+            var owners = new HashSet<Guid>();
+            foreach (var cash in cashes)
+            {
+                if (!await access.CanAsync("Cash", "ChangeStatus", cash.Id, ct))
+                    return new(403, "ارسال هزینه تنخواه دیگران مجاز نیست.");
+                var cashier = cash.CashierId.HasValue ? await repository.GetCashierAsync(cash.CashierId.Value, false, ct) : null;
+                if (cashier == null) return new(409, "تنخواه‌دار معتبر نیست.");
+                owners.Add(cashier.UserId);
+            }
+            if (owners.Count > 1)
+                return new(409, "هزینه‌های یک گروه باید متعلق به یک تنخواه‌دار باشند.");
             await workflow.AttachCashesToNewGroup(cashes, CashStatusEnum.در_دست_تایید, user, ct);
             await repository.SaveAsync(ct);
             await repository.CommitAsync(ct);

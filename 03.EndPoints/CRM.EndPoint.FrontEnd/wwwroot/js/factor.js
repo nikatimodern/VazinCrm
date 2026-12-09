@@ -130,16 +130,16 @@ const AddFactor = async (pfId, type = 1) => {
         supplyWeights.set(supply.pfItemId, (supplyWeights.get(supply.pfItemId) || 0) + weight);
     });
     
-    factorItems =
-        pfData.preFactorItems
-              .filter(pfItem => supplyWeights.has(pfItem.id))
-              .map(pfItem => ({
-                  ...pfItem,
-                  pfItemId: pfItem.id,
-                  id: null,
-                  weightCount: supplyWeights.get(pfItem.id),
-                  totalAmount: calculateTotalPrice(supplyWeights.get(pfItem.id), pfItem.unitAmount),
-              }));
+    factorItems = pfData.preFactorItems.map(pfItem => {
+        const weightCount = supplyWeights.get(pfItem.id) ?? pfItem.weightCount;
+        return {
+            ...pfItem,
+            pfItemId: pfItem.id,
+            id: null,
+            weightCount,
+            totalAmount: calculateTotalPrice(weightCount, pfItem.unitAmount),
+        };
+    });
     
     pfData.descriptions.forEach(item => {
         item.id = null;
@@ -641,65 +641,99 @@ const submitFactor = async () => {
     await submitFactorOK(Number(typeSubmitFactor));
 };
 
+let factorSaveInProgress = false;
+
 const submitFactorOK = async (type, unlinkSepidar = false) => {
     if (window.AccessLive && !window.AccessLive.can("Factor", factor.id && factor.id !== "00000000-0000-0000-0000-000000000000" ? "edit" : "create")) { toastifyError("مجوز این عملیات روی فاکتور را ندارید."); return; }
-    FLshowLoading();
+    if (factorSaveInProgress) return;
     factor.snFinancial = document.querySelector("#snFinancialFormId input[name='snFinancial']").value || null;
     factor.date = document.querySelector("#f_dateFormId input[name='f_date']").value;
     factor.descriptions = factorDescriptionItems;
     factor.export = document.getElementById("f_export").checked;
-    
+
     const currencyTypeElm = document.querySelector("#FHeadFormId select[name='currencyType']");
     factor.currencyType = Number(currencyTypeElm.value);
     factor.currencyTypeTxt = currencyTypeElm.options[currencyTypeElm.selectedIndex].text.trim();
-    
-    const linkedPreFactorId = factor.pfactorID;
-    const savedFactorId = factor.id;
-    $.post(`/Factor/AddFactor?unlinkSepidar=${unlinkSepidar}`, factor, async (res) => {
-        FLshowLoading(false);
-        if (res.status === 200) {
-            toastifySuccess("فاکتور با موفقیت ثبت شد.");
-            cancelFactor();
-            const combinedRefresh = !!linkedPreFactorId && currentFactorContext.combined && currentFactorContext.id === linkedPreFactorId && document.querySelector(".TCar.TCarActive")?.id === "TPrefactorFactorId";
-            if (linkedPreFactorId) await window.PreFactorChanges.publish(linkedPreFactorId);
-            if (type === 0) {
-                if (!combinedRefresh) await refreshFactorPartial();
-            } else if (type === 1) {
-                await refreshFactorPartial();
-                getAllDetailAmount();
-            } else if (type === 4) {
-                if (isModalOpen("FactorsModal") && !modalPreFactorInvoiceContext) {
-                    await refreshDealFactors();
-                }
-            } else if (type === 5) {
-                await getAllFactorsModal(linkedPreFactorId, 5);
-            } else if (type === 6) {
-                await getAllFactorsModal(savedFactorId, 6);
+
+    const emptyGuid = "00000000-0000-0000-0000-000000000000";
+    const isNew = !factor.id || factor.id === emptyGuid;
+    const payload = {
+        ...factor,
+        id: factor.id || emptyGuid,
+        serialNumber: factor.serialNumber ?? 0,
+        factorItems: factorItems.map(item => ({
+            ...item,
+            id: item.id || emptyGuid,
+            factorId: isNew ? emptyGuid : factor.id,
+            weightCount: item.weightCount == null ? null : String(SeparatedNumberRemove(item.weightCount)),
+            productCode: item.productCode || null,
+            pfItemId: item.pfItemId || null,
+            supplierId: item.supplierId || null,
+        })),
+        descriptions: factorDescriptionItems.map(item => ({
+            ...item,
+            id: isNew ? null : item.id ?? null,
+            factorId: isNew ? null : factor.id,
+        })),
+    };
+
+    factorSaveInProgress = true;
+    let res;
+    try {
+        res = await sendApiRequest({
+            url: "/Factor/AddFactor",
+            method: "POST",
+            params: { unlinkSepidar },
+            headers: { "Content-Type": "application/json" },
+            data: payload,
+            successMsg: null,
+        });
+    } finally {
+        factorSaveInProgress = false;
+    }
+
+    if (!res) return;
+
+    if (res.status === 200) {
+        toastifySuccess("فاکتور با موفقیت ثبت شد.");
+        cancelFactor();
+        const linkedPreFactorId = payload.pfactorID;
+        const savedFactorId = payload.id;
+        const combinedRefresh = !!linkedPreFactorId && currentFactorContext.combined && currentFactorContext.id === linkedPreFactorId && document.querySelector(".TCar.TCarActive")?.id === "TPrefactorFactorId";
+        if (linkedPreFactorId) await window.PreFactorChanges.publish(linkedPreFactorId);
+        if (type === 0) {
+            if (!combinedRefresh) await refreshFactorPartial();
+        } else if (type === 1) {
+            await refreshFactorPartial();
+            getAllDetailAmount();
+        } else if (type === 4) {
+            if (isModalOpen("FactorsModal") && !modalPreFactorInvoiceContext) {
+                await refreshDealFactors();
             }
-            FLshowLoading(false);
-        } else if (res.status === 201) {
-            FLshowLoading(false);
-            const result = await Swal.fire({
-                title: "خطا در همگام‌سازی با سپیدار!",
-                text: "فاکتور معادل در سیستم سپیدار یافت نشد. برای ثبت تغییرات، لازم است ارتباط این فاکتور با سپیدار قطع شود. آیا تایید می‌کنید؟",
-                icon: "error",
-                showCancelButton: true,
-                cancelButtonColor: "#adadad",
-                confirmButtonColor: "#e64942",
-                cancelButtonText: "انصراف",
-                confirmButtonText: "ارتباط قطع شود",
-            });
-            
-            if (result.isConfirmed) {
-                await submitFactorOK(type, true);
-            }
+        } else if (type === 5) {
+            await getAllFactorsModal(linkedPreFactorId, 5);
+        } else if (type === 6) {
+            await getAllFactorsModal(savedFactorId, 6);
         }
-        
-    }).fail((err) => {
-        console.log(err);
-        setTimeout(async () => await submitFactorOK(type), 3000);
-    });
-    
+        if (isModalOpen("FactorsModal")) await refreshDealFactors();
+    } else if (res.status === 201) {
+        const result = await Swal.fire({
+            title: "خطا در همگام‌سازی با سپیدار!",
+            text: "فاکتور معادل در سیستم سپیدار یافت نشد. برای ثبت تغییرات، لازم است ارتباط این فاکتور با سپیدار قطع شود. آیا تایید می‌کنید؟",
+            icon: "error",
+            showCancelButton: true,
+            cancelButtonColor: "#adadad",
+            confirmButtonColor: "#e64942",
+            cancelButtonText: "انصراف",
+            confirmButtonText: "ارتباط قطع شود",
+        });
+
+        if (result.isConfirmed) {
+            await submitFactorOK(type, true);
+        }
+    } else {
+        toastifyError("پاسخ ثبت فاکتور معتبر نیست.");
+    }
 };
 
 

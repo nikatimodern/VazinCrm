@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
@@ -17,7 +18,7 @@ using CRM.Core.ApplicationServices.RequestAmounts.Dtos;
 
 namespace CRM.Core.ApplicationServices.RequestAmounts.Commands.UpdateRequestAmount;
 public sealed record UpdateRequestAmountCommand(RequestAmount Model) : ICommand<RequestAmountOutcome>;
-public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit) : ICommandHandler<UpdateRequestAmountCommand, RequestAmountOutcome>
+public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, IDocumentAccess access) : ICommandHandler<UpdateRequestAmountCommand, RequestAmountOutcome>
 {
     public async Task<RequestAmountOutcome> HandleAsync(UpdateRequestAmountCommand request, CancellationToken ct)
     {
@@ -33,7 +34,8 @@ public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository r
         await repository.BeginAsync(ct);
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             model.RequestStatusTxt = model.RequestStatus.ToString().Replace("_", " ");
             model.RequestAmountTypeTxt = model.RequestAmountType.ToString().Replace("_", " ");
             model.DocTypeTxt = model.DocType.ToString().Replace("_", " ");
@@ -48,6 +50,16 @@ public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository r
                 return new(404, "رکوردی یافت نشد!");
             }
 
+            if (entity.RequestAmountType == RequestAmountTypeEnum.تنخواه || model.RequestAmountType == RequestAmountTypeEnum.تنخواه)
+            {
+                if (!await access.CanAsync("RequestAmount", "Edit", entity.Id, ct))
+                    return new(403, "دسترسی به درخواست وجه مجاز نیست.");
+                if (entity.RequestStatus != RequestStatusEnum.ثبت_اولیه || model.RequestStatus != entity.RequestStatus)
+                    return new(409, "فقط درخواست وجه ثبت اولیه قابل ویرایش است.");
+                model.AcceptedAmount = entity.AcceptedAmount;
+                model.AcceptedAmountPercent = entity.AcceptedAmountPercent;
+            }
+
             // Changing the recipient after a payment was recorded would make the
             // existing destination bank account belong to the wrong person.
             if (entity.RequestAmountPayments?.Any() == true &&
@@ -56,6 +68,12 @@ public sealed class UpdateRequestAmountCommandHandler(IRequestAmountRepository r
             {
                 await repository.RollbackAsync(CancellationToken.None);
                 return new(400, "پس از ثبت پرداخت، تغییر شخص مقصد یا نوع مقصد مجاز نیست.");
+            }
+            if (entity.RequestAmountType == RequestAmountTypeEnum.تنخواه && entity.RequestAmountPayments?.Any() == true)
+            {
+                var paid = await repository.GetPaidAmountAsync(entity.Id, ct);
+                if (model.RequestStatus != entity.RequestStatus || model.AcceptedAmount < paid)
+                    return new(409, "وضعیت و مبلغ تاییدشده باید با پرداخت‌های تنخواه مطابقت داشته باشد.");
             }
             await audit.LogAsync(entity, model, LogActionEnum.ویرایش, user, ct, ["RequestAmountOrderHeads"]);
             repository.Apply(entity, model);

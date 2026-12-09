@@ -47,77 +47,48 @@ public sealed class CashWorkflow(ICashRepository repository, IApplicationDates d
 
     public async Task SyncCashAccountancyDebit(Cash cash, AppUser user, CancellationToken ct)
     {
-        if (cash == null)
-            return;
+        if (cash.CashierId is not Guid cashierId)
+            throw new InvalidOperationException("تنخواه‌دار معتبر نیست.");
+
         var acc = await repository.GetDebitAsync(cash.Id, ct);
-        switch (cash.Status)
+        if (acc == null)
         {
-            case CashStatusEnum.ثبت_موقت:
+            acc = new Accountancy
             {
-                if (acc == null)
-                {
-                    acc = new Accountancy
-                    {
-                        CashId = cash.Id,
-                        CashierId = Guid.Parse(cash.UserCreatorID),
-                        InvoiceType = InvoiceTypeEnum.تنخواه,
-                        InvoiceTypeTxt = nameof(InvoiceTypeEnum.تنخواه),
-                        AccType = AcEnum.بدهکاری,
-                        AccTypeTxt = nameof(AcEnum.بدهکاری),
-                        debit = cash.TotalAmount,
-                        UserCreatorID = user?.Id,
-                        UserCreator = user?.FullName,
-                        PayType = PayTypeEnum.نقدی,
-                        PayTypeTxt = nameof(PayTypeEnum.نقدی),
-                        Status = AccStatusEnum.ثبت_اولیه,
-                    };
-                    repository.AddDebit(acc);
-                }
-                else
-                {
-                    if (acc.debit != cash.TotalAmount)
-                    {
-                        acc.debit = cash.TotalAmount;
-                        acc.UserModifyID = user?.Id;
-                        acc.UserModify = user?.FullName;
-                        acc.ModifyDate = DateTime.Now;
-                        acc.ModifyDateTxt = dates.PersianNow();
-                    }
-
-                    acc.Status = AccStatusEnum.ثبت_اولیه;
-                    acc.Accepted = false;
-                    acc.AcceptedUser = null;
-                    acc.AcceptedUserId = null;
-                }
-
-                break;
-            }
-
-            case CashStatusEnum.در_دست_تایید:
-            {
-                if (acc != null)
-                {
-                    acc.Status = AccStatusEnum.در_دست_تایید;
-                    acc.Accepted = false;
-                    acc.AcceptedUser = null;
-                    acc.AcceptedUserId = null;
-                }
-
-                break;
-            }
-
-            case CashStatusEnum.تایید_شده:
-            {
-                if (acc != null)
-                {
-                    acc.Status = AccStatusEnum.تایید_شده;
-                    acc.Accepted = true;
-                    acc.AcceptedUser = user?.FullName;
-                    acc.AcceptedUserId = user?.Id;
-                }
-
-                break;
-            }
+                CashId = cash.Id,
+                UserCreatorID = user.Id,
+                UserCreator = user.FullName,
+            };
+            repository.AddDebit(acc);
         }
+        else
+        {
+            acc.UserModifyID = user.Id;
+            acc.UserModify = user.FullName;
+            acc.ModifyDate = DateTime.Now;
+            acc.ModifyDateTxt = dates.PersianNow();
+        }
+
+        acc.CashierId = cashierId;
+        acc.InvoiceType = InvoiceTypeEnum.تنخواه;
+        acc.InvoiceTypeTxt = nameof(InvoiceTypeEnum.تنخواه);
+        acc.AccType = AcEnum.بدهکاری;
+        acc.AccTypeTxt = nameof(AcEnum.بدهکاری);
+        acc.PayType = PayTypeEnum.نقدی;
+        acc.PayTypeTxt = nameof(PayTypeEnum.نقدی);
+        acc.debit = cash.TotalAmount;
+        acc.credit = null;
+        acc.date = cash.CostDateMiladi;
+        acc.dateSh = cash.CostDate;
+        acc.Status = cash.Status switch
+        {
+            CashStatusEnum.ثبت_موقت => AccStatusEnum.ثبت_اولیه,
+            CashStatusEnum.در_دست_تایید => AccStatusEnum.در_دست_تایید,
+            CashStatusEnum.تایید_شده => AccStatusEnum.تایید_شده,
+            _ => throw new InvalidOperationException("وضعیت تنخواه معتبر نیست.")
+        };
+        acc.Accepted = cash.Status == CashStatusEnum.تایید_شده;
+        acc.AcceptedUser = acc.Accepted == true ? user.FullName : null;
+        acc.AcceptedUserId = acc.Accepted == true ? user.Id : null;
     }
 }

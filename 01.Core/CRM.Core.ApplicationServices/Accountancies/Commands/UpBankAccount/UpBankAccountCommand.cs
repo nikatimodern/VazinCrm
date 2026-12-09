@@ -16,9 +16,14 @@ using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Commands.UpBankAccount;
+
 public sealed record UpBankAccountCommand(BankAccount Model) : ICommand<AccountancyOutcome>;
-public sealed class UpBankAccountCommandHandler(IAccountancyRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit) : ICommandHandler<UpBankAccountCommand, AccountancyOutcome>
-{
+
+public sealed class UpBankAccountCommandHandler(
+    IAccountancyRepository repository,
+    CurrentActor actor,
+    IApplicationDates dates,
+    IApplicationAudit audit) : ICommandHandler<UpBankAccountCommand, AccountancyOutcome> {
     public async Task<AccountancyOutcome> HandleAsync(UpBankAccountCommand request, CancellationToken ct)
     {
         var model = request.Model;
@@ -26,6 +31,19 @@ public sealed class UpBankAccountCommandHandler(IAccountancyRepository repositor
         {
             var user = (await actor.GetAsync(ct)).User;
             var oldBa = await repository.GetBankAsync(model.Id, false, ct);
+            if (oldBa == null)
+                return new(404, "رکوردی یافت نشد!");
+
+            if (model.BankAccountType != BankAccountTypeEnum.شرکت)
+            {
+                model.ShowToCustomer = false;
+            }
+
+            if (!model.Active && model.ShowToCustomer && !oldBa.ShowToCustomer)
+            {
+                return new(400, "حساب بانکی غیرفعال است.");
+            }
+
             model.UserModify = user.FullName;
             model.UserModifyID = user.Id;
             model.ModifyDate = DateTime.Now;

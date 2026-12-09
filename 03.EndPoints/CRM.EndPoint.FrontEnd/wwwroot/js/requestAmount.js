@@ -341,7 +341,6 @@ function cancelRequestAmountPaymentModal() {
 }
 
 
-let isLoadedBankAccounts = false;
 let requestPaymentTargetContext = null;
 
 // A single request is loaded by its ID; grouped payments already have the
@@ -380,9 +379,12 @@ async function resolveRequestPaymentTarget() {
     };
 }
 
-async function refreshRequestAmountBankAccountOptions() {
+async function refreshRequestAmountBankAccountOptions(savedAccountId = null) {
     const select = reqAmountAttachModal?.querySelector("select[name='toAccountId']");
-    if (!select) return;
+    const message = reqAmountAttachModal?.querySelector("#reqAttachToAccountMessage");
+    if (!select || !message) return;
+    message.classList.add("d-none");
+    message.textContent = "";
     const context = requestPaymentTargetContext;
     const linkedPersonId = context && (context.bankAccountType === 2 || context.bankAccountType === 4)
         ? context.targetPersonId
@@ -401,16 +403,40 @@ async function refreshRequestAmountBankAccountOptions() {
     // target person. Without a person or linked account, TomSelect is empty.
     // Petty-cash requests keep the cashier account category.
     const isPersonTarget = context?.bankAccountType === 2 || context?.bankAccountType === 4;
-    await getAllBankAccounts([
+    const loaded = await getAllBankAccounts([
         {
             element: select,
             type: context?.bankAccountType === 3 ? [3] : [],
             isTomSelect: true,
             preferredCustomerId: linkedPersonId,
             onlyLinkedToCustomer: isPersonTarget || !context,
-            autoSelectLinked: Boolean(linkedPersonId),
+            historicalId: paymentData.id ? paymentData.toAccountId : null,
+            historicalText: paymentData.toAccountTxt,
         },
     ], true);
+
+    const dropdown = select.tomselect;
+    const accountIds = Object.keys(dropdown?.options || {}).filter(Boolean);
+    let warning = "";
+    if (!context?.targetPersonId) {
+        warning = "شخص مقصد درخواست وجه مشخص نیست.";
+    } else if (!loaded || !dropdown) {
+        warning = "دریافت حساب‌های مقصد ناموفق بود.";
+    } else if (accountIds.length === 0) {
+        warning = "برای این شخص حساب بانکی ثبت نشده است.";
+    } else if (savedAccountId) {
+        const savedId = accountIds.find(id => id.toLowerCase() === String(savedAccountId).toLowerCase());
+        if (savedId) {
+            dropdown.setValue(savedId, true);
+        } else {
+            warning = "حساب ثبت‌شده برای این درخواست وجه قابل انتخاب نیست.";
+        }
+    }
+
+    if (warning) {
+        message.textContent = warning;
+        message.classList.remove("d-none");
+    }
 }
 
 const openNewRequestAmountBankAccount = () => {
@@ -421,7 +447,7 @@ const openNewRequestAmountBankAccount = () => {
             ? context.targetPersonId
             : null,
         customerText: context?.targetPersonTxt || "",
-        onSaved: refreshRequestAmountBankAccountOptions,
+        onSaved: account => refreshRequestAmountBankAccountOptions(account.id),
     });
 };
 
@@ -430,15 +456,17 @@ const showAttachReqAmount = async (id) => {
     if (window.AccessLive?.can("RequestAmount", "pay") === false || window.AccessLive?.can("Payment", edit ? "edit" : "create") === false) { toastifyError("مجوز ثبت پرداخت را ندارید."); return; }
     if (id) reqAmountId = id;
 
-    if (!isLoadedBankAccounts) {
-        await getAllBankAccounts([
-            { element: "#reqAmountAttachModal select[name='fromAccountId']", type: [1] },
-        ]);
-        isLoadedBankAccounts = true;
-    }
+    const from = reqAmountAttachModal.querySelector("select[name='fromAccountId']");
+    const wasOpen = reqAmountAttachModal.classList.contains("show");
+    const previousFrom = wasOpen ? from.value : "";
+    const previousTo = wasOpen ? reqAmountAttachModal.querySelector("select[name='toAccountId']").value : "";
+    await getAllBankAccounts([
+        { element: from, type: [1], historicalId: paymentData.id ? paymentData.fromAccountId : null, historicalText: paymentData.fromAccountTxt },
+    ]);
+    from.value = previousFrom || paymentData.fromAccountId || "";
 
     requestPaymentTargetContext = await resolveRequestPaymentTarget();
-    await refreshRequestAmountBankAccountOptions();
+    await refreshRequestAmountBankAccountOptions(previousTo || null);
     ModalToggle(reqAmountAttachModal, "show");
 };
 
@@ -484,8 +512,8 @@ const submitReqAmountAttach = async () => {
         ...formData,
         requestAmountPayments,
         attachments: reqAmountAttachment,
-        toAccountTxt: toAccountElm.selectedOptions[0].innerText,
-        fromAccountTxt: fromAccountElm.selectedOptions[0].innerText,
+        toAccountTxt: bankAccountSelectionText(toAccountElm),
+        fromAccountTxt: bankAccountSelectionText(fromAccountElm),
         paymentMode: isGroupPayment && requestAmountPaymentMap?.length > 1 ? 1 : 0,
     };
     

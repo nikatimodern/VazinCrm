@@ -28,19 +28,56 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
         var model = request.Model;
         if (model == null)
             return new(400);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(model.CostDate ?? string.Empty,
+                @"\A[0-9۰-۹٠-٩]{4}/[0-9۰-۹٠-٩]{2}/[0-9۰-۹٠-٩]{2}\z")
+            || dates.ParsePersian(model.CostDate) is not DateTime paymentDate)
+            return new(400, "تاریخ پرداخت معتبر نیست.");
+        if (paymentDate.Date > DateTime.Today)
+            return new(400, "تاریخ پرداخت نمی‌تواند بعد از امروز باشد.");
+
+        if (model.Fee < 0)
+            return new(400, "کارمزد بانکی معتبر نیست.");
         if (model.Amount <= 0)
             return new(400, "مبلغ هزینه برای معتبر نیست.");
         if (model.CashierId is not Guid cashierId)
             return new(400, "تنخواه‌دار معتبر نیست.");
-        var cashier = await repository.GetCashierAsync(cashierId, false, ct);
-        if (cashier == null)
-            return new(404, "تنخواه‌دار یافت نشد.");
-        model.CashExternalSoftwares = cashier.CashierExternalSoftwares.Select(x => new CashExternalSoftware { ExternalSoftwareId = x.ExternalSoftwareId, TafsiliCode = x.TafsiliCode, }).ToList();
         await repository.BeginAsync(ct);
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
-            model.CostDateMiladi = dates.ParsePersian(model.CostDate) ?? DateTime.Now;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
+            var cashier = await repository.GetCashierAsync(cashierId, false, ct);
+            if (cashier == null)
+                return new(404, "تنخواه‌دار یافت نشد.");
+            if (!await access.CanAsync("Cashier", "View", cashierId, ct))
+                return new(403, "دسترسی به این تنخواه مجاز نیست.");
+
+            Cash? oldCash = null;
+            if (model.Id != Guid.Empty)
+            {
+                oldCash = await repository.GetAsync(model.Id, true, ct);
+                if (oldCash == null) return new(404, "رکوردی یافت نشد!");
+                var oldCashier = oldCash.CashierId.HasValue ? await repository.GetCashierAsync(oldCash.CashierId.Value, false, ct) : null;
+                if (oldCashier == null || !await access.CanAsync("Cashier", "View", oldCashier.Id, ct) || !await access.CanAsync("Cash", "Edit", oldCash.Id, ct))
+                    return new(403, "دسترسی به این تنخواه مجاز نیست.");
+                if (oldCash.Status != CashStatusEnum.ثبت_موقت || oldCash.PaymentVoucherNumber.HasValue || await repository.IsMappedAsync(oldCash.Id, ct))
+                    return new(409, "فقط هزینه ثبت موقت و ارسال‌نشده قابل ویرایش است.");
+            }
+
+            var balance = await repository.GetBalanceAsync(cashierId, ct);
+            var existingDebit = oldCash == null ? null : await repository.GetDebitAsync(oldCash.Id, ct);
+            var previous = existingDebit?.CashierId == cashierId ? existingDebit.debit ?? 0m : 0m;
+            if (balance == null || !balance.AllowsExpense(model.TotalAmount, previous))
+                return new(400, "موجودی تنخواه برای ثبت این هزینه کافی نیست.");
+
+            // Status and owner are determined on the server, never from the browser.
+            model.Status = CashStatusEnum.ثبت_موقت;
+            model.CashGroupId = null;
+            model.PaymentVoucherNumber = oldCash?.PaymentVoucherNumber;
+            model.IsDeleted = false;
+            model.Accountancy = null;
+            model.CashExternalSoftwares = cashier.CashierExternalSoftwares.Select(x => new CashExternalSoftware { ExternalSoftwareId = x.ExternalSoftwareId, TafsiliCode = x.TafsiliCode }).ToList();
+            model.CostDateMiladi = paymentDate.Date;
             model.StatusTxt = model.Status.ToString().Replace("_", " ");
             if (model.Id == Guid.Empty)
             {
@@ -52,9 +89,7 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
             }
             else
             {
-                var oldCash = await repository.GetAsync(model.Id, true, ct);
-                if (oldCash == null) return new(404, "رکوردی یافت نشد!");
-                model.UserCreatorID = oldCash.UserCreatorID;
+                model.UserCreatorID = oldCash!.UserCreatorID;
                 model.UserCreator = oldCash.UserCreator;
                 model.CreateDate = oldCash.CreateDate;
                 model.CreateDateTxt = oldCash.CreateDateTxt;

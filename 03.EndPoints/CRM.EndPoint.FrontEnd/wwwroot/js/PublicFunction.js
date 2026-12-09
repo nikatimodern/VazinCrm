@@ -315,7 +315,7 @@ function appendExternalItemMatchRow(list, title, quantity, unit, quantityLabel) 
     source.append(name);
     if (quantity != null) {
         const amount = document.createElement("small");
-        amount.textContent = [quantityLabel, Number(quantity).toLocaleString("fa-IR"), unit].filter(Boolean).join(" ");
+        amount.textContent = [quantityLabel, Number(quantity).toLocaleString("fa-IR", { maximumFractionDigits: 4 }), unit].filter(Boolean).join(" ");
         source.append(amount);
     }
     const target = document.createElement("div");
@@ -708,7 +708,7 @@ const generateInvoiceItemDom = (data, { type = "edit-delete", onDelete, onUpdate
 
                         <div class="pf-item-field pf-item-quantity">
                             <label>تعداد/مقدار</label>
-                            <label>${weight.toLocaleString()}</label>
+                            <label>${weight.toLocaleString(undefined, { maximumFractionDigits: 4 })}</label>
                         </div>
 
                         <div class="pf-item-field pf-item-unit">
@@ -829,6 +829,11 @@ function getIncompleteFields(item, fieldRules = {}) {
             return true;
         }
         
+        if (rules.decimal4 && value != null && value !== "" &&
+            (!Number.isFinite(Number(value)) || Number(Number(value).toFixed(4)) !== Number(value))) {
+            return true;
+        }
+
         if (rules.notZero && Number(value) === 0) {
             return true;
         }
@@ -884,6 +889,9 @@ function getFieldRules(formId, customRules = {}) {
         
         if (element.classList.contains("currencyNumber")) {
             fieldRules.min = 0;
+        }
+        if (element.step === "0.0001") {
+            fieldRules.decimal4 = true;
         }
         
         rules[name] = {

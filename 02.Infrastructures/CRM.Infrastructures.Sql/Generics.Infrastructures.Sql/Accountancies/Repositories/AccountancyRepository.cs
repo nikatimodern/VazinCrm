@@ -21,12 +21,12 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructures.Sql.Accountancies.Repositories;
 public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentReadAccess access) : IAccountancyRepository
 {
-    public Task<Accountancy?> GetAsync(Guid id, bool parent, bool tracking, CancellationToken ct) => (tracking ? db.Accountancies : db.Accountancies.AsNoTracking()).Include(a => a.AccountancyTransfer).FirstOrDefaultAsync(a => parent ? a.ParentId == id : a.Id == id, ct);
+    public Task<Accountancy?> GetAsync(Guid id, bool parent, bool tracking, CancellationToken ct) => (tracking ? db.Accountancies : db.Accountancies.AsNoTracking()).Include(a => a.AccountancyTransfer).Where(a => a.InvoiceType != InvoiceTypeEnum.تنخواه).FirstOrDefaultAsync(a => parent ? a.ParentId == id : a.Id == id, ct);
     public async Task<List<Attachment>> GetAttachmentsAsync(Guid id, CancellationToken ct) =>
         await (await access.ApplyAsync(db.Attachments.AsNoTracking().Where(a => a.EntityId == id && !a.IsDeleted), "View", ct)).ToListAsync(ct);
     public Task<PreFactor?> GetPreFactorAsync(Guid? id, CancellationToken ct) => db.PreFactors.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
     public async Task<List<Accountancy>> GetWalletAsync(Guid customerId, CancellationToken ct) => await (await access.ApplyAsync(db.Accountancies.AsNoTracking(), "View", ct)).ForCustomer(customerId).NotVosoled().Where(a => a.Wallet && a.AccType == AcEnum.واریزی).ToListAsync(ct);
-    public async Task<List<BankAccount>> GetBankAccountsAsync(BankAccountTypeEnum? type, CancellationToken ct) => await (await access.ApplyAsync(db.BankAccounts.AsNoTracking(), "View", ct)).Where(b => !type.HasValue || b.BankAccountType == type).OrderBy(b => b.AccountName).ToListAsync(ct);
+    public async Task<List<BankAccount>> GetBankAccountsAsync(BankAccountTypeEnum? type, CancellationToken ct) => await (await access.ApplyAsync(db.BankAccounts.AsNoTracking(), "View", ct)).Where(b => b.Active && (!type.HasValue || b.BankAccountType == type)).OrderBy(b => b.AccountName).ToListAsync(ct);
     public Task<BankAccount?> GetBankAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.BankAccounts : db.BankAccounts.AsNoTracking()).FirstOrDefaultAsync(b => b.Id == id, ct);
     public Task<List<Accountancy>> GetPendingAsync(Guid pfId, CancellationToken ct) => db.Accountancies.ForPreFactor(pfId).Where(a => a.Status == AccStatusEnum.ثبت_اولیه || a.Status == AccStatusEnum.رد_شده).ToListAsync(ct);
     public Task<AccountancyTransfer?> GetTransferAsync(Guid accountancyId, CancellationToken ct) => db.AccountancyTransfers.AsNoTracking().FirstOrDefaultAsync(x => x.AccountancyId == accountancyId, ct);
@@ -56,7 +56,7 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
     }
     public async Task<bool> RemoveVosolAsync(Guid accountancyId, CancellationToken ct, DepositOriginalCheque? original = null)
     {
-        var accountancy = await db.Accountancies.FirstOrDefaultAsync(x => x.Id == accountancyId, ct);
+        var accountancy = await db.Accountancies.FirstOrDefaultAsync(x => x.Id == accountancyId && x.InvoiceType != InvoiceTypeEnum.تنخواه, ct);
         if (accountancy == null)
             return false;
         accountancy.Vosoled = false;
@@ -321,30 +321,25 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
         var pageSize = table.Length;
         var sortColumn = table.SortColumn;
         var sortColumnDirection = table.SortDirection;
-        var searchValue = table.Search;
+        var searchValue = table.Search?.Trim();
         var dataF = await access.ApplyAsync(db.BankAccounts.AsNoTracking(), "View", ct);
         var recordsTotal = await dataF.CountAsync(ct);
-        if (!(string.IsNullOrEmpty(sortColumn) && string.IsNullOrEmpty(sortColumnDirection)))
+        if (!string.IsNullOrWhiteSpace(searchValue))
         {
-            if (sortColumnDirection == "asc")
-            {
-                dataF = sortColumn switch
-                {
-                    "AccountName" => dataF.OrderBy(f => f.AccountName),
-                    _ => dataF.OrderBy(f => f.CreateDate)};
-            }
-            else
-            {
-                dataF = sortColumn switch
-                {
-                    "AccountName" => dataF.OrderByDescending(f => f.AccountName),
-                    _ => dataF.OrderByDescending(f => f.CreateDate)};
-            }
-        }
-
-        if (!string.IsNullOrEmpty(searchValue))
-        {
-            dataF = dataF.Where(m => m.AccountName.Contains(searchValue));
+            var text = searchValue.Replace('ي', 'ی').Replace('ك', 'ک');
+            var number = string.Concat(text.Select(c => c >= '۰' && c <= '۹' ? (char)('0' + c - '۰')
+                : c >= '٠' && c <= '٩' ? (char)('0' + c - '٠') : c))
+                .Replace(" ", "").Replace("-", "").ToUpperInvariant();
+            dataF = dataF.Where(m =>
+                (m.AccountName ?? "").Replace("ي", "ی").Replace("ك", "ک").Contains(text) ||
+                (m.BankName ?? "").Replace("ي", "ی").Replace("ك", "ک").Contains(text) ||
+                (m.BankAccountTypeTxt ?? "").Replace("ي", "ی").Replace("ك", "ک").Contains(text) ||
+                (number.Length > 0 && (
+                    (m.CartNumber ?? "").Replace(" ", "").Replace("-", "").Contains(number) ||
+                    (m.AccountNumber ?? "").Replace(" ", "").Replace("-", "").Contains(number) ||
+                    (m.ShebaNumber ?? "").Replace(" ", "").Replace("-", "").ToUpper().Contains(number))) ||
+                (text == "رسمی" && m.OfficialType == 1) ||
+                ((text == "غیر رسمی" || text == "غیررسمی") && m.OfficialType != 1));
         }
 
         if (type.HasValue && type != -1)
@@ -354,9 +349,17 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
 
         // Counts must be computed before Skip/Take for DataTables server-side paging.
         var recordsFiltered = await dataF.CountAsync(ct);
+        var ordered = (sortColumn, sortColumnDirection) switch
+        {
+            ("AccountName", "desc") => dataF.OrderByDescending(f => f.AccountName),
+            ("AccountName", _) => dataF.OrderBy(f => f.AccountName),
+            (_, "desc") => dataF.OrderByDescending(f => f.CreateDate),
+            _ => dataF.OrderBy(f => f.CreateDate)
+        };
+        var page = ordered.ThenBy(f => f.Id).Skip(Math.Max(0, skip));
         if (pageSize != -1)
-            dataF = dataF.Skip(skip).Take(pageSize);
-        var data = await dataF.ToListAsync(ct);
+            page = page.Take(Math.Max(1, pageSize));
+        var data = await page.ToListAsync(ct);
         return new(draw, recordsFiltered, recordsTotal, data);
     }
 }

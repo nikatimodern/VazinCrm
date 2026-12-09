@@ -18,12 +18,29 @@ using CRM.Core.ApplicationServices.Cashes.Dtos;
 using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Queries.GetCashierBalance;
-public sealed record GetCashierBalanceQuery() : IQuery<CashierBalanceDto?>;
-public sealed class GetCashierBalanceQueryHandler(ICashRepository repository, CurrentActor actor) : IQueryHandler<GetCashierBalanceQuery, CashierBalanceDto?>
+public sealed record GetCashierBalanceQuery(Guid? CashierId = null) : IQuery<List<CashierBalanceDto>>;
+public sealed class GetCashierBalanceQueryHandler(ICashRepository repository, CurrentActor actor) : IQueryHandler<GetCashierBalanceQuery, List<CashierBalanceDto>>
 {
-    public async Task<CashierBalanceDto?> HandleAsync(GetCashierBalanceQuery request, CancellationToken ct)
+    public async Task<List<CashierBalanceDto>> HandleAsync(GetCashierBalanceQuery request, CancellationToken ct)
     {
         var current = await actor.GetAsync(ct);
-        return (await repository.GetOwnCashiersAsync(current.User.Id, ct)).Count > 0 ? await repository.GetBalanceAsync(Guid.Parse(current.User.Id), ct) : null;
+        if (request.CashierId is Guid id)
+        {
+            var balance = await repository.GetVisibleBalanceAsync(id, ct);
+            return balance == null ? [] : [balance];
+        }
+        var balances = await repository.GetBalancesAsync(Guid.Parse(current.User.Id), ct);
+        if (balances.Count > 1)
+        {
+            balances.Insert(0, new CashierBalanceDto
+            {
+                CashierId = Guid.Empty,
+                Title = "مجموع تنخواه‌ها",
+                TotalCredit = balances.Sum(x => x.TotalCredit),
+                ApprovedDebit = balances.Sum(x => x.ApprovedDebit),
+                PendingDebit = balances.Sum(x => x.PendingDebit)
+            });
+        }
+        return balances;
     }
 }

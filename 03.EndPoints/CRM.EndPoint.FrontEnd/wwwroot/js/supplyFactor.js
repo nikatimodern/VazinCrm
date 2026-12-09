@@ -142,7 +142,7 @@ const calculateSupplyFactorTotals = (updateItemsFromDiscount = false) => {
 };
 
 
-const sfFieldRules = getFieldRules("supplyFactorItem", { weightCount: { notZero: true, min: 1 } });
+const sfFieldRules = getFieldRules("supplyFactorItem", { weightCount: { notZero: true, min: 0.0001 } });
 const showSupplyFactorItems = () => {
     
     document.getElementById("supplyFactorItemId").replaceChildren(
@@ -537,8 +537,8 @@ const sfAllocationText = (value, fallback = "") => {
 const sfAllocationEscape = value => sfAllocationText(value).replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 const sfAllocationNumber = value => Number.isFinite(Number(value))
-    ? Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 2 }) : "—";
-const sfAllocationRemaining = item => (Math.round(Number(item.weightCount) * 100) - Math.round(Number(item.allocated) * 100)) / 100;
+    ? Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 4 }) : "—";
+const sfAllocationRemaining = item => (Math.round(Number(item.weightCount) * 10000) - Math.round(Number(item.allocated) * 10000)) / 10000;
 const sfAllocationNormalize = value => sfAllocationText(value).toLocaleLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک").trim();
 
 function sfAllocationIcon(name) {
@@ -592,8 +592,8 @@ function sfAllocationTargetLabel(a) {
 }
 function sfAllocationSalesCapacity(a) {
     if (sfAllocationIsSales() && a.sourceWarehouseProductId) return Math.max(0, Number(a.sourceWarehouseAvailable) + Number(a.weight));
-    return Math.max(0, (Math.round(sfAllocationSalesWeight(a.factorItemWeightCount) * 100)
-        - Math.round(Number(a.factorItemAllocated) * 100) + Math.round(a.weight * 100)) / 100);
+    return Math.max(0, (Math.round(sfAllocationSalesWeight(a.factorItemWeightCount) * 10000)
+        - Math.round(Number(a.factorItemAllocated) * 10000) + Math.round(a.weight * 10000)) / 10000);
 }
 function sfAllocationSkeleton(count = 2) {
     return `<div class="sf-item-list" role="status" aria-label="در حال دریافت اطلاعات">${Array.from({ length: count }, () =>
@@ -808,7 +808,7 @@ async function loadSupplyAllocations(id) {
 function sfAllocationCapacity(item, allocation = null) {
     if (!sfAllocationIsSales() && allocation?.sourceWarehouseProductId)
         return Math.max(0, Number(allocation.sourceWarehouseAvailable) + Number(allocation.weight));
-    return Math.max(0, (Math.round(sfAllocationRemaining(item) * 100) + Math.round((allocation?.weight ?? 0) * 100)) / 100);
+    return Math.max(0, (Math.round(sfAllocationRemaining(item) * 10000) + Math.round((allocation?.weight ?? 0) * 10000)) / 10000);
 }
 function updateSupplyAllocationLimit(form) {
     const item = sfAllocationState.items.find(i => i.id === form.closest("[data-item-id]").dataset.itemId);
@@ -857,7 +857,7 @@ function sfAllocationForm(item, allocation = null) {
         <input type="hidden" name="factorItemId" value="${escape(target)}" data-warehouse-id="${escape(allocation?.warehouseId)}" data-source-warehouse-product-id="${escape(allocation?.sourceWarehouseProductId)}" data-sales-weight="${allocation && (!allocation.warehouseId || sfAllocationIsSales()) ? sfAllocationSalesCapacity(allocation) : 0}"/>
       </div>
       <div class="sf-field"><label for="sfWeight-${suffix}">مقدار / وزن</label>
-        <input id="sfWeight-${suffix}" class="sf-input" name="weight" type="number" min="0" step="1" value="${allocation?.weight ?? ""}" inputmode="decimal" required aria-describedby="sfLimit-${suffix}"/>
+        <input id="sfWeight-${suffix}" class="sf-input" name="weight" type="number" min="0" step="0.0001" value="${allocation?.weight ?? ""}" inputmode="decimal" required aria-describedby="sfLimit-${suffix}"/>
         <span id="sfLimit-${suffix}" class="sf-limit-note"></span>
       </div>
       <div class="sf-form-actions"><button type="submit" class="sf-button sf-button-primary">${sfAllocationIcon("check")}${allocation ? "ذخیره ویرایش" : "ثبت تخصیص"}</button>${allocation ? "<button type=\"button\" class=\"sf-button sf-button-quiet sf-allocation-cancel-edit\">انصراف</button>" : ""}</div>
@@ -876,7 +876,7 @@ function renderSupplyAllocations() {
           <summary class="sf-item-summary"><div class="sf-item-heading"><span class="sf-item-index">${sfAllocationNumber(index + 1)}</span><div class="sf-item-title"><h3>${sfAllocationEscape(title)}</h3>${item.product && item.product !== title ? `<p>${sfAllocationEscape(item.product)}</p>` : ""}</div><span class="sf-status ${done ? "sf-status-complete" : records.length ? "sf-status-recorded" : "sf-status-pending"}">${done ? sfAllocationIcon("check") + "تخصیص کامل" : records.length ? sfAllocationNumber(records.length) + " تخصیص ثبت‌شده" : "بدون تخصیص"}</span><span class="sf-item-toggle-hint"><span class="sf-item-expand-label">مشاهده جزئیات</span><span class="sf-item-collapse-label">بستن جزئیات</span><span class="sf-item-chevron">${sfAllocationIcon("chevron")}</span></span></div>
           <div class="sf-item-metrics">${[["مقدار کل", item.weightCount], ["تخصیص‌یافته", item.allocated], ["باقی‌مانده", remaining]].map(([label, value]) => `<div class="sf-item-metric"><span>${label}</span><strong>${sfAllocationNumber(value)}</strong><small class="sf-unit">${sfAllocationEscape(item.unitTxt)}</small></div>`)
                                                                                                                                      .join("")}</div>
-          <progress max="${Math.max(Number(item.weightCount), .01)}" value="${Math.max(0, Number(item.allocated))}" aria-label="مقدار تخصیص‌یافته این آیتم"></progress></summary>
+          <progress max="${Math.max(Number(item.weightCount), .0001)}" value="${Math.max(0, Number(item.allocated))}" aria-label="مقدار تخصیص‌یافته این آیتم"></progress></summary>
           <div class="sf-item-body">
           ${done ? `<div class="sf-completion-note">${sfAllocationIcon("check")}تمام مقدار این آیتم تخصیص داده شده است.</div>`
             : data.canCreate === true ? `<section class="sf-new-allocation-panel" aria-label="افزودن تخصیص جدید">${sfAllocationForm(item)}</section>` : ""}
@@ -902,8 +902,8 @@ function renderSupplyAllocations() {
             const restored = ownAllocation?.factorItemId === draft.id || ownAllocation?.sourceWarehouseProductId === draft.id ? ownAllocation.weight : 0;
             const latestWarehouse = sfAllocationIsSales() && draft.sourceProduct
                 ? data.allocations.find(a => a.sourceWarehouseProductId === draft.sourceProduct) : null;
-            target.dataset.salesWeight = latestWarehouse ? Number(latestWarehouse.sourceWarehouseAvailable) + Number(restored) : latestSale ? Math.max(0, (Math.round(sfAllocationSalesWeight(latestSale.factorItemWeightCount) * 100)
-                - Math.round(Number(latestSale.factorItemAllocated) * 100) + Math.round(restored * 100)) / 100) : draft.capacity;
+            target.dataset.salesWeight = latestWarehouse ? Number(latestWarehouse.sourceWarehouseAvailable) + Number(restored) : latestSale ? Math.max(0, (Math.round(sfAllocationSalesWeight(latestSale.factorItemWeightCount) * 10000)
+                - Math.round(Number(latestSale.factorItemAllocated) * 10000) + Math.round(restored * 10000)) / 10000) : draft.capacity;
             form.elements.weight.value = draft.weight;
             form.querySelector(".sf-target-label").textContent = draft.label;
             if (form.dataset.allocationId && draft.editing) form.closest(".sf-allocation-edit-row").hidden = false;
@@ -1186,8 +1186,8 @@ async function submitSupplyAllocation(form) {
         supplyAllocationFormError(form, sfAllocationIsSales() ? "ابتدا آیتم تامین یا انبار را انتخاب کنید." : "ابتدا آیتم فروش یا انبار مقصد را انتخاب کنید.", "target");
         return;
     }
-    if (!Number.isFinite(weight) || weight <= 0 || Math.abs(weight * 100 - Math.round(weight * 100)) > .000001) {
-        supplyAllocationFormError(form, "مقدار باید مثبت و حداکثر دارای دو رقم اعشار باشد.");
+    if (!Number.isFinite(weight) || weight <= 0 || Math.abs(weight * 10000 - Math.round(weight * 10000)) > .000001) {
+        supplyAllocationFormError(form, "مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
         return;
     }
     if (sfAllocationState.allocations.some(a => a.supplyFactorItemId === itemId && a.id !== allocationId

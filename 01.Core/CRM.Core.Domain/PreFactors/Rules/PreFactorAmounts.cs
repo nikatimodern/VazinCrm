@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using CRM.Core.Domain.Factors;
 using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.Supplies.Rules;
 
 namespace CRM.Core.Domain.PreFactors.Rules;
 
@@ -16,7 +17,10 @@ public static class PreFactorAmounts
         decimal gross = 0, discount = 0, tax = 0, final = 0;
         foreach (var item in row.PreFactorItems.Where(item => !item.IsDeleted))
         {
-            var itemGross = InvoiceAmounts.Gross(decimal.Parse(item.WeightCount), item.UnitAmount);
+            if (!SupplyAllocationRules.TryParseSalesWeight(item.WeightCount, out var weight) ||
+                !SupplyAllocationRules.IsValidWeight(weight))
+                throw new InvalidOperationException("مقدار قلم باید مثبت و حداکثر چهار رقم اعشار داشته باشد.");
+            var itemGross = InvoiceAmounts.Gross(weight, item.UnitAmount);
             item.Discount = Math.Min(Math.Max(0, Math.Round(item.Discount)), itemGross);
             item.TaxAmount = official ? InvoiceAmounts.Tax(itemGross, item.Discount, taxPercent, taxAfterDiscount) : 0;
             item.TotalAmount = Math.Max(0, itemGross - item.Discount + item.TaxAmount);

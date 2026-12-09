@@ -7324,21 +7324,79 @@ table tr.payment-vosoled > td {
 
 
 .cash-summary__progress {
-	direction: ltr;
-	height: 5px;
+	display: flex;
+	direction: rtl;
+	height: 14px;
+	min-height: 14px;
+	border-radius: 999px;
 	overflow: hidden;
-	border-radius: 999px;
-	background: #eceff3;
+	background: #e5e9ed;
 }
 
-
-.cash-summary__fill {
-	height: 100%;
-	border-radius: 999px;
-	
-	background: linear-gradient(-90deg, #22c55e, #84cc16);
+.cash-summary__segment {
+	flex-shrink: 0;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	overflow: hidden;
+	white-space: nowrap;
+	font-size: 10px;
+	line-height: 14px;
+	font-family: IRANSansMedium;
+	font-weight: normal;
 }
 
+.cash-summary__segment--spent { background: #dce3e8; color: #435361; }
+.cash-summary__segment--remaining { background: #28834e; color: #fff; }
+.cash-summary__segment--deficit { background: #c43c36; color: #fff; }
+.cash-summary__segment--empty { background: #e5e9ed; color: #536171; }
+
+.cash-summary-popover {
+	--bs-popover-max-width: 330px;
+	width: min(330px, calc(100vw - 24px));
+	direction: rtl;
+	box-shadow: 0 4px 16px rgba(30, 42, 55, .12);
+}
+
+.cash-summary-popover .popover-body {
+	padding: 6px 12px;
+	white-space: normal;
+}
+
+.cash-summary-popover__row {
+	display: grid;
+	grid-template-columns: 17px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 0;
+	font-size: 12px;
+	line-height: 1.6;
+	color: #344253;
+}
+
+.cash-summary-popover__row + .cash-summary-popover__row {
+	border-top: 1px solid #e9edf0;
+}
+
+.cash-summary-popover__row i,
+.cash-summary-popover__row svg {
+	font-size: 15px;
+	width: 15px;
+	height: 15px;
+	text-align: center;
+}
+
+.cash-summary-popover__row b {
+	font-family: IRANSansBold;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.cash-summary-popover__approved { color: #23834b; }
+.cash-summary-popover__pending { color: #b77912; }
+.cash-summary-popover__balance { color: #08756d; }
+.cash-summary-popover__deficit { color: #b42318; }
 
 .currencyHint {
 	display: block;

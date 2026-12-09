@@ -269,19 +269,19 @@ public class LogSystemService(CRMContextDb db, DateTimeServices dtService) {
                 switch (action)
                 {
                     case LogActionEnum.ثبت:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> در سامانه ثبت شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> در سامانه ثبت شد.";
 
                     case LogActionEnum.ویرایش:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> ویرایش شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> ویرایش شد.";
 
                     case LogActionEnum.حذف:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> حذف شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> حذف شد.";
 
                     case LogActionEnum.بازیابی:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> بازیابی شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> بازیابی شد.";
 
                     case LogActionEnum.تایید_و_تغییر_وضعیت:
-                        return $"مشتری شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> تایید شد.";
+                        return $"{cus.RoleTypeTxt} شماره {serialNumber} ({fullCustomer}) توسط <b>{fullName}</b> تایید شد.";
                 }
 
                 break;
@@ -390,6 +390,8 @@ public class LogSystemService(CRMContextDb db, DateTimeServices dtService) {
                         return $"یک حساب بانکی به نام {bank.AccountName} توسط <b>{fullName}</b> ثبت شد.";
 
                     case LogActionEnum.ویرایش:
+                        if (newEntity is BankAccount changedBank && changedBank.ShowToCustomer != bank.ShowToCustomer)
+                            return $"حساب بانکی به نام {bank.AccountName} توسط <b>{fullName}</b> ویرایش شد؛ نمایش به مشتری <b>{(changedBank.ShowToCustomer ? "فعال" : "غیرفعال")}</b> شد.";
                         return $"حساب بانکی به نام {bank.AccountName} توسط <b>{fullName}</b> ویرایش شد.";
 
                     case LogActionEnum.حذف:
@@ -397,7 +399,7 @@ public class LogSystemService(CRMContextDb db, DateTimeServices dtService) {
 
                     case LogActionEnum.تغییر_وضعیت:
                         return
-                            $"حساب بانکی به نام {bank.AccountName} توسط <b>{fullName}</b> به وضعیت <b>{(bank.Active ? "فعال" : "غیرفعال")}</b> تغییر یافت.";
+                            $"حساب بانکی به نام {bank.AccountName} توسط <b>{fullName}</b> به وضعیت <b>{((newEntity is BankAccount updatedBank ? updatedBank.Active : bank.Active) ? "فعال" : "غیرفعال")}</b> تغییر یافت.";
                 }
 
                 break;

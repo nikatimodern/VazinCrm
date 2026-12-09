@@ -20,6 +20,7 @@ using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Reports.Enum;
 using CRM.Core.Domain.RequestAmounts.Enums;
 using CRM.Core.Domain.SystemWarnings.Entities;
+using CRM.Core.Domain.Supplies.Rules;
 using CRM.Core.Domain.SystemWarnings.Enums;
 using CRM.Core.Domain.Transfers.Entities;
 using FactorEntity = CRM.Core.Domain.Factors.Entities.Factor;
@@ -281,7 +282,9 @@ namespace CRM.EndPoint.FrontEnd.Services {
 
                 foreach (var item in items)
                 {
-                    var weightCount = decimal.Parse(item.WeightCount);
+                    if (!SupplyAllocationRules.TryParseSalesWeight(item.WeightCount, out var weightCount)
+                        || !SupplyAllocationRules.IsValidWeight(weightCount))
+                        throw new InvalidOperationException("مقدار قلم باید مثبت و حداکثر چهار رقم اعشار داشته باشد.");
 
                     // مبلغ قبل از تخفیف و مالیات
                     var amountBeforeDiscount = InvoiceAmounts.Gross(weightCount, item.UnitAmount);

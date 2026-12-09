@@ -21,6 +21,8 @@ public sealed class CashEffects(FileSaver files, UserManager<AppUser> users, Sep
     public async Task SetCashierRoleAsync(Guid userId, bool enabled, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(userId.ToString()) ?? throw new InvalidOperationException("User not found.");
+        if (await users.IsInRoleAsync(user, "تنخواه دار") == enabled)
+            return;
         var result = enabled ? await users.AddToRoleAsync(user, "تنخواه دار") : await users.RemoveFromRoleAsync(user, "تنخواه دار");
         if (!result.Succeeded)
             throw new InvalidOperationException("Unable to update cashier role.");

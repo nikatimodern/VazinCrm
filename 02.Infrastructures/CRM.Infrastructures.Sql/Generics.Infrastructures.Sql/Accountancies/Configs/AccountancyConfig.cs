@@ -9,6 +9,10 @@ namespace CRM.Infrastructures.Sql.Accountancies.Configs
         public void Configure(EntityTypeBuilder<Accountancy> builder)
         {
             builder.HasKey(x => x.Id);
+            builder.HasOne<CRM.Core.Domain.Cashes.Entities.Cashier>()
+                .WithMany()
+                .HasForeignKey(x => x.CashierId)
+                .OnDelete(DeleteBehavior.NoAction);
 
             builder.Property(f => f.SerialNum).ValueGeneratedOnAdd();
             builder.Property(f => f.credit).HasPrecision(20, 0);

@@ -287,6 +287,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
             model.UserCreatorID = old.UserCreatorID;
             model.UserCreator = old.UserCreator;
             model.Active = old.Active;
+            model.ShowToCustomer = old.ShowToCustomer;
             model.IsDeleted = old.IsDeleted;
             model.Customer = null;
             model.Accountancies = null;
@@ -311,14 +312,15 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
             model.Cashes = null;
             model.Cashiers = null;
         }
-        return Map(await dispatcher.CommandAsync(new AddBankAccountCommand(model), ct));
+        var result = await dispatcher.CommandAsync(new AddBankAccountCommand(model), ct);
+        return result.Status == 200 ? Ok(new { id = model.Id }) : Map(result);
     }
     [HttpPost, CatalogViewRequired("BankAccount")]
-    public async Task<IActionResult> ChangeActiveBankAccount([FromBody] BankAccount model, CancellationToken ct)
+    public async Task<IActionResult> ChangeActiveBankAccount([FromBody] ChangeActiveBankAccountCommand model, CancellationToken ct)
     {
         if (model == null) return BadRequest();
         if (!await access.CanAsync("BankAccount", "ChangeActive", model.Id, ct)) return Forbid();
-        return Map(await dispatcher.CommandAsync(new ChangeActiveBankAccountCommand(model), ct));
+        return Map(await dispatcher.CommandAsync(model, ct));
     }
     [CatalogViewRequired("BankAccount")]
     public async Task<IActionResult> DelBankAccountItem(Guid id, CancellationToken ct)

@@ -30,7 +30,8 @@ public sealed class RejectCashGroupCommandHandler(ICashRepository repository, Cu
         await repository.BeginAsync(ct);
         try
         {
-            var user = (await actor.GetAsync(ct)).User;
+            var current = await actor.GetAsync(ct);
+            var user = current.User;
             var group = await repository.GetGroupAsync(groupId, ct);
             var cashes = await repository.GetGroupItemsAsync(groupId, false, ct);
             if (cashes.Count == 0 && group == null)
@@ -39,6 +40,11 @@ public sealed class RejectCashGroupCommandHandler(ICashRepository repository, Cu
             {
                 await repository.RollbackAsync(ct);
                 return new(403);
+            }
+            foreach (var cash in cashes)
+            {
+                if (cash.PaymentVoucherNumber.HasValue || await repository.IsMappedAsync(cash.Id, ct))
+                    return new(409, "وضعیت یا ارتباط مالی هزینه اجازه این عملیات را نمی‌دهد.");
             }
             foreach (var cash in cashes)
             {

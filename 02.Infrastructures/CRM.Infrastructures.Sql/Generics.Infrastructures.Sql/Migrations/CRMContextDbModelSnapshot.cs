@@ -61,6 +61,9 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                     b.Property<bool>("MultiSelectOrderHeadsInRequestAmount")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("PreventCashierOverdraft")
+                        .HasColumnType("bit");
+
                     b.Property<bool?>("Sepidar")
                         .HasColumnType("bit");
 
@@ -282,6 +285,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .IsUnique()
                         .HasFilter("[CashId] IS NOT NULL");
 
+                    b.HasIndex("CashierId");
+
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("DealId");
@@ -380,6 +385,9 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
 
                     b.Property<string>("ShebaNumber")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("ShowToCustomer")
+                        .HasColumnType("bit");
 
                     b.Property<string>("UserCreator")
                         .HasColumnType("nvarchar(max)");
@@ -6834,7 +6842,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("WeightCount")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(20, 4)
+                        .HasColumnType("decimal(20,4)");
 
                     b.HasKey("Id");
 
@@ -6862,8 +6871,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Weight")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(20, 4)
+                        .HasColumnType("decimal(20,4)");
 
                     b.HasKey("Id");
 
@@ -7594,8 +7603,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Weight")
-                        .HasPrecision(20, 2)
-                        .HasColumnType("decimal(20,2)");
+                        .HasPrecision(22, 4)
+                        .HasColumnType("decimal(22,4)");
 
                     b.HasKey("WarehouseProductId", "WarehouseVoucherId");
 
@@ -7656,8 +7665,8 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Weight")
-                        .HasPrecision(20, 2)
-                        .HasColumnType("decimal(20,2)");
+                        .HasPrecision(22, 4)
+                        .HasColumnType("decimal(22,4)");
 
                     b.HasKey("Id");
 
@@ -7794,6 +7803,11 @@ namespace CRM.Infrastructures.Sql.Migrations.CRMContextDbMigrations
                         .WithOne("Accountancy")
                         .HasForeignKey("CRM.Core.Domain.Accountancies.Entities.Accountancy", "CashId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("CRM.Core.Domain.Cashes.Entities.Cashier", null)
+                        .WithMany()
+                        .HasForeignKey("CashierId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("CRM.Core.Domain.Customers.Entities.Customer", null)
                         .WithMany("Accountancies")
