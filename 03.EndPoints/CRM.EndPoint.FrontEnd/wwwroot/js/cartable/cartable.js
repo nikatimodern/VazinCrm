@@ -681,10 +681,10 @@ function getAllDealsDt() {
                     if (!data) return "-";
                     
                     return `
-                        <span class="deal-document-action" data-action="pre-factors" data-title-right="مشاهده">
+                        <button type="button" class="crm-btn crm-btn--neutral deal-document-action" data-action="pre-factors" data-title-right="مشاهده" aria-label="مشاهده">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>
                             <span>${data}</span>
-                        </span>
+                        </button>
                     `;
                 },
             },
@@ -696,10 +696,10 @@ function getAllDealsDt() {
                     if (!data) return "-";
                     
                     return `
-                        <span class="deal-document-action" data-action="factors" data-title-right="مشاهده">
+                        <button type="button" class="crm-btn crm-btn--neutral deal-document-action" data-action="factors" data-title-right="مشاهده" aria-label="مشاهده">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>
                             <span>${data}</span>
-                        </span>
+                        </button>
                     `;
                 },
             },
@@ -711,10 +711,10 @@ function getAllDealsDt() {
                     if (!data) return "-";
                     
                     return `
-                        <span class="deal-document-action" data-action="invoices" data-title-right="مشاهده">
+                        <button type="button" class="crm-btn crm-btn--neutral deal-document-action" data-action="invoices" data-title-right="مشاهده" aria-label="مشاهده">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5"/><path d="M18 12h.01"/><path d="M19 22v-6"/><path d="m22 19-3-3-3 3"/><path d="M6 12h.01"/><circle cx="12" cy="12" r="2"/></svg>
                             <span>${data}</span>
-                        </span>
+                        </button>
                     `;
                 },
             },
@@ -726,10 +726,10 @@ function getAllDealsDt() {
                     if (!data) return "-";
                     
                     return `
-                        <span class="deal-document-action" data-action="orders" data-title-right="مشاهده">
+                        <button type="button" class="crm-btn crm-btn--neutral deal-document-action" data-action="orders" data-title-right="مشاهده" aria-label="مشاهده">
                             <svg fill="currentColor" viewBox="0 0 256 256"><path d="M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z"></path></svg>
                             <span>${data}</span>
-                        </span>
+                        </button>
                     `;
                 },
             },
@@ -740,10 +740,10 @@ function getAllDealsDt() {
                     if (!data) return "-";
                     
                     return `
-                        <span class="deal-document-action" data-action="reports" data-title-right="مشاهده">
+                        <button type="button" class="crm-btn crm-btn--neutral deal-document-action" data-action="reports" data-title-right="مشاهده" aria-label="مشاهده">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M12 2v4"/><path d="M16 2v4"/><rect width="16" height="18" x="4" y="4" rx="2"/><path d="M8 10h6"/><path d="M8 14h8"/><path d="M8 18h5"/></svg>
                             <span>${data}</span>
-                        </span>
+                        </button>
                     `;
                 },
             },*/
@@ -762,10 +762,10 @@ function getAllDealsDt() {
                     }
                     
                     return `
-                        <span class="deal-document-action" data-action="supplyFactor" data-title-right="مشاهده">
+                        <button type="button" class="crm-btn crm-btn--neutral deal-document-action" data-action="supplyFactor" data-title-right="مشاهده" aria-label="مشاهده">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2" /><path d="M14.8 8a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1" /><path d="M12 6v10" /></svg>
                             <span>${data}</span>
-                        </span>
+                        </button>
                     `;
                 },
             },*/
@@ -776,9 +776,9 @@ function getAllDealsDt() {
                 render: function (data, type, row) {
                     if (row.canApproveFinancial !== true) return "-";
                     if (row.financialStatus === 0) {
-                        return `<button type="button" class="financial-deal-approve btn-accept" onclick="closeDeal('${data}')">تایید سفارش</button>`;
+                        return `<button type="button" class="crm-btn crm-btn--success" onclick="closeDeal('${data}')">تایید سفارش</button>`;
                     } else if (row.financialStatus === 1) {
-                        return `<button type="button" class="financial-deal-reopen btn-accept" onclick="activeDeal('${data}')">بازگشت</button>`;
+                        return `<button type="button" class="crm-btn crm-btn--danger" onclick="activeDeal('${data}')">بازگشت</button>`;
                     }
                     
                     return "-";

@@ -103,13 +103,13 @@
                 <td>
                     <span class="inline-flex-center">
                         @if (Model.IsCustomer) {
-                            <button class="inline-flex-center" data-title-right="پیوست ها" style="color:var(--DarkColor)" onclick="showAttachments('@item.Id')">
+                            <button type="button" class="crm-btn crm-btn--neutral crm-btn--icon" data-title-right="پیوست ها" aria-label="پیوست‌ها" onclick="showAttachments('@item.Id')">
                                 <i class="fa fa-paperclip"></i>
                             </button>
                         } else if (canViewActions) {
                             <span class="inline-flex-center gap-2">
                                 @if (canTransferDepositFinancial && item.Status == AccStatusEnum.تایید_شده) {
-                                    <button type="button" class="inline-flex-center" data-title-right="ارتباط مالی" aria-label="ارتباط مالی"
+                                    <button type="button" class="crm-btn crm-btn--neutral crm-btn--icon" data-title-right="ارتباط مالی" aria-label="ارتباط مالی"
                                             onclick="openDepositFinancial('@item.Id')">
                                         <i class="fas fa-link" aria-hidden="true"></i>
                                     </button>
@@ -117,34 +117,34 @@
 
                                 @if (canEdit || canDelete) {
                                     if (canDelete) {
-                                        <button data-document-permission="Accountancy.Delete" class="inline-flex-center" data-title-right="حذف" style="color:var(--DarkColor)" onclick="delPayment('@item.Id')">
+                                        <button data-document-permission="Accountancy.Delete" type="button" class="crm-btn crm-btn--outline-danger crm-btn--icon" data-title-right="حذف" aria-label="حذف" onclick="delPayment('@item.Id')">
                                             <i class="fa fa-trash"></i>
                                         </button>
                                     }
 
                                     if (canEdit) {
-                                    <button data-document-permission="Accountancy.Edit" class="inline-flex-center" data-title-right="ویرایش" style="color:var(--DarkColor)" onclick="ShowEditModalInvoice('@item.Id')">
+                                    <button data-document-permission="Accountancy.Edit" type="button" class="crm-btn crm-btn--neutral crm-btn--icon" data-title-right="ویرایش" aria-label="ویرایش" onclick="ShowEditModalInvoice('@item.Id')">
                                         <i class="fa fa-pencil"></i>
                                     </button>
                                     }
 
-                                    <button class="inline-flex-center" data-title-right="پیوست ها" style="color:var(--DarkColor)" onclick="showAttachments('@item.Id')">
+                                    <button type="button" class="crm-btn crm-btn--neutral crm-btn--icon" data-title-right="پیوست ها" aria-label="پیوست‌ها" onclick="showAttachments('@item.Id')">
                                         <i class="fa fa-paperclip"></i>
                                     </button>
                                 } else {
-                                    <button class="buttonGray" onclick="showPayment('@item.Id')">مشاهده</button>
+                                    <button type="button" class="crm-btn crm-btn--neutral" onclick="showPayment('@item.Id')">مشاهده</button>
                                 }
 
 
                                 @if (canVosol) {
                                     var isTransfered = (item.AccountancyTransfer != null).ToString().ToLower();
-                                    <button class="buttonBlue2" style="padding: 2px 6px !important" onclick="ShowVosolInvoiceModal('@item.Id', '@item.pfid', @((int)item.PayType), @isTransfered)">
+                                    <button type="button" class="crm-btn crm-btn--success" onclick="ShowVosolInvoiceModal('@item.Id', '@item.pfid', @((int)item.PayType), @isTransfered)">
                                         وصول
                                     </button>
                                 }
 
                                 @if (canTransfer) {
-                                    <button class="buttonGreen2" style="padding: 2px 6px !important" onclick="ShowTransferInvoiceModal('@item.Id', '@item.pfid', @((int)item.PayType))">
+                                    <button type="button" class="crm-btn crm-btn--success" onclick="ShowTransferInvoiceModal('@item.Id', '@item.pfid', @((int)item.PayType))">
                                         انتقال
                                     </button>
                                 }
@@ -152,7 +152,7 @@
 
                             </span>
                         } else {
-                            <button class="buttonGray" onclick="showPayment('@item.Id')">مشاهده</button>
+                            <button type="button" class="crm-btn crm-btn--neutral" onclick="showPayment('@item.Id')">مشاهده</button>
                         }
                     </span>
                 </td>
@@ -170,7 +170,7 @@
                             switch (item.Status) {
                                 case AccStatusEnum.ثبت_اولیه:
                                     if (canManage && canSend) {
-                                        <button data-document-permission="Accountancy.ChangeStatus" class="buttonGreen2" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
+                                        <button data-document-permission="Accountancy.ChangeStatus" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     } else {
                                         <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
                                     }
@@ -179,8 +179,8 @@
 
                                 case AccStatusEnum.در_دست_تایید:
                                     if (canApproveOrReject) {
-                                        <button class="buttonCancel3 btn-accept" style="min-width: 28px" onclick="showModalNotAccept('@item.Id', 0)">رد</button>
-                                        <button class="buttonGreen2 btn-accept"
+                                        <button type="button" class="crm-btn crm-btn--outline-danger" onclick="showModalNotAccept('@item.Id', 0)">رد</button>
+                                        <button type="button" class="crm-btn crm-btn--success"
                                                 onclick="acceptAccountancy('@item.Id', @((int)AccStatusEnum.تایید_شده), null, @(canTransferDepositFinancial ? "true" : "false"))">تایید</button>
                                     } else {
                                         <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
@@ -198,8 +198,8 @@
                                     if ((item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) && item.Vosoled) {
                                         <div class="d-flex align-items-center gap-2">
                                             @if (canUndoSettle) {
-                                                <span class="fbold hoverLink text-decoration-underline" style="color: #0074bb" onclick="ShowEditVosolInvoiceModal('@item.Id')">وصول شده</span>
-                                                <button style="font-size: 16px" onclick="removeVosolInvoice('@item.Id')">×</button>
+                                                <button type="button" class="crm-btn crm-btn--neutral" onclick="ShowEditVosolInvoiceModal('@item.Id')">وصول شده</button>
+                                                <button type="button" class="crm-btn crm-btn--outline-danger crm-btn--icon" aria-label="لغو وصول" title="لغو وصول" onclick="removeVosolInvoice('@item.Id')">×</button>
                                             } else {
                                                 <span class="fbold" style="color: #0074bb">وصول شده</span>
                                             }
@@ -207,8 +207,8 @@
                                     } else if (item.PayType == PayTypeEnum.چکی && item.AccountancyTransfer != null) {
                                         <div class="d-flex align-items-center gap-2">
                                             @if (canUndoTransfer) {
-                                                <span class="fbold hoverLink text-decoration-underline" style="color: #0074bb" onclick="ShowEditTransferInvoiceModal('@item.Id')">منتقل شده</span>
-                                                <button style="font-size: 16px" onclick="removeTransferInvoice('@item.AccountancyTransfer.AccountancyId')">×</button>
+                                                <button type="button" class="crm-btn crm-btn--neutral" onclick="ShowEditTransferInvoiceModal('@item.Id')">منتقل شده</button>
+                                                <button type="button" class="crm-btn crm-btn--outline-danger crm-btn--icon" aria-label="لغو انتقال" title="لغو انتقال" onclick="removeTransferInvoice('@item.AccountancyTransfer.AccountancyId')">×</button>
                                             } else {
                                                 <span class="fbold" style="color: #0074bb">منتقل شده</span>
                                             }
@@ -216,7 +216,7 @@
                                     } else {
                                         <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
                                         if (canApproveOrReject) {
-                                            <button style="color: #333" onclick="acceptAccountancy('@item.Id', @((int)AccStatusEnum.در_دست_تایید))" data-title-right="بازگشت">
+                                            <button type="button" class="crm-btn crm-btn--danger crm-btn--icon" aria-label="بازگشت" onclick="acceptAccountancy('@item.Id', @((int)AccStatusEnum.در_دست_تایید))" data-title-right="بازگشت">
                                                 <svg style="width:16px" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" /></svg>
                                             </button>
                                         }
@@ -226,7 +226,7 @@
                                 case AccStatusEnum.رد_شده:
                                     <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
                                     if (canManage && canSend) {
-                                        <button data-document-permission="Accountancy.ChangeStatus" class="buttonGreen2" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
+                                        <button data-document-permission="Accountancy.ChangeStatus" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     }
 
                                     break;
@@ -255,7 +255,7 @@
 
 @if (!Model.ReadOnly && !Model.IsCustomer && (Model.CanSubmitAll || Model.CanApprovePreFactor)) {
     <div class="invoice-list-footer gap-2">
-        @if (Model.CanSubmitAll) { <button id="changeStatusAllAccBtn" class="buttonGreen3" onclick="changeStatusAllAcc()">ارسال همه به مالی</button> }
-        @if (Model.CanApprovePreFactor) { <button id="acceptFinancialBtn" class="buttonGreen3" onclick="acceptFinancialFromModal()">تایید پیش‌فاکتور</button> }
+        @if (Model.CanSubmitAll) { <button id="changeStatusAllAccBtn" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAllAcc()">ارسال همه به مالی</button> }
+        @if (Model.CanApprovePreFactor) { <button id="acceptFinancialBtn" type="button" class="crm-btn crm-btn--success" onclick="acceptFinancialFromModal()">تایید پیش‌فاکتور</button> }
     </div>
 }

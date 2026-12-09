@@ -1039,8 +1039,7 @@
     padding:4px 10px 4px 28px; background-position:left 8px center;
 }
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-select option { color:var(--color-text, #212529); }
-#cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-select:focus-visible,
-#cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-btn:focus-visible { outline:2px solid var(--cartable-secondary); outline-offset:2px; }
+#cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-select:focus-visible { outline:2px solid var(--cartable-secondary); outline-offset:2px; }
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-actions { margin-inline-start:auto; gap:6px; flex-wrap:wrap; justify-content:flex-end; max-width:100%; }
 #cartableWorkspace #CPreFactorsId .pf-list-stage { min-width:150px; flex:0 1 auto; }
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-count-row { display:flex; justify-content:flex-end; align-items:stretch; gap:4px; flex-shrink:0; padding:0 0 6px; direction:rtl; }
@@ -1051,10 +1050,6 @@
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .filter-switch input:checked + label .pf-list-status-count { color:var(--cartable-primary); background:var(--color-surface, #fff); }
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .cartable-filter-chips:has(> .ContentFilter:empty) { display:none; }
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-pagination { display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 0 0; margin-top:4px; border-top:1px solid var(--cartable-border); flex-shrink:0; }
-#cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-btn { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:30px; padding:4px 9px; border:1px solid var(--cartable-border); border-radius:6px; background:var(--color-surface, #fff); color:var(--cartable-primary); font:500 12px/1.5 IRANSansMedium; }
-#cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-btn svg { width:14px; height:14px; flex:none; }
-#cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-btn:not(:disabled):hover { background:var(--color-primary-light, #E7F3F0); border-color:var(--cartable-primary); }
-#cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-btn:disabled { background:var(--color-background, #F0F1F7); color:var(--color-gray-light, #838E98); cursor:default; }
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-position { display:inline-flex; align-items:center; gap:5px; color:var(--color-text-muted, #545961); font:500 12px/1.5 IRANSansMedium; white-space:nowrap; }
 #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-current { display:inline-flex; align-items:center; justify-content:center; min-width:30px; min-height:30px; padding:4px 7px; border-radius:6px; background:var(--cartable-secondary); color:#fff; }
 #cartableWorkspace #CPreFactorsId .pf-list-empty { text-align:center; padding:12px; color:var(--color-text-muted, #545961); }
@@ -1064,7 +1059,6 @@
     #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-select { min-width:0; flex:1 1 100px; height:30px; min-height:30px; font-size:11px; }
     #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-actions { flex:1 1 auto; }
     #cartableWorkspace #CPreFactorsId .pf-list-stage { min-width:125px; flex:0 1 auto; }
-    #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-btn,
     #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-current { min-height:23px; padding:1px 5px; font-size:11px; }
     #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-page-position { font-size:11px; }
     #cartableWorkspace :is(#CPreFactorsId,#CInvoicesId,#CRequestAmountsId) .pf-list-status-row { flex:1 1 auto; }
@@ -1197,9 +1191,6 @@
 
 /* Financial requests: scoped presentation; shared request workflows remain unchanged. */
 #cartableRequestContent { container:financial-request-list / inline-size; }
-#CRequestAmountsId .financial-request-batch { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:5px 10px; border-radius:5px; font:500 12px/1.5 IRANSansMedium; }
-/* Keep the group-payment action at the far end of the request filters row. */
-#cartableWorkspace #CRequestAmountsId .cartable-financial-batch-row { display:flex; align-items:center; flex:0 0 auto; margin-inline-start:auto; }
 #cartableRequestContent .layered-card { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; padding:8px; border:1px solid #004944; border-radius:10px; background:#E7F3F0; box-shadow:0 2px 5px rgb(33 37 41 / 4%); font:400 12px/1.7 IRANSans; --layer-bg-1:#fff; --layer-bg-2:#fff; --layer-bg-3:#fff; --layer-bg-4:#fff; --layer-bg-5:#fff; }
 #cartableRequestContent .layered-card:is(.layered-purple-light,.layered-purple) { border-color:#5811B4; background:#F3EDFC; }
 #cartableRequestContent .layered-card > .layered-card__layer { width:auto; min-width:0; border:1px solid #DDE1E8; border-radius:7px; padding:9px !important; overflow-wrap:anywhere; }
@@ -1208,7 +1199,6 @@
 #cartableRequestContent .request-card__metadata > div { gap:8px; }
 #cartableRequestContent .request-card__actions { flex-direction:row !important; flex-wrap:wrap; gap:7px !important; }
 #cartableRequestContent .request-card__actions > div { flex-direction:row !important; flex-wrap:wrap; gap:6px !important; }
-#cartableRequestContent .request-card__actions button { min-height:28px; border-radius:5px; box-shadow:none; font:500 12px/1.5 IRANSansMedium; }
 #cartableRequestContent .badge { border-radius:6px; box-shadow:none; max-width:100%; flex-wrap:wrap; gap:3px; line-height:1.6; }
 #cartableRequestContent .badge-outline-green { border-color:#00665C; color:#004944; background:#E7F3F0; }
 #cartableRequestContent .badge-outline-purple { border-color:#5811B4; color:#5811B4; background:#F3EDFC; }
@@ -1235,13 +1225,6 @@
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) :is(.dt-search input,.dt-length select):focus { border-color:#5811B4; box-shadow:0 0 0 3px rgb(88 17 180 / 9%); outline:none; }
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .dt-length select { min-height:32px; border-color:#DDE1E8; border-radius:6px; font-size:12px; }
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .dt-info, :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .dt-length { color:#545961; font-size:12px; }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .deal-document-action { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:36px; min-height:28px; padding:3px 6px; border:1px solid transparent; border-radius:6px; background:#E7F3F0; color:#004944; cursor:pointer; font:500 12px/1.5 IRANSansMedium; }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .deal-document-action:hover { background:#F3EDFC; color:#5811B4; border-color:rgb(88 17 180 / 15%); }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .deal-document-action svg { width:17px; height:17px; }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) :is(.financial-deal-approve,.financial-deal-reopen) { min-height:28px; padding:4px 9px; border:1px solid transparent; border-radius:5px; box-shadow:none; font:500 12px/1.5 IRANSansMedium; white-space:nowrap; }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .financial-deal-approve { background:#00665C; color:#fff; }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .financial-deal-approve:hover { background:#004944; }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .financial-deal-reopen { background:#F3EDFC; color:#5811B4; border-color:rgb(88 17 180 / 15%); }
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .financial-deal-state--open { color:#5811B4; }
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .financial-deal-state--failed { color:#A41350; }
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .financial-deal-state--success { color:#00665C; }
@@ -1250,7 +1233,6 @@
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .page-item.active .page-link { background:#5811B4; border-color:#5811B4; color:#fff; }
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .page-link:focus-visible { box-shadow:0 0 0 3px rgb(88 17 180 / 12%); }
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .page-item.disabled .page-link { color:#838E98; background:#F0F1F7; }
-:is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) :is(button,a):focus-visible { outline:2px solid #5811B4; outline-offset:2px; }
 
 
 /* Finance invoice toolbar uses the same compact CRM palette as supply. */
@@ -1278,54 +1260,8 @@
 #cartableWorkspace #CartableInvoicePane .cartable-invoice-toolbar .search-icon {
     color: #00665C;
 }
-#cartableWorkspace #CartableInvoicePane .cartable-invoice-actions > button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 28px;
-    padding: 4px 9px;
-    border-radius: 5px;
-    box-shadow: none;
-    font: 500 12px/1.5 IRANSansMedium;
-}
-#cartableWorkspace #CartableInvoicePane .cartable-invoice-actions > button:focus-visible {
-    outline: 2px solid #5811B4;
-    outline-offset: 2px;
-}
 
-/* Keep financial payment actions compact and aligned with supply invoices. */
-#cartableWorkspace #cartableInvoiceContent .paymentTable :is(.buttonGray,.buttonGreen2,.buttonCancel3,.buttonBlue2) {
-    min-height: 28px;
-    padding: 3px 8px;
-    border: 1px solid transparent;
-    border-radius: 5px;
-    box-shadow: none;
-    font: 500 12px/1.5 IRANSansMedium;
-}
-#cartableWorkspace #cartableInvoiceContent .paymentTable .buttonGray:hover {
-    background: #E7F3F0;
-    color: #004944;
-    border-color: #A3B8B3;
-}
-#cartableWorkspace #cartableInvoiceContent .paymentTable .buttonGreen2:hover {
-    background: #004944;
-}
-#cartableWorkspace #cartableInvoiceContent .paymentTable .buttonCancel3:hover {
-    background: #9C1249;
-}
-#cartableWorkspace #cartableInvoiceContent .paymentTable .buttonBlue2 {
-    background: #F3EDFC;
-    color: #5811B4;
-    border-color: #DDE1E8;
-}
-#cartableWorkspace #cartableInvoiceContent .paymentTable .buttonBlue2:hover {
-    background: #E8DAFC;
-}
 /* Remaining cartable tables. */
-#cartableWorkspace :is(#cartableTransferContent,#cartableInvoiceContent) .buttonGreen2 { background:#00665C; color:#fff; box-shadow:none; border-radius:5px; }
-#cartableWorkspace :is(#cartableTransferContent,#cartableInvoiceContent) :is(.buttonCancel3,.buttonCancel2) { background:#A41350; color:#fff; box-shadow:none; border-radius:5px; }
-#cartableWorkspace :is(#cartableTransferContent,#cartableInvoiceContent) .buttonGray { background:#F3EDFC; color:#5811B4; border:1px solid #DDE1E8; box-shadow:none; border-radius:5px; }
-#cartableWorkspace :is(#cartableTransferContent,#cartableInvoiceContent) button { font-size:12px; }
 #cartableWorkspace :is(#CRequestAmountsId) { min-width:0; }
 #cartableWorkspace :is(#cartableTransferContent,#cartableInvoiceContent) .dt-empty { padding:24px 10px !important; color:#545961; font-size:13px; }
 #cartableWorkspace :is(#cartableTransferContent,#cartableInvoiceContent) .dt-layout-row { flex-wrap:wrap; gap:8px; }
@@ -1623,19 +1559,7 @@
     }
 
     /* The group-payment action occupies its own row, above search / statuses / count. */
-    #cartableWorkspace #CRequestAmountsId .cartable-financial-batch-row {
-        order: -1;
-        display: flex;
-        align-items: center;
-        justify-content: flex-start;
-        flex: 0 0 100%;
-        min-width: 0;
-        margin-block-end: 2px;
-    }
 
-    #cartableWorkspace #CRequestAmountsId .cartable-financial-batch-row .financial-request-batch {
-        flex: 0 0 auto;
-    }
 
     /* Match supply's compact search/status/count order; payment actions follow on a separate row. */
     #cartableWorkspace .cartable-invoice-toolbar {
@@ -1654,9 +1578,6 @@
         gap: 6px;
     }
 
-    #cartableWorkspace .cartable-invoice-actions > button {
-        white-space: nowrap;
-    }
 
     #cartableWorkspace .cartable-invoice-toolbar > .search-group.cartable-mobile-search {
         order: 0 !important;

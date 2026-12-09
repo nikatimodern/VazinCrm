@@ -9351,11 +9351,7 @@ div:where(.swal2-container) div:where(.swal2-html-container) {
 #InvoiceListModalId .paymentTable { --bs-table-bg:#fff; --bs-table-striped-bg:#F7F8FA; --bs-table-hover-bg:var(--color-primary-light); border-color:var(--color-border); }
 #InvoiceListModalId :is(.paymentTable, .invoice-list-footer) button:is(.buttonGreen2,.buttonGreen3,.buttonCancel3,.buttonBlue2,.buttonGray) { border:1px solid transparent; border-radius:5px; box-shadow:none; }
 #InvoiceListModalId :is(.paymentTable, .invoice-list-footer) button:is(.buttonGreen2,.buttonGreen3) { background:var(--color-primary-action); color:#fff; }
-#InvoiceListModalId .paymentTable button.buttonCancel3 { background:var(--color-danger); color:#fff; }
-#InvoiceListModalId .paymentTable button.buttonBlue2 { background:var(--color-secondary); color:#fff; }
-#InvoiceListModalId .paymentTable button.buttonGray { background:var(--color-background); border-color:var(--color-border); color:var(--color-text-muted); }
 #InvoiceListModalId :is(.paymentTable, .invoice-list-footer) button:is(.buttonGreen2,.buttonGreen3,.buttonCancel3,.buttonBlue2):hover:not(:disabled) { filter:brightness(.88); }
-#InvoiceListModalId .paymentTable button.buttonGray:hover:not(:disabled) { background:var(--color-primary-light); color:var(--color-primary); }
 #InvoiceListModalId .invoice-list-summary { padding:12px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-background); }
 #InvoiceListModalId .invoice-list-summary label { color:var(--color-text-muted); }
 #InvoiceListModalId .invoice-list-summary label.fbold { color:var(--color-text); }
@@ -9616,12 +9612,14 @@ button.icon-action-counted[data-title-right] {
 }
 .crm-btn {
     display:inline-flex; align-items:center; justify-content:center; gap:5px;
-    min-height:28px; padding:4px 9px; margin:0;
+    min-height:28px; padding:4px 9px; margin:0; white-space:nowrap;
     border:1px solid var(--crm-btn-border); border-radius:5px;
     background:var(--crm-btn-bg); color:var(--crm-btn-fg);
     font:500 12px/1.5 IRANSansMedium; box-shadow:none; cursor:pointer;
     transition:background-color .15s, border-color .15s, color .15s;
 }
+.crm-btn > svg { width:16px; height:16px; flex:none; }
+.crm-btn--icon { width:28px; padding:0; flex:0 0 auto; }
 :is(.crm-btn,.crm-toolbar-icon):hover:not(:disabled) {
     background:var(--crm-btn-hover); border-color:var(--crm-btn-border);
     color:var(--crm-btn-hover-fg);

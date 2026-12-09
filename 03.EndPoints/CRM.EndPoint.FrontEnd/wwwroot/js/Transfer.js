@@ -172,8 +172,8 @@ function getAllTransfersDt(selector, isCartable = false) {
                 render: (data, _, row) => {
                     if (isCartable && data === 1 && row.capabilities?.canChangeStatus && row.capabilities?.canApprove) {
                         return `
-                            <button class="buttonGreen2" onclick="changeStatusTransfer('${row.id}', 2)">تایید</button>
-                            <button class="buttonCancel3" onclick="changeStatusTransfer('${row.id}', 0)">برگشت</button>
+                            <button type="button" class="crm-btn crm-btn--success" onclick="changeStatusTransfer('${row.id}', 2)">تایید</button>
+                            <button type="button" class="crm-btn crm-btn--danger" onclick="changeStatusTransfer('${row.id}', 0)">برگشت</button>
                         `;
                     }
                     
@@ -204,7 +204,7 @@ function getAllTransfersDt(selector, isCartable = false) {
                     `;
                     
                     return `
-                        <button type="button" style="padding: 6px 7px;font-size: 12px" class="buttonGray d-inline-flex shadow-none" onclick="showAttachments('${data}', 12)">
+                        <button type="button" class="crm-btn crm-btn--neutral crm-btn--icon" aria-label="پیوست‌ها" onclick="showAttachments('${data}', 12)">
                             <i class="fa fa-paperclip"></i>
                         </button>
                     `;
