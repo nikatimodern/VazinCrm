@@ -1192,6 +1192,89 @@ public sealed partial class TaxationSqlTests
         Assert.All(revokedBarterPage.FilterCounts.Values, count => Assert.Equal(0, count));
     }
 
+    [TaxationSqlFact]
+    public async Task UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other);
+        var entity = new AccessEntity { Key = "RequestAmount", DbContextName = "Fixture", ModelFullName = "RequestAmount" };
+        var view = new AccessUserPermission
+        {
+            UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.Own,
+            AccessPermission = new() { AccessEntity = entity, Key = "View", SupportsScope = true }
+        };
+        var approve = new AccessUserPermission
+        {
+            UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.All,
+            AccessPermission = new() { AccessEntity = entity, Key = "Approve", SupportsScope = true }
+        };
+        users.AccessUserPermissions.AddRange(view, approve);
+        await users.SaveChangesAsync(Ct);
+
+        CRM.Core.Domain.RequestAmounts.Entities.RequestAmount Row(string owner, int status, int kind) => new()
+        {
+            Id = Guid.NewGuid(), UserCreatorID = owner, UserCreator = "Queue user",
+            RequestAmountType = (CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum)kind,
+            RequestStatus = (CRM.Core.Domain.RequestAmounts.Enums.RequestStatusEnum)status,
+            Description = "queue sample", Amount = 100, AcceptedAmount = 100,
+            CreateDate = new DateTime(2026, 12, 1)
+        };
+        var pending = Enumerable.Range(0, 51).Select(_ => Row(actor.Id, 1, 4)).ToArray();
+        var excluded = Row(other.Id, 1, 4);
+        var draft = Row(actor.Id, 0, 4);
+        var financeDispatch = Row(actor.Id, 2, 4);
+        var paid = Row(actor.Id, 4, 4);
+        var payment = Row(actor.Id, 3, 4);
+        var differentType = Row(actor.Id, 1, 5);
+        var deleted = Row(actor.Id, 1, 4);
+        deleted.IsDeleted = true;
+        db.RequestAmounts.AddRange(pending);
+        db.RequestAmounts.AddRange(excluded, draft, financeDispatch, paid, payment, differentType, deleted);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var scopes = new AccessScopeService(users);
+        var access = new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
+        Assert.True((await access.GetCartableAccessAsync(Ct)).RequestAmount);
+        var repo = new CRM.Infrastructures.Sql.RequestAmounts.Repositories.RequestAmountRepository(db, access);
+        var kind = CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum.بابت_بدهی;
+        var first = await repo.GetListAsync(1, "queue sample", 0, null, actor.Id, false, Ct, kind, 1);
+        var second = await repo.GetListAsync(1, "queue sample", 0, null, actor.Id, false, Ct, kind, 99);
+        Assert.Equal(50, first.PageSize);
+        Assert.Equal(52, first.TotalCount);
+        Assert.Equal(55, first.FilterCounts[-1]);
+        Assert.Equal(52, first.FilterCounts[1]);
+        Assert.Equal(1, first.FilterCounts[2]);
+        Assert.Equal(1, first.FilterCounts[3]);
+        Assert.Equal(50, first.Data.Count);
+        Assert.Equal(2, second.Page);
+        Assert.Equal(2, second.Data.Count);
+        Assert.Empty(first.Data.Select(row => row.RequestAmount.Id).Intersect(second.Data.Select(row => row.RequestAmount.Id)));
+        Assert.True(first.Data.Concat(second.Data).Select(row => row.RequestAmount.Id).ToHashSet()
+            .SetEquals(pending.Select(row => row.Id).Append(financeDispatch.Id)));
+        var allowed = await access.AllowedIdsAsync("RequestAmount", "Approve", [pending[0].Id, excluded.Id, deleted.Id], Ct);
+        Assert.True(allowed.SetEquals(new[] { pending[0].Id }));
+        var filter = new QueryFilter(null, 0, 0, null, true, false, null, true,
+            new DateTime(2026, 12, 1), new DateTime(2026, 12, 2).AddTicks(-1), true, actor.Id);
+        var filtered = await repo.GetListAsync(-1, null, 0, null, actor.Id, false, Ct, kind, 1, filter);
+        Assert.Equal(55, filtered.TotalCount);
+        view.IsAllowed = false;
+        await users.SaveChangesAsync(Ct);
+        var deniedScopes = new AccessScopeService(users);
+        var denied = new DocumentAccessService(new RuleSubject(actor.Id), deniedScopes, db, new SalesDocumentAccess(deniedScopes));
+        Assert.False((await denied.GetCartableAccessAsync(Ct)).RequestAmount);
+        var deniedRepo = new CRM.Infrastructures.Sql.RequestAmounts.Repositories.RequestAmountRepository(db, denied);
+        var hidden = await deniedRepo.GetListAsync(-1, null, 0, null, actor.Id, false, Ct, kind, 1);
+        Assert.Empty(hidden.Data);
+        Assert.All(hidden.FilterCounts.Values, count => Assert.Equal(0, count));
+    }
+
     private sealed record RuleSubject(string UserId) : IAccessSubject
     {
         public bool IsAuthenticated => true;
