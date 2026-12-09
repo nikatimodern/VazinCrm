@@ -82,7 +82,7 @@ public class CashierBalanceTests
     {
         var repository = DispatchProxy.Create<IRequestAmountRepository, LedgerProxy>();
         var store = (LedgerProxy)(object)repository;
-        var workflow = new RequestAmountWorkflow(repository, new TestDates(), null!, null!);
+        var workflow = new RequestAmountWorkflow(repository, new TestDates(), null!, null!, null!);
         var user = new AppUser { Id = Guid.NewGuid().ToString(), FirstName = "Finance" };
         var cashier = Guid.NewGuid();
         var req = new RequestAmount { Id = Guid.NewGuid(), TargetPersonId = cashier, RequestAmountType = RequestAmountTypeEnum.تنخواه,
