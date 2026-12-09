@@ -2303,3 +2303,33 @@
     justify-content:flex-start; margin-inline:0; margin-bottom:6px; flex-wrap:wrap;
 }
 #cartableWorkspace #CInvoicesId .pf-list-toolbar { flex:0 0 auto; flex-wrap:wrap; }
+
+
+/* Deleted cards stay readable and visually distinct without blocking permitted read actions. */
+.pf-unified-card .pf-unified-card__missing-deal {
+    color: var(--color-gray-dark, #545961);
+    font-weight: normal;
+}
+.pf-unified-card.pf-unified-card--deleted {
+    --pf-card-accent: var(--color-gray-dark, #545961);
+    --pf-operation-accent: var(--color-gray-dark, #545961);
+}
+.pf-unified-card.pf-unified-card--deleted .pf-accepted-card__content.InfoDataItem_Prefactor {
+    background: var(--color-background, #F0F1F7);
+    border: 1px dashed var(--color-gray-dark, #545961);
+}
+.pf-unified-card.pf-unified-card--deleted > :is(.InfoDataHead_PrefactorRasmi, .InfoDataHead_PrefactorNonRasmi, .InfoDataHead_PrefactorExport) {
+    background: var(--color-gray-dark, #545961);
+}
+.pf-unified-card.pf-unified-card--deleted .pf-unified-card__state--deleted {
+    width: 100%;
+    justify-content: center;
+    color: var(--color-gray-dark, #545961);
+    background: var(--color-border, #DDE1E8);
+    border: 1px solid var(--color-gray-light, #838E98);
+    padding-block: 4px;
+    font-weight: 600;
+}
+.pf-unified-card.pf-unified-card--always-open .pf-compact-more {
+    display: block;
+}

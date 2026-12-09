@@ -1,18 +1,18 @@
-<!-- Modal MobileModal -->
-<div class="modal fade " dir="ltr" id="MobileModal" tabindex="-1" role="dialog" data-bs-focus="false" data-bs-backdrop="static" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
-    <div class=" modal-dialog modal-dialog-centered " style="width:100%">
-        <div class="modal-content col-12" style="padding:10px!important">
-            <div style="margin-bottom:10px; display:flex; justify-content:center; background-color:rebeccapurple;color:white;border-radius:5px">
-                <label class="fMedium">ارسال لینک تایید پیش فاکتور</label>
+<div class="modal fade pf-workflow-modal" dir="rtl" id="MobileModal" tabindex="-1" data-bs-focus="false" data-bs-backdrop="static" aria-labelledby="pfMobileModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="pfMobileModalTitle"><i class="fa fa-paper-plane" aria-hidden="true"></i> ارسال لینک تأیید پیش‌فاکتور</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
-            <div class=" modal-body" style=" display:flex;flex-direction:column; justify-content:space-between; width:100% !important;">
-                <div style=" margin-bottom:20px; width:100%;display:flex; justify-content:center">
-                    <input type="text" class="form-control" id="mobileid" disabled />
-                </div>
-                <div class="gap-1" style="width:100%; display:flex;justify-content:center">
-                    <button type="button" class="buttonGreen3" style="border-radius:5px" data-pf-send disabled onclick="SendToCustomer()">ارسال</button>
-                    <button class="buttonCancel2" style="border-radius:5px" onclick="$('#MobileModal').modal('toggle') ">انصراف</button>
-                </div>
+            <div class="modal-body">
+                <p class="pf-workflow-modal__hint">لینک تأیید پیش‌فاکتور از طریق پیامک به شماره زیر ارسال می‌شود.</p>
+                <label for="mobileid" class="pf-workflow-modal__label">شماره همراه مشتری</label>
+                <input type="text" class="form-control pf-workflow-modal__phone" id="mobileid" dir="ltr" disabled />
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="buttonGreen3 pf-workflow-modal__submit" data-pf-send disabled onclick="SendToCustomer()"><i class="fa fa-paper-plane" aria-hidden="true"></i> ارسال</button>
+                <button type="button" class="buttonCancel2" data-bs-dismiss="modal">انصراف</button>
             </div>
         </div>
     </div>

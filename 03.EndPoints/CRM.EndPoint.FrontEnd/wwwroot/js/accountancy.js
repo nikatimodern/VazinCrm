@@ -186,8 +186,8 @@ const addInvoiceWalletToPf = async (id) => {
         headers: { RequestVerificationToken: token },
         successMsg: null,
         onSuccess: async () => {
-            await refreshInvoiceSuccess();
             ModalToggle("#WalletListModalId", "hide");
+            await refreshInvoiceSuccess();
         },
     });
 };
@@ -301,8 +301,8 @@ async function submitVosolInvoice() {
         method: "POST",
         data: model,
         onSuccess: async () => {
-            await refreshInvoiceSuccess();
             closeModalVosolInvoice();
+            await refreshInvoiceSuccess();
         },
     });
 }
@@ -397,8 +397,8 @@ async function submitTransferInvoice() {
         method: "POST",
         data: model,
         onSuccess: async () => {
-            await refreshInvoiceSuccess();
             closeModalTransferInvoice();
+            await refreshInvoiceSuccess();
         },
     });
 }
@@ -676,13 +676,12 @@ const submitInvoice = async () => {
         data: { accData, listAttach: window.SanadPayList },
         successMsg: isEditInvoiceModal ? "با موفقیت ویرایش شد" : "با موفقیت ثبت شد",
         onSuccess: async () => {
-            await refreshInvoiceSuccess();
             closeModalInvoice();
-            
             const pfListModal = document.getElementById("preFactorListModal");
             if (isModalOpen(pfListModal)) {
                 ModalToggle(pfListModal, "hide");
             }
+            await refreshInvoiceSuccess();
         },
     });
 };
@@ -819,8 +818,8 @@ async function changeStatusAllAcc() {
         params: { pfId: pfactorID },
         successMsg: "به مالی ارسال شد.",
         onSuccess: async () => {
+            ModalToggle("#InvoiceListModalId", "hide");
             await refreshInvoiceSuccess();
-            ModalToggle("#InvoiceListModalId");
         },
     });
 }
@@ -837,23 +836,26 @@ async function changeStatusAcc(id) {
 
 async function acceptFinancialFromModal() {
     const id = pfactorID;
-    if (await acceptFinancial(id) && Invo_type === 1 && Invo_id === id) ModalToggle("#InvoiceListModalId", "hide");
+    await acceptFinancial(id, () => {
+        if (Invo_type === 1 && Invo_id === id) ModalToggle("InvoiceListModalId", "hide");
+    });
 }
 
 
-async function acceptFinancial(pfId) {
+async function acceptFinancial(pfId, beforeRefresh = null) {
     return await sendApiRequest({
         url: `/Factor/AcceptFinancial`,
         params: { id: pfId },
         returnFullResponse: true,
         onSuccess: async () => {
+            beforeRefresh?.();
             await window.PreFactorChanges.publish(pfId);
             showAlert({ icon: "success", title: "پیش‌فاکتور تایید شد." });
         },
     });
 }
 
-async function acceptAccountancy(id, status, description = null, offerFinancialTransfer = false) {
+async function acceptAccountancy(id, status, description = null, offerFinancialTransfer = false, beforeRefresh = null) {
     const result = await sendApiRequest({
         url: `/Accountancy/AcceptAccountancy`,
         method: "POST",
@@ -861,6 +863,7 @@ async function acceptAccountancy(id, status, description = null, offerFinancialT
         params: { status },
         successMsg: status === 2 ? "تایید شد" : status === 3 ? "رد شد" : null,
         onSuccess: async () => {
+            beforeRefresh?.();
             await refreshInvoiceSuccess();
             if (status !== 2 || !offerFinancialTransfer || !document.getElementById("depositFinancialHistory")) return;
 

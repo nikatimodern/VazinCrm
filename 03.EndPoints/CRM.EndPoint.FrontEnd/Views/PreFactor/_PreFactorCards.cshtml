@@ -129,20 +129,20 @@
                 (!externalCustomer && ((canOpenAttachments && !item.IsDeleted) ||
                     canViewLogs || (canCreateFactor && !isDealClosed && PreFactorWorkflowRules.CanPerform(item, "CreateFactor"))));
 
-            <article data-prefactor-id="@item.Id" class="pf-accepted-card pf-unified-card @(item.IsDeleted ? "pf-unified-card--deleted" : "") @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
+            <article data-prefactor-id="@item.Id" class="pf-accepted-card pf-unified-card @(isDealView ? "pf-unified-card--always-open" : "") @(item.IsDeleted ? "pf-unified-card--deleted" : "") @(item.Pftype == (int)PreFactorEnum.فاقد_اعتبار ? "pf-accepted-card--invalid" : "")">
                 <partial name="~/Views/PreFactor/_PreFactorSideLabels.cshtml" model="item" />
                 <div data-serialnumber="@item.SerialNumber" class="InfoDataItem_Prefactor pf-accepted-card__content">
                     <div class="pf-accepted-card__facts" aria-label="مشخصات پیش‌فاکتور">
                         <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong><bdi>@card.SerialNumber</bdi></strong></div>
-                        @if (item.DealSerialNumber != null) {
-                            <div class="pf-accepted-card__fact"><span>سریال سفارش</span>
-                                @if (item.DealId.HasValue && visibleDeals.Contains(item.DealId.Value)) {
-                                    <a class="pf-unified-card__deal-link" href="@Url.Action("Index", "Deal", new { dealId = item.DealId.Value, serialNumber = item.DealSerialNumber })">@card.DealSerialNumber</a>
-                                } else {
-                                    <strong>@card.DealSerialNumber</strong>
-                                }
-                            </div>
-                        }
+                        <div class="pf-accepted-card__fact"><span>سریال سفارش</span>
+                            @if (item.DealSerialNumber.GetValueOrDefault() <= 0) {
+                                <strong class="pf-unified-card__missing-deal">بدون شماره سفارش</strong>
+                            } else if (item.DealId.HasValue && visibleDeals.Contains(item.DealId.Value)) {
+                                <a class="pf-unified-card__deal-link" href="@Url.Action("Index", "Deal", new { dealId = item.DealId.Value, serialNumber = item.DealSerialNumber })">@card.DealSerialNumber</a>
+                            } else {
+                                <strong>@card.DealSerialNumber</strong>
+                            }
+                        </div>
                         <div class="pf-accepted-card__fact"><span>تاریخ ثبت</span><strong>@card.Date</strong></div>
                         <div class="pf-accepted-card__fact"><span>@(approvedDate ? "تاریخ تأیید" : "تاریخ اعتبار")</span><strong class="@(approvedDate ? "pf-unified-card__date-approved" : expiredDate ? "pf-card-balance--debt" : "")">@(approvedDate ? acceptedDateOnly : card.ValidityDate)</strong></div>
                         @if (details.OrderNumbers.Count > 0) {
@@ -185,7 +185,7 @@
                     <div class="pf-accepted-card__progress">
                         @if (item.IsDeleted || returned) {
                             <div class="pf-unified-card__state-row">
-                                @if (item.IsDeleted) { <span class="pf-unified-card__state pf-unified-card__state--deleted">حذف شده</span> }
+                                @if (item.IsDeleted) { <span class="pf-unified-card__state pf-unified-card__state--deleted"><i class="fa fa-trash" aria-hidden="true"></i> پیش‌فاکتور حذف شده</span> }
                                 @if (returned) { <span class="pf-unified-card__state pf-unified-card__state--returned"><i class="fa fa-undo" aria-hidden="true"></i> @returnLabel</span> }
                             </div>
                         }
@@ -206,7 +206,7 @@
                     @if (canRenderWorkflow) {
                         <div class="pf-accepted-card__workflow pf-compact-operations" aria-label="عملیات پیش‌فاکتور">
                             <div class="pf-compact-operations__header">
-                            @if (showMore) {
+                            @if (showMore && !isDealView) {
                                 <button type="button" class="pf-compact-btn pf-compact-btn--neutral pf-compact-toggle collapsed"
                                         onclick="window.PreFactorChanges.toggleOperations(this)"
                                         aria-expanded="false" aria-controls="@operationsId">
@@ -253,7 +253,7 @@
                             <div class="pf-compact-operations__main">
                             <h3 class="pf-compact-operations__heading"><span>عملیات</span><i class="fa fa-cogs" aria-hidden="true"></i></h3>
                             @if (showMore) {
-                                <section id="@operationsId" class="pf-compact-more" aria-label="عملیات">
+                                <section id="@operationsId" class="pf-compact-more @(isDealView ? "is-open" : "")" aria-label="عملیات">
                                     <div class="pf-compact-more__content">
                                     @if (showApproveGroup || showReturnGroup || showAssignmentGroup) {
                                     <div class="pf-compact-primary" role="group" aria-label="عملیات فرآیند">
@@ -305,14 +305,14 @@
                                                 <select aria-label="کارشناس تأمین" name="S_@item.Id" class="test form-select form-select-sm" required>
                                                 @foreach (var i in Model.UserTamin) { <option value="@i.Id">@i.FullName</option> }
                                                 </select>
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id', null, this)">واگذاری به تأمین</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.AssignTamin" onclick="regUtamin('@item.Id', null, this)"><i class="fa fa-paper-plane" aria-hidden="true"></i> واگذاری به تأمین</button>
                                                 </form>
                                                 }
                                                 @if (showResendTamin) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="PreFactor.AssignTamin" onclick="resendRegUtamin('@item.Id', '@item.UserTaminId')">ارسال مجدد به تأمین</button>
+                                                <button type="button" class="pf-compact-btn pf-compact-btn--neutral" data-document-permission="PreFactor.AssignTamin" onclick="resendRegUtamin('@item.Id', '@item.UserTaminId')"><i class="fa fa-paper-plane" aria-hidden="true"></i> ارسال مجدد به تأمین</button>
                                                 }
                                                 @if (showSend) {
-                                                <button type="button" class="pf-compact-btn pf-compact-btn--positive" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id')"><i class="fa fa-paper-plane" aria-hidden="true"></i> @(item.Pftype == 3 ? "ارسال مجدد به مشتری" : "ارسال به مشتری")</button>
+                                                <button type="button" class="pf-compact-btn @(item.Pftype == 3 ? "pf-compact-btn--neutral" : "pf-compact-btn--positive")" data-document-permission="PreFactor.SendToCustomer" onclick="showMobileModal('@item.Id')"><i class="fa fa-paper-plane" aria-hidden="true"></i> @(item.Pftype == 3 ? "ارسال مجدد به مشتری" : "ارسال به مشتری")</button>
                                                 }
                                             </div>
                                         </section>

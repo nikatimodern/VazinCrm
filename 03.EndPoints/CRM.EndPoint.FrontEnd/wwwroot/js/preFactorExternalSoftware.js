@@ -232,12 +232,12 @@ function renderPreFactorSynchronization(modal, key, { preview, items }) {
                 wizard.setActions({ confirmDisabled: false, backDisabled: false });
             }
             if (!result) return;
+            hide();
             if (result.changed) {
                 toastifySuccess("اقلام پیش‌فاکتور در سپیدار همگام شد.");
                 await window.PreFactorChanges.publish(key.sourceId);
             }
             else toastifyInfo("اقلام و مبالغ پیش‌فاکتور از قبل همگام‌اند.");
-            hide();
             if (externalSotwarePfId === key.sourceId && isModalOpen("externalSoftwarePreFactorsModal"))
                 await getPreFactorExternalSotwares(key.sourceId);
         };
@@ -371,8 +371,8 @@ function renderPreFactorDestinationEdit(modal, key, { document: quote, saleTypes
             updateActions();
         }
         if (!result?.saved) return;
-        await window.PreFactorChanges.publish(key.sourceId);
         ModalToggle(modal, "hide");
+        await window.PreFactorChanges.publish(key.sourceId);
         if (externalSotwarePfId === key.sourceId) await getPreFactorExternalSotwares(key.sourceId);
     };
     updateActions();
@@ -478,15 +478,15 @@ async function exSoftwarePreFactorNext() {
 
 async function exSoftwarePreFactorFinish() {
     const state = externalSoftwareProcess;
-    await window.PreFactorChanges.publish(state.preFactorId);
-    
     state.softwareIndex++;
     
     if (state.softwareIndex >= state.softwareIds.length) {
         ModalToggle(getExternalMappingModal(), "hide");
+        await window.PreFactorChanges.publish(state.preFactorId);
         await getPreFactorExternalSotwares(externalSotwarePfId);
         return;
     }
+    await window.PreFactorChanges.publish(state.preFactorId);
     
     state.software = null;
     state.mappings = {

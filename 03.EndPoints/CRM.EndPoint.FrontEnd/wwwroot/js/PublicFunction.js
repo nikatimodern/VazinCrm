@@ -930,47 +930,50 @@ async function showModalNotAccept(id, type) { // type: acc= 0 / pf= 12 financial
     ModalToggle(modal, "show");
 }
 
-async function submitNotAccept() { // رد تایید و بازگشت | عدم تایید
-    const notAcceptCommentElm = document.getElementById("NotAcceptComment");
-    if (!notAcceptCommentElm) return;
-    
-    if (!notAcceptCommentElm.value.trim().length) {
+async function submitNotAccept() { // Reject with reason
+    const modal = document.getElementById("NotAcceptModal");
+    const comment = modal?.querySelector("#NotAcceptComment");
+    const submit = modal?.querySelector("[data-not-accept-submit]");
+    if (!comment || !submit || submit.disabled) return;
+    if (!comment.value.trim()) {
         toastifyError("دلیل عدم تایید اجباری است!");
+        comment.focus();
         return;
     }
-    
     const userFullName = document.getElementById("profileName")?.textContent || "";
-    const model = {
-        id: idNotAccept,
-        description: `${notAcceptCommentElm.value.trim()} (${userFullName})`,
-    };
-    
+    const model = { id: idNotAccept, description: `${comment.value.trim()} (${userFullName})` };
     const type = typeNotAccept;
-    if (type === 0) { // acc
-        const result = await acceptAccountancy(model.id, 3, model.description);
-        if (!result) return;
-        
-    } else { // pf
-        const urlMap = {
-            12: `/Factor/NotAcceptFinancial`,
-            13: `/Factor/NotAcceptTaminExpert`,
-            14: `/Factor/NotAcceptSalesAdmin`,
-        };
-        
-        const result = await sendApiRequest({
-            url: urlMap[type],
-            method: "POST",
-            data: model,
-            successMsg: "عدم تایید با موفقیت ثبت شد",
-            onSuccess: async () => {
-                await window.PreFactorChanges.publish(model.id);
-                if (type === 12 && isModalOpen("InvoiceListModalId")) ModalToggle("#InvoiceListModalId", "hide");
-            },
-        });
-        if (result === null) return;
+    const close = () => {
+        if (idNotAccept !== model.id || typeNotAccept !== type) return;
+        comment.value = "";
+        ModalToggle(modal, "hide");
+    };
+    submit.disabled = true;
+    try {
+        if (type === 0) {
+            await acceptAccountancy(model.id, 3, model.description, false, close);
+        } else {
+            const urlMap = {
+                12: "/Factor/NotAcceptFinancial",
+                13: "/Factor/NotAcceptTaminExpert",
+                14: "/Factor/NotAcceptSalesAdmin",
+            };
+            if (!urlMap[type]) return;
+            await sendApiRequest({
+                url: urlMap[type],
+                method: "POST",
+                data: model,
+                successMsg: "عدم تایید با موفقیت ثبت شد",
+                onSuccess: async () => {
+                    close();
+                    if (type === 12 && isModalOpen("InvoiceListModalId")) ModalToggle("InvoiceListModalId", "hide");
+                    await window.PreFactorChanges.publish(model.id);
+                },
+            });
+        }
+    } finally {
+        submit.disabled = false;
     }
-    notAcceptCommentElm.value = "";
-    ModalToggle("#NotAcceptModal", "hide");
 }
 
 async function getSuppliesByPfId(pfId) {

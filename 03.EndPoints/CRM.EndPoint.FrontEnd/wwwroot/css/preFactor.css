@@ -580,3 +580,40 @@
 .pf-item-incomplete .pf-item-action.pf-item-update:hover {
 	color: #d65f6c;
 }
+
+/* Compact themed workflow dialogs, shared by every pre-factor host. */
+.pf-workflow-modal .modal-dialog { max-width: 430px; }
+.pf-workflow-modal .modal-content {
+    border: 1px solid var(--color-border, #DDE1E8);
+    border-radius: 8px;
+    background: var(--color-surface, #fff);
+    padding: 0;
+}
+.pf-workflow-modal .modal-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border, #DDE1E8);
+    color: var(--color-primary, #004944);
+    background: var(--color-primary-light, #E7F3F0);
+}
+.pf-workflow-modal--reject .modal-header {
+    color: var(--color-danger, #A41350);
+    background: var(--color-danger-light, #FCE8F0);
+}
+.pf-workflow-modal .modal-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 15px; font-weight: 600; margin: 0;
+}
+.pf-workflow-modal .modal-body { padding: 16px; }
+.pf-workflow-modal__hint { color: var(--color-gray-dark, #545961); font-size: 12px; line-height: 1.8; margin-bottom: 12px; }
+.pf-workflow-modal__label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.pf-workflow-modal__phone { text-align: center; font-variant-numeric: tabular-nums; min-height: 38px; }
+.pf-workflow-modal textarea { resize: vertical; min-height: 96px; padding: 9px 10px; text-align: right; }
+.pf-workflow-modal__required { color: var(--color-danger, #A41350); }
+.pf-workflow-modal .modal-footer { padding: 10px 16px; gap: 6px; border-top: 1px solid var(--color-border, #DDE1E8); }
+.pf-workflow-modal .modal-footer > button { margin: 0; min-height: 33px; border-radius: 5px; padding-inline: 14px; }
+.pf-workflow-modal__submit { display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.pf-workflow-modal__danger {
+    background: var(--color-danger, #A41350); color: #fff;
+    border: 1px solid var(--color-danger, #A41350);
+}
+.pf-workflow-modal__danger:disabled { opacity: .55; cursor: not-allowed; }

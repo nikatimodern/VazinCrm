@@ -41,6 +41,8 @@ Write new and changed utility logic in vanilla JavaScript and native DOM APIs; d
 
 ## Application HTTP requests
 
+On a successful modal mutation, capture the context and close the action modal before awaiting refresh or invalidation (including `PreFactorChanges.publish`). Keep it open for errors and incomplete wizard steps; follow [CRM Frontend](../crm-frontend/SKILL.md#successful-modal-mutations). 
+
 Prefer `sendApiRequest` for compatible application HTTP calls. Do not use standalone Fetch or Axios merely to add success messages, error handling, loading, callbacks, or session/cookie expiry handling: inspect and use the helper's actual options first. It awaits Axios and its success/error callbacks, returns response data (or the full Axios response when requested), and returns `null` for request errors and cancellation. Loading ends before callbacks run. See [site-core.md](references/site-core.md) for precise behavior. If a need is unsupported, verify that limitation in source and choose a solution compatible with existing callers and project structure.
 
 The references describe the current implementation, not a guaranteed stable external API or an exhaustive list. An omitted function remains available if its source and page dependencies support it; do not restore deliberately omitted entries merely to expand the list. Check actual scripts included by the page layout and inspect call sites before use. `site.js` is loaded broadly; other shared scripts vary by layout. Global names are case sensitive: the modal helper is `ModalToggle`, not `modalToggle`.

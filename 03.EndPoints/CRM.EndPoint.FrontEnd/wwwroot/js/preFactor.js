@@ -736,12 +736,14 @@ const submitPreFactorOk = async () => {
         
         onSuccess: async response => {
             const id = response.data?.id;
-            if (id) await window.PreFactorChanges.publish(id);
-            if (typeSubmitPfactor === 4) {
-                if (typeof getAllDeals === "function") await getAllDeals();
-                if (!isModalOpen("dealPreFactorsModal")) await showModalDealPreFactors(dealData);
-            }
+            const submitType = typeSubmitPfactor;
+            const relatedDeal = dealData;
             cancelPreFactor();
+            if (id) await window.PreFactorChanges.publish(id);
+            if (submitType === 4) {
+                if (typeof getAllDeals === "function") await getAllDeals();
+                if (!isModalOpen("dealPreFactorsModal")) await showModalDealPreFactors(relatedDeal);
+            }
         },
     });
 };
@@ -800,8 +802,8 @@ const SubmitDescExpirePreFactor = async () => {
         data: { id, description },
         successMsg: "پیش‌فاکتور با موفقیت بسته شد",
         onSuccess: async () => {
-            await window.PreFactorChanges.publish(id);
             ModalToggle("ModalExpireDescription", "hide");
+            await window.PreFactorChanges.publish(id);
         },
     });
 };
@@ -897,8 +899,8 @@ async function submitChangeUsersPf() {
         headers: { RequestVerificationToken: token },
         successMsg: "با موفقیت ثبت شد",
         onSuccess: async () => {
-            await window.PreFactorChanges.publish(params.pfId);
             ModalToggle("changeUserPfModal", "hide");
+            await window.PreFactorChanges.publish(params.pfId);
         },
     });
 }
@@ -1256,11 +1258,11 @@ const deliveredOk = async () => {
                 if (version !== deliveredReadVersion || deliveredPfId !== id) return;
                 if (await ChangePf(id, 7)) {
                     deliveredPfId = null;
-                    await window.PreFactorChanges.publish(id);
-                    toastifySuccess("پیش فاکتور اتمام کار خورد");
                     if (isModalOpen("UndeliveredOrderHeadsModal")) {
                         ModalToggle("UndeliveredOrderHeadsModal", "hide");
                     }
+                    toastifySuccess("پیش فاکتور اتمام کار خورد");
+                    await window.PreFactorChanges.publish(id);
                 }
             },
         });

@@ -315,3 +315,8 @@ Four new scoped grants `ViewCash`, `ViewCheque`, `ViewCredit`, `ViewBarter` are 
 ## Post-merge access reconciliation — 2026-12-09
 
 Remove the imported fixed-role factor date-update gate. Require exact Factor.ExportExternal and Factor.EditFinancial for the same record; only offer the ERP date update when both are authorized, retaining mapping ownership, status, tax and optimistic date checks, and revalidate authority at the write boundary. Remove the imported unused CashAccess role/ownership fallback. Cashier creation, deletion and owner reassignment must not automatically modify Identity role membership: role and personal grants are administered explicitly through the access catalog. Keep active-ledger and request safeguards, including owner reassignment history checks, but exclude logically deleted records with normal global filters. No migration or existing grant changes. CI and SQL/browser acceptance to be checked on the new revision. Resume stage 9.4.2 after post-merge verification.
+
+
+## Shared pre-factor UI follow-up — 2026-12-09
+
+Fix SQL regression test variable shadowing separately. Deal modal cards always display authorized operations without a collapse control, missing deal serials retain a neutral facts cell, SMS actions use paper-plane icons and resend actions are neutral. Deleted cards use a gray dashed surface and explicit deleted state without an interaction-blocking overlay. MobileModal and NotAcceptModal share scoped theme styling. Close successful operation modals before awaiting refresh, preserve errors and unfinished multi-destination export steps. Record the general modal success ordering in the frontend skills. No permission, workflow, schema or main changes. Browser acceptance and current CI remain to be verified.

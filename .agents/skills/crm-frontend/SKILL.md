@@ -40,3 +40,9 @@ Do not introduce new frontend dependencies or rewrite global styles without a co
 - For any new feature that persists data, define its repository interface in `CRM.Core.Domain` and implementation in `CRM.Infrastructures.Sql`; avoid direct DbContext access from new controllers or handlers.
 - For migrated API and React features, CQRS is mandatory as described above. Outside that migration, consider and suggest CQRS where beneficial using the existing `CRM.Core.ApplicationServices` layer. Obtain approval before introducing a different CQRS pattern or new dependencies.
 - Improve code within the requested scope. For broader refactoring, propose affected files, benefits, risks, and a verification plan; wait for explicit approval before proceeding.
+
+
+## Successful modal mutations
+
+- When the backend confirms a successful modal-based mutation, capture any identifiers or context needed for subsequent work, then immediately close the action modal (using the existing close/reset helper where appropriate) **before** awaiting list/card refresh, invalidation events, counts, or other follow-up reads. Do not keep a successful form visible while slow refresh work runs.
+- Keep the form open on validation or request failure. Preserve intentional multi-step wizards until their final successful step, and keep parent/list modals open unless their existing workflow calls for closing them. Prevent duplicate submissions and ensure a late response cannot close an unrelated newly opened modal.
