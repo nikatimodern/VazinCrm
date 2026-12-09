@@ -37,6 +37,25 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
         return query;
     }
 
+    public async Task<int> GetPendingCartableCountAsync(CancellationToken ct)
+    {
+        var requests = await VisibleRequestsAsync(db.RequestAmounts.AsNoTracking(), ct);
+        var count = 0;
+        if (await access.HasCapabilityAsync("RequestAmount", "Approve", ct))
+        {
+            var approvals = await access.ApplyAsync(requests, "Approve", ct);
+            count += await approvals.CountAsync(row => row.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل, ct);
+            var dispatch = await access.ApplyAsync(approvals, "ChangeStatus", ct);
+            count += await dispatch.CountAsync(row => row.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی, ct);
+        }
+        if (await access.HasCapabilityAsync("RequestAmount", "Pay", ct))
+        {
+            var payable = await access.ApplyAsync(requests, "Pay", ct);
+            count += await payable.CountAsync(row => row.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct);
+        }
+        return count;
+    }
+
     public async Task<List<RequestAmount>> GetByPaymentAsync(Guid id, CancellationToken ct) => await (await VisibleRequestsAsync(db.RequestAmounts.AsNoTracking(), ct)).Include(r => r.RequestAmountPayments.Where(p => p.PaymentId == id)).Where(r => r.RequestAmountPayments.Any(p => p.PaymentId == id)).ToListAsync(ct);
     public Task<Payment?> GetPaymentAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.Payments : db.Payments.AsNoTracking()).Include(p => p.RequestAmountPayments).FirstOrDefaultAsync(p => p.Id == id, ct);
     public Task<Accountancy?> GetCashCreditAsync(Guid id, CancellationToken ct) => db.Accountancies.FirstOrDefaultAsync(a => a.RequestAmountId == id, ct);

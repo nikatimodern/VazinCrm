@@ -1,14 +1,9 @@
 namespace CRM.EndPoint.FrontEnd.Models.Cartable;
 
-public class CartableCountObjVModel {
+public class CartableCountObjVModel
+{
     public int PreFactorCount { get; set; }
-    public SubCartableCountVModel Tamin { get; set; }
-    public SubCartableCountVModel Financial { get; set; }
-    public SubCartableCountVModel ManagingDirector { get; set; }
-}
-
-public class SubCartableCountVModel {
-    public int InvoiceCount { get; set; } = 0;
-    public int RequestCount { get; set; } = 0;
-    public int TransferCount { get; set; } = 0;
+    public int InvoiceCount { get; set; }
+    public int RequestAmountCount { get; set; }
+    public int TransferCount { get; set; }
 }

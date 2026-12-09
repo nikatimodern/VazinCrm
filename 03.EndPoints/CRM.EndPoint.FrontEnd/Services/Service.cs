@@ -19,6 +19,7 @@ using CRM.Core.Domain.PreFactors.Enum;
 using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Reports.Enum;
 using CRM.Core.Domain.RequestAmounts.Enums;
+using CRM.Core.Domain.RequestAmounts.Repositories;
 using CRM.Core.Domain.SystemWarnings.Entities;
 using CRM.Core.Domain.Supplies.Rules;
 using CRM.Core.Domain.SystemWarnings.Enums;
@@ -43,8 +44,9 @@ namespace CRM.EndPoint.FrontEnd.Services {
         private readonly TimedHostedService hostService;
         private readonly DateTimeServices dtService;
         private readonly DocumentAccessPolicy documentAccess;
+        private readonly IRequestAmountRepository requestAmounts;
 
-        public Service(CRMContextDb db, UserManager<AppUser> userManager, TimedHostedService hostService, DateTimeServices dtService, IAccessSubject accessSubject, DocumentAccessPolicy documentAccess)
+        public Service(CRMContextDb db, UserManager<AppUser> userManager, TimedHostedService hostService, DateTimeServices dtService, IAccessSubject accessSubject, DocumentAccessPolicy documentAccess, IRequestAmountRepository requestAmounts)
         {
             this.db = db;
             this.userManager = userManager;
@@ -52,6 +54,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
             this.dtService = dtService;
             this.accessSubject = accessSubject;
             this.documentAccess = documentAccess;
+            this.requestAmounts = requestAmounts;
         }
 
 
@@ -164,7 +167,6 @@ namespace CRM.EndPoint.FrontEnd.Services {
 
             var pf = await documentAccess.PreFactorsAsync(db.PreFactors.AsNoTracking(), "View", ct);
             var accPf = await documentAccess.ApplyAsync(db.Accountancies.AsNoTracking().ForPreFactor(), "View", ct);
-            var requests = await documentAccess.ApplyAsync(db.RequestAmounts.AsNoTracking(), "View", ct);
             var transfers = await documentAccess.ApplyAsync(db.Transfers.AsNoTracking(), "View", ct);
 
             // The three pending approval stages are disjoint; count only record-authorized rows.
@@ -178,26 +180,13 @@ namespace CRM.EndPoint.FrontEnd.Services {
                     countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial != true, ct);
             }
 
-            if (permissions.Financial)
-            {
-                countObj.Financial = new SubCartableCountVModel
-                {
-                    InvoiceCount = permissions.Invoice
-                        ? await accPf.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct) : 0,
-                    RequestCount = permissions.FinancialRequest
-                        ? await (await documentAccess.ApplyAsync(requests, "Pay", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct) : 0
-                };
-            }
-
-            if (permissions.Managing)
-                countObj.ManagingDirector = new SubCartableCountVModel
-                {
-                    RequestCount = permissions.ManagingRequest
-                        ? await (await documentAccess.ApplyAsync(requests, "Approve", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل, ct)
-                          + await (await documentAccess.ApplyAsync(requests, "ChangeStatus", ct)).CountAsync(f => f.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی, ct) : 0,
-                    TransferCount = permissions.ManagingTransfer
-                        ? await (await documentAccess.ApplyAsync(transfers, "Approve", ct)).CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید, ct) : 0
-                };
+            if (permissions.Invoice)
+                countObj.InvoiceCount = await accPf.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct);
+            if (permissions.RequestAmount)
+                countObj.RequestAmountCount = await requestAmounts.GetPendingCartableCountAsync(ct);
+            if (permissions.ManagingTransfer)
+                countObj.TransferCount = await (await documentAccess.ApplyAsync(transfers, "Approve", ct))
+                    .CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید, ct);
 
             return countObj;
         }

@@ -1958,15 +1958,15 @@ const setCountEnvelope = (countObj) => {
             id: "TPreFactorsId",
         },
         invoices: {
-            count: countObj.financial?.invoiceCount || 0,
+            count: countObj.invoiceCount || 0,
             id: "TInvoicesId",
         },
         requestAmounts: {
-            count: (Number(countObj.financial?.requestCount) || 0) + (Number(countObj.managingDirector?.requestCount) || 0),
+            count: countObj.requestAmountCount || 0,
             id: "TRequestAmountsId",
         },
         transfers: {
-            count: countObj.managingDirector?.transferCount || 0,
+            count: countObj.transferCount || 0,
             id: "TTransfersId",
         },
     };

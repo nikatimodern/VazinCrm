@@ -37,10 +37,13 @@ public sealed class AccessClientState(IAccessScopeService scopes, DocumentAccess
                 var action = permission.Key[(permission.Key.IndexOf('.') + 1)..];
                 capabilities["can" + action] = await access.HasCapabilityAsync(group.Key, action, ct);
             }
+            // The general Accountancy read capability also includes independent payment-method View grants.
+            if (group.Key == "Accountancy")
+                capabilities["canView"] = await access.HasViewAsync("Accountancy", ct);
             entities[group.Key.ToLowerInvariant()] = new(snapshot.Revision(group.Key), capabilities);
         }
         var cartable = await access.GetCartableAccessAsync(ct);
-        var dependencies = new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Transfer", "Deal" };
+        var dependencies = new[] { "PreFactor", "Factor", "Accountancy", "Check", "RequestAmount", "Payment", "Cashier", "Transfer", "Deal" };
         var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", dependencies.Select(key => entities.TryGetValue(key, out var entry) ? entry.Revision : snapshot.Revision(key))))));
         entities["cartable"] = new(revision, new Dictionary<string, bool> { ["canView"] = cartable.CanOpen });
         return new(entities, snapshot.Roles, new(snapshot.IsEmployee, snapshot.IsCustomer, snapshot.IsSupplier, snapshot.IsExternalCustomer));

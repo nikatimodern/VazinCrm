@@ -1232,10 +1232,12 @@ public sealed partial class TaxationSqlTests
         var paid = Row(actor.Id, 4, 4);
         var payment = Row(actor.Id, 3, 4);
         var differentType = Row(actor.Id, 1, 5);
+        var inaccessibleCashier = Row(actor.Id, 1, 3);
+        inaccessibleCashier.TargetPersonId = Guid.NewGuid();
         var deleted = Row(actor.Id, 1, 4);
         deleted.IsDeleted = true;
         db.RequestAmounts.AddRange(pending);
-        db.RequestAmounts.AddRange(excluded, draft, financeDispatch, paid, payment, differentType, deleted);
+        db.RequestAmounts.AddRange(excluded, draft, financeDispatch, paid, payment, differentType, inaccessibleCashier, deleted);
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
@@ -1264,6 +1266,18 @@ public sealed partial class TaxationSqlTests
             new DateTime(2026, 12, 1), new DateTime(2026, 12, 2).AddTicks(-1), true, actor.Id);
         var filtered = await repo.GetListAsync(-1, null, 0, null, actor.Id, false, Ct, kind, 1, filter);
         Assert.Equal(55, filtered.TotalCount);
+        // Only visible and actionable approval rows; finance dispatch requires its own grant.
+        Assert.Equal(52, await repo.GetPendingCartableCountAsync(Ct));
+        users.AccessUserPermissions.Add(new()
+        {
+            UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.All,
+            AccessPermission = new() { AccessEntity = entity, Key = "ChangeStatus", SupportsScope = true }
+        });
+        await users.SaveChangesAsync(Ct);
+        var dispatchScopes = new AccessScopeService(users);
+        var dispatchAccess = new DocumentAccessService(new RuleSubject(actor.Id), dispatchScopes, db, new SalesDocumentAccess(dispatchScopes));
+        var dispatchRepo = new CRM.Infrastructures.Sql.RequestAmounts.Repositories.RequestAmountRepository(db, dispatchAccess);
+        Assert.Equal(53, await dispatchRepo.GetPendingCartableCountAsync(Ct));
         view.IsAllowed = false;
         await users.SaveChangesAsync(Ct);
         var deniedScopes = new AccessScopeService(users);
@@ -1272,6 +1286,7 @@ public sealed partial class TaxationSqlTests
         var deniedRepo = new CRM.Infrastructures.Sql.RequestAmounts.Repositories.RequestAmountRepository(db, denied);
         var hidden = await deniedRepo.GetListAsync(-1, null, 0, null, actor.Id, false, Ct, kind, 1);
         Assert.Empty(hidden.Data);
+        Assert.Equal(0, await deniedRepo.GetPendingCartableCountAsync(Ct));
         Assert.All(hidden.FilterCounts.Values, count => Assert.Equal(0, count));
     }
 

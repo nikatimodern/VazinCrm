@@ -56,6 +56,7 @@ public interface IRequestAmountRepository
     Task<decimal> GetPaidAmountAsync(Guid id, CancellationToken ct);
     Task<Dictionary<Guid, RequestPaymentBalance>> GetPaymentBalancesAsync(List<Guid> ids, Guid excludedPayment, CancellationToken ct);
     Task<RequestAmountList> GetListAsync(int type, string? search, int searchNumber, Guid? orderHeadId, string userId, bool readAll, CancellationToken ct, RequestAmountTypeEnum? kind = null, int? page = null, QueryFilter? filter = null);
+    Task<int> GetPendingCartableCountAsync(CancellationToken ct);
     Task<RequestAmountRow?> GetDetailsAsync(Guid id, CancellationToken ct);
     Task<RequestPaymentsTable> GetPaymentsTableAsync(Guid id, TableRequest table, CancellationToken ct);
     Task<RequestAmountsTable> GetTableAsync(TableRequest table, int searchNumber, CancellationToken ct);
