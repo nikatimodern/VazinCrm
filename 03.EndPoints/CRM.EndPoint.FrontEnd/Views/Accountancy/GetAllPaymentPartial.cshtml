@@ -5,19 +5,40 @@
 @model CRM.EndPoint.FrontEnd.Models.Accountancy.PaymentPartialVModel
 
 @if (Model.Items.Any()) {
+    var ct = Context.RequestAborted;
     var canOperate = !Model.ReadOnly && !Model.IsCustomer;
-    var approvalIds = canOperate
-        ? await DocumentAccess.AllowedIdsAsync("Accountancy", "Approve", Model.Items.Select(item => item.Id), Context.RequestAborted)
-        : null;
-    var editableIds = canOperate
-        ? await DocumentAccess.AllowedIdsAsync("Accountancy", "Edit", Model.Items.Select(item => item.Id), Context.RequestAborted)
-        : null;
-    var deletableIds = canOperate
-        ? await DocumentAccess.AllowedIdsAsync("Accountancy", "Delete", Model.Items.Select(item => item.Id), Context.RequestAborted)
-        : null;
+    var items = Model.Items.OrderByDescending(item => item.CreateDate).ThenByDescending(item => item.Id).ToArray();
+    var ids = items.Select(item => item.Id).ToArray();
+    async Task<IReadOnlySet<Guid>> Allowed(string action, IEnumerable<Guid> candidates)
+    {
+        if (!canOperate || !await DocumentAccess.HasAnyAsync("Accountancy", action, ct))
+            return new HashSet<Guid>();
+        return await DocumentAccess.AllowedIdsAsync("Accountancy", action, candidates, ct);
+    }
+    var approvalIds = await Allowed("Approve", ids);
+    var editableIds = await Allowed("Edit", ids);
+    var deletableIds = await Allowed("Delete", ids);
+    var sendIds = await Allowed("ChangeStatus", items
+        .Where(item => item.Deal?.FinancialStatus != DealFinancialStausEnum.تایید_شده &&
+            item.Status is AccStatusEnum.ثبت_اولیه or AccStatusEnum.رد_شده)
+        .Select(item => item.Id));
+    var settleIds = await Allowed("Settle", items
+        .Where(item => item.Status == AccStatusEnum.تایید_شده &&
+            item.PayType is PayTypeEnum.اعتباری or PayTypeEnum.چکی)
+        .Select(item => item.Id));
+    var transferIds = await Allowed("Transfer", items
+        .Where(item => item.Status == AccStatusEnum.تایید_شده && item.PayType == PayTypeEnum.چکی)
+        .Select(item => item.Id));
     var fromCartableFinancial = Model.PassType is 55 or 56;
-    var canAccessDepositFinancial = !Model.ReadOnly && !Model.IsCustomer &&
-        await DocumentAccess.CanOpenDepositFinancialAsync(Context.RequestAborted);
+    var destinationIds = new HashSet<Guid>();
+    if (canOperate && await DocumentAccess.CanOpenDepositFinancialAsync(ct)) {
+        var candidates = items.Where(item => item.AccType == AcEnum.واریزی &&
+            item.PayType is PayTypeEnum.نقدی or PayTypeEnum.چکی or PayTypeEnum.تهاتری)
+            .Select(item => item.Id).ToArray();
+        foreach (var action in CRM.Core.Domain.AccessCatalog.Policies.AccountancyAccessRules.DestinationActions) {
+            destinationIds.UnionWith(await Allowed(action, candidates.Where(id => !destinationIds.Contains(id)).ToArray()));
+        }
+    }
     <table id="@($"allPaymentTable{Model.PassType}")" class="paymentTable table table-striped table-bordered table-hover no-footer nowrap">
         <thead>
         <tr>
@@ -36,28 +57,19 @@
         </tr>
         </thead>
         <tbody>
-        @foreach (var item in Model.Items.OrderByDescending(f => f.CreateDate)) {
-            var canTransferDepositFinancial = false;
-            if (canAccessDepositFinancial && item.AccType == AcEnum.واریزی &&
-                item.PayType is PayTypeEnum.نقدی or PayTypeEnum.چکی or PayTypeEnum.تهاتری) {
-                foreach (var action in CRM.Core.Domain.AccessCatalog.Policies.AccountancyAccessRules.DestinationActions) {
-                    if (await DocumentAccess.AllowsRowAsync(item, action, Context.RequestAborted)) {
-                        canTransferDepositFinancial = true;
-                        break;
-                    }
-                }
-            }
+        @foreach (var item in items) {
+            var canTransferDepositFinancial = destinationIds.Contains(item.Id);
             var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده;
-            var canDelete = deletableIds?.Contains(item.Id) == true;
-            var canSend = canOperate && !isDealClosed && await DocumentAccess.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
-            var canEdit = editableIds?.Contains(item.Id) == true;
-            var canUndoSettle = canOperate && await DocumentAccess.AllowsRowAsync(item, "Settle", Context.RequestAborted);
-            var canUndoTransfer = canOperate && await DocumentAccess.AllowsRowAsync(item, "Transfer", Context.RequestAborted);
+            var canDelete = deletableIds.Contains(item.Id);
+            var canSend = sendIds.Contains(item.Id);
+            var canEdit = editableIds.Contains(item.Id);
+            var canUndoSettle = settleIds.Contains(item.Id);
+            var canUndoTransfer = transferIds.Contains(item.Id);
             var canVosol = canUndoSettle && item.Status == AccStatusEnum.تایید_شده &&
                            (item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) && !item.Vosoled;
             var canTransfer = canUndoTransfer && item.Status == AccStatusEnum.تایید_شده &&
                               item.PayType == PayTypeEnum.چکی && item.AccountancyTransfer == null && !item.Vosoled;
-            var canApproveOrReject = approvalIds?.Contains(item.Id) == true;
+            var canApproveOrReject = approvalIds.Contains(item.Id);
             var canManage = canOperate && !isDealClosed && (canEdit || canSend || canDelete);
             var canViewActions = canOperate && (canEdit || canDelete || canVosol || canTransfer || canApproveOrReject || canTransferDepositFinancial);
 

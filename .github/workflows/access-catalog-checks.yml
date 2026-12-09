@@ -65,3 +65,14 @@ jobs:
         run: dotnet build VazinProject.sln -p:MvcRazorCompileOnBuild=true
       - name: Access scope checks
         run: dotnet run --project tests/CRM.AccessCatalog.Checks/CRM.AccessCatalog.Checks.csproj
+      - name: Verify unified accountancy queue on isolated SQL LocalDB
+        shell: pwsh
+        env:
+          VAZIN_TAX_LOCALDB_TESTS: '1'
+        run: |
+          sqllocaldb create VazinTaxationStage2Tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          sqllocaldb start VazinTaxationStage2Tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries" --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

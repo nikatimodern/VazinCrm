@@ -202,12 +202,15 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
         if (exportExcel)
             baseQuery = await access.ApplyAsync(baseQuery, "ExportExcel", ct);
 
+        // All counters use a single grouped SQL read over the same authorized filter.
+        var statusCounts = await baseQuery.GroupBy(row => row.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() }).ToListAsync(ct);
         var filterCounts = new Dictionary<int, int>
         {
-            [-1] = await baseQuery.CountAsync(ct),
-            [1] = await baseQuery.Where(f => f.Status == AccStatusEnum.در_دست_تایید || f.Status == AccStatusEnum.ثبت_اولیه).CountAsync(ct),
-            [2] = await baseQuery.Where(f => f.Status == AccStatusEnum.تایید_شده).CountAsync(ct),
-            [3] = await baseQuery.Where(f => f.Status == AccStatusEnum.رد_شده).CountAsync(ct),
+            [-1] = statusCounts.Sum(row => row.Count),
+            [1] = statusCounts.Where(row => row.Status is AccStatusEnum.در_دست_تایید or AccStatusEnum.ثبت_اولیه).Sum(row => row.Count),
+            [2] = statusCounts.Where(row => row.Status == AccStatusEnum.تایید_شده).Sum(row => row.Count),
+            [3] = statusCounts.Where(row => row.Status == AccStatusEnum.رد_شده).Sum(row => row.Count),
         };
         var query = type switch
         {

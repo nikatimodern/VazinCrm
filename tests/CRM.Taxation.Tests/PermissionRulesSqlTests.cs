@@ -1145,6 +1145,11 @@ public sealed partial class TaxationSqlTests
             row.PayType == PayTypeEnum.نقدی && row.UserCreatorID == actor.Id));
         Assert.True(await exact.CanAsync("Accountancy", "View", otherDeposit.Id, Ct));
         Assert.True(await exact.CanAsync("Accountancy", "Approve", otherDeposit.Id, Ct));
+        var exactIds = exactRows.Select(row => row.Id).ToArray();
+        var exactApproval = await exact.AllowedIdsAsync("Accountancy", "Approve", exactIds, Ct);
+        Assert.True(exactApproval.SetEquals(exactRows
+            .Where(row => row.PayType == PayTypeEnum.تهاتری && row.AccType == AcEnum.واریزی)
+            .Select(row => row.Id)));
         var returnRow = exactRows.First(row => row.AccType == AcEnum.برگشتی);
         Assert.False(await exact.CanAsync("Accountancy", "Approve", returnRow.Id, Ct));
         var linked = await (await exact.ApplyPreFactorRelatedViewAsync(db.Accountancies.AsNoTracking(), Ct)).ToListAsync(Ct);
@@ -1154,6 +1159,37 @@ public sealed partial class TaxationSqlTests
         var exactExport = await exactRepo.GetCartableAsync(null, 0,
             CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, null, Ct, exportExcel: true);
         Assert.True(exactRows.Select(row => row.Id).ToHashSet().SetEquals(exactExport.Items.Select(row => row.Id)));
+        var barterPage = await exactRepo.GetCartableAsync(null, 0,
+            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, 1, PayTypeEnum.تهاتری, Ct, page: 1);
+        Assert.Equal(exactRows.Count(row => row.PayType == PayTypeEnum.تهاتری), barterPage.FilterCounts[-1]);
+        Assert.Equal(exactRows.Count(row => row.PayType == PayTypeEnum.تهاتری &&
+            row.Status is AccStatusEnum.ثبت_اولیه or AccStatusEnum.در_دست_تایید), barterPage.TotalCount);
+        Assert.All(barterPage.Items, row => Assert.Equal(PayTypeEnum.تهاتری, row.PayType));
+        var forbiddenPage = await exactRepo.GetCartableAsync(null, 0,
+            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, PayTypeEnum.چکی, Ct, page: 1);
+        Assert.Empty(forbiddenPage.Items);
+        Assert.All(forbiddenPage.FilterCounts.Values, count => Assert.Equal(0, count));
+        var forbiddenExport = await exactRepo.GetCartableAsync(null, 0,
+            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, PayTypeEnum.چکی, Ct, exportExcel: true);
+        Assert.Empty(forbiddenExport.Items);
+
+        // Approval alone cannot restore access after the exact View grant is denied.
+        var barterGrant = await users.AccessUserPermissions.SingleAsync(p =>
+            p.UserId == actor.Id && p.AccessPermission.AccessEntityId == entity.Id &&
+            p.AccessPermission.Key == "ViewBarter", Ct);
+        barterGrant.IsAllowed = false;
+        await users.SaveChangesAsync(Ct);
+        var deniedScopes = new AccessScopeService(users);
+        var denied = new DocumentAccessService(new RuleSubject(actor.Id), deniedScopes, db, new SalesDocumentAccess(deniedScopes));
+        Assert.False(await denied.CanAsync("Accountancy", "View", otherDeposit.Id, Ct));
+        Assert.False(await denied.CanAsync("Accountancy", "Approve", otherDeposit.Id, Ct));
+        Assert.False(await denied.CanViewAccountancyPaymentTypeAsync(PayTypeEnum.تهاتری, Ct));
+        Assert.Empty(await denied.AllowedIdsAsync("Accountancy", "Approve", exactIds, Ct));
+        var deniedRepo = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, denied);
+        var revokedBarterPage = await deniedRepo.GetCartableAsync(null, 0,
+            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, PayTypeEnum.تهاتری, Ct, page: 1);
+        Assert.Empty(revokedBarterPage.Items);
+        Assert.All(revokedBarterPage.FilterCounts.Values, count => Assert.Equal(0, count));
     }
 
     private sealed record RuleSubject(string UserId) : IAccessSubject
