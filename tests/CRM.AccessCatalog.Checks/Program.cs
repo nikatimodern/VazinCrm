@@ -64,12 +64,6 @@ Check(CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope("ViewSales")
     !CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope("ViewBankBalance") &&
     !CRM.Core.Domain.AccessCatalog.Modules.Dashboard.SupportsScope("View"), "Dashboard scope rules distinguish aggregates and global gates");
 
-var attachmentTypes = Enum.GetValues<CRM.Core.Domain.Attachments.Enum._AttachType>();
-Check(attachmentTypes.All(type => CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.ParentEntity(type) != null),
-    "Every declared attachment type has an allowlisted parent");
-Check(CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.ParentEntity((CRM.Core.Domain.Attachments.Enum._AttachType)999) == null,
-    "Unknown attachment type has no parent");
-
 var scopedPreFactor = new CRM.Core.Domain.PreFactors.Entities.PreFactor
 {
     UserCreatorID = other,

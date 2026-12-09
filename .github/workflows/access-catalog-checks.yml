@@ -49,8 +49,9 @@ jobs:
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/chat.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/report.js
           node --check 03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/TaskSignalR.js
-      - name: Pre-factor presentation invalidation checks
-        run: node --test tests/frontend/preFactorChanges.test.cjs
+      - name: Frontend regression checks (pre-factors, cartable, accountancy)
+        shell: bash
+        run: node --test tests/frontend/*.test.cjs
       - name: Check retired role queues have no source references
         shell: bash
         run: |
@@ -83,6 +84,10 @@ jobs:
         run: dotnet build VazinProject.sln -p:MvcRazorCompileOnBuild=true
       - name: Access scope checks
         run: dotnet run --project tests/CRM.AccessCatalog.Checks/CRM.AccessCatalog.Checks.csproj
+      - name: Access permission unit tests
+        run: dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~AttachmentAccessRulesTests|FullyQualifiedName~PermissionAssignmentRulesTests" --logger "console;verbosity=normal"
+      - name: Cashier and payment tracking regressions
+        run: dotnet test tests/CRM.CashierBalance.Tests/CRM.CashierBalance.Tests.csproj --no-build --logger "console;verbosity=normal"
       - name: Verify unified accountancy and request queues on isolated SQL LocalDB
         shell: pwsh
         env:
@@ -95,3 +100,34 @@ jobs:
           dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries|FullyQualifiedName~UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging" --logger "console;verbosity=normal"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify production publish excludes test-only projects and tools
+        shell: pwsh
+        run: |
+          $projects = Get-ChildItem tests -Recurse -Filter *.csproj
+          if (!$projects) { throw "No test projects found." }
+          foreach ($project in $projects) {
+            $value = dotnet msbuild $project.FullName -getProperty:IsPublishable
+            if ($LASTEXITCODE -ne 0 -or ($value | Out-String).Trim() -ne 'false') {
+              throw "Test project must not be publishable: $($project.FullName)"
+            }
+          }
+          $publish = Join-Path $env:RUNNER_TEMP 'VazinCrm-PublishIsolation'
+          dotnet publish 03.EndPoints/CRM.EndPoint.FrontEnd/CRM.EndPoint.FrontEnd.csproj --configuration Release --no-restore --output $publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $forbidden = Get-ChildItem $publish -Recurse -File | Where-Object {
+            $_.Name -match '^(xunit[.]|testhost[.]|Microsoft[.]TestPlatform[.]|Microsoft[.]VisualStudio[.]TestPlatform[.]|DEV_.*[.]sql$)' -or
+            $_.Name -match '[.](Tests|Checks)[.](dll|exe|deps[.]json|runtimeconfig[.]json)$' -or
+            $_.Name -like '*.test.cjs'
+          }
+          if ($forbidden) {
+            $forbidden | ForEach-Object { Write-Host $_.FullName }
+            throw "Test-only artifacts found in application publish."
+          }
+          $depsPath = Join-Path $publish 'CRM.EndPoint.FrontEnd.deps.json'
+          $deps = Get-Content $depsPath -Raw | ConvertFrom-Json
+          $testLibraries = $deps.libraries.PSObject.Properties.Name | Where-Object {
+            $_ -match '^(xunit([.]|/)|Microsoft[.]NET[.]Test[.]Sdk/|Microsoft[.]TestPlatform[.])' -or
+            $_ -match '^CRM[.].*[.](Tests|Checks)/'
+          }
+          if ($testLibraries) { throw "Test-only dependencies found: $testLibraries" }
+          Write-Host "Release publish isolation passed for $($projects.Count) test projects."

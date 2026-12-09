@@ -2,10 +2,12 @@
 
 On branch `AccLevel`, the two experimental migrations for `CRMContextDb` have been **removed from source**. The access catalog now belongs to `UserContextDb`. Data in these experimental access tables is intentionally not preserved.
 
-## Required steps in the test database
+## Historical steps for disposable trial databases only
+
+These instructions apply only to development databases that ran the two removed experimental migrations. They are not a release checklist. The rollback utility is outside the web project and must never be run against production.
 
 1. Confirm the actual SQL Server database behind `CRMConnection` and `UserConnection`. Back up the test databases before changing their schema.
-2. Using SSMS against the database configured by **CRMConnection**, run `DEV_RollbackAccessCatalogFromCrm.sql`. It drops only `AccessRolePermissions`, `AccessPermissions`, `AccessEntities`, and deletes only the history entries for `20261110180000_AddAccessCatalog` and `20261110200000_AddAccessRolePermissions`. It works whether these two test migrations have been applied or not.
+2. Using SSMS against the database configured by **CRMConnection**, run the historical development-only [rollback utility](../../../scripts/dev/DEV_RollbackAccessCatalogFromCrm.sql). It drops only `AccessRolePermissions`, `AccessPermissions`, `AccessEntities`, and deletes only the history entries for `20261110180000_AddAccessCatalog` and `20261110200000_AddAccessRolePermissions`. It works whether these two test migrations have been applied or not.
 3. Compile the new code and apply the one new migration in the **UserConnection** database, which creates the three catalog tables with a real foreign key to `AspNetRoles`:
    
    From Visual Studio Package Manager Console, with Default Project `CRM.Infrastructures.Sql`:
