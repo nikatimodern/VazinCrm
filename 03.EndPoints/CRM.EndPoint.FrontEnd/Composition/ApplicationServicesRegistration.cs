@@ -125,7 +125,7 @@ public static class ApplicationServicesRegistration
         services.AddScoped<ICommandHandler<CheckOtpTimerCommand, CheckOtpTimerResult>, CheckOtpTimerCommandHandler>();
         services.AddScoped<ICommandHandler<ResetAccountPasswordCommand, AccountOutcome>, ResetAccountPasswordCommandHandler>();
         services.AddScoped<IQueryHandler<GetCurrentAccountQuery, GetCurrentAccountResult>, GetCurrentAccountQueryHandler>();
-        services.AddScoped<ICommandHandler<UpdateAccountProfileCommand, bool>, UpdateAccountProfileCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateAccountProfileCommand, UpdateAccountProfileResult>, UpdateAccountProfileCommandHandler>();
         services.AddScoped<ICommandHandler<ChangeAccountPasswordCommand, AccountOutcome>, ChangeAccountPasswordCommandHandler>();
         services.AddScoped<IQueryHandler<GetAccountUsersQuery, List<AccountUserOption>>, GetAccountUsersQueryHandler>();
         services.AddScoped<ICommandHandler<LogoutAccountCommand, AccountRedirect>, LogoutAccountCommandHandler>();
