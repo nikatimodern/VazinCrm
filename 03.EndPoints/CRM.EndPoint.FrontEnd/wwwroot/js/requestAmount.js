@@ -874,7 +874,8 @@ function changeAcceptedRequestAmount(input, amount) {
 }
 
 function toggleAcceptBtn(elm, acceptAmount) {
-    const acceptBtn = elm.closest(".layered-card").querySelector('[data-document-permission="RequestAmount.Approve"]');
+    const acceptBtn = elm.closest(".layered-card")?.querySelector('[data-document-permission="RequestAmount.Approve"]');
+    if (!acceptBtn) return;
     if (acceptAmount === 0) {
         toggleElementsDisabled(acceptBtn, true);
     } else {

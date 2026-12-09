@@ -469,3 +469,95 @@ test("unified request queue uses scoped server paging, clears batch selection an
     await load(1);
     assert.equal(calls.length, 2);
 });
+
+
+test("group payment enters selection after switching from approval to eligible payment rows", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
+    const start = source.indexOf("function initCartableRequestSelection");
+    const end = source.indexOf("////////////////////////////////////////////////////////", start);
+    assert.ok(start >= 0 && end > start);
+    let click, eligible = false, loads = 0, shown = 0, refreshed = 0, destroyed = 0, stopped = 0;
+    const messages = [], submissions = [];
+    const abort = new AbortController();
+    const pending = { checked: false };
+    const toggle = { disabled: false, addEventListener: (type, fn) => { if (type === "click") click = fn; } };
+    const content = { querySelector: () => eligible ? {} : null };
+    const pane = { isConnected: true, querySelector: selector =>
+        selector === "#cartableRequestContent" ? content : selector === "#requestSelectionModeBtn" ? toggle : pending };
+    let options;
+    class Selection {
+        constructor(opts) { options = opts; }
+        refresh() { refreshed++; }
+        showSelectionMode() { shown++; }
+        destroy() { destroyed++; }
+    }
+    const context = {
+        requestSelection: undefined, SelectionManager: Selection,
+        window: { PageRuntime: { current: { signal: abort.signal } } },
+        GetCartableRequestAmounts: async () => { loads++; eligible = true; },
+        toastifyError: message => messages.push(message),
+        showSetAmountPaymentItemModal: async ids => submissions.push(ids)
+    };
+    const initialize = vm.runInNewContext(source.slice(start, end) + "\ninitCartableRequestSelection", context);
+    initialize(pane);
+    initialize(pane);
+    await click({ stopPropagation: () => stopped++ });
+    assert.equal(pending.checked, true);
+    assert.equal(loads, 1);
+    assert.equal(shown, 1);
+    assert.equal(refreshed, 1);
+    assert.equal(stopped, 1);
+    await options.onAction(["authorized-id"]);
+    assert.deepEqual(submissions, [["authorized-id"]]);
+    eligible = false;
+    await click({ stopPropagation: () => {} });
+    assert.equal(messages.length, 1);
+    assert.equal(shown, 1);
+    abort.abort();
+    assert.equal(destroyed, 1);
+    assert.equal(context.requestSelection, undefined);
+});
+
+test("envelope refresh uses latest response and renders newly mounted Cartable badges", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/Layout.js"), "utf8");
+    const start = source.indexOf("let envelopeReadVersion");
+    const end = source.indexOf("const setCountChat", start);
+    const badgeStart = source.indexOf("const setCountEnvelope =");
+    const badgeEnd = source.indexOf("const GoToCarEnvelope", badgeStart);
+    assert.ok(start >= 0 && end > start && badgeStart >= 0 && badgeEnd > badgeStart);
+    const responses = [];
+    const makeBadge = () => ({ textContent: "", classList: { toggle() {} } });
+    const envelope = makeBadge();
+    const badges = { "#TPreFactorsId .badge-count": makeBadge(), "#TInvoicesId .badge-count": makeBadge(),
+        "#TRequestAmountsId .badge-count": makeBadge(), "#TTransfersId .badge-count": makeBadge() };
+    let mounted = false;
+    const context = {
+        window: { userContext: { id: "actor" }, addEventListener() {} },
+        document: { getElementById: id => id === "CountEnvelopeId" ? envelope :
+            id === "CartableTabs" && mounted ? { querySelector: selector => badges[selector] } : null },
+        locationTabIdEnvelope: undefined,
+        sendApiRequest: () => new Promise(resolve => responses.push(resolve)),
+        setCountEmail() {}, setCountChat() {}, notifyOnCountIncrease() {}
+    };
+    const refresh = vm.runInNewContext(source.slice(start, end) + "\n" + source.slice(badgeStart, badgeEnd) + "\nrefreshCounterCartable", context);
+    const outside = refresh();
+    responses[0]({ countObj: { preFactorCount: 2, requestAmountCount: 3 } });
+    await outside;
+    assert.equal(envelope.textContent, 5);
+    assert.equal(badges["#TRequestAmountsId .badge-count"].textContent, "");
+    mounted = true;
+    const stale = refresh(), latest = refresh();
+    responses[2]({ countObj: { invoiceCount: 4, requestAmountCount: 7 }, cartableTab: "TRequestAmountsId" });
+    await latest;
+    responses[1]({ countObj: { invoiceCount: 99 } });
+    await stale;
+    assert.equal(badges["#TRequestAmountsId .badge-count"].textContent, 7);
+    assert.equal(badges["#TInvoicesId .badge-count"].textContent, 4);
+    assert.equal(envelope.textContent, 11);
+    assert.equal(context.locationTabIdEnvelope, "TRequestAmountsId");
+    const nextUser = refresh();
+    context.window.userContext.id = "another";
+    responses[3]({ countObj: { invoiceCount: 88 } });
+    await nextUser;
+    assert.equal(envelope.textContent, 11);
+});

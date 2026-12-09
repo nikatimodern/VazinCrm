@@ -1197,7 +1197,7 @@
 
 /* Financial requests: scoped presentation; shared request workflows remain unchanged. */
 #cartableRequestContent { container:financial-request-list / inline-size; }
-#CRequestAmountsId .financial-request-batch { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:5px 10px; border:1px solid var(--crm-btn-border); border-radius:6px; font:500 12px/1.5 IRANSansMedium; }
+#CRequestAmountsId .financial-request-batch { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:5px 10px; border-radius:5px; font:500 12px/1.5 IRANSansMedium; }
 /* Keep the group-payment action at the far end of the request filters row. */
 #cartableWorkspace #CRequestAmountsId .cartable-financial-batch-row { display:flex; align-items:center; flex:0 0 auto; margin-inline-start:auto; }
 #cartableRequestContent .layered-card { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; padding:8px; border:1px solid #004944; border-radius:10px; background:#E7F3F0; box-shadow:0 2px 5px rgb(33 37 41 / 4%); font:400 12px/1.7 IRANSans; --layer-bg-1:#fff; --layer-bg-2:#fff; --layer-bg-3:#fff; --layer-bg-4:#fff; --layer-bg-5:#fff; }
@@ -1284,7 +1284,6 @@
     justify-content: center;
     min-height: 28px;
     padding: 4px 9px;
-    border: 1px solid var(--crm-btn-border);
     border-radius: 5px;
     box-shadow: none;
     font: 500 12px/1.5 IRANSansMedium;

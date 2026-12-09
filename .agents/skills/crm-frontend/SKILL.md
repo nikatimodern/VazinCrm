@@ -46,3 +46,8 @@ Do not introduce new frontend dependencies or rewrite global styles without a co
 
 - When the backend confirms a successful modal-based mutation, capture any identifiers or context needed for subsequent work, then immediately close the action modal (using the existing close/reset helper where appropriate) **before** awaiting list/card refresh, invalidation events, counts, or other follow-up reads. Do not keep a successful form visible while slow refresh work runs.
 - Keep the form open on validation or request failure. Preserve intentional multi-step wizards until their final successful step, and keep parent/list modals open unless their existing workflow calls for closing them. Prevent duplicate submissions and ensure a late response cannot close an unrelated newly opened modal.
+
+
+## Shared action buttons and compact search text
+
+For new and revised text actions use the shared `crm-btn` semantic variants and states described in [the official design system](../project-ui-design-system/references/design-tokens.md#shared-action-button-component-approved-2026-12-09). Do not duplicate card-specific literal colors, hover or disabled styling in feature styles. Preserve compact responsive dimensions and permission gates. Modal save/submit is teal and cancel is neutral. Keep search placeholders short (two primary fields and "و ..." when needed). On AJAX list replacement, refresh the shared SelectionManager to decorate new authorized rows, and dispose its listeners with the page lifecycle. Initialization of page-specific counts must run on internal navigation as well as a full browser reload.
