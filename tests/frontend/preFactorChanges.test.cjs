@@ -411,7 +411,7 @@ test("invoice filters, pagination, stale responses and permission denial", async
 });
 
 
-test("unified request queue uses scoped server paging, clears batch selection and rejects stale results", async () => {
+test("unified request queue preserves batch selection across scoped paging and rejects stale results", async () => {
     const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
     const start = source.indexOf("function cartableRequestFilterModel");
     const end = source.indexOf("const GetCartableTransfers", start);
@@ -430,7 +430,7 @@ test("unified request queue uses scoped server paging, clears batch selection an
         "#requestSelectionModeBtn": {}
     };
     const badges = [{ dataset: { requestStatusCount: "2" } }];
-    let allowed = true, current = 0, cleared = 0;
+    let allowed = true, current = 0, cleared = 0, refreshed = 0;
     const calls = [];
     const pane = { dataset: { page: "1" }, classList: { contains: () => false },
         querySelector: key => controls[key], querySelectorAll: () => badges };
@@ -444,13 +444,13 @@ test("unified request queue uses scoped server paging, clears batch selection an
                 return { isCurrent: () => version === current };
             } }
         },
-        requestSelection: { hideSelectionMode: () => cleared++, refresh: () => {} },
+        requestSelection: { hideSelectionMode: () => cleared++, refresh: () => refreshed++ },
         sendApiRequest: async opts => { calls.push(opts); }
     };
     const load = vm.runInNewContext(source.slice(start, end) + "\nGetCartableRequestAmounts", context);
     await load(1);
     await load(2);
-    assert.equal(cleared, 2);
+    assert.equal(cleared, 0);
     assert.equal(calls[1].url, "/RequestAmount/GetCartableRequestAmountsPartial");
     assert.equal(calls[1].data.serVal, "sample");
     assert.equal(calls[1].data.kind, 2);
@@ -465,57 +465,87 @@ test("unified request queue uses scoped server paging, clears batch selection an
     assert.equal(controls["[data-request-scroll]"].scrollTop, 0);
     assert.equal(controls["[data-request-next]"].disabled, true);
     assert.equal(badges[0].textContent, Number(51).toLocaleString("fa-IR"));
+    assert.equal(refreshed, 1);
+    assert.equal(cleared, 0);
     allowed = false;
     await load(1);
     assert.equal(calls.length, 2);
 });
 
 
-test("group payment enters selection after switching from approval to eligible payment rows", async () => {
-    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
-    const start = source.indexOf("function initCartableRequestSelection");
-    const end = source.indexOf("////////////////////////////////////////////////////////", start);
+test("group payment stays in the chosen filter and retains selections across pages", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/site.js"), "utf8");
+    const start = source.indexOf("class SelectionManager");
+    const end = source.indexOf("class Dropdown", start);
     assert.ok(start >= 0 && end > start);
-    let click, eligible = false, loads = 0, shown = 0, refreshed = 0, destroyed = 0, stopped = 0;
-    const messages = [], submissions = [];
-    const abort = new AbortController();
-    const pending = { checked: false };
-    const toggle = { disabled: false, addEventListener: (type, fn) => { if (type === "click") click = fn; } };
-    const content = { querySelector: () => eligible ? {} : null };
-    const pane = { isConnected: true, querySelector: selector =>
-        selector === "#cartableRequestContent" ? content : selector === "#requestSelectionModeBtn" ? toggle : pending };
-    let options;
-    class Selection {
-        constructor(opts) { options = opts; }
-        refresh() { refreshed++; }
-        showSelectionMode() { shown++; }
-        destroy() { destroyed++; }
+    class Element {
+        constructor(id = "") {
+            this.dataset = { id };
+            this.listeners = {};
+            const classes = new Set();
+            this.classList = {
+                toggle(name, force) { if (force) classes.add(name); else classes.delete(name); },
+                remove: name => classes.delete(name),
+                contains: name => classes.has(name)
+            };
+            this.checked = false;
+            this.disabled = false;
+        }
+        addEventListener(name, fn) { this.listeners[name] = fn; }
+        removeEventListener(name) { delete this.listeners[name]; }
+        contains(item) { return item === this; }
+        querySelector() { return null; }
+        querySelectorAll() { return []; }
     }
-    const context = {
-        requestSelection: undefined, SelectionManager: Selection,
-        window: { PageRuntime: { current: { signal: abort.signal } } },
-        GetCartableRequestAmounts: async () => { loads++; eligible = true; },
-        toastifyError: message => messages.push(message),
-        showSetAmountPaymentItemModal: async ids => submissions.push(ids)
+    const root = new Element(), toggle = new Element(), bar = new Element(), all = new Element(),
+        action = new Element(), cancel = new Element(), clear = new Element(), count = new Element();
+    bar.querySelector = s => ({ ".select-all": all, ".selection-action-btn": action, ".cancel-selection": cancel, ".clear-selection": clear })[s];
+    bar.querySelectorAll = () => [count];
+    let rows = [];
+    root.querySelectorAll = () => rows;
+    const row = (id, eligible) => {
+        const element = new Element(id), box = new Element();
+        element.querySelector = () => eligible ? box : null;
+        return element;
     };
-    const initialize = vm.runInNewContext(source.slice(start, end) + "\ninitCartableRequestSelection", context);
-    initialize(pane);
-    initialize(pane);
-    await click({ stopPropagation: () => stopped++ });
-    assert.equal(pending.checked, true);
-    assert.equal(loads, 1);
-    assert.equal(shown, 1);
-    assert.equal(refreshed, 1);
-    assert.equal(stopped, 1);
-    await options.onAction(["authorized-id"]);
-    assert.deepEqual(submissions, [["authorized-id"]]);
-    eligible = false;
-    await click({ stopPropagation: () => {} });
-    assert.equal(messages.length, 1);
-    assert.equal(shown, 1);
-    abort.abort();
-    assert.equal(destroyed, 1);
-    assert.equal(context.requestSelection, undefined);
+    const doc = new Element();
+    doc.querySelector = s => ({ "#root": root, "#bar": bar, "#toggle": toggle })[s];
+    const Manager = vm.runInNewContext(source.slice(start, end) + "\nSelectionManager", { HTMLElement: Element, document: doc });
+    let submitted;
+    const manager = new Manager({ container: root, selectionBar: bar, toggleBtn: toggle,
+        itemSelector: ".layered-card", checkboxSelector: ".card-checkbox",
+        onAction: ids => { submitted = Array.from(ids); } });
+    rows = [row("approval", false)];
+    manager.refresh();
+    doc.listeners.click({ target: toggle });
+    assert.equal(manager.selectionMode, true);
+    manager.selectAllItems();
+    assert.equal(manager.getSelectedIds().length, 0);
+    rows = [row("a", true), row("b", true)];
+    manager.refresh();
+    manager.selectAllItems();
+    assert.equal(count.textContent, 2);
+    rows = [row("c", true)];
+    manager.refresh();
+    assert.equal(count.textContent, 2);
+    assert.equal(all.checked, false);
+    manager.selectAllItems();
+    assert.equal(count.textContent, 3);
+    rows = [row("approval", false)];
+    manager.refresh();
+    assert.equal(count.textContent, 3);
+    assert.equal(action.disabled, false);
+    rows = [row("a", true), row("b", true)];
+    manager.refresh();
+    assert.equal(rows[0].querySelector().checked, true);
+    assert.equal(all.checked, true);
+    manager.deselectAllItems();
+    await action.listeners.click();
+    assert.deepEqual(submitted, ["c"]);
+    cancel.listeners.click();
+    assert.equal(manager.getSelectedIds().length, 0);
+    assert.equal(manager.selectionMode, false);
+    manager.destroy();
 });
 
 test("envelope refresh uses latest response and renders newly mounted Cartable badges", async () => {

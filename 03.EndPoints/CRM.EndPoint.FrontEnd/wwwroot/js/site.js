@@ -610,8 +610,8 @@ class SelectionManager {
     bindEvents() {
         
         this._handlers.documentClick = (e) => {
-            const btn = e.target.closest(this.options.toggleBtn);
-            if (!btn) return;
+            const btn = this.toggleBtn;
+            if (!btn || btn.disabled || !btn.contains(e.target)) return;
             this.showSelectionMode();
         };
         document.addEventListener("click", this._handlers.documentClick);

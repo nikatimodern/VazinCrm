@@ -299,7 +299,6 @@ function resolveCartableLocation(tab, sub) {
 
 const GetCartable = (tabId, subId) => {
     if (!tabId || !document.getElementById(tabId) || document.getElementById(tabId).classList.contains("d-none")) return;
-    if (tabId !== "TRequestAmountsId") requestSelection?.hideSelectionMode();
     setUrlParams({ tab: tabId, sub: subId });
     document.querySelectorAll(".cartable-pane").forEach(el => el.classList.add("d-none"));
     document.querySelectorAll(".TCar").forEach(async (item) => {
@@ -547,13 +546,8 @@ const GetCartableRequestAmounts = async (page = 1) => {
     if (!container || !params) return;
     const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
     if (!read) return;
-    requestSelection?.hideSelectionMode();
     const scroll = pane.querySelector("[data-request-scroll]");
-    const batch = pane.querySelector("#requestSelectionModeBtn");
-    if (batch) batch.disabled = true;
-    let loaded = false;
-    try {
-        await sendApiRequest({
+    await sendApiRequest({
             skeleton: { target: container, retry: () => GetCartableRequestAmounts(params.page) },
             url: "/RequestAmount/GetCartableRequestAmountsPartial", method: "POST",
             signal: read.signal, data: params, successMsg: null,
@@ -572,14 +566,10 @@ const GetCartableRequestAmounts = async (page = 1) => {
                 pane.querySelector("[data-request-next]").disabled = data.page >= pages;
                 pane.querySelectorAll("[data-request-status-count]").forEach(badge =>
                     badge.textContent = format(data.filterCounts?.[badge.dataset.requestStatusCount]));
-                loaded = true;
                 requestSelection?.refresh();
                 if (pageChanged && scroll) scroll.scrollTop = 0;
             }
-        });
-    } finally {
-        if (read.isCurrent() && batch) batch.disabled = !loaded;
-    }
+    });
 };
 
 const GetCartableTransfers = async () => {
@@ -917,8 +907,8 @@ function initCartableRequestSelection(pane) {
 
     const selection = new SelectionManager({
         container: content,
-        selectionBar: "#requestSelectionBar",
-        toggleBtn: "#requestSelectionModeBtn",
+        selectionBar: pane.querySelector("#requestSelectionBar"),
+        toggleBtn: toggle,
         itemSelector: ".layered-card",
         checkboxSelector: ".card-checkbox",
         onAction: async selectedIds => {
@@ -930,25 +920,6 @@ function initCartableRequestSelection(pane) {
         },
     });
     requestSelection = selection;
-    // The document-level SelectionManager listener must not start an empty selection.
-    toggle.addEventListener("click", async event => {
-        event.stopPropagation();
-        if (toggle.disabled) return;
-        if (!content.querySelector(".card-checkbox")) {
-            const pending = pane.querySelector("input[name='cartableRequestFilter'][value='2']");
-            if (pending && !pending.checked) {
-                pending.checked = true;
-                await GetCartableRequestAmounts();
-            }
-        }
-        if (!pane.isConnected || toggle.disabled) return;
-        if (!content.querySelector(".card-checkbox")) {
-            toastifyError("در این صفحه درخواست قابل پرداخت وجود ندارد.");
-            return;
-        }
-        selection.refresh();
-        selection.showSelectionMode();
-    });
     window.PageRuntime?.current?.signal?.addEventListener("abort", () => {
         selection.destroy();
         if (requestSelection === selection) requestSelection = undefined;
