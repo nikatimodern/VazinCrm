@@ -61,54 +61,14 @@
 
 
 
-#dropdown-pFactor-filterList-toggle {
-	margin-inline: 4px;
-	cursor: pointer;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
 
 
-.dropdown-pFactor-filterList {
-	position: absolute;
-	top: 100%;
-	right: 0;
-	background-color: white;
-	border-radius: 8px;
-	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-	display: flex;
-	flex-direction: column;
-	z-index: 10;
-	transform: scale(0.8);
-	transition: all 0.2s;
-	min-width: 240px;
-	visibility: hidden;
-	opacity: 0;
-}
 
 
-.dropdown-pFactor-filterList.show {
-	visibility: visible;
-	opacity: 1;
-	transform: scale(1);
-}
 
 
-.dropdown-pFactor-filter {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 8px;
-	transition: all 0.2s;
-	user-select: none;
-	/*    border-bottom:1px solid rgba(0,0,0,0.15)*/
-}
 
 
-.dropdown-pFactor-filter:hover {
-	background-color: #ededed;
-}
 
 
 .progressTracker {
@@ -925,10 +885,6 @@
 		font-size: 13px;
 	}
 	
-	.dropdown-pFactor-filterList {
-		left: 0;
-		right: auto;
-	}
 }
 
 
@@ -1297,7 +1253,6 @@
 #cartableWorkspace #CInvoicesId .invoice-list-scroll > nav { position:static; }
 
 /* Desktop keeps the original search and radio controls unchanged. */
-#cartableWorkspace .cartable-mobile-status-filter__toggle,
 #cartableWorkspace .cartable-mobile-search-clear {
     display: none;
 }

@@ -10,7 +10,6 @@ namespace CRM.EndPoint.FrontEnd.Models.PreFactors
         public IList<PreFactorEntity> data { get; set; }
         public IList<AppUser> UserTamin { get; set; }
         public ASetting _Setting { get; set; }
-        public IList<string> rols { get; set; } 
 
     }
 }

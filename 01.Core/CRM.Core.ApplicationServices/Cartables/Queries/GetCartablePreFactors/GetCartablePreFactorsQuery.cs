@@ -16,9 +16,9 @@ public sealed class GetCartablePreFactorsQueryHandler(ICartableRepository reposi
 {
     public async Task<CartablePreFactors> HandleAsync(GetCartablePreFactorsQuery request, CancellationToken ct)
     {
-        var current = await actor.GetAsync(ct);
+        await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
-        var scope = new CartableReadScope(current.User.Id, false, false, request.ExportExcel);
+        var scope = new CartableReadScope(request.ExportExcel);
         var searchNumber = effects.ParseNumber(filter.Search);
         if (request.ListOptions is { } options)
         {

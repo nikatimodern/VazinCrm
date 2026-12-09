@@ -320,17 +320,6 @@ const ShowVosolInvoiceModal = async (itemId, pfId, payType, isTransfered, origin
     }
 };
 
-const ShowEditVosolInvoiceModal = async (itemId) => {
-    const result = await getAccountancy(itemId);
-    const acc = result?.accData;
-    if (!acc) return;
-    if (acc.payType === 2) {
-        await ShowVosolCheckInvoiceModal(itemId);
-    } else {
-        await ShowVosolEtebariInvoiceModal(itemId, acc.pfid, acc);
-    }
-};
-
 /* --------------------- InvoiceTransfer --------------------- */
 
 let invoiceTransferId;
@@ -355,19 +344,6 @@ async function ShowTransferInvoiceModal(itemId) {
     await initTransferBeneficiarySelect(document.querySelector("#InvoiceTransferFormId select[name='beneficiary']"));
     ModalToggle("InvoiceTransferModalId");
 }
-async function ShowEditTransferInvoiceModal(itemId) {
-    suspendPaymentListModal();
-    invoiceTransferId = itemId;
-    const data = await getAccountancy(itemId);
-    console.log(data.accData.accountancyTransfer);
-    const beneficiary = data.accData.accountancyTransfer?.customerId ?? data.accData.accountancyTransfer?.beneficiary;
-    await initTransferBeneficiarySelect(document.querySelector("#InvoiceTransferFormId select[name='beneficiary']"), beneficiary);
-    mySer.convertJsonToForm(data.accData.accountancyTransfer, "InvoiceTransferFormId");
-    document.querySelector("#InvoiceTransferFormId select[name='beneficiary']")?.tomselect?.setValue(beneficiary ?? "", true);
-    ModalToggle("InvoiceTransferModalId");
-}
-
-
 async function submitTransferInvoice() {
     if (window.AccessLive?.can("Accountancy", "transfer") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
     if (!await mySer.CheckValidForm("InvoiceTransferFormId")) return;

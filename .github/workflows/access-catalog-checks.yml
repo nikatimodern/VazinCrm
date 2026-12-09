@@ -54,11 +54,20 @@ jobs:
       - name: Check retired role queues have no source references
         shell: bash
         run: |
-          pattern='GetCartable(Supply|Financial|Sales|OwnPreFactors)(Html)?(Query|;)|Cartable(SupplyData|SupplyResult|FinancialData|FinancialRow|SalesData|SalesRow)|GetOwnPreFactorsAsync|GetSalesAsync|GetFinancialAsync|TaminViewModel|PreFactorFinancialExpertVModel|PreFactorSalesAdminViewModel|GetPreFactor(FinancialExpert|SalesAdmin|TaminExpert)|GetSelesExpertPartial|pf-finance-card|cartable-supply-empty|cartable-tamin-top-controls|SalesAdminPfactorContentId|FinancialExpertPfContentId|GetAllPaymentCartablePartial|GetRequestManagingDirector|GetRequestFinancialExpert|_CartableFinancial(Admin|Expert)|_CartableManagingDirector|CFinancialAdminId|CFinancialExpertId|CManagingDirectorId|FinancialRequestContentId|MDRequestAmountContentId|GetDealFinancialExpert|GetTransferManagingDirector|FinancialDealContentId|MDTransferContentId|SubCartableCountVModel|financialExpertsTabs|ManagingDirectorTabs|salesExpertsTabs'
+          pattern='GetCartable(Supply|Financial|Sales|OwnPreFactors)(Html)?(Query|;)|Cartable(SupplyData|SupplyResult|FinancialData|FinancialRow|SalesData|SalesRow)|GetOwnPreFactorsAsync|GetSalesAsync|GetFinancialAsync|TaminViewModel|PreFactorFinancialExpertVModel|PreFactorSalesAdminViewModel|GetPreFactor(FinancialExpert|SalesAdmin|TaminExpert)|GetSelesExpertPartial|pf-finance-card|cartable-supply-empty|cartable-tamin-top-controls|SalesAdminPfactorContentId|FinancialExpertPfContentId|GetAllPaymentCartablePartial|GetRequestManagingDirector|GetRequestFinancialExpert|_CartableFinancial(Admin|Expert)|_CartableManagingDirector|CFinancialAdminId|CFinancialExpertId|CManagingDirectorId|FinancialRequestContentId|MDRequestAmountContentId|GetDealFinancialExpert|GetTransferManagingDirector|FinancialDealContentId|MDTransferContentId|SubCartableCountVModel|financialExpertsTabs|ManagingDirectorTabs|salesExpertsTabs|dropdown-pFactor-filter|cartable-mobile-status-filter__toggle|cartable-invoice-toolbar|cartable-invoice-status|invoice-kind-filters'
           status=0
           git grep -n -E "$pattern" -- '*.cs' '*.cshtml' '*.js' '*.css' '*.cjs' '*.csproj' ':!**/Migrations/**' ':!**/wwwroot/lib/**' || status=$?
           if [ "$status" -ne 1 ]; then
             echo "Retired role-queue reference found or source scan failed."
+            exit 1
+          fi
+      - name: Check removed settlement edit helpers are not reintroduced
+        shell: bash
+        run: |
+          status=0
+          git grep -n -E 'ShowEditVosolInvoiceModal|ShowEditTransferInvoiceModal' -- '*.cs' '*.cshtml' '*.js' '*.css' ':!**/Migrations/**' ':!**/wwwroot/lib/**' || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "Retired edit-helper reference found or source scan failed."
             exit 1
           fi
       - name: Stage 10.1 inventory of remaining legacy references

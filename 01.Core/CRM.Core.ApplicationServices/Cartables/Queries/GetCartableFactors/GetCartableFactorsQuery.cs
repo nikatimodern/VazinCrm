@@ -17,9 +17,9 @@ public sealed class GetCartableFactorsQueryHandler(ICartableRepository repositor
 {
     public async Task<CartableFactorData> HandleAsync(GetCartableFactorsQuery request, CancellationToken ct)
     {
-        var current = await actor.GetAsync(ct);
+        await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
-        var scope = new CartableReadScope(current.User.Id, false, false, request.ExportExcel);
+        var scope = new CartableReadScope(request.ExportExcel);
         var searchNumber = effects.ParseNumber(filter.Search);
         var factors = await repository.GetFactorsAsync(filter, request.CustomerId, scope, searchNumber, ct);
         IReadOnlyList<CartableExternalInvoiceGroup>? groups = null;
