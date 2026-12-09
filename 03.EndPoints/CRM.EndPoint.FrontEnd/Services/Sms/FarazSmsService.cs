@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CRM.Core.Domain.Sms.Enums;
 using CRM.EndPoint.FrontEnd.Models.Configuration;
 using CRM.EndPoint.FrontEnd.Models.Sms;
+using CRM.EndPoint.FrontEnd.Services.Cartables;
 using CRM.EndPoint.FrontEnd.Services.Extensions;
 using FarazSMS;
 using Microsoft.Extensions.Configuration;
@@ -183,7 +184,7 @@ public class FarazSmsService {
                 patternCode = config.Patterns.AcceptPfactorToTamin;
                 attrs = new Dictionary<string, string> {
                     ["number"] = job.SerialNumber,
-                    ["link"] = "Cartable/Index?tab=TTaminExpertId"
+                    ["link"] = CartableLinks.PreFactorsRelativePath
                 };
                 break;
 

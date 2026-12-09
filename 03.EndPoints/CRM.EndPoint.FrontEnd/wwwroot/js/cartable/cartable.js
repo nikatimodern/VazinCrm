@@ -276,30 +276,25 @@ const exportExcelFactors = async () => {
 };
 
 
-// Resolve bookmarks against server-rendered, permission-gated navigation only.
+// Historical URLs already sent by SMS/notification/push cannot be recalled.
+// Normalize only at the navigation boundary; all new producers use module IDs.
 function resolveCartableLocation(tab, sub) {
     const visible = id => {
         const element = document.getElementById(id);
         return !!element && !element.classList.contains("d-none");
     };
-    let requested = tab;
-    if (["TSalesAdminId", "TSalesExpertId"].includes(tab) ||
-        (tab === "TFinancialExpertId" && sub === "FinancialPrefactorTab") ||
-        (tab === "TTaminExpertId" && sub === "TaminPrefactorTab")) {
-        requested = "TPreFactorsId";
-    } else if (tab === "TTaminExpertId" || (tab === "TFinancialExpertId" && sub === "FinancialInvoiceTab")) {
-        requested = "TInvoicesId";
-    } else if (tab === "TFinancialExpertId" && sub === "FinancialDealTab") {
-        requested = "TDealsId";
-    } else if (tab === "TManagingDirectorId" && sub === "MDTransferTab") {
-        requested = "TTransfersId";
-    } else if ((tab === "TFinancialExpertId" && (!sub || sub === "FinancialRequestTab")) ||
-               (tab === "TManagingDirectorId" && (!sub || sub === "MDRequestAmountTab"))) {
-        requested = visible("TRequestAmountsId") ? "TRequestAmountsId" :
-            tab === "TManagingDirectorId" ? "TTransfersId" : visible("TInvoicesId") ? "TInvoicesId" : "TDealsId";
-    }
-    const selected = visible(requested) ? requested : document.querySelector("#CartableTabs .TCar:not(.d-none)")?.id;
-    return { tab: selected, sub: selected === tab ? sub : undefined };
+    const modules = ["TPrefactorFactorId", "TPreFactorsId", "TInvoicesId", "TRequestAmountsId", "TDealsId", "TTransfersId"];
+    const legacy = {
+        TSalesAdminId: { default: "TPreFactorsId" },
+        TSalesExpertId: { default: "TPreFactorsId" },
+        TTaminExpertId: { default: "TPreFactorsId", TaminPrefactorTab: "TPreFactorsId", TaminInvoiceTab: "TInvoicesId" },
+        TFinancialExpertId: { default: "TPreFactorsId", FinancialPrefactorTab: "TPreFactorsId", FinancialInvoiceTab: "TInvoicesId", FinancialDealTab: "TDealsId", FinancialRequestTab: "TRequestAmountsId" },
+        TManagingDirectorId: { default: "TRequestAmountsId", MDRequestAmountTab: "TRequestAmountsId", MDTransferTab: "TTransfersId" }
+    };
+    const aliases = Object.hasOwn(legacy, tab) ? legacy[tab] : null;
+    const requested = aliases ? (Object.hasOwn(aliases, sub) ? aliases[sub] : aliases.default) : tab;
+    const selected = modules.includes(requested) && visible(requested) ? requested : document.querySelector("#CartableTabs .TCar:not(.d-none)")?.id;
+    return { tab: selected, sub: selected === tab && selected === "TPrefactorFactorId" && ["allPreFactorTab", "allFactorTab"].includes(sub) ? sub : undefined };
 }
 
 const GetCartable = (tabId, subId) => {

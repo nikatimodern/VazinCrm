@@ -330,9 +330,14 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
     assert.equal(resolve("TManagingDirectorId", "MDRequestAmountTab").tab, "TRequestAmountsId");
     assert.equal(resolve("TManagingDirectorId").tab, "TRequestAmountsId");
     tabs.delete("TRequestAmountsId");
-    assert.equal(resolve("TFinancialExpertId").tab, "TInvoicesId");
+    assert.equal(resolve("TFinancialExpertId").tab, "TPreFactorsId");
+    assert.equal(resolve("TTaminExpertId").tab, "TPreFactorsId");
     tabs.delete("TInvoicesId");
+    assert.equal(resolve("TFinancialExpertId").tab, "TPreFactorsId");
+    tabs.delete("TPreFactorsId");
     assert.equal(resolve("TFinancialExpertId").tab, "TDealsId");
+    assert.equal(resolve("TDealsId", "FinancialDealTab").sub, undefined);
+    assert.equal(resolve("TDealsId").tab, "TDealsId");
     assert.notEqual(resolve("TTaminExpertId", "TaminInvoiceTab").tab, "TInvoicesId");
     tabs.delete("TTransfersId");
     assert.notEqual(resolve("TManagingDirectorId", "MDTransferTab").tab, "TTransfersId");

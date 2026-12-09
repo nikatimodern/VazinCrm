@@ -6,6 +6,7 @@ using CRM.Core.Domain.Sms.Enums;
 using CRM.EndPoint.FrontEnd.IServices.Sms;
 using CRM.EndPoint.FrontEnd.Models.Configuration;
 using CRM.EndPoint.FrontEnd.Models.Sms;
+using CRM.EndPoint.FrontEnd.Services.Cartables;
 using IPE.SmsIrClient;
 using IPE.SmsIrClient.Models.Requests;
 using Microsoft.Extensions.Configuration;
@@ -139,7 +140,7 @@ public sealed class SmsIrService : ISmsIrService {
 
                     parameters = [
                         new VerifySendParameter("number", job.SerialNumber),
-                        new VerifySendParameter("link", "?tab=TTaminExpertId")
+                        new VerifySendParameter("link", CartableLinks.PreFactorsQuery)
                     ];
                     break;
 

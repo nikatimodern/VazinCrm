@@ -23,6 +23,7 @@ using CRM.Core.Domain.PreFactors.Rules;
 using CRM.EndPoint.FrontEnd.Models;
 using CRM.EndPoint.FrontEnd.Models.Factor;
 using CRM.EndPoint.FrontEnd.Services;
+using CRM.EndPoint.FrontEnd.Services.Cartables;
 using CRM.EndPoint.FrontEnd.Services.SaveChangeCustom;
 using CRM.EndPoint.FrontEnd.Services.SignalR;
 using CRM.Infrastructures.Sql;
@@ -441,13 +442,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
             await NotifyPreFactorAsync(pf, null, "کارشناس مالی", "notifActionRequired",
                 $"پیش‌فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b> تایید شد و در کارتابل شما قرار گرفت.",
-                "/Cartable/Index?tab=TFinancialExpertId");
+                CartableLinks.PreFactorsPath);
             pushQueue.Enqueue(new PushQueueItem {
                 Sources = PreFactorNotificationSources(pf),
                 RoleName = "کارشناس مالی",
                 Title = "تایید پیش‌فاکتور",
                 Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
-                Url = "/Cartable/Index?tab=TFinancialExpertId",
+                Url = CartableLinks.PreFactorsPath,
                 Tag = "pf" + pf.SerialNumber
             });
 
@@ -948,8 +949,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var msg =
                     $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b>، <b style='font-size: 15px; color:darkred'>عدم تایید</b> خورد!";
 
-                await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo", msg, "/Cartable/Index?tab=TSalesExpertId");
-                await NotifyPreFactorAsync(pf, null, "مدیر فروش", "notifInfo", msg, "/Cartable/Index?tab=TSalesAdminId");
+                await NotifyPreFactorAsync(pf, pf.UserCreatorID, null, "notifInfo", msg, CartableLinks.PreFactorsPath);
+                await NotifyPreFactorAsync(pf, null, "مدیر فروش", "notifInfo", msg, CartableLinks.PreFactorsPath);
 
                 pushQueue.Enqueue(new PushQueueItem {
 
@@ -965,7 +966,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     RoleName = "مدیر فروش",
                     Title = "عدم تایید پیش‌فاکتور",
                     Body = $"پیش فاکتور {pf.SerialNumber} توسط {user.FullName}، عدم تایید خورد!",
-                    Url = "/Cartable/Index?tab=TSalesAdminId",
+                    Url = CartableLinks.PreFactorsPath,
                     Tag = "pf" + pf.SerialNumber
                 });
                 return Ok();
@@ -1409,14 +1410,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     var cusText = string.IsNullOrWhiteSpace(cus.CompanyName) ? $"({cus.AgentName})" : $"{cus.CompanyName} ({cus.AgentName})";
                     await NotifyPreFactorAsync(pf, null, "مدیر فروش", "notifActionRequired",
                         $"پیش فاکتور <b>{pf.SerialNumber}</b> توسط مشتری <b>{cusText}</b> تایید شد و در کارتابل شما قرار گرفت",
-                        "/Cartable/Index?tab=TSalesAdminId"
+                        CartableLinks.PreFactorsPath
                     );
                     pushQueue.Enqueue(new PushQueueItem {
                         Sources = PreFactorNotificationSources(pf),
                         RoleName = "مدیر فروش",
                         Title = "تایید پیش‌فاکتور",
                         Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
-                        Url = "/Cartable/Index?tab=TSalesAdminId",
+                        Url = CartableLinks.PreFactorsPath,
                         Tag = "pf" + pf.SerialNumber
                     });
 
@@ -1479,14 +1480,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     var cusText = string.IsNullOrWhiteSpace(cus.CompanyName) ? $"({cus.AgentName})" : $"{cus.CompanyName} ({cus.AgentName})";
                     await NotifyPreFactorAsync(pf, null, "مدیر فروش", "notifActionRequired",
                         $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusText} توسط <b>{user.FullName}</b> به صورت دستی تایید و در کارتابل شما قرار گرفت",
-                        "/Cartable/Index?tab=TSalesAdminId"
+                        CartableLinks.PreFactorsPath
                     );
                     pushQueue.Enqueue(new PushQueueItem {
                         Sources = PreFactorNotificationSources(pf),
                         RoleName = "مدیر فروش",
                         Title = "تایید پیش‌فاکتور",
                         Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
-                        Url = "/Cartable/Index?tab=TSalesAdminId",
+                        Url = CartableLinks.PreFactorsPath,
                         Tag = "pf" + pf.SerialNumber
                     });
                 }
@@ -3251,7 +3252,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
             await NotifyPreFactorAsync(pf, pf.UserTaminId.ToString(), null, "notifActionRequired",
                 $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusTxt} توسط <b>{pf.UserCreator}</b> جهت تایید در کارتابل شما قرار گرفت",
-                "/Cartable/Index?tab=TTaminExpertId"
+                CartableLinks.PreFactorsPath
             );
 
             pushQueue.Enqueue(new PushQueueItem {
@@ -3260,7 +3261,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 UserId = pf.UserTaminId.ToString(),
                 Title = "تایید پیش‌فاکتور",
                 Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
-                Url = "/Cartable/Index?tab=TTaminExpertId",
+                Url = CartableLinks.PreFactorsPath,
                 Tag = "pf" + pf.SerialNumber
             });
             return Ok();
@@ -3290,14 +3291,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var cusTxt = pf.CustomerEntity != null ? $"{pf.CustomerEntity.CompanyName} ({pf.CustomerEntity.AgentName})".Trim() : pf.AgentName;
                 await NotifyPreFactorAsync(pf, pf.UserTaminId.ToString(), null, "notifActionRequired",
                     $"پیش فاکتور <b>{pf.SerialNumber}</b> برای مشتری {cusTxt} توسط <b>{pf.UserCreator}</b> جهت تایید در کارتابل شما قرار گرفت",
-                    "/Cartable/Index?tab=TTaminExpertId"
+                    CartableLinks.PreFactorsPath
                 );
                 pushQueue.Enqueue(new PushQueueItem {
                     Sources = PreFactorNotificationSources(pf),
                     UserId = pf.UserTaminId.ToString(),
                     Title = "تایید پیش‌فاکتور",
                     Body = $"پیش‌فاکتور {pf.SerialNumber} برای تایید در کارتابل شما قرار گرفت.",
-                    Url = "/Cartable/Index?tab=TTaminExpertId",
+                    Url = CartableLinks.PreFactorsPath,
                     Tag = "pf" + pf.SerialNumber
                 });
                 return Ok();
@@ -3721,7 +3722,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (hasNewFiles)
                     await NotifyPreFactorAsync(pf, null, "کارشناس مالی", "notifActionRequired",
                         $"<b>واریزی</b> برای پیش‌فاکتور <b>{pf.SerialNumber}</b> پیوست شد و جهت ثبت در کارتابل شما قرار گرفت",
-                        "/Cartable/Index?tab=TFinancialExpertId");
+                        CartableLinks.PreFactorsPath);
 
                 if (pf.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی)
                 {
