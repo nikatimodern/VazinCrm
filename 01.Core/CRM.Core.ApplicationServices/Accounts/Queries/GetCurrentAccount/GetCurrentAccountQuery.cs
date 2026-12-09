@@ -29,8 +29,8 @@ public sealed class GetCurrentAccountQueryHandler(IAccountUserRepository users, 
             ["مشتری"] = "Customer",
             ["تنخواه دار"] = "TanKhah"
         };
-        return new(user.Id, user.FirstName?.Trim(), user.LastName?.Trim(), roles.FirstOrDefault(), roles.Select(r => new AccountRole(roleMap.GetValueOrDefault(r, r), r)).ToList(), user.PersonImageUrl, user.PersonImage, user.PhoneNumber);
+        return new(user.Id, user.FirstName?.Trim(), user.LastName?.Trim(), roles.FirstOrDefault(), roles.Select(r => new AccountRole(roleMap.GetValueOrDefault(r, r), r)).ToList(), user.PersonImageUrl, user.PhoneNumber);
     }
 }
 public sealed record AccountRole(string Name, string FaName);
-public sealed record GetCurrentAccountResult(string Id, string? FirstName, string? LastName, string? RollName, List<AccountRole> RollNames, string? PersonImageUrl, byte[]? PersonImage, string? PhoneNumber);
+public sealed record GetCurrentAccountResult(string Id, string? FirstName, string? LastName, string? RollName, List<AccountRole> RollNames, string? PersonImageUrl, string? PhoneNumber);

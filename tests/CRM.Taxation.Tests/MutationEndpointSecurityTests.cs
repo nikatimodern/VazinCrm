@@ -8,6 +8,7 @@ namespace CRM.Taxation.Tests;
 public sealed class MutationEndpointSecurityTests
 {
     [Theory]
+    [InlineData(typeof(AccountController), nameof(AccountController.UpPersonSetting))]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveVosolInvoice))]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveTransferInvoice))]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.AddAccountancyTransfer))]

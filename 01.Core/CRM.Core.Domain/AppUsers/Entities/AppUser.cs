@@ -13,7 +13,6 @@ namespace CRM.Core.Domain.AppUsers.Entities {
         public string LastName { get; set; }
         public string FullName => string.Join(" ", new[] { FirstName, LastName }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
 
-        public byte[] PersonImage { get; set; }
         public string PersonImageUrl { get; set; }
         [NotMapped] public IList<string> RolsUsers { get; set; }
         public bool OrganAdmin { get; set; } = false;

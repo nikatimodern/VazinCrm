@@ -48,8 +48,18 @@ long inputBytes = 0, outputBytes = 0;
 
 await using var db = new SqlConnection(connectionString);
 await db.OpenAsync();
+await using (var columnCheck = new SqlCommand("SELECT COL_LENGTH('dbo.AspNetUsers', 'PersonImage')", db))
+{
+    var columnLength = await columnCheck.ExecuteScalarAsync();
+    if (columnLength is null or DBNull)
+    {
+        Console.Error.WriteLine("The legacy PersonImage column no longer exists. This migration tool is intended to run before schema removal.");
+        return 2;
+    }
+}
+
 var ids = new List<string>();
-await using (var list = new SqlCommand("SELECT Id FROM dbo.AspNetUsers WHERE PersonImageUrl IS NOT NULL OR PersonImage IS NOT NULL", db))
+await using (var list = new SqlCommand("SELECT Id FROM dbo.AspNetUsers WHERE NULLIF(PersonImageUrl, '') IS NOT NULL OR PersonImage IS NOT NULL", db))
 await using (var reader = await list.ExecuteReaderAsync())
     while (await reader.ReadAsync()) ids.Add(reader.GetString(0));
 
@@ -76,12 +86,25 @@ foreach (var id in ids)
         if (!string.IsNullOrWhiteSpace(oldUrl) && oldPath is null)
             throw new InvalidDataException("Non-owned image URL; manual review required.");
 
+        if (oldImage is { Length: 0 } && string.IsNullOrWhiteSpace(oldUrl))
+        {
+            if (apply && !await UpdateAccountAsync(id, oldUrl, oldImage, oldStamp, null))
+                throw new InvalidOperationException("The account changed during migration.");
+            changed++;
+            continue;
+        }
+
         byte[]? source = null;
         byte[]? optimized = null;
+        var fromDisk = false;
         if (oldPath is not null && File.Exists(oldPath) && new FileInfo(oldPath).Length <= maxSourceBytes)
         {
             source = await File.ReadAllBytesAsync(oldPath);
-            try { optimized = ImageOptimizer.OptimizeSquareWebp(source, options); }
+            try
+            {
+                optimized = ImageOptimizer.OptimizeSquareWebp(source, options);
+                fromDisk = true;
+            }
             catch (InvalidDataException) { /* Fall back to the legacy binary, if available. */ }
         }
 
@@ -95,12 +118,14 @@ foreach (var id in ids)
 
         inputBytes += source!.LongLength;
         outputBytes += optimized.LongLength;
-        if (oldPath is not null && File.Exists(oldPath) &&
+        if (fromDisk && oldPath is not null &&
             string.Equals(Path.GetExtension(oldPath), ".webp", StringComparison.OrdinalIgnoreCase) &&
-            ReferenceEquals(optimized, source) &&
-            oldImage is not null && oldImage.AsSpan().SequenceEqual(optimized))
+            ReferenceEquals(optimized, source))
         {
-            unchanged++;
+            if (oldImage is null) { unchanged++; continue; }
+            if (apply && !await UpdateAccountAsync(id, oldUrl, oldImage, oldStamp, oldUrl))
+                throw new InvalidOperationException("The account changed during migration.");
+            changed++;
             continue;
         }
 
@@ -122,24 +147,7 @@ foreach (var id in ids)
             throw new IOException("Written file verification failed.");
         }
 
-        // Compare the previous state to avoid overwriting a concurrent profile change.
-        // On an ambiguous SQL failure leave the new file in place for manual reconciliation.
-        await using var update = new SqlCommand("""
-            UPDATE dbo.AspNetUsers
-            SET PersonImageUrl = @newUrl, PersonImage = @newImage, ConcurrencyStamp = @newStamp
-            WHERE Id = @id
-              AND (PersonImageUrl = @oldUrl OR (PersonImageUrl IS NULL AND @oldUrl IS NULL))
-              AND (PersonImage = @oldImage OR (PersonImage IS NULL AND @oldImage IS NULL))
-              AND (ConcurrencyStamp = @oldStamp OR (ConcurrencyStamp IS NULL AND @oldStamp IS NULL))
-            """, db);
-        update.Parameters.Add("@id", SqlDbType.NVarChar, 450).Value = id;
-        update.Parameters.Add("@newUrl", SqlDbType.NVarChar, -1).Value = prefix + name;
-        update.Parameters.Add("@newImage", SqlDbType.VarBinary, -1).Value = optimized;
-        update.Parameters.Add("@newStamp", SqlDbType.NVarChar, -1).Value = Guid.NewGuid().ToString("D");
-        update.Parameters.Add("@oldUrl", SqlDbType.NVarChar, -1).Value = (object?)oldUrl ?? DBNull.Value;
-        update.Parameters.Add("@oldImage", SqlDbType.VarBinary, -1).Value = (object?)oldImage ?? DBNull.Value;
-        update.Parameters.Add("@oldStamp", SqlDbType.NVarChar, -1).Value = (object?)oldStamp ?? DBNull.Value;
-        if (await update.ExecuteNonQueryAsync() != 1)
+        if (!await UpdateAccountAsync(id, oldUrl, oldImage, oldStamp, prefix + name))
         {
             File.Delete(newPath);
             throw new InvalidOperationException("The account changed during migration.");
@@ -161,7 +169,7 @@ foreach (var id in ids)
             }
         }
     }
-    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqlException or InvalidOperationException)
+    catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or SqlException or InvalidOperationException)
     {
         failed++;
         Console.Error.WriteLine($"Row #{examined}: {ex.GetType().Name}; original database state was not intentionally removed.");
@@ -171,6 +179,27 @@ foreach (var id in ids)
 Console.WriteLine($"Examined={examined}; {(apply ? "Changed" : "WouldChange")}={changed}; AlreadyCompliant={unchanged}; Failed={failed}; CleanupWarnings={cleanupWarnings}");
 Console.WriteLine($"Input bytes={inputBytes}; Optimized bytes={outputBytes}");
 return failed == 0 && cleanupWarnings == 0 ? 0 : 1;
+
+// The database backup is required for rollback of cleared legacy bytes.
+// On an ambiguous SQL failure the caller retains a newly written file.
+async Task<bool> UpdateAccountAsync(string id, string? oldUrl, byte[]? oldImage, string? oldStamp, string? newUrl)
+{
+    await using var update = new SqlCommand("""
+        UPDATE dbo.AspNetUsers
+        SET PersonImageUrl = @newUrl, PersonImage = NULL, ConcurrencyStamp = @newStamp
+        WHERE Id = @id
+          AND (PersonImageUrl = @oldUrl OR (PersonImageUrl IS NULL AND @oldUrl IS NULL))
+          AND (PersonImage = @oldImage OR (PersonImage IS NULL AND @oldImage IS NULL))
+          AND (ConcurrencyStamp = @oldStamp OR (ConcurrencyStamp IS NULL AND @oldStamp IS NULL))
+        """, db);
+    update.Parameters.Add("@id", SqlDbType.NVarChar, 450).Value = id;
+    update.Parameters.Add("@newUrl", SqlDbType.NVarChar, -1).Value = (object?)newUrl ?? DBNull.Value;
+    update.Parameters.Add("@newStamp", SqlDbType.NVarChar, -1).Value = Guid.NewGuid().ToString("D");
+    update.Parameters.Add("@oldUrl", SqlDbType.NVarChar, -1).Value = (object?)oldUrl ?? DBNull.Value;
+    update.Parameters.Add("@oldImage", SqlDbType.VarBinary, -1).Value = (object?)oldImage ?? DBNull.Value;
+    update.Parameters.Add("@oldStamp", SqlDbType.NVarChar, -1).Value = (object?)oldStamp ?? DBNull.Value;
+    return await update.ExecuteNonQueryAsync() == 1;
+}
 
 string? Option(string name)
 {

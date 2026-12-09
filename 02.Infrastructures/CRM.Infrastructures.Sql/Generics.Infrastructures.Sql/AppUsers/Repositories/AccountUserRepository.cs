@@ -21,6 +21,8 @@ public sealed class AccountUserRepository(UserManager<AppUser> users, UserContex
         db.Users.Where(user => user.Id == userId)
             .Select(user => user.SecurityStamp)
             .SingleOrDefaultAsync(cancellationToken);
+    public Task<bool> IsProfileImageUrlUsedByAnotherAsync(string userId, string url, CancellationToken cancellationToken) =>
+        db.Users.AnyAsync(user => user.Id != userId && user.PersonImageUrl == url, cancellationToken);
     public async Task<AppUser?> FindByNameAsync(string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

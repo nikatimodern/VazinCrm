@@ -280,34 +280,6 @@ namespace CRM.EndPoint.FrontEnd.Services {
             return null;
         }
 
-        public string SaveImagePersonLogin(IFormFile formFile, string userid, string oldUrl)
-        {
-            if (formFile != null && formFile.Length > 0)
-            {
-                var fileName = Guid.NewGuid().ToString() + ".jpg";
-
-                CheckUrl(appEnvironment.WebRootPath.ToString() + @"\Uploaded\UserImg");
-
-                var filePath = appEnvironment.WebRootPath.ToString() + @"\Uploaded\UserImg\" + fileName;
-                //var filePath = Path.Combine(appEnvironment.WebRootPath.ToString(), @"\Uploaded\UserImg", fileName);
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    formFile.CopyTo(fileStream);
-                }
-
-                if (oldUrl != null)
-                    if (File.Exists(appEnvironment.WebRootPath.ToString() + oldUrl.Replace('/', '\\')))
-                    {
-                        File.Delete(appEnvironment.WebRootPath.ToString() + oldUrl.Replace('/', '\\'));
-                    }
-
-                return $"/Uploaded/UserImg/{fileName}";
-            }
-
-            return null;
-        }
-
-
         public string SaveBaseItemImage(byte[] StrImage, string FileName, string Filetype)
         {
             if (StrImage != null && StrImage.Length > 0)

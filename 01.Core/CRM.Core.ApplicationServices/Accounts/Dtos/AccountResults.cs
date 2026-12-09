@@ -6,4 +6,3 @@ public sealed record AccountOutcome(int Status, string Message, AccountRedirect?
     List<string>? Errors = null, List<AccountChoice>? Accounts = null,
     int? RetryAfterSeconds = null, int? RemainingAttempts = null);
 public sealed record AccountUpload(byte[] Contents, string FileName, string ContentType);
-public sealed record AccountImageResult(byte[] Image, string? Url);

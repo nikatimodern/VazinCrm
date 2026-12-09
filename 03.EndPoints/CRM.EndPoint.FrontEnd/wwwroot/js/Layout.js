@@ -1913,10 +1913,6 @@ const GetUserLogin = async () => {
         axios.post(`/Account/GetUserLogin`).then(res => {
             currentUser = res.data;
             
-            // const imgSrc = currentUser.personImage ? `data:image/jpg;base64,${currentUser.personImage}` : "/Img/User.png";
-            // document.getElementById("profileImage").src = imgSrc;
-            // document.getElementById("PersonImgPreview").src = imgSrc;
-            // document.getElementById("btnDelPersonImg").style.display = currentUser.personImage ? "" : "none";
             
             // document.getElementById("profileName").textContent = `${currentUser.firstName || ""} ${currentUser.lastName || ""}`.trim();
             // document.getElementById("PFirstName").value = currentUser.firstName || "";

@@ -20,20 +20,18 @@ public sealed class UpdateAccountProfileCommandHandler(IAccountUserRepository us
     {
         var user = await users.FindByIdAsync(context.UserId, cancellationToken) ?? throw new UnauthorizedAccessException();
         var oldUrl = user.PersonImageUrl;
+        var removeOldFile = request.ImageStatus is 1 or 2 && !string.IsNullOrEmpty(oldUrl) &&
+            !await users.IsProfileImageUrlUsedByAnotherAsync(user.Id, oldUrl, cancellationToken);
         string? newUrl = null;
         switch (request.ImageStatus)
         {
             case 0:
                 break;
             case 1:
-                user.PersonImage = null;
                 user.PersonImageUrl = null;
                 break;
             case 2:
-                var image = images.Save(request.Image ?? throw new ArgumentNullException(nameof(request.Image)));
-                newUrl = image.Url;
-                // Keep legacy binary consumers compatible until their migration is complete.
-                user.PersonImage = image.Image;
+                newUrl = images.Save(request.Image ?? throw new ArgumentNullException(nameof(request.Image)));
                 user.PersonImageUrl = newUrl;
                 break;
             default:
@@ -43,6 +41,7 @@ public sealed class UpdateAccountProfileCommandHandler(IAccountUserRepository us
         user.FirstName = request.FirstName;
         user.LastName = request.LastName;
         user.PhoneNumber = request.PhoneNumber;
+        user.ConcurrencyStamp = Guid.NewGuid().ToString("D");
         try
         {
             await users.SaveChangesAsync(cancellationToken);
@@ -53,7 +52,7 @@ public sealed class UpdateAccountProfileCommandHandler(IAccountUserRepository us
             throw;
         }
 
-        if (request.ImageStatus is 1 or 2 && oldUrl != user.PersonImageUrl)
+        if (removeOldFile && oldUrl != user.PersonImageUrl)
             images.Delete(oldUrl);
 
         return new(user.PersonImageUrl);

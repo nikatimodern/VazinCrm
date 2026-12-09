@@ -109,7 +109,7 @@ public sealed class AccountImages(IWebHostEnvironment environment, ILogger<Accou
     private const string UrlPrefix = "/Uploaded/UserImg/";
     private string DirectoryPath => Path.Combine(environment.WebRootPath, "Uploaded", "UserImg");
 
-    public AccountImageResult Save(AccountUpload upload)
+    public string Save(AccountUpload upload)
     {
         var compressed = ImageOptimizer.OptimizeSquareWebp(upload.Contents, ImageOptimizationOptions.Profile);
         Directory.CreateDirectory(DirectoryPath);
@@ -125,7 +125,7 @@ public sealed class AccountImages(IWebHostEnvironment environment, ILogger<Accou
             Delete(UrlPrefix + fileName);
             throw;
         }
-        return new(compressed, UrlPrefix + fileName);
+        return UrlPrefix + fileName;
     }
 
     public void Delete(string? url)

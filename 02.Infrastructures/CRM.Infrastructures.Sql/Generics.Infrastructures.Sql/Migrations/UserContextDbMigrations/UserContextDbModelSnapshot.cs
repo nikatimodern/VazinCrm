@@ -171,9 +171,6 @@ namespace CRM.Infrastructures.Sql.Migrations.UserContextDbMigrations
                     b.Property<Guid?>("PersonId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<byte[]>("PersonImage")
-                        .HasColumnType("varbinary(max)");
-
                     b.Property<string>("PersonImageUrl")
                         .HasColumnType("nvarchar(max)");
 

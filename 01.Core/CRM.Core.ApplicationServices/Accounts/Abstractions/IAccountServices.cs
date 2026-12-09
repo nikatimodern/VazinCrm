@@ -24,7 +24,7 @@ public interface IAccountAudit { Task WriteAsync(AppUser user, AccountAuditActio
 public interface IAccountOtpDelivery { Task SendAsync(string mobile, string code, bool forgot, CancellationToken cancellationToken); }
 public interface IAccountImages
 {
-    AccountImageResult Save(AccountUpload upload);
+    string Save(AccountUpload upload);
     void Delete(string? url);
 }
 public interface IAccountNotifications { Task AccessDeniedAsync(string userId, CancellationToken cancellationToken); }

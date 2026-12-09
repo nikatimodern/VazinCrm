@@ -10,7 +10,6 @@ namespace CRM.EndPoint.FrontEnd.Models.Login
         public string RollName { get; set; }
         public List<RoleInfo> RollNames { get; set; }
         public string PersonImageUrl { get; set; }
-        public byte[] PersonImage { get; set; }
         public string PhoneNumber { get; set; }
 
     }

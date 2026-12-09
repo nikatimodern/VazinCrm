@@ -11,6 +11,7 @@ public interface IAccountUserRepository
 {
     Task<AppUser?> FindByIdAsync(string? id, CancellationToken cancellationToken);
     Task<string?> GetSecurityStampAsync(string userId, CancellationToken cancellationToken);
+    Task<bool> IsProfileImageUrlUsedByAnotherAsync(string userId, string url, CancellationToken cancellationToken);
     Task<AppUser?> FindByNameAsync(string name, CancellationToken cancellationToken);
     Task<List<AppUser>> FindByPhoneAsync(string phone, CancellationToken cancellationToken);
     Task<List<AppUser>> FindByUserNameAsync(string name, CancellationToken cancellationToken);
