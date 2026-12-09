@@ -356,3 +356,12 @@ User supersedes the earlier current-page-only group payment decision. Enter sele
 ### Accountancy status presentation follow-up (2026-12-09)
 
 Use filled danger for Reject, shared unframed neutral SVG actions for return/cancel settlement/cancel transfer, and unframed bold purple clickable status text for settled/transferred. Credit settlement links use the existing `showPayment(id, true)` parent lookup (child record); cheque settlement/transfer details use `showPayment(id)` because those details live on the cheque itself. Show the persisted cheque bank/transfer details in the existing read-only payment modal; leave registration/edit workflows and all authorization checks unchanged. Previous CI 48300674624 passed. New CI and visual acceptance pending.
+
+
+## Stage 9 — automated acceptance checkpoint (2026-12-09)
+
+Latest Stage 9 revision 4e54238 passed CI 48306017988: architecture/role/soft-delete source checks, JavaScript syntax, frontend regression, solution and Razor compilation, catalog checks, and focused disposable SQL LocalDB accountancy/request queue tests. Transferred-cheque settlement now displays existing transfer details read-only and submits only the settlement, not another transfer mutation. Stage 9 implementation and automated verification are complete; authenticated browser, full regression, deployment readiness and performance acceptance remain Stage 10 tasks.
+
+## Stage 10.1 — conservative source cleanup (started 2026-12-09)
+
+Remove the unreachable commented combined-tab checkbox/dropdown and factor chip prototypes, the commented transfer status row, the commented deal column and report switch branch, and CSS tied to the retired invoice toolbar/status/type-filter markup. Preserve all active filters, combined PF/factor functionality, shared layout, registration actions, permissions, and workflows. Add a read-only tracked-source reference inventory to the branch CI for remaining legacy modal helpers, workspace state fields, model roles, query contracts and stale selectors. The repository connector's search index returned no results even for known declarations; absence in that index is not evidence of non-use. Use the exact branch checkout inventory to prove additional deletions, retain external bookmark aliases and actual received-check consumers. No tests removed or rewritten, no main merge, grant or migration changes. Stage 10.1 remains in progress pending the inventory and subsequent review.

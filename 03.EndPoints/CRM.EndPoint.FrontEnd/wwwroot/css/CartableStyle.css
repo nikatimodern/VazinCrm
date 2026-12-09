@@ -1235,30 +1235,11 @@
 :is(#cartableDealContent, #cartableTransferContent, #cartableInvoiceContent) .page-item.disabled .page-link { color:#838E98; background:#F0F1F7; }
 
 
-/* Finance invoice toolbar uses the same compact CRM palette as supply. */
-#cartableWorkspace #CartableInvoicePane .cartable-invoice-toolbar {
-    gap: 6px;
-    min-width: 0;
-    padding-block: 0 6px;
-}
+/* Invoice registration action row. */
 #cartableWorkspace #CartableInvoicePane .cartable-invoice-actions {
     flex-shrink: 0;
     gap: 6px;
     margin-inline-start: auto;
-}
-#cartableWorkspace #CartableInvoicePane .cartable-invoice-toolbar .form-control {
-    border-color: #DDE1E8;
-    border-radius: 7px;
-    background-color: #fff;
-    color: #212529;
-    box-shadow: none;
-}
-#cartableWorkspace #CartableInvoicePane .cartable-invoice-toolbar .form-control:focus {
-    border-color: #00665C;
-    box-shadow: 0 0 0 2px rgb(0 102 92 / 12%);
-}
-#cartableWorkspace #CartableInvoicePane .cartable-invoice-toolbar .search-icon {
-    color: #00665C;
 }
 
 /* Remaining cartable tables. */
@@ -1311,9 +1292,7 @@
 #cartableWorkspace #CInvoicesId :is(#CartableInvoicePane, #CartableInvoicePane > .w-100) {
     display:flex; flex-direction:column; flex:1 1 auto; min-height:0; min-width:0;
 }
-#cartableWorkspace #CInvoicesId .cartable-invoice-toolbar { flex:0 0 auto; flex-wrap:wrap; }
 #cartableWorkspace #CInvoicesId .invoice-list-scroll { flex:1 1 auto; min-height:0; overflow:auto; display:block; }
-#cartableWorkspace #CInvoicesId .invoice-kind-filters { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
 #cartableWorkspace #CInvoicesId .paymentTable { width:100% !important; }
 #cartableWorkspace #CInvoicesId .invoice-list-scroll > nav { position:static; }
 
@@ -1532,7 +1511,7 @@
     }
 
     /* Keep all Cartable radio filters the same compact size, including financial invoices. */
-    #cartableWorkspace :is(.cartable-list-toolbar, .cartable-invoice-status) .filter-switch {
+    #cartableWorkspace .cartable-list-toolbar .filter-switch {
         display: flex;
         flex-wrap: wrap;
         flex: 0 1 auto;
@@ -1542,11 +1521,11 @@
         max-width: 100%;
     }
 
-    #cartableWorkspace :is(.cartable-list-toolbar, .cartable-invoice-status) .filter-switch .filter-switch-item {
+    #cartableWorkspace .cartable-list-toolbar .filter-switch .filter-switch-item {
         flex: 0 0 auto;
     }
 
-    #cartableWorkspace :is(.cartable-list-toolbar, .cartable-invoice-status) .filter-switch label {
+    #cartableWorkspace .cartable-list-toolbar .filter-switch label {
         min-height: 22px;
         padding: 0 4px;
         font: 500 11px/1.5 IRANSansMedium;
@@ -1558,42 +1537,13 @@
         margin-inline-start: auto;
     }
 
-    /* The group-payment action occupies its own row, above search / statuses / count. */
 
 
-    /* Match supply's compact search/status/count order; payment actions follow on a separate row. */
-    #cartableWorkspace .cartable-invoice-toolbar {
-        justify-content: flex-start !important;
-        gap: 4px 6px !important;
-        padding-inline: 2px !important;
-        min-width: 0;
-    }
-
-    #cartableWorkspace #CartableInvoicePane .cartable-invoice-toolbar > .cartable-invoice-actions {
-        order: 4;
-        flex: 0 0 100%;
-        margin-inline-start: 0;
-        justify-content: flex-start !important;
-        flex-wrap: nowrap;
-        gap: 6px;
-    }
 
 
-    #cartableWorkspace .cartable-invoice-toolbar > .search-group.cartable-mobile-search {
-        order: 0 !important;
-    }
 
-    #cartableWorkspace .cartable-invoice-toolbar > .cartable-invoice-status {
-        order: 1;
-        flex: 0 1 auto;
-        min-width: 0;
-        max-width: 100%;
-    }
 
-    #cartableWorkspace .cartable-invoice-toolbar > .cartable-column-count {
-        order: 3;
-        margin-inline-start: auto;
-    }
+
 
     /* The search grows in-flow and moves sibling filters to the next flex row. */
     #cartableWorkspace .cartable-pane .search-group.cartable-mobile-search {

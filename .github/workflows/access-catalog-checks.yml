@@ -61,6 +61,17 @@ jobs:
             echo "Retired role-queue reference found or source scan failed."
             exit 1
           fi
+      - name: Stage 10.1 inventory of remaining legacy references
+        shell: bash
+        run: |
+          # Inspect the exact checked-out branch, not the default-branch search index.
+          pattern='ShowEditVosolInvoiceModal|ShowEditTransferInvoiceModal|SupplyInvoice|CartableAccessState|dropdown-pFactor-filterList|dropdown-pFactor-filter|cartable-mobile-status-filter__toggle|cartable-invoice-toolbar|cartable-invoice-status|invoice-kind-filters|CartableReadScope|GetAccountancyCartableQuery|ToCartableEnum|[.]rols\b|\brols\s*='
+          status=0
+          git grep -n -E "$pattern" -- '*.cs' '*.cshtml' '*.js' '*.css' '*.cjs' ':!**/Migrations/**' ':!**/wwwroot/lib/**' || status=$?
+          if [ "$status" -gt 1 ]; then
+            echo "Legacy reference inventory failed."
+            exit "$status"
+          fi
       - name: Build solution and Razor views
         run: dotnet build VazinProject.sln -p:MvcRazorCompileOnBuild=true
       - name: Access scope checks

@@ -817,9 +817,6 @@ function getAllDealsDt() {
             case "orders":
                 await showModalDealOrders(deal);
                 break;
-            /*case "reports":
-                await showModalDealReports(deal);
-                break;*/
             case "supplyFactor":
                 await showModalDealSupplyFactors(deal);
                 break;
