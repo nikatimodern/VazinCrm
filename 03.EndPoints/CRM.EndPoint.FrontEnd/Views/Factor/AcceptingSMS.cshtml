@@ -55,34 +55,40 @@
                     @* لطفاً مبلغ پیش‌پرداخت را به حساب زیر واریز و تصویر فیش پرداختی را ارسال فرمایید. *@
                 </p>
 
-                @if (Model.PreFactor.OfficialType == 1) {
-                    <div class="d-flex align-items-center gap-2 flex-wrap justify-content-center">
-                        @foreach (var item in Model.BankAccounts ?? []) {
-                            <div class="card mb-3">
-                                <div class="card-body">
-                                    <h6 class="card-title text-center">اطلاعات پرداخت</h6>
-                                    <ul class="list-unstyled mb-0" style="font-size: 13px; line-height:2;">
+                <div class="d-flex align-items-center gap-2 flex-wrap justify-content-center">
+                    @foreach (var item in Model.BankAccounts ?? []) {
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title text-center">اطلاعات پرداخت</h6>
+                                <ul class="list-unstyled mb-0" style="font-size: 13px; line-height:2;">
+                                    @if (!string.IsNullOrWhiteSpace(item.AccountName)) {
                                         <li>
-                                            <span class="text-muted">نام حساب:</span> <b>@item.AccountName (@item.BankName)</b>
+                                            <span class="text-muted">نام حساب:</span> <b>@item.AccountName @(!string.IsNullOrWhiteSpace(item.BankName) ? $"({@item.BankName})" : "") </b>
                                         </li>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(item.CartNumber)) {
                                         <li>
                                             <span class="text-muted">شماره کارت:</span> <b>@item.CartNumber</b>
                                             <svg onclick="copyToClipboard(@item.CartNumber)" style="width: 16px;color: #888;cursor: pointer" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
                                         </li>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(item.AccountNumber)) {
                                         <li>
                                             <span class="text-muted">شماره حساب:</span> <b>@item.AccountNumber</b>
                                             <svg onclick="copyToClipboard(@item.AccountNumber)" style="width: 16px;color: #888;cursor: pointer" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
                                         </li>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(item.ShebaNumber)) {
                                         <li>
                                             <span class="text-muted">شماره شبا:</span> <b>@item.ShebaNumber</b>
                                             <svg onclick="copyToClipboard('@item.ShebaNumber'.replace(/^IR\s?/, '').trim())" style="width: 16px;color: #888;cursor: pointer" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
                                         </li>
-                                    </ul>
-                                </div>
+                                    }
+                                </ul>
                             </div>
-                        }
-                    </div>
-                }
+                        </div>
+                    }
+                </div>
                 @*@if (Model.Setting.FinancialConfirm == true) {
                     <button id="showLoginCustomerModalBtn" class="btn btn-outline-primary btn-sm rounded-pill px-3 mb-2" onclick="showLoginCustomerModal('receipt')">بارگذاری رسید پرداخت</button>
 
