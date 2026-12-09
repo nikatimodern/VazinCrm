@@ -30,9 +30,10 @@ public static class ImageOptimizer
         if (info.Width < 1 || info.Height < 1 || (long)info.Width * info.Height > options.MaxInputPixels)
             throw new InvalidDataException("Image dimensions exceed the decoding limit.");
 
-        var bitmapInfo = new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var alpha = info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul;
+        var bitmapInfo = new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888, alpha);
         using var decoded = new SKBitmap(bitmapInfo);
-        if (codec.GetPixels(bitmapInfo, decoded.GetPixels()) != SKCodecResult.Success)
+        if (decoded.GetPixels() == IntPtr.Zero || codec.GetPixels(bitmapInfo, decoded.GetPixels()) != SKCodecResult.Success)
             throw new InvalidDataException("The image could not be decoded completely.");
 
         if (codec.EncodedFormat == SKEncodedImageFormat.Webp && codec.EncodedOrigin == SKEncodedOrigin.TopLeft &&
