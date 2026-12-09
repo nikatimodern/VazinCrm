@@ -187,7 +187,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         GetCartableRequestAmounts(Number(requestPane.dataset.page || 1) + 1));
 
     //////////////////////financial deal//////////////////////
-    initChangeRadio("cartableDealFilter", GetCartableDeals, true);
+    initSearchInput("cartableDealSearch", () => GetCartableDeals());
+    initChangeRadio("cartableDealFilter", () => GetCartableDeals());
+    document.querySelector("[data-deal-refresh]")?.addEventListener("click", () => {
+        if (dealTbl) dealTbl.ajax.reload(null, false);
+        else void GetCartableDeals();
+    });
     
     //////////////////////MD transfer//////////////////////
     initSearchInput("cartableTransferSearch", GetCartableTransfers);
@@ -600,9 +605,10 @@ const GetCartableDeals = async () => {
     const type = document.querySelector("input[type='radio'][name='cartableDealFilter']:checked")?.value ?? 0;
     dealModel._type = Number(type);
     dealModel.filt = window.dealConfigFilter?.filterVar;
-    
+    dealModel.serVal = document.getElementById("cartableDealSearch")?.value.trim() ?? "";
+
     if (dealTbl) {
-        dealTbl.ajax.reload();
+        dealTbl.search(dealModel.serVal).draw();
     } else {
         getAllDealsDt();
     }
@@ -613,13 +619,11 @@ function getAllDealsDt() {
     const dealTableElm = document.getElementById("DealTable");
     
     dealTbl = $(dealTableElm).DataTable({
-        lengthMenu: [10, 25, 50, 100, { label: "همه", value: -1 }],
-        pageLength: 10,
+        pageLength: 50,
+        lengthChange: false,
         processing: true,
         serverSide: true,
-        search: {
-            return: true,
-        },
+        search: { search: dealModel.serVal || "" },
         ordering: true,
         order: { name: "createDateTxt", dir: "desc" },
         scrollCollapse: true,
@@ -632,16 +636,13 @@ function getAllDealsDt() {
                 d.model = JSON.stringify(dealModel);
             },
             dataSrc: function (json) {
-                updateFilterSwitchState({
-                    wrapperSelector: "#cartableDealPane",
-                    filterData: json.filterCounts,
-                    currentFilterValue: dealModel._type,
-                    searchValue: dealTbl.search(),
-                    onChange: (type) => {
-                        dealModel._type = Number(type);
-                        dealTbl.ajax.reload();
-                    },
-                });
+                const pane = document.getElementById("cartableDealPane");
+                const format = value => Number(value || 0).toLocaleString("fa-IR");
+                if (pane) {
+                    pane.querySelector("#cartableDealCount").textContent = format(json.data?.length);
+                    pane.querySelectorAll("[data-deal-status-count]").forEach(badge =>
+                        badge.textContent = format(json.filterCounts?.[badge.dataset.dealStatusCount]));
+                }
                 
                 return (json.data || []).map(row => ({
                     ...row,
@@ -791,50 +792,9 @@ function getAllDealsDt() {
             }
         },
         language: languageDatatable,
-        layout: layoutDatatable,
-        initComplete: initFilterDealTable,
+        layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: "paging" },
     });
-    function initFilterDealTable() {
-        const dtSearch = document.querySelector("#cartableDealContent .dt-search");
-        const searchInput = dtSearch?.querySelector("input");
-        if (!searchInput) return;
-        searchInput.placeholder = "شماره سفارش، مشتری و ...";
-        
-        const filterButton = `
-            <button type="button" class="crm-toolbar-icon" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته" data-filterVarConfig="dealConfigFilter" data-filterCallBack="GetCartableDeals" data-filterContentId="contentDealFilterId" onclick="ShowFilterPopup(this)">
-                <svg viewBox="0 0 24 24" fill="currentColor" ><path fill-rule="evenodd" d="M3.792 2.938A49.069 49.069 0 0 1 12 2.25c2.797 0 5.54.236 8.209.688a1.857 1.857 0 0 1 1.541 1.836v1.044a3 3 0 0 1-.879 2.121l-6.182 6.182a1.5 1.5 0 0 0-.439 1.061v2.927a3 3 0 0 1-1.658 2.684l-1.757.878A.75.75 0 0 1 9.75 21v-5.818a1.5 1.5 0 0 0-.44-1.06L3.13 7.938a3 3 0 0 1-.879-2.121V4.774c0-.897.64-1.683 1.542-1.836Z" clip-rule="evenodd" /></svg>
-            </button>
-        `;
-        const radioBtns = `
-            <ul class="filter-switch mt-1 mt-md-0">
-                <li class="filter-switch-item">
-                    <input type="radio" name="cartableDealFilter" id="cartableDealFilterAll" value="-1" />
-                    <label for="cartableDealFilterAll">همه</label>
-                </li>
-                <li class="filter-switch-item">
-                    <input type="radio" name="cartableDealFilter" id="cartableDealFilter1" value="0" checked />
-                    <label for="cartableDealFilter1">
-                        تایید نشده
-                        <span class="badge-count filter-count-badge"></span>
-                    </label>
-                </li>
-                <li class="filter-switch-item">
-                    <input type="radio" name="cartableDealFilter" id="cartableDealFilter2" value="1" />
-                    <label for="cartableDealFilter2">
-                        تایید شده
-                        <span class="badge-count filter-count-badge"></span>
-                    </label>
-                </li>
-            </ul>
-        `;
-        const contentFilter = `<div id="contentDealFilterId" class="ContentFilter mt-2 mt-md-0 ms-md-2 justify-content-start"></div>`;
-        
-        searchInput.insertAdjacentHTML("afterend", filterButton);
-        dtSearch.insertAdjacentHTML("afterend", contentFilter);
-        dtSearch.insertAdjacentHTML("afterend", radioBtns);
-    }
-    
-    
+
     dealTableElm.addEventListener("click", async (e) => {
         const documentAction = e.target.closest(".deal-document-action, .deal-document-add");
         if (!documentAction) return;
