@@ -1184,11 +1184,11 @@ const SendToCustomer = async () => {
         url: "/Factor/SendToCustomer",
         params: { id, toNumber },
         onSuccess: async () => {
-            await window.PreFactorChanges.publish(id);
             if (version === smsPhoneReadVersion && modal.isConnected) {
                 smsSendedPfId = null;
                 ModalToggle("MobileModal", "hide");
             }
+            await window.PreFactorChanges.publish(id);
         },
     });
     } finally {

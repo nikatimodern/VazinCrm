@@ -34,6 +34,7 @@ const renderDealDocumentAction = async (deal, id, entity, capability, labelled, 
 
 //Show modals
 const showModalDealPreFactors = async (deal) => {
+    ModalToggle("dealPreFactorsModal");
     currentDealDocumentData = deal;
     document.getElementById("dealPreFactorsTitle").textContent = `پیش‌فاکتورهای سفارش ${deal.serialNumber}`;
     await Promise.all([
@@ -41,7 +42,6 @@ const showModalDealPreFactors = async (deal) => {
         renderDealDocumentAction(deal, "dealPreFactorsAdd", "PreFactor", "canCreatePreFactor", false,
             () => showModalAddPfactor(4, deal.customerId, deal))
     ]);
-    ModalToggle("dealPreFactorsModal");
 };
 
 const showModalDealFactors = async (deal, sNumber) => {
