@@ -179,7 +179,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         return Ok(await dispatcher.QueryAsync(
             new GetAccountancyPaymentsQuery(type, id, passType, depositsOnly, realizedDepositsOnly, returnsOnly), ct));
     }
-    [HttpPost]
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AddAccountancyTransfer([FromBody] AccountancyTransfer model, CancellationToken ct)
     {
         if (model == null) return BadRequest();
@@ -187,14 +187,14 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         return Map(await dispatcher.CommandAsync(new AddAccountancyTransferCommand(model), ct));
     }
 
-    [HttpGet]
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> RemoveTransferInvoice(Guid id, CancellationToken ct)
     {
         if (!await CanAcc("Transfer", id, ct)) return Forbid();
         return Map(await dispatcher.CommandAsync(new RemoveAccountancyTransferCommand(id), ct));
     }
 
-    [HttpGet]
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> RemoveVosolInvoice(Guid id, CancellationToken ct)
     {
         if (!await CanAcc("Settle", id, ct)) return Forbid();

@@ -1,0 +1,23 @@
+using System.Reflection;
+using CRM.EndPoint.FrontEnd.Controllers;
+using Microsoft.AspNetCore.Mvc;
+using Xunit;
+
+namespace CRM.Taxation.Tests;
+
+public sealed class AccountancyEndpointSecurityTests
+{
+    [Theory]
+    [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveVosolInvoice))]
+    [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveTransferInvoice))]
+    [InlineData(typeof(AccountancyController), nameof(AccountancyController.AddAccountancyTransfer))]
+    [InlineData(typeof(FactorController), nameof(FactorController.VosolCheckInvoice))]
+    public void ChequeMutationsRequirePostAndAntiforgery(Type controller, string action)
+    {
+        var method = controller.GetMethod(action);
+        Assert.NotNull(method);
+        Assert.NotNull(method!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.Null(method.GetCustomAttribute<HttpGetAttribute>());
+        Assert.NotNull(method.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>());
+    }
+}

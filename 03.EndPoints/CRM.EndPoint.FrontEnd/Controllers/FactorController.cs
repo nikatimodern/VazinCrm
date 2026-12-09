@@ -1813,7 +1813,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
 
         [Authorize]
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> VosolCheckInvoice([FromBody] Accountancy model,
             [FromServices] IDepositFinancialRepository depositFinancial,
             CancellationToken ct)

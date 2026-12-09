@@ -286,6 +286,7 @@ async function submitVosolInvoice() {
     await sendApiRequest({
         url: "/Factor/VosolCheckInvoice",
         method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         data: model,
         onSuccess: async () => {
             closeModalVosolInvoice();
@@ -353,11 +354,10 @@ async function submitTransferInvoice() {
     };
     Object.assign(model, transferBeneficiarySelection(document.querySelector("#InvoiceTransferFormId select[name='beneficiary']")));
     
-    console.log(model);
-    
     await sendApiRequest({
         url: "/Accountancy/AddAccountancyTransfer",
         method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         data: model,
         onSuccess: async () => {
             closeModalTransferInvoice();
@@ -501,6 +501,8 @@ async function removeVosolInvoice(id) {
     if (window.AccessLive?.can("Accountancy", "settle") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
     await sendApiRequest({
         url: "/Accountancy/RemoveVosolInvoice",
+        method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         params: { id: id },
         onSuccess: () => {
             refreshInvoiceSuccess();
@@ -511,6 +513,8 @@ async function removeTransferInvoice(id) {
     if (window.AccessLive?.can("Accountancy", "transfer") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
     await sendApiRequest({
         url: "/Accountancy/RemoveTransferInvoice",
+        method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         params: { id: id },
         onSuccess: () => {
             refreshInvoiceSuccess();

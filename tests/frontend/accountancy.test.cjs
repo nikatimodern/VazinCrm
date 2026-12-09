@@ -51,7 +51,7 @@ test("transferred cheque settlement displays persisted transfer and never edits 
         checkAccId: undefined, window: {},
         getAccountancy: async () => ({ accData: record }),
         document: { getElementById: () => ({ querySelector: key => controls[key] }),
-            querySelector: key => key.endsWith(".transferDetailsWrapper") ? transfer : bank },
+            querySelector: key => key.startsWith("#accessLiveToken") ? { value: "csrf-test" } : key.endsWith(".transferDetailsWrapper") ? transfer : bank },
         getAllBankAccounts: async () => { bankLoads++; },
         suspendPaymentListModal: () => suspended++, ModalToggle() {},
         Event: class {},
@@ -72,6 +72,8 @@ test("transferred cheque settlement displays persisted transfer and never edits 
     await submit();
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, "/Factor/VosolCheckInvoice");
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[0].headers.RequestVerificationToken, "csrf-test");
     assert.equal(calls[0].data.id, "transferred");
     assert.equal(calls[0].data.bankAccountId, null);
     assert.equal(calls[0].data.bankAccountTxt, null);
@@ -87,4 +89,34 @@ test("transferred cheque settlement displays persisted transfer and never edits 
     assert.equal(calls[1].data.bankAccountId, "active-bank");
     assert.equal(calls[1].data.bankAccountTxt, "company bank");
     assert.equal(suspended, 2);
+});
+
+
+test("cheque reversal requests require POST and the existing antiforgery token", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/accountancy.js"), "utf8");
+    const start = source.indexOf("async function removeVosolInvoice(");
+    const end = source.indexOf("async function showPayment(", start);
+    assert.ok(start >= 0 && end > start);
+    const calls = [];
+    let allowed = true;
+    const context = {
+        window: { AccessLive: { can: () => allowed } },
+        document: { querySelector: () => ({ value: "csrf-test" }) },
+        sendApiRequest: async request => calls.push(request),
+        refreshInvoiceSuccess() {}, toastifyError() {}
+    };
+    const handlers = vm.runInNewContext(source.slice(start, end) + "\n({removeVosolInvoice,removeTransferInvoice})", context);
+    await handlers.removeVosolInvoice("receipt");
+    await handlers.removeTransferInvoice("transfer");
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, "/Accountancy/RemoveVosolInvoice");
+    assert.equal(calls[1].url, "/Accountancy/RemoveTransferInvoice");
+    for (const call of calls) {
+        assert.equal(call.method, "POST");
+        assert.equal(call.headers.RequestVerificationToken, "csrf-test");
+    }
+    allowed = false;
+    await handlers.removeVosolInvoice("denied");
+    await handlers.removeTransferInvoice("denied");
+    assert.equal(calls.length, 2);
 });
