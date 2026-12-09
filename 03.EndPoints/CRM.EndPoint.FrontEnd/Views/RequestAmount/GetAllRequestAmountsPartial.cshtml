@@ -235,7 +235,7 @@
                                     }
                                 </div>
                                 @if (canChangeStatus) {
-                                    <button data-document-permission="RequestAmount.ChangeStatus" class="buttonGreen2" onclick="changeStatusReqAmount('@reqAmount.Id', 1)">ارسال به مدیرعامل</button>
+                                    <button data-document-permission="RequestAmount.ChangeStatus" class="crm-btn crm-btn--success" onclick="changeStatusReqAmount('@reqAmount.Id', 1)">ارسال به مدیرعامل</button>
                                 }
                             </div>
                         } else {
@@ -247,12 +247,12 @@
                         if (canApproveRequest || canChangeStatus) {
                             <div class="inline-flex-center flex-xl-column gap-2">
                                 @if (canApproveRequest) {
-                                    <button data-document-permission="RequestAmount.Approve" class="buttonGreen2" onclick="submitAcceptedRequestAmount(this, '@reqAmount.Id')" @(reqAmount.AcceptedAmount == 0 ? "disabled" : "")>
+                                    <button data-document-permission="RequestAmount.Approve" class="crm-btn crm-btn--success" onclick="submitAcceptedRequestAmount(this, '@reqAmount.Id')" @(reqAmount.AcceptedAmount == 0 ? "disabled" : "")>
                                         تایید
                                     </button>
                                 }
                                 @if (canChangeStatus) {
-                                    <button data-document-permission="RequestAmount.ChangeStatus" class="buttonCancel3" onclick="changeStatusReqAmount('@reqAmount.Id', 0)">برگشت</button>
+                                    <button data-document-permission="RequestAmount.ChangeStatus" class="crm-btn crm-btn--danger" onclick="changeStatusReqAmount('@reqAmount.Id', 0)">برگشت</button>
                                 }
                             </div>
                         } else {
@@ -265,12 +265,12 @@
                             var targetStatus = item.TotalPaymentAmount > 0 ? (int)RequestStatusEnum.پرداخت_شده : (int)RequestStatusEnum.در_انتظار_پرداخت;
                             <div class="inline-flex-center flex-xl-column gap-2">
                                 @if (canChangeStatus) {
-                                    <button data-document-permission="RequestAmount.ChangeStatus" class="buttonGreen2" onclick="changeStatusReqAmount('@reqAmount.Id', @targetStatus)" @(reqAmount.AcceptedAmount == 0 ? "disabled" : "")>
+                                    <button data-document-permission="RequestAmount.ChangeStatus" class="crm-btn crm-btn--success" onclick="changeStatusReqAmount('@reqAmount.Id', @targetStatus)" @(reqAmount.AcceptedAmount == 0 ? "disabled" : "")>
                                         ارسال به مالی
                                     </button>
                                 }
                                 @if (canChangeStatus) {
-                                    <button data-document-permission="RequestAmount.ChangeStatus" class="buttonCancel3" onclick="changeStatusReqAmount('@reqAmount.Id', 1)">برگشت</button>
+                                    <button data-document-permission="RequestAmount.ChangeStatus" class="crm-btn crm-btn--danger" onclick="changeStatusReqAmount('@reqAmount.Id', 1)">برگشت</button>
                                 }
                             </div>
                         } else {
@@ -284,15 +284,15 @@
                             <div class="flex-center flex-xl-column gap-1">
                                 @if (isFullyPaid) {
                                     if (canChangeStatus) {
-                                        <button data-document-permission="RequestAmount.ChangeStatus" class="buttonGreen2" onclick="changeStatusReqAmount('@reqAmount.Id', 4)">پرداخت شد</button>
+                                        <button data-document-permission="RequestAmount.ChangeStatus" class="crm-btn crm-btn--success" onclick="changeStatusReqAmount('@reqAmount.Id', 4)">پرداخت شد</button>
                                     }
                                 } else {
                                     if (canPayRequest) {
-                                        <button data-document-permission="RequestAmount.Pay" class="buttonGreen2" onclick="showAttachReqAmount('@reqAmount.Id')">ثبت پرداختی</button>
+                                        <button data-document-permission="RequestAmount.Pay" class="crm-btn crm-btn--success" onclick="showAttachReqAmount('@reqAmount.Id')">ثبت پرداختی</button>
                                     }
                                 }
                                 @if (canChangeStatus) {
-                                    <button data-document-permission="RequestAmount.ChangeStatus" class="buttonCancel3" onclick="changeStatusReqAmount('@reqAmount.Id', 1)">برگشت</button>
+                                    <button data-document-permission="RequestAmount.ChangeStatus" class="crm-btn crm-btn--danger" onclick="changeStatusReqAmount('@reqAmount.Id', 1)">برگشت</button>
                                 }
                             </div>
                         } else {
@@ -310,7 +310,7 @@
                             if (canPayRequest || canChangeStatus) {
                                 <div class="flex-center flex-xl-column gap-1">
                                     @if (canPayRequest) {
-                                        <button data-document-permission="RequestAmount.Pay" class="buttonGreen2" onclick="showAttachReqAmount('@reqAmount.Id')">ثبت پرداختی</button>
+                                        <button data-document-permission="RequestAmount.Pay" class="crm-btn crm-btn--success" onclick="showAttachReqAmount('@reqAmount.Id')">ثبت پرداختی</button>
                                     }
                                 </div>
                             }

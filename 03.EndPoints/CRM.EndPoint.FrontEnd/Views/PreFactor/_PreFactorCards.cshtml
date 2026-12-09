@@ -136,7 +136,7 @@
                         <div class="pf-accepted-card__fact"><span>سریال پیش‌فاکتور</span><strong><bdi>@card.SerialNumber</bdi></strong></div>
                         <div class="pf-accepted-card__fact"><span>سریال سفارش</span>
                             @if (item.DealSerialNumber.GetValueOrDefault() <= 0) {
-                                <strong class="pf-unified-card__missing-deal">بدون شماره سفارش</strong>
+                                <strong class="pf-unified-card__missing-deal">-</strong>
                             } else if (item.DealId.HasValue && visibleDeals.Contains(item.DealId.Value)) {
                                 <a class="pf-unified-card__deal-link" href="@Url.Action("Index", "Deal", new { dealId = item.DealId.Value, serialNumber = item.DealSerialNumber })">@card.DealSerialNumber</a>
                             } else {

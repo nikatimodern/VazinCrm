@@ -582,7 +582,7 @@
 }
 
 /* Compact themed workflow dialogs, shared by every pre-factor host. */
-.pf-workflow-modal .modal-dialog { max-width: 430px; }
+.pf-workflow-modal:not(.pf-workflow-modal--reject) .modal-dialog { max-width: 430px; }
 .pf-workflow-modal .modal-content {
     border: 1px solid var(--color-border, #DDE1E8);
     border-radius: 8px;
@@ -612,8 +612,3 @@
 .pf-workflow-modal .modal-footer { padding: 10px 16px; gap: 6px; border-top: 1px solid var(--color-border, #DDE1E8); }
 .pf-workflow-modal .modal-footer > button { margin: 0; min-height: 33px; border-radius: 5px; padding-inline: 14px; }
 .pf-workflow-modal__submit { display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
-.pf-workflow-modal__danger {
-    background: var(--color-danger, #A41350); color: #fff;
-    border: 1px solid var(--color-danger, #A41350);
-}
-.pf-workflow-modal__danger:disabled { opacity: .55; cursor: not-allowed; }

@@ -808,12 +808,12 @@ function getAllDealsDt() {
         const dtSearch = document.querySelector("#cartableDealContent .dt-search");
         const searchInput = dtSearch?.querySelector("input");
         if (!searchInput) return;
-        searchInput.placeholder = "شماره سفارش، نام یا کد مشتری، شرکت، عنوان، توضیحات…";
+        searchInput.placeholder = "شماره سفارش، مشتری و ...";
         
         const filterButton = `
-            <div class="btnFilter pe-md-2" data-filterVarConfig="dealConfigFilter" data-filterCallBack="GetCartableDeals" data-filterContentId="contentDealFilterId" onclick="ShowFilterPopup(this)">
-                <svg style="width:24px;height:24px;color:#333" viewBox="0 0 24 24" fill="currentColor" ><path fill-rule="evenodd" d="M3.792 2.938A49.069 49.069 0 0 1 12 2.25c2.797 0 5.54.236 8.209.688a1.857 1.857 0 0 1 1.541 1.836v1.044a3 3 0 0 1-.879 2.121l-6.182 6.182a1.5 1.5 0 0 0-.439 1.061v2.927a3 3 0 0 1-1.658 2.684l-1.757.878A.75.75 0 0 1 9.75 21v-5.818a1.5 1.5 0 0 0-.44-1.06L3.13 7.938a3 3 0 0 1-.879-2.121V4.774c0-.897.64-1.683 1.542-1.836Z" clip-rule="evenodd" /></svg>
-            </div>
+            <button type="button" class="crm-toolbar-icon" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته" data-filterVarConfig="dealConfigFilter" data-filterCallBack="GetCartableDeals" data-filterContentId="contentDealFilterId" onclick="ShowFilterPopup(this)">
+                <svg viewBox="0 0 24 24" fill="currentColor" ><path fill-rule="evenodd" d="M3.792 2.938A49.069 49.069 0 0 1 12 2.25c2.797 0 5.54.236 8.209.688a1.857 1.857 0 0 1 1.541 1.836v1.044a3 3 0 0 1-.879 2.121l-6.182 6.182a1.5 1.5 0 0 0-.439 1.061v2.927a3 3 0 0 1-1.658 2.684l-1.757.878A.75.75 0 0 1 9.75 21v-5.818a1.5 1.5 0 0 0-.44-1.06L3.13 7.938a3 3 0 0 1-.879-2.121V4.774c0-.897.64-1.683 1.542-1.836Z" clip-rule="evenodd" /></svg>
+            </button>
         `;
         const radioBtns = `
             <ul class="filter-switch mt-1 mt-md-0">
