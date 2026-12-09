@@ -2,13 +2,13 @@
 
 Use this utility on a test copy first, with the published application's actual wwwroot and its Identity database (UserConnection, not the CRM business database).
 
-The utility shares the application's WebP optimizer. It defaults to read-only preview, uses the current file when available, falls back to the legacy binary, and reports aggregate counts/bytes. It does not process unrelated files. The final profile image is stored on disk only; the verified file URL is retained in Identity and the legacy binary is cleared after successful conversion.
+The utility shares the application's WebP optimizer. It defaults to read-only preview, uses only the current file referenced by PersonImageUrl, and reports aggregate counts/bytes. It does not process unrelated files. The final profile image is stored on disk only; the verified file URL is retained in Identity and the tool works before or after removal of the legacy binary column.
 
 ## Prerequisites
 
 - Take a verified SQL backup and a backup of Uploaded/UserImg.
 - Ensure IIS has read/write access to the profile directory after migration.
-- Stop application traffic during apply and schema migration. Run this tool before deploying the URL-only application and before applying RemoveLegacyProfileImage.
+- Stop application traffic during apply and schema migration. The utility can run before or after RemoveLegacyProfileImage.
 - Set the environment variable VAZIN_USER_CONNECTION to the Identity connection string using a secure local method. Do not commit or log it.
 
 ## Preview
@@ -31,11 +31,10 @@ After applying, verify the profile, header, chat, dashboard, reports and repeate
 
 ## Deployment sequence and schema removal
 
-1. Stop IIS traffic and take verified SQL and file backups.
-2. Run preview, then apply, using the existing Identity database while its PersonImage column is still present.
-3. Resolve all failures and verify converted files. The tool is safe to repeat before schema removal.
-4. Confirm no binary remains: `SELECT COUNT_BIG(*) FROM dbo.AspNetUsers WHERE PersonImage IS NOT NULL;` must return zero.
-5. Apply the guarded UserContextDb migration `20261210000100_RemoveLegacyProfileImage` separately, using the project's usual migration process. It refuses to drop the column while any binary remains.
-6. Deploy the new URL-only application, verify the profile, header, chat, dashboard and reports, and keep backups.
+1. Stop IIS traffic and take verified SQL and file backups. Verify that every referenced profile file exists on disk. Any binary-only image will be lost on column removal.
+2. Apply the UserContextDb migration `20261210000100_RemoveLegacyProfileImage`. It drops the redundant column even when it contains data, without modifying files or URLs.
+3. Deploy the URL-only application; existing JPEG profile URLs continue to work.
+4. Run preview and apply during a maintenance window, before or after schema removal. Missing or invalid files are reported without changing their URLs.
+5. Verify the profile, header, chat, dashboard and reports, and keep backups.
 
-The application no longer maps PersonImage or returns it from GetUserLogin; the repository source inventory found no active binary consumer other than the legacy account result. External clients, if any, must use PersonImageUrl. The Down migration can restore the nullable column structure, not the original bytes; restore the verified SQL/file backup if a full rollback is required. Never run this tool after the column is dropped.
+The application no longer maps PersonImage or returns it from GetUserLogin; the repository source inventory found no active binary consumer other than the legacy account result. External clients, if any, must use PersonImageUrl. The Down migration can restore the nullable column structure, not the original bytes; restore the verified SQL/file backup if a full rollback is required.

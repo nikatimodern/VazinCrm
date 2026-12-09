@@ -10,13 +10,7 @@ public sealed class RemoveLegacyProfileImage : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        // Preserve all legacy image bytes until the offline migration has successfully
-        // written and verified the files and cleared the old binary column.
-        migrationBuilder.Sql("""
-            IF EXISTS (SELECT 1 FROM dbo.AspNetUsers WHERE PersonImage IS NOT NULL)
-                THROW 51000, 'Run the offline profile image migration before removing PersonImage.', 1;
-            """);
-
+        // Disk files and PersonImageUrl are independent of this redundant column.
         migrationBuilder.DropColumn(name: "PersonImage", table: "AspNetUsers");
     }
 
