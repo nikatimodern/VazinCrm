@@ -588,8 +588,8 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
                 model.WarehouseProductId.HasValue ? [model.WarehouseProductId.Value] : [], model.WarehouseVoucherId))
             throw new InvalidOperationException(SystemWarehouseMessage);
 
-        if (model.Weight <= 0)
-            throw new ArgumentException("مقدار باید بیشتر از صفر باشد.");
+        if (!SupplyAllocationRules.IsValidWeight(model.Weight))
+            throw new ArgumentException("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
 
         var warehouseProduct = await GetOrCreateWarehouseProduct(model, user);
         if (warehouseProduct == null) return false;
@@ -726,7 +726,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
             return BadRequest(SystemWarehouseMessage);
 
         if (model == null) return BadRequest();
-        if (model.Weight <= 0) return BadRequest("مقدار باید بیشتر از صفر باشد.");
+        if (!SupplyAllocationRules.IsValidWeight(model.Weight)) return BadRequest("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
         await using var transaction = await db.Database.BeginTransactionAsync();
         try
         {
@@ -983,7 +983,7 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         if (model.Id != Guid.Empty) return BadRequest();
         if (model.WarehouseProductVouchers == null || model.WarehouseProductVouchers.Count == 0)
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
-        if (model.WarehouseProductVouchers.Any(product => product.Weight <= 0))
+        if (model.WarehouseProductVouchers.Any(product => !SupplyAllocationRules.IsValidWeight(product.Weight)))
             return BadRequest("مقدار باید بیشتر از صفر باشد.");
 
         var weights = model.WarehouseProductVouchers.ToLookup(product => product.WarehouseProductId, product => product.Weight);
@@ -1057,8 +1057,8 @@ public class WarehouseController(CRMContextDb db, UserManager<AppUser> userManag
         if (model.WarehouseProductVouchers == null || model.WarehouseProductVouchers.Count == 0)
             return BadRequest("حداقل یک محصول باید در حواله وجود داشته باشد.");
 
-        if (model.WarehouseProductVouchers.Any(x => x.Weight <= 0))
-            return BadRequest("مقدار باید بیشتر از صفر باشد.");
+        if (model.WarehouseProductVouchers.Any(x => !SupplyAllocationRules.IsValidWeight(x.Weight)))
+            return BadRequest("مقدار باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
 
         var user = await userManager.GetUserAsync(HttpContext.User);
 

@@ -86,7 +86,7 @@ public abstract class SepidarInvoiceExportRepository(SepidarContextDbBase contex
             // invoice is authoritative for quantity, unit price, discount, tax
             // and net amount; they can differ from the earlier quotation.
             if (!decimal.TryParse(factorItem.WeightCount, NumberStyles.Number,
-                    CultureInfo.InvariantCulture, out var quantity) || quantity <= 0)
+                    CultureInfo.InvariantCulture, out var quantity) || quantity <= 0 || decimal.Round(quantity, 4) != quantity)
                 throw new InvalidOperationException(
                     $"ردیف {factorItem.Row}: مقدار فاکتور نامعتبر است ({FormatErrorNumber(factorItem.WeightCount)}).");
 
@@ -257,7 +257,7 @@ public abstract class SepidarInvoiceExportRepository(SepidarContextDbBase contex
             if (!byId.TryGetValue(source.Id, out var mapped))
                 throw new InvalidOperationException($"کالای معادل ردیف {source.Row} مشخص نیست.");
             if (!decimal.TryParse(source.WeightCount, NumberStyles.Number,
-                    CultureInfo.InvariantCulture, out var quantity) || quantity <= 0)
+                    CultureInfo.InvariantCulture, out var quantity) || quantity <= 0 || decimal.Round(quantity, 4) != quantity)
                 throw new InvalidOperationException($"مقدار ردیف {source.Row} معتبر نیست.");
 
             var net = source.TotalAmount;

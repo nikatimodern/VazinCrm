@@ -19,7 +19,7 @@ public sealed class SaveSalesAllocationCommandHandler(ISupplyWriteRepository rep
             return SupplyResult.Unauthenticated();
         var user = current.User;
         if (model == null || !SupplyAllocationRules.IsValidWeight(model.Weight))
-            return SupplyResult.Invalid("مقدار تخصیص باید مثبت و حداکثر دارای دو رقم اعشار باشد.");
+            return SupplyResult.Invalid("مقدار تخصیص باید مثبت و حداکثر دارای چهار رقم اعشار باشد.");
         if (!model.FactorItemId.HasValue || model.FactorItemId == Guid.Empty)
             return SupplyResult.Invalid("آیتم فروش معتبر نیست.");
         var warehouse = model.SourceWarehouseProductId.HasValue;

@@ -94,14 +94,18 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
             if (requestAmount.RequestStatus == RequestStatusEnum.پرداخت_شده)
             {
                 var totalPaid = await repository.GetPaidAmountAsync(requestAmount.Id, ct);
+                if (totalPaid <= 0)
+                {
+                    if (acc != null) repository.RemoveCredit(acc);
+                    return;
+                }
+                if (requestAmount.TargetPersonId is not Guid cashierId || await repository.GetCashierUserIdAsync(cashierId, ct) == null)
+                    throw new InvalidOperationException("تنخواه‌دار درخواست وجه معتبر نیست.");
                 if (acc == null)
                 {
                     acc = new Accountancy
                     {
-                        // Accountancy still stores the cashier's UserId; requests store the Cashier entity Id.
-                        CashierId = requestAmount.TargetPersonId.HasValue
-                            ? await repository.GetCashierUserIdAsync(requestAmount.TargetPersonId.Value, ct)
-                            : null,
+                        CashierId = requestAmount.TargetPersonId,
                         RequestAmountId = requestAmount.Id,
                         InvoiceType = InvoiceTypeEnum.تنخواه,
                         InvoiceTypeTxt = nameof(InvoiceTypeEnum.تنخواه),
@@ -121,7 +125,17 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
                 }
                 else
                 {
+                    acc.CashierId = cashierId;
+                    acc.InvoiceType = InvoiceTypeEnum.تنخواه;
+                    acc.InvoiceTypeTxt = nameof(InvoiceTypeEnum.تنخواه);
+                    acc.AccType = AcEnum.واریزی;
+                    acc.AccTypeTxt = nameof(AcEnum.واریزی);
                     acc.credit = totalPaid;
+                    acc.debit = null;
+                    acc.Status = AccStatusEnum.تایید_شده;
+                    acc.Accepted = true;
+                    acc.AcceptedUser = user.FullName;
+                    acc.AcceptedUserId = user.Id;
                     acc.UserModifyID = user.Id;
                     acc.UserModify = user.FullName;
                     acc.ModifyDate = DateTime.Now;
@@ -156,18 +170,20 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
                 model.UserCreatorID = user.Id;
                 if (model.RequestAmountPayments?.Count == 1)
                     model.PaymentMode = PaymentModeEnum.تکی;
-                repository.SavePayment(model, true);
+                repository.AddPayment(model);
                 await audit.LogAsync(model, null, LogActionEnum.ثبت, user, ct);
             }
             else
             {
                 var oldModel = await repository.GetPaymentAsync(model.Id, false, ct);
+                var current = await repository.GetPaymentAsync(model.Id, true, ct)
+                    ?? throw new InvalidOperationException("پرداخت یافت نشد.");
                 model.ModifyDate = DateTime.Now;
                 model.ModifyDateTxt = dates.PersianNow();
                 model.UserModify = user.FullName;
                 model.UserModifyID = user.Id;
-                repository.SavePayment(model, false);
-                await audit.LogAsync(oldModel, model, LogActionEnum.ویرایش, user, ct);
+                repository.ApplyPayment(current, model);
+                await audit.LogAsync(oldModel, current, LogActionEnum.ویرایش, user, ct);
             }
 
             await repository.SaveAsync(ct);
@@ -201,6 +217,9 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
         var linkedRequests = await repository.GetByIdsAsync(requestAmountIds, false, ct);
         if (linkedRequests.Count != requestAmountIds.Count)
             return (false, "یکی از درخواست‌های وجه یافت نشد.");
+        if (linkedRequests.Any(r => r.RequestAmountType == RequestAmountTypeEnum.تنخواه &&
+            r.RequestStatus != RequestStatusEnum.در_انتظار_پرداخت && r.RequestStatus != RequestStatusEnum.پرداخت_شده))
+            return (false, "درخواست وجه تنخواه آماده پرداخت نیست.");
 
         var target = linkedRequests[0].TargetPersonId;
         var kind = linkedRequests[0].RequestAmountType.GetTargetKind();

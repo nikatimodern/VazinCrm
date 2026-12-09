@@ -37,6 +37,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -615,13 +616,14 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             foreach (var item in pFac.PreFactorItems)
             {
                 decimal Sum_WeightCount = 0;
+                var preFactorWeight = decimal.Parse(item.WeightCount, NumberStyles.Number, CultureInfo.InvariantCulture);
                 foreach (var f in Fac)
                 {
                     foreach (var fitem in f.FactorItems)
                     {
                         if (fitem.PfItemId == item.Id)
                         {
-                            Sum_WeightCount += decimal.Parse(fitem.WeightCount);
+                            Sum_WeightCount += decimal.Parse(fitem.WeightCount, NumberStyles.Number, CultureInfo.InvariantCulture);
                         }
                     }
                 }
@@ -632,8 +634,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     Product = item.ProductSmallName + " " + item.Product,
                     PfWeightCount = item.WeightCount + " " + item.UnitTxt,
                     FWeightCount = Sum_WeightCount + " " + item.UnitTxt,
-                    Remained = int.Parse(item.WeightCount) - Sum_WeightCount + " " + item.UnitTxt,
-                    RemainedFlag = int.Parse(item.WeightCount) <= Sum_WeightCount
+                    Remained = preFactorWeight - Sum_WeightCount + " " + item.UnitTxt,
+                    RemainedFlag = preFactorWeight <= Sum_WeightCount
                 });
             }
 
@@ -1294,6 +1296,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 f.BankAccountType == BankAccountTypeEnum.شرکت
                 && f.OfficialType == pf.OfficialType
                 && f.Active
+                && f.ShowToCustomer
             ).ToListAsync();
 
             ViewBag.isLogin = User.Identity?.Name == pf.Cus_Mobile ? 1 : 0;
@@ -1743,6 +1746,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!await CanReadInvoiceReferenceAsync(model.pfid, model.fid)) return Forbid();
             var sourceId = model.Id != Guid.Empty ? model.Id : model.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
+            if (!await IsAccountancyBankSelectionValidAsync(model, ct))
+                return BadRequest("حساب بانکی انتخاب‌شده فعال یا معتبر نیست.");
             if (model.Id != Guid.Empty &&
                 (await depositFinancial.GetDepositAsync(model.Id, ct))?.GetChequeModificationRestriction() is { } restriction)
                 return Conflict(restriction);
@@ -1775,6 +1780,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var cus = await db.Customers.Where(f => f.Id == model.CustomerId).FirstOrDefaultAsync();
                 //صورت حساب ثبت میشود
                 var accountancyID = await regAccountancy(model, user);
+                if (accountancyID == null) return BadRequest("صورتحساب ثبت نشد.");
 
 
                 if (!accountancyID.HasValue) return BadRequest();
@@ -1824,7 +1830,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (!collectionDate.HasValue)
                     return BadRequest("تاریخ وصول چک را وارد کنید.");
                 if (model.BankAccountId is not Guid bankId || bankId == Guid.Empty ||
-                    !await depositFinancial.HasAvailableCollectionBankAsync(bankId, ct))
+                    (!(item.Vosoled && item.BankAccountId == bankId) &&
+                     !await depositFinancial.HasAvailableCollectionBankAsync(bankId, ct)))
                     return BadRequest("حساب بانکی مقصد وصول چک را از حساب‌های فعال شرکت انتخاب کنید.");
             }
 
@@ -1855,6 +1862,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             if (!await CanReadInvoiceReferenceAsync(model.AccData.pfid, model.AccData.fid)) return Forbid();
             var sourceId = model.AccData.Id != Guid.Empty ? model.AccData.Id : model.AccData.ParentId.GetValueOrDefault();
             await using var guard = sourceId != Guid.Empty ? await depositFinancial.LockAsync(sourceId, ct) : null;
+            if (!await IsAccountancyBankSelectionValidAsync(model.AccData, ct))
+                return BadRequest("حساب بانکی انتخاب‌شده فعال یا معتبر نیست.");
             if (model.AccData.Id != Guid.Empty)
             {
                 var original = await depositFinancial.GetDepositAsync(model.AccData.Id, ct);
@@ -2125,6 +2134,18 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 file.UserModifyID = user.Id;
                 file.UserModify = user.FullName;
             }
+        }
+
+        private async Task<bool> IsAccountancyBankSelectionValidAsync(Accountancy model, CancellationToken ct)
+        {
+            if (model.Id != Guid.Empty &&
+                await db.Accountancies.AsNoTracking().AnyAsync(x => x.Id == model.Id &&
+                    x.BankAccountId == model.BankAccountId && x.PayType == model.PayType, ct))
+                return true;
+            if (!model.BankAccountId.HasValue)
+                return model.PayType != PayTypeEnum.نقدی;
+            return await db.BankAccounts.AsNoTracking().AnyAsync(x => x.Id == model.BankAccountId &&
+                x.Active && x.BankAccountType == BankAccountTypeEnum.شرکت, ct);
         }
 
         private void SavePreparedFinancialAttachments(IList<Attachment> changes, string filenamePrefix)
@@ -2924,9 +2945,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
         [Authorize]
         [HttpPost]
-        public async Task<IActionResult> AddFactor(Factor model, bool unlinkSepidar = false)
+        public async Task<IActionResult> AddFactor([FromBody] Factor model, [FromQuery] bool unlinkSepidar = false)
         {
-            if (model == null) return BadRequest();
+            if (!ModelState.IsValid) return ValidationProblem(ModelState);
+            if (model == null) return BadRequest("اطلاعات فاکتور دریافت نشد یا نامعتبر است.");
+            if (model.FactorItems == null || !model.FactorItems.Any(item => !item.IsDeleted))
+                return BadRequest("فاکتور خالی است.");
             if (documentAccess.IsEnforced("Factor"))
             {
                 if (model.Id == Guid.Empty)
@@ -4353,7 +4377,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 // The Sepidar insert commits before the CRM mapping is saved.
                 // If CRM mapping save fails, review the Sepidar invoice before retrying to avoid duplication.
+                var mappingId = Guid.NewGuid();
                 db.ExternalMappings.Add(new ExternalMapping {
+                    Id = mappingId,
                     ExternalSoftwareId = request.ExternalSoftwareId,
                     EntityName = nameof(Factor),
                     EntityId = factor.Id,
@@ -4390,7 +4416,34 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     }
                 }
                 await transaction.CommitAsync(ct);
-                return Ok(new { invoiceId, approved });
+                // The transfer is already committed. A failed date lookup must not
+                // turn a successful financial export into a retryable transfer error.
+                try
+                {
+                    var invoice = await sepidarService.GetInvoiceAsync(invoiceId);
+                    if (invoice?.Date is not DateTime destinationDate)
+                        return Ok(new { invoiceId, approved, dateCheckFailed = true });
+
+                    var erpDate = GetFactorCalendarDate(parent);
+                    if (erpDate == destinationDate.Date)
+                        return Ok(new { invoiceId, approved });
+
+                    return Ok(new {
+                        invoiceId, approved,
+                        dateMismatch = new {
+                            mappingId,
+                            erpDate = erpDate.HasValue ? dtService.GetDatePersian(erpDate.Value) : parent.Date,
+                            externalDate = dtService.GetDatePersian(destinationDate),
+                            expectedErpDate = parent.Date,
+                            expectedErpDateMiladi = parent.DateMiladi
+                        }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "Date comparison after successful factor export failed for {FactorId}", parent.Id);
+                    return Ok(new { invoiceId, approved, dateCheckFailed = true });
+                }
             }
             catch (InvalidOperationException ex)
             {
@@ -4400,6 +4453,84 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             {
                 logger.LogError(ex, "Sepidar factor export CRM mapping save failed");
                 return BadRequest("ثبت فاکتور انجام شده یا وضعیت آن نامشخص است؛ قبل از تلاش مجدد، ارتباط مالی را بررسی کنید.");
+            }
+        }
+
+        private DateTime? GetFactorCalendarDate(Factor factor) =>
+            factor.DateMiladi?.Date ?? dtService.GetDateMiladi(factor.Date)?.Date;
+
+        public sealed record ExternalFactorDateRequest(Guid FactorId, Guid ExternalSoftwareId, Guid MappingId,
+            string ExpectedErpDate, DateTime? ExpectedErpDateMiladi, string ExternalDate);
+
+        [Authorize(Roles = FinancialExportRoles)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateFactorDateFromExternalSoftware(
+            [FromBody] ExternalFactorDateRequest request, CancellationToken ct)
+        {
+            if (!ModelState.IsValid || request == null || request.FactorId == Guid.Empty
+                || request.ExternalSoftwareId == Guid.Empty || request.MappingId == Guid.Empty
+                || string.IsNullOrWhiteSpace(request.ExternalDate))
+                return BadRequest("اطلاعات تغییر تاریخ معتبر نیست.");
+
+            try
+            {
+                var user = await userManager.GetUserAsync(HttpContext.User);
+                if (user == null) return Forbid();
+
+                await using var transaction = await db.Database.BeginTransactionAsync(
+                    System.Data.IsolationLevel.Serializable, ct);
+                var mapping = await db.ExternalMappings.AsNoTracking().SingleOrDefaultAsync(x =>
+                    x.Id == request.MappingId && x.EntityId == request.FactorId
+                    && x.EntityName == nameof(Factor) && x.ExternalSoftwareId == request.ExternalSoftwareId
+                    && x.MapType == ExternalMappingTypeEnum.فاکتور && x.ExEntityName == nameof(Invoice)
+                    && x.UserCreatorID == user.Id, ct);
+                if (mapping == null || !int.TryParse(mapping.ExEntityId, out var invoiceId) || invoiceId <= 0)
+                    return Conflict("ارتباط مالی فاکتور معتبر نیست.");
+
+                var factor = await db.Factors.SingleOrDefaultAsync(x => x.Id == request.FactorId, ct);
+                if (factor == null) return NotFound("فاکتور پیدا نشد.");
+                if (factor.status == FactorStatus.ابطال_شده || factor.Returned || factor.ParentReturnedId.HasValue)
+                    return Conflict("وضعیت فاکتور اجازه تغییر تاریخ را نمی‌دهد.");
+
+                var service = GetSepidarService(mapping.ExternalSoftwareId);
+                if (service == null) return BadRequest("نرم‌افزار مالی مقصد معتبر نیست.");
+                var invoice = await service.GetInvoiceAsync(invoiceId);
+                if (invoice?.Date is not DateTime destinationDate)
+                    return Conflict("تاریخ فاکتور مقصد قابل دریافت نیست.");
+                var destinationText = dtService.GetDatePersian(destinationDate);
+                if (destinationText != request.ExternalDate)
+                    return Conflict("تاریخ فاکتور مقصد تغییر کرده است.");
+                if (GetFactorCalendarDate(factor) == destinationDate.Date)
+                    return Ok(new { date = destinationText });
+                if (factor.Date != request.ExpectedErpDate || factor.DateMiladi != request.ExpectedErpDateMiladi)
+                    return Conflict("تاریخ فاکتور ERP تغییر کرده است؛ اطلاعات را دوباره بررسی کنید.");
+
+                // A queued or issued tax document must not silently acquire a different invoice date.
+                if (await db.TaxDispatches.AnyAsync(x => x.FactorId == factor.Id &&
+                    x.Status != CRM.Core.Domain.Taxation.TaxDispatchStatus.Rejected, ct))
+                    return Conflict("فاکتور دارای سابقه ارسال فعال به سامانه مؤدیان است؛ تغییر تاریخ امکان‌پذیر نیست.");
+
+                var oldFactor = (Factor)db.Entry(factor).CurrentValues.ToObject();
+                factor.Date = destinationText;
+                factor.DateMiladi = destinationDate.Date;
+                factor.UserModify = user.FullName;
+                factor.UserModifyID = user.Id;
+                factor.ModifyDate = DateTime.Now;
+                factor.ModifyDateTxt = dtService.GetDateTimePersian();
+                var log = await _logSystemService.LogChange(oldFactor, factor, LogActionEnum.ویرایش, user,
+                    null, "تغییر تاریخ فاکتور پس از انتقال به نرم‌افزار مالی");
+                if (log == null)
+                    return BadRequest("ثبت تاریخچه تغییر تاریخ انجام نشد.");
+
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                return Ok(new { date = destinationText });
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogError(ex, "Updating ERP factor date from financial destination failed");
+                return BadRequest("تغییر تاریخ ERP انجام نشد؛ انتقال مالی همچنان ثبت شده است.");
             }
         }
 

@@ -20,7 +20,7 @@ public sealed class DepositFinancialRepository(CRMContextDb db, Sepidar1ContextD
 {
     public Task<Accountancy?> GetDepositAsync(Guid id, CancellationToken ct) =>
         db.Accountancies.AsNoTracking().Include(x => x.AccountancyTransfer)
-            .SingleOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
+            .SingleOrDefaultAsync(x => x.Id == id && !x.IsDeleted && x.InvoiceType != InvoiceTypeEnum.تنخواه, ct);
 
     public Task<bool> HasAvailableCollectionBankAsync(Guid id, CancellationToken ct) =>
         db.BankAccounts.AsNoTracking().AnyAsync(x => x.Id == id && !x.IsDeleted &&

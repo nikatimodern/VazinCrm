@@ -19,7 +19,7 @@ public static class SupplyAllocationRules
         return decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out weight);
     }
 
-    public static bool IsValidWeight(decimal weight) => weight > 0 && decimal.Round(weight, 2) == weight;
+    public static bool IsValidWeight(decimal weight) => weight > 0 && decimal.Round(weight, 4) == weight;
     public static bool HasCapacity(decimal requested, decimal total, decimal allocated) => requested <= total - allocated;
     public static bool HaveSameUnit(int sourceUnit, int targetUnit) => sourceUnit == targetUnit;
     public static decimal WarehouseCapacity(decimal available, decimal remainder, decimal restored = 0) => Math.Min(available + restored, remainder + restored);

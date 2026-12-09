@@ -50,6 +50,7 @@ using CRM.Core.ApplicationServices.Cashes.Queries.GetCashPage;
 using CRM.Core.ApplicationServices.Cashes.Queries.GetCashierPage;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
+[Authorize]
 [Authorize(Policy = "NotCustomerOnly")]
 public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy access, CRMContextDb db) : Controller
 {
@@ -206,7 +207,7 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
     public async Task<IActionResult> ChangeStatusAllCashToPending(CancellationToken ct) {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (!await access.HasAsync("CashGroup", "Create", ct) ||
-            !await CanCashRows(db.Cashes.Where(x => x.UserCreatorID == userId && x.Status == CashStatusEnum.ثبت_موقت), "ChangeStatus", ct)) return Forbid();
+            !await CanCashRows(db.Cashes.Where(x => x.Status == CashStatusEnum.ثبت_موقت && db.Cashiers.Any(k => k.Id == x.CashierId && k.UserId.ToString() == userId)), "ChangeStatus", ct)) return Forbid();
         return Map(await dispatcher.CommandAsync(new ChangeStatusAllCashToPendingCommand(), ct));
     }
     [HttpPost]
@@ -292,21 +293,21 @@ public class CashController(ICqrsDispatcher dispatcher, DocumentAccessPolicy acc
         if (!await access.CanAsync("BaseCash", "View", id, ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetBaseCashDetailQuery(id), ct));
     }
-    public async Task<IActionResult> GetBalanceCashier(CancellationToken ct)
+    public async Task<IActionResult> GetBalanceCashier(Guid? cashierId, CancellationToken ct)
     {
         if (!await access.HasViewAsync("Cashier", ct)) return Forbid();
-        if (access.IsEnforced("Cashier") && Guid.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId))
-        {
-            var visible = await access.ApplyAsync(db.Cashiers.AsNoTracking().Where(c => c.UserId == userId), "View", ct);
-            if (!await visible.AnyAsync(ct)) return Forbid();
-        }
-        return Ok(await dispatcher.QueryAsync(new GetCashierBalanceQuery(), ct));
+        if (cashierId.HasValue && !await access.CanAsync("Cashier", "View", cashierId.Value, ct)) return Forbid();
+        return Ok(await dispatcher.QueryAsync(new GetCashierBalanceQuery(cashierId), ct));
     }
     public async Task<IActionResult> GetAllCashiers(bool useEntityId = false, CancellationToken ct = default) {
         if (!await access.HasViewAsync("Cashier", ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCashierOptionsQuery(useEntityId), ct));
     }
-    public async Task<IActionResult> GetAllTafsiliCodes(CancellationToken ct) => Ok(await dispatcher.QueryAsync(new GetCashDetailedAccountsQuery(), ct));
+    public async Task<IActionResult> GetAllTafsiliCodes(CancellationToken ct)
+    {
+        if (!await access.HasViewAsync("Cashier", ct)) return Forbid();
+        return Ok(await dispatcher.QueryAsync(new GetCashDetailedAccountsQuery(), ct));
+    }
     public async Task<IActionResult> GetAllBaseCashCenter(CancellationToken ct) {
         if (!await access.HasViewAsync("BaseCenterCash", ct)) return Forbid();
         return Ok(await dispatcher.QueryAsync(new GetCashCentersQuery(), ct));

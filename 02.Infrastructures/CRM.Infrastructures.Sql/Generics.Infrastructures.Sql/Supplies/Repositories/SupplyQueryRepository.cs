@@ -517,7 +517,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
                 SupplierId = g.Key.SupplierId, SupplierTxt = g.Key.SupplierTxt,
                 Products = g.GroupBy(p => p.o.ProductCode).Select(x => new ProductGroupVModel {
                     Orders = x.Select(z => z.o).ToList(), OrderHead = x.Select(z => z.oh).FirstOrDefault(),
-                    SumWeight = x.Sum(f => int.TryParse(f.o.Weight, out var w) ? w : 0),
+                    SumWeight = x.Sum(f => SupplyAllocationRules.TryParseSalesWeight(f.o.Weight, out var w) ? w : 0m),
                     ProductSmallName = x.Select(g => g.o.ProductSmallName).FirstOrDefault(), UnitTxt = x.Select(g => g.o.UnitTxt).FirstOrDefault(),
                 }).ToList()
             }).ToList();

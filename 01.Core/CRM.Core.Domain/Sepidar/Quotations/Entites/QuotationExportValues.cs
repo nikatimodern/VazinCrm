@@ -13,7 +13,7 @@ public static class QuotationExportValues
     }
 
     public static QuotationItem CreateItem(int id, int quotationId, int row, int itemId, int stockId,
-        int weight, PreFactorItem item)
+        decimal weight, PreFactorItem item)
     {
         return new QuotationItem {
             QuotationItemID = id,

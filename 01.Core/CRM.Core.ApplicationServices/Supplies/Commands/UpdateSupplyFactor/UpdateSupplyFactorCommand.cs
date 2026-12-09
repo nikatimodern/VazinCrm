@@ -8,6 +8,7 @@ using CRM.Core.Domain.LogSystems.Entities;
 using CRM.Core.Domain.Supplies.Entities;
 using CRM.Core.Domain.Supplies.Models;
 using CRM.Core.Domain.Supplies.Repositories;
+using CRM.Core.Domain.Supplies.Rules;
 
 namespace CRM.Core.ApplicationServices.Supplies.Commands.UpdateSupplyFactor;
 public sealed record UpdateSupplyFactorCommand(SupplyFactor Model) : ICommand<SupplyResult>;
@@ -22,6 +23,8 @@ public sealed class UpdateSupplyFactorCommandHandler(ISupplyWriteRepository repo
         var user = current.User;
         if (model == null)
             return SupplyResult.Invalid();
+        if (SupplyInvoiceAmounts.Validate(model, allowLegacy: true) is { } validationError)
+            return SupplyResult.Invalid(validationError);
         await using var financialLock = await financial.LockAsync(model.Id, cancellationToken);
         var mappings = await financial.GetMappingsAsync(model.Id, cancellationToken);
         if (mappings.Any(mapping => mapping.HasPendingExternalId() || !int.TryParse(mapping.ExEntityId, out var id) || id <= 0))

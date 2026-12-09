@@ -34,6 +34,14 @@ public sealed class AddRequestAmountCommandHandler(IRequestAmountRepository repo
         try
         {
             var user = (await actor.GetAsync(ct)).User;
+            if (model.RequestAmountType == RequestAmountTypeEnum.تنخواه)
+            {
+                model.RequestStatus = RequestStatusEnum.ثبت_اولیه;
+                model.AcceptedAmount = 0;
+                model.AcceptedAmountPercent = null;
+                model.Accountancy = null;
+                model.RequestAmountPayments = [];
+            }
             model.UserCreator = user.FullName;
             model.UserCreatorID = user.Id;
             model.RequestStatusTxt = model.RequestStatus.ToString().Replace("_", " ");

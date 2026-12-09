@@ -305,7 +305,7 @@ function initAddItemSupplyModal(supplyIndex, excludeIdx = null) {
         `${pfItem.productSmallName ?? ""} ${pfItem.product ?? ""} ${pfItem.printable ? "(چاپدار)" : ""}`;
     
     addItemSupplyModal.querySelector("#previewItemWeight").innerText =
-        `${Number(pfItem.weightCount)?.toLocaleString() ?? ""} ${pfItem.unitTxt ?? ""}`;
+        `${Number(pfItem.weightCount)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""} ${pfItem.unitTxt ?? ""}`;
     
     addItemSupplyModal.querySelector("#previewItemUnitAmount").innerText = pfItem.unitAmount.toLocaleString();
     
@@ -446,7 +446,7 @@ function createInfoItem(divPfItemId, supplyItem, supplyItemIndex) {
     
     infoItem.innerHTML = `
         <td>${escapeHtml(supplyItem.supplierTxt ?? "")}</td>
-        <td>${Number(supplyItem.weight)?.toLocaleString() ?? ""}</td>
+        <td>${Number(supplyItem.weight)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""}</td>
         <td>${supplyItem.unitAmount?.toLocaleString() ?? "-"}</td><td>${supplyItem.totalAmount?.toLocaleString() ?? "-"}</td>
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px">
@@ -484,7 +484,7 @@ function createSetAmountTaminItems(normalItems) {
                         <div class="flex-center gap-1">
                             <span class="flex-shrink-0" style="color: #e1e1e1">مقدار: </span>
                             <span class="fMedium text-center" style="white-space: nowrap">
-                                <span>${Number(item.weightCount)?.toLocaleString() ?? ""}</span>
+                                <span>${Number(item.weightCount)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""}</span>
                                 <span>${escapeHtml(item.unitTxt ?? "")}</span>
                             </span>
                         </div>
@@ -691,7 +691,7 @@ function createSetAmountTaminWaste(wasteItems) {
         
         infoItem.innerHTML = `
             <td>${escapeHtml(supplyItem.itemTitle ?? "")}</td>
-            <td>${Number(supplyItem.weight)?.toLocaleString() ?? ""}</td>
+            <td>${Number(supplyItem.weight)?.toLocaleString(undefined, { maximumFractionDigits: 4 }) ?? ""}</td>
             <td>${supplyItem.totalAmount?.toLocaleString() ?? 0}</td>
             <td>
                 <span class="d-flex gap-2 justify-content-center align-items-center" style="font-size: 13px;color:#333">

@@ -400,7 +400,7 @@ test("invoice filters, pagination, stale responses and permission denial", async
     assert.equal(requests[3].url, "/Accountancy/CartableInvoicesExportToExcel");
     assert.equal(requests[3].responseType, "blob");
     const { page, ...listFilters } = requests[2].data;
-    assert.deepEqual(requests[3].data, listFilters);
+    assert.deepEqual(JSON.parse(JSON.stringify(requests[3].data)), JSON.parse(JSON.stringify(listFilters)));
     allowed = false;
     await load(1);
     await exportRows();

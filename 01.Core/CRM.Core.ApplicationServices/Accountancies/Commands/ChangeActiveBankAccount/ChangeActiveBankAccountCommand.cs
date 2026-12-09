@@ -16,25 +16,43 @@ using CRM.Core.ApplicationServices.Accountancies.Abstractions;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Commands.ChangeActiveBankAccount;
-public sealed record ChangeActiveBankAccountCommand(BankAccount Model) : ICommand<AccountancyOutcome>;
+public sealed record ChangeActiveBankAccountCommand(
+    Guid Id,
+    bool? Active,
+    bool? ShowToCustomer
+) : ICommand<AccountancyOutcome>;
 public sealed class ChangeActiveBankAccountCommandHandler(IAccountancyRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit) : ICommandHandler<ChangeActiveBankAccountCommand, AccountancyOutcome>
 {
     public async Task<AccountancyOutcome> HandleAsync(ChangeActiveBankAccountCommand request, CancellationToken ct)
     {
-        var model = request.Model;
         try
         {
             var user = (await actor.GetAsync(ct)).User;
-            var oldBa = await repository.GetBankAsync(model.Id, false, ct);
-            var ba = await repository.GetBankAsync(model.Id, true, ct);
+            var oldBa = await repository.GetBankAsync(request.Id, false, ct);
+            var ba = await repository.GetBankAsync(request.Id, true, ct);
             if (ba == null)
                 return new(404, "رکوردی یافت نشد!");
-            ba.Active = model.Active;
+            if (request.Active.HasValue == request.ShowToCustomer.HasValue)
+                return new(400, "درخواست نامعتبر است.");
+
+            if (request.Active.HasValue)
+                ba.Active = request.Active.Value;
+
+            if (request.ShowToCustomer.HasValue)
+            {
+                if (ba.BankAccountType != BankAccountTypeEnum.شرکت)
+                    return new(400, "این قابلیت فقط برای حساب شرکت مجاز است.");
+
+                if (!ba.Active && request.ShowToCustomer.Value)
+                    return new(400, "حساب بانکی غیرفعال است.");
+
+                ba.ShowToCustomer = request.ShowToCustomer.Value;
+            }
             ba.UserModify = user.FullName;
             ba.UserModifyID = user.Id;
             ba.ModifyDate = DateTime.Now;
             ba.ModifyDateTxt = dates.PersianNow();
-            await audit.LogAsync(oldBa, ba, LogActionEnum.تغییر_وضعیت, user, ct);
+            await audit.LogAsync(oldBa, ba, request.Active.HasValue ? LogActionEnum.تغییر_وضعیت : LogActionEnum.ویرایش, user, ct);
             await repository.SaveAsync(ct);
             return new(200);
         }

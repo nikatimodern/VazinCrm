@@ -1,3 +1,4 @@
+using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Abstractions.Identity;
 using CRM.Core.ApplicationServices.Abstractions.Services;
@@ -19,10 +20,11 @@ using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Queries.GetCashDetail;
 public sealed record GetCashDetailQuery(Guid Id) : IQuery<CashDetail?>;
-public sealed class GetCashDetailQueryHandler(ICashRepository repository) : IQueryHandler<GetCashDetailQuery, CashDetail?>
+public sealed class GetCashDetailQueryHandler(ICashRepository repository, IDocumentAccess access) : IQueryHandler<GetCashDetailQuery, CashDetail?>
 {
     public async Task<CashDetail?> HandleAsync(GetCashDetailQuery request, CancellationToken ct)
     {
+        if (!await access.CanAsync("Cash", "View", request.Id, ct)) return null;
         return await repository.GetDetailAsync(request.Id, ct);
     }
 }

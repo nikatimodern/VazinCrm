@@ -1466,7 +1466,7 @@ function formatAmountHint(rialAmount) {
 
 const SeparatedNumberRemove = (val) => {
     if (typeof val !== "string") return val;
-    return val.replace(/[,\u066C\u060C]/g, "").trim();
+    return toEnglishDigits(val).replace(/[,\u066C\u060C]/g, "").replace(/٫/g, ".").trim();
 };
 
 //////////////////////////////////////////////////
@@ -1878,6 +1878,14 @@ class MyService {
             };
             
             for (const el of elements) {
+                if (!el.disabled && el.value && el.step === "0.0001") {
+                    const value = SeparatedNumberRemove(el.value);
+                    if (!/^\d+(?:\.\d{0,4})?$/.test(value) || Number(value) <= 0 || !Number.isFinite(Number(value))) {
+                        addAlert(el);
+                        isValid = false;
+                        continue;
+                    }
+                }
                 if (el.required) {
                     switch (el.tagName) {
                         case "INPUT":
