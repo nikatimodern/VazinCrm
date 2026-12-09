@@ -2,7 +2,7 @@
 <div class="modal fade invoice-modal deposit-mode" id="InvoiceVosolModalId" tabindex="-1" role="dialog" data-bs-focus="false" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content col-12" style="padding:10px!important">
-            <div class="modalHeader-invoice">ثبت واریز</div>
+            <div class="modalHeader-invoice">ثبت وصول چک</div>
             <div class="modal-body pb-0" style="padding-inline: 10px">
                 <div class="modalContent-invoice">
                     <form id="PayFactorVosolFormId" class="d-flex flex-column w-100 gap-4 mt-2">
@@ -26,20 +26,20 @@
                                 <select class="form-select" name="bankAccountId" required></select>
                             </div>
 
-                            <div class="transferDetailsWrapper d-none">
-                                <div class="transactionBankBox sectionBox-invoice">
-                                    <span class="sectionTitle-invoice">منتقل شده</span>
-                                    <div class="beneficiaryWrapper mb-2">
-                                        <label>بابت بدهی به</label>
-                                        <select class="form-select" name="transferBeneficiary" aria-label="بابت بدهی به"></select>
-                                    </div>
-                                    <div class="toNameWrapper">
-                                        <label>نام گیرنده چک</label>
-                                        <input class="form-control" name="transferToName" type="text" />
-                                    </div>
+                        </div>
+
+                        <div class="transferDetailsWrapper sectionBox-invoice d-none">
+                            <span class="sectionTitle-invoice">اطلاعات انتقال چک</span>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="flex-grow-1">
+                                    <label class="d-block text-muted">بابت بدهی به</label>
+                                    <span class="fbold" data-transfer-beneficiary>—</span>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <label class="d-block text-muted">نام گیرنده چک</label>
+                                    <span class="fbold" data-transfer-recipient>—</span>
                                 </div>
                             </div>
-                            
                         </div>
 
                     </form>
@@ -52,8 +52,8 @@
             </div>
 
             <div class="gap-1 modal-footer p-0 border-0 justify-content-center">
-                <button class="buttonCancel2 m-0" onclick="closeModalVosolInvoice()">انصراف</button>
-                <button class="buttonGreen3 m-0" onclick="submitVosolInvoice()">ثبت</button>
+                <button type="button" class="crm-btn crm-btn--neutral" onclick="closeModalVosolInvoice()">انصراف</button>
+                <button type="button" class="crm-btn crm-btn--success" onclick="submitVosolInvoice()">ثبت</button>
             </div>
         </div>
     </div>

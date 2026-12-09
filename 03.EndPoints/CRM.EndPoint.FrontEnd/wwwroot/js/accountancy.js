@@ -238,64 +238,51 @@ function transferBeneficiarySelection(select) {
     };
 }
 
-const ShowVosolCheckInvoiceModal = async (itemId, isTransfered) => {
-    suspendPaymentListModal();
-    const acc = await getAccountancy(itemId);
+const ShowVosolCheckInvoiceModal = async (itemId) => {
+    const result = await getAccountancy(itemId);
+    const acc = result?.accData;
+    if (!acc) return;
     checkAccId = itemId;
-    
-    document.querySelector("#InvoiceVosolModalId input[name='reciveAmount']").value = acc.accData.credit.toLocaleString();
-    document.querySelector("#InvoiceVosolModalId input[name='vosolDate']").value = acc.accData.vosolDate;
-    
-    const vosolModal = document.querySelector("#InvoiceVosolModalId");
-    const transfer = acc.accData.accountancyTransfer;
-    vosolModal.querySelector(".toBankAccountWrapperSelect").classList.toggle("d-none", isTransfered);
-    vosolModal.querySelector(".transferDetailsWrapper").classList.toggle("d-none", !isTransfered);
-    if (isTransfered) {
-        await initTransferBeneficiarySelect(vosolModal.querySelector("select[name='transferBeneficiary']"), transfer?.customerId ?? transfer?.beneficiary ?? "");
-    }
-    vosolModal.querySelector("select[name='transferBeneficiary']").required = isTransfered;
-    vosolModal.querySelector("input[name='transferToName']").value = transfer?.toName ?? "";
-    toggleElementsRequired(vosolModal.querySelector("select[name='bankAccountId']"), !isTransfered);
-    
-    await getAllBankAccounts([{ element: "#InvoiceVosolModalId select[name='bankAccountId']", type: [1], historicalId: acc.accData.vosoled && !isTransfered ? acc.accData.bankAccountId : null, historicalText: acc.accData.bankAccountTxt }]);
 
-    const bankAccountSelect = document.querySelector("#InvoiceVosolModalId select[name='bankAccountId']");
-    if (!isTransfered && bankAccountSelect) {
-        bankAccountSelect.value = acc.accData.bankAccountId ?? "";
+    const vosolModal = document.getElementById("InvoiceVosolModalId");
+    const transfer = acc.accountancyTransfer;
+    const isTransferred = Boolean(transfer && !transfer.isDeleted);
+    const bankAccountSelect = vosolModal.querySelector("select[name='bankAccountId']");
+
+    vosolModal.querySelector("input[name='reciveAmount']").value = Number(acc.credit ?? 0).toLocaleString();
+    vosolModal.querySelector("input[name='vosolDate']").value = acc.vosolDate ?? "";
+    vosolModal.querySelector(".toBankAccountWrapperSelect").classList.toggle("d-none", isTransferred);
+    vosolModal.querySelector(".transferDetailsWrapper").classList.toggle("d-none", !isTransferred);
+    vosolModal.querySelector("[data-transfer-beneficiary]").textContent = isTransferred ? transfer.beneficiary || "—" : "—";
+    vosolModal.querySelector("[data-transfer-recipient]").textContent = isTransferred ? transfer.toName || "—" : "—";
+
+    bankAccountSelect.disabled = isTransferred;
+    bankAccountSelect.required = !isTransferred;
+    if (!isTransferred) {
+        await getAllBankAccounts([{ element: "#InvoiceVosolModalId select[name='bankAccountId']", type: [1], historicalId: acc.vosoled ? acc.bankAccountId : null, historicalText: acc.bankAccountTxt }]);
+        bankAccountSelect.value = acc.bankAccountId ?? "";
         bankAccountSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+        bankAccountSelect.value = "";
     }
-    
-    ModalToggle("InvoiceVosolModalId");
+
+    suspendPaymentListModal();
+    ModalToggle("InvoiceVosolModalId", "show");
 };
 
 async function submitVosolInvoice() {
     if (window.AccessLive?.can("Accountancy", "settle") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
     if (!await mySer.CheckValidForm("PayFactorVosolFormId")) return;
     const bankAccountSelect = document.querySelector("#InvoiceVosolModalId [name='bankAccountId']");
-    const transferDetails = document.querySelector("#InvoiceVosolModalId .transferDetailsWrapper");
-    if (transferDetails && !transferDetails.classList.contains("d-none")) {
-        const transferResult = await sendApiRequest({
-            url: "/Accountancy/AddAccountancyTransfer",
-            method: "POST",
-            data: {
-                accountancyId: checkAccId,
-                ...transferBeneficiarySelection(document.querySelector("#InvoiceVosolModalId [name='transferBeneficiary']")),
-                toName: document.querySelector("#InvoiceVosolModalId [name='transferToName']").value,
-            },
-            showLoading: false,
-        });
-        if (transferResult === null) return;
-    }
+    const isTransferred = !document.querySelector("#InvoiceVosolModalId .transferDetailsWrapper").classList.contains("d-none");
+    // Transfer is already persisted. Settling the cheque must not create/edit it.
     const model = {
         ...mySer.convertFormToJSON("PayFactorVosolFormId"),
         id: checkAccId,
-        bankAccountTxt: bankAccountSelectionText(bankAccountSelect) || null,
+        bankAccountId: isTransferred ? null : bankAccountSelect.value || null,
+        bankAccountTxt: isTransferred ? null : bankAccountSelectionText(bankAccountSelect) || null,
     };
-    
-    model.bankAccountId = model.bankAccountId === "" ? null : model.bankAccountId;
-    model.bankAccountTxt = model.bankAccountId === "" ? null : model.bankAccountTxt;
-       
-    
+
     await sendApiRequest({
         url: "/Factor/VosolCheckInvoice",
         method: "POST",
@@ -327,7 +314,7 @@ const ShowVosolEtebariInvoiceModal = async (parentId, pfId, original = null) => 
 
 const ShowVosolInvoiceModal = async (itemId, pfId, payType, isTransfered, original = null) => {
     if (payType === 2) { // چکی
-        await ShowVosolCheckInvoiceModal(itemId, isTransfered);
+        await ShowVosolCheckInvoiceModal(itemId);
     } else {
         await ShowVosolEtebariInvoiceModal(itemId, pfId, original);
     }
@@ -338,7 +325,7 @@ const ShowEditVosolInvoiceModal = async (itemId) => {
     const acc = result?.accData;
     if (!acc) return;
     if (acc.payType === 2) {
-        await ShowVosolCheckInvoiceModal(itemId, Boolean(acc.accountancyTransfer));
+        await ShowVosolCheckInvoiceModal(itemId);
     } else {
         await ShowVosolEtebariInvoiceModal(itemId, acc.pfid, acc);
     }
