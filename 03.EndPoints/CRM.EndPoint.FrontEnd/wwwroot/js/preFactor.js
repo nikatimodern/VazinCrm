@@ -1098,8 +1098,8 @@ const SubmitAcAttach = async () => {
         method: "POST",
         data: model,
         onSuccess: async () => {
-            await window.PreFactorChanges.publish(model.id);
             cancelAttachment();
+            await window.PreFactorChanges.publish(model.id);
         },
     });
 };

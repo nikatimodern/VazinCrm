@@ -597,6 +597,7 @@
 .pf-accepted-card__step[aria-current="step"] .pf-accepted-card__step-label {
 	color: var(--pf-operation-accent);
 	font-family: IRANSansBold;
+  font-size: 11px;
 }
 .pf-accepted-card__step-caption > [data-bs-toggle="popover"] {
 	position: absolute;

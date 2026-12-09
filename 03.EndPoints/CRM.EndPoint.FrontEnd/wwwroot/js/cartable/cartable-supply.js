@@ -149,8 +149,10 @@ const submitSupplyModal = async () => {
     if (supplySubmitting || !taminPreFac || window.AccessLive?.isEditingLocked()) return;
     supplySubmitting = true;
     try {
-        if (!await submitAmountTaminModal()) return;
+        const id = await submitAmountTaminModal();
+        if (!id) return;
         toggleSupplyModal();
+        await window.PreFactorChanges.publish(id);
     } finally { supplySubmitting = false; }
 };
 
@@ -225,10 +227,10 @@ function initSupplyModal() {
 }
 
 function toggleSupplyModal() {
+    ModalToggle(setAmountTaminModal, "hide");
     suppliesData = [];
     supplyItemsExtra = [];
     supplyItemsWaste = [];
-    ModalToggle(setAmountTaminModal, "hide");
 }
 
 
@@ -784,8 +786,8 @@ const submitAmountTaminModal = async () => {
         successMsg: "بهای تامین با موفقیت ثبت شد", returnFullResponse: true
     });
     if (!result) return false;
-    await window.PreFactorChanges.publish(id);
-    return true;
+    
+    return id;
 };
 
 const acceptTaminExpert = async (id, publish = true) => {
