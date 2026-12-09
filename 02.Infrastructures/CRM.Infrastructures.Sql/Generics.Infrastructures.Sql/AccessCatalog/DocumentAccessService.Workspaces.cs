@@ -124,19 +124,17 @@ public sealed partial class DocumentAccessService
         var canViewAccountancy = await HasViewAsync("Accountancy", ct);
         return new CartableAccessState
         {
-            CatalogEnforced = true,
             PreFactor = await HasViewAsync("PreFactor", ct),
             Factor = await HasViewAsync("Factor", ct),
-            FinancialPreFactor = await Work("PreFactor", "ApproveFinancial"),
-            SupplyPreFactor = await Work("PreFactor", "ApproveTamin"),
-            SalesPreFactor = await Work("PreFactor", "ApproveSales"),
-            FinancialInvoice = canViewAccountancy,
-            CanApproveInvoice = canViewAccountancy && await policies.Accountancy.HasApprovalAsync(null, ct),
-            SupplyInvoice = canViewAccountancy && await policies.Accountancy.HasApprovalAsync(false, ct),
-            FinancialRequest = await Work("RequestAmount", "Pay"),
-            FinancialDeal = await Work("Deal", "ApproveFinancial"),
-            ManagingRequest = await Work("RequestAmount", "Approve"),
-            ManagingTransfer = await Work("Transfer", "Approve")
+            CanApprovePreFactorFinancial = await Work("PreFactor", "ApproveFinancial"),
+            CanApprovePreFactorSupply = await Work("PreFactor", "ApproveTamin"),
+            CanApprovePreFactorSales = await Work("PreFactor", "ApproveSales"),
+            CanViewAccountancy = canViewAccountancy,
+            CanApproveAccountancy = canViewAccountancy && await policies.Accountancy.HasApprovalAsync(null, ct),
+            CanPayRequestAmount = await Work("RequestAmount", "Pay"),
+            CanApproveDealFinancial = await Work("Deal", "ApproveFinancial"),
+            CanApproveRequestAmount = await Work("RequestAmount", "Approve"),
+            CanApproveTransfer = await Work("Transfer", "Approve")
         };
     }
 

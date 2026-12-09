@@ -2,8 +2,8 @@
 @using CRM.Core.Domain.RequestAmounts.Enums
 @{
     var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
-    var canBatchPay = access.FinancialRequest && await DocumentAccess.HasAsync("Payment", "Create", Context.RequestAborted);
-    var initialStatus = access.ManagingRequest ? 1 : 2;
+    var canBatchPay = access.CanPayRequestAmount && await DocumentAccess.HasAsync("Payment", "Create", Context.RequestAborted);
+    var initialStatus = access.CanApproveRequestAmount ? 1 : 2;
 }
 <div class="cartable-pane col-12 p-2 d-none" id="CRequestAmountsId" data-page="1" data-default-status="@initialStatus">
     <div class="w-100" id="CartableRequestAmountPane">

@@ -31,12 +31,12 @@
                 <p>درخواست‌های وجه</p>
             </div>
         }
-        @if (access.FinancialDeal) {
+        @if (access.CanApproveDealFinancial) {
             <div class="TCar" id="TDealsId" onclick="GetCartable('TDealsId')">
                 <p>سفارشات</p>
             </div>
         }
-        @if (access.ManagingTransfer) {
+        @if (access.CanApproveTransfer) {
             <div class="TCar" id="TTransfersId" onclick="GetCartable('TTransfersId')">
                 <span class="badge-count cartable-tab-count d-none"></span>
                 <p>نقل و انتقال</p>
@@ -59,10 +59,10 @@
         @if (access.RequestAmount) {
             <partial name="_CartableRequestAmounts" />
         }
-        @if (access.FinancialDeal) {
+        @if (access.CanApproveDealFinancial) {
             <partial name="_CartableDeals" />
         }
-        @if (access.ManagingTransfer) {
+        @if (access.CanApproveTransfer) {
             <partial name="_CartableTransfers" />
         }
     </div>

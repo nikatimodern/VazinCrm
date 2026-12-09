@@ -141,11 +141,9 @@
 <partial name="Modals/_PhoneBookModal" />
 <partial name="Modals/_ErrorModal" />
 @{
-    var rejectionAccess = await SharedPriceAccess.GetCartableAccessAsync(Context.RequestAborted);
     var canRejectDocument = await SharedPriceAccess.HasAnyAsync("PreFactor", "RejectTamin", Context.RequestAborted) ||
         await SharedPriceAccess.HasAnyAsync("PreFactor", "RejectSales", Context.RequestAborted) ||
         await SharedPriceAccess.HasAnyAsync("PreFactor", "RejectFinancial", Context.RequestAborted) ||
-        rejectionAccess.FinancialInvoice || rejectionAccess.SupplyInvoice ||
         (await SharedPriceAccess.HasViewAsync("Accountancy", Context.RequestAborted) &&
          await SharedPriceAccess.HasAnyAsync("Accountancy", "Approve", Context.RequestAborted));
 }

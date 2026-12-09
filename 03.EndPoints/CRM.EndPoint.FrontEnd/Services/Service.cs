@@ -172,11 +172,11 @@ namespace CRM.EndPoint.FrontEnd.Services {
             // The three pending approval stages are disjoint; count only record-authorized rows.
             if (permissions.PreFactor)
             {
-                if (permissions.SalesPreFactor)
+                if (permissions.CanApprovePreFactorSales)
                     countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveSales", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);
-                if (permissions.SupplyPreFactor)
+                if (permissions.CanApprovePreFactorSupply)
                     countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveTamin", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین, ct);
-                if (permissions.FinancialPreFactor)
+                if (permissions.CanApprovePreFactorFinancial)
                     countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial != true, ct);
             }
 
@@ -184,7 +184,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
                 countObj.InvoiceCount = await accPf.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct);
             if (permissions.RequestAmount)
                 countObj.RequestAmountCount = await requestAmounts.GetPendingCartableCountAsync(ct);
-            if (permissions.ManagingTransfer)
+            if (permissions.CanApproveTransfer)
                 countObj.TransferCount = await (await documentAccess.ApplyAsync(transfers, "Approve", ct))
                     .CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید, ct);
 

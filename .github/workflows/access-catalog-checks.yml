@@ -70,16 +70,14 @@ jobs:
             echo "Retired edit-helper reference found or source scan failed."
             exit 1
           fi
-      - name: Stage 10.1 inventory of remaining legacy references
+      - name: Guard module-only cartable link producers and contracts
         shell: bash
         run: |
-          # Inspect the exact checked-out branch, not the default-branch search index.
-          pattern='ShowEditVosolInvoiceModal|ShowEditTransferInvoiceModal|SupplyInvoice|CartableAccessState|dropdown-pFactor-filterList|dropdown-pFactor-filter|cartable-mobile-status-filter__toggle|cartable-invoice-toolbar|cartable-invoice-status|invoice-kind-filters|CartableReadScope|GetAccountancyCartableQuery|ToCartableEnum|[.]rols\b|\brols\s*='
           status=0
-          git grep -n -E "$pattern" -- '*.cs' '*.cshtml' '*.js' '*.css' '*.cjs' ':!**/Migrations/**' ':!**/wwwroot/lib/**' || status=$?
-          if [ "$status" -gt 1 ]; then
-            echo "Legacy reference inventory failed."
-            exit "$status"
+          git grep -n -I -E 'TSalesAdminId|TSalesExpertId|TTaminExpertId|TFinancialExpertId|TManagingDirectorId|TFinancialAdminId|FinancialPrefactorTab|TaminPrefactorTab|TaminInvoiceTab|FinancialInvoiceTab|FinancialDealTab|FinancialRequestTab|MDRequestAmountTab|MDTransferTab|CartableReadScope|CartableEnum cartable|CartableEnum Cartable|request[.]Cartable\b|\bSupplyInvoice\b|\bFinancialInvoice\b|\bFinancialRequest\b|\bFinancialDeal\b|\bManagingRequest\b|\bManagingTransfer\b' -- '*.cs' '*.cshtml' '*.js' '*.css' '*.json' '*.html' '*.sql' ':!**/Migrations/**' ':!**/wwwroot/lib/**' ':!**/wwwroot/js/cartable/cartable.js' ':!**/*.min.js' ':!docs/**' || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "Legacy cartable contract or link producer found, or source scan failed."
+            exit 1
           fi
       - name: Build solution and Razor views
         run: dotnet build VazinProject.sln -p:MvcRazorCompileOnBuild=true
@@ -97,14 +95,3 @@ jobs:
           dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries|FullyQualifiedName~UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging" --logger "console;verbosity=normal"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-  stage10-reference-audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Inventory actual cartable contracts and old navigation producers
-        shell: bash
-        run: |
-          pattern='TSalesAdminId|TSalesExpertId|TTaminExpertId|TFinancialExpertId|TManagingDirectorId|TFinancialAdminId|FinancialPrefactorTab|TaminPrefactorTab|FinancialInvoiceTab|FinancialDealTab|FinancialRequestTab|MDRequestAmountTab|MDTransferTab|CartableEnum|CartableReadScope|GetCartableAsync\(|GetCartableAccessAsync\(|\.FinancialPreFactor\b|\.SupplyPreFactor\b|\.SalesPreFactor\b|\.FinancialInvoice\b|\.SupplyInvoice\b|\.FinancialRequest\b|\.FinancialDeal\b|\.ManagingRequest\b|\.ManagingTransfer\b|\.CatalogEnforced\b|\.Financial\b|\.Supply\b|\.Managing\b|Cartable/Index|Cartable\?tab|Cartable/Index\?'
-          status=0
-          git grep -n -I -E "$pattern" -- . ':!**/Migrations/**' ':!**/wwwroot/lib/**' ':!**/wwwroot/assets/**' ':!docs/**' ':!**/*.min.js' ':!**/*.min.css' ':!.github/**' || status=$?
-          if [ "$status" -gt 1 ]; then exit "$status"; fi

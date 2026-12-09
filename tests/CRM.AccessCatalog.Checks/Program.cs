@@ -8,15 +8,15 @@ void Check(bool condition, string name)
     Console.WriteLine("PASS " + name);
     checks++;
 }
-Check(new CartableAccessState { FinancialDeal = true }.PreferredTab == "TDealsId", "Deal-only capability opens the independent module");
-Check(new CartableAccessState { ManagingTransfer = true }.PreferredTab == "TTransfersId", "Transfer-only capability opens the independent module");
-Check(new CartableAccessState { FinancialInvoice = true, CanApproveInvoice = true, FinancialDeal = true }.PreferredTab == "TInvoicesId", "Independent invoice module is preferred");
-Check(new CartableAccessState { FinancialInvoice = true, CanApproveInvoice = true }.Invoice, "View plus any approval exposes the invoice module");
-Check(!new CartableAccessState { FinancialInvoice = true }.CanOpen, "Accountancy View alone cannot open a work queue");
-Check(!new CartableAccessState { CanApproveInvoice = true }.Invoice, "Approval without View cannot open invoices");
-Check(!new CartableAccessState { FinancialRequest = true }.Invoice, "Request payment does not expose invoices");
-Check(new CartableAccessState { ManagingRequest = true, ManagingTransfer = true }.PreferredTab == "TRequestAmountsId", "Unified request queue remains the default");
-Check(new CartableAccessState { FinancialRequest = true }.PreferredTab == "TRequestAmountsId", "Payment-only user opens unified requests");
+Check(new CartableAccessState { CanApproveDealFinancial = true }.PreferredTab == "TDealsId", "Deal-only capability opens the independent module");
+Check(new CartableAccessState { CanApproveTransfer = true }.PreferredTab == "TTransfersId", "Transfer-only capability opens the independent module");
+Check(new CartableAccessState { CanViewAccountancy = true, CanApproveAccountancy = true, CanApproveDealFinancial = true }.PreferredTab == "TInvoicesId", "Independent invoice module is preferred");
+Check(new CartableAccessState { CanViewAccountancy = true, CanApproveAccountancy = true }.Invoice, "View plus any approval exposes the invoice module");
+Check(!new CartableAccessState { CanViewAccountancy = true }.CanOpen, "Accountancy View alone cannot open a work queue");
+Check(!new CartableAccessState { CanApproveAccountancy = true }.Invoice, "Approval without View cannot open invoices");
+Check(!new CartableAccessState { CanPayRequestAmount = true }.Invoice, "Request payment does not expose invoices");
+Check(new CartableAccessState { CanApproveRequestAmount = true, CanApproveTransfer = true }.PreferredTab == "TRequestAmountsId", "Unified request queue remains the default");
+Check(new CartableAccessState { CanPayRequestAmount = true }.PreferredTab == "TRequestAmountsId", "Payment-only user opens unified requests");
 Check(!new CartableAccessState().RequestAmount, "No request workflow capability means no request queue");
 Check(new CartableAccessState().PreferredTab == null, "No work queue has no preferred tab");
 var me = Guid.NewGuid().ToString();
