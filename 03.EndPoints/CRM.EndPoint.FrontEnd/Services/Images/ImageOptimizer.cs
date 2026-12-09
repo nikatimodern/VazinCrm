@@ -23,7 +23,7 @@ public static class ImageOptimizer
         using var data = SKData.CreateCopy(input);
         using var codec = SKCodec.Create(data);
         if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png or SKEncodedImageFormat.Webp) ||
-            codec.FrameCount != 1)
+            codec.FrameCount > 1)
             throw new InvalidDataException("Unsupported or animated image.");
 
         var info = codec.Info;

@@ -86,8 +86,8 @@ jobs:
         run: dotnet run --project tests/CRM.AccessCatalog.Checks/CRM.AccessCatalog.Checks.csproj
       - name: Access permission unit tests
         run: dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~AttachmentAccessRulesTests|FullyQualifiedName~PermissionAssignmentRulesTests|FullyQualifiedName~MutationEndpointSecurityTests" --logger "console;verbosity=normal"
-      - name: Profile image encoding tests
-        run: dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~ProfileImageOptimizerTests" --logger "console;verbosity=normal"
+      - name: Profile image encoding and unmodified attachment storage tests
+        run: dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --filter "FullyQualifiedName~ProfileImageOptimizerTests|FullyQualifiedName~OriginalAttachmentStorageTests" --logger "console;verbosity=normal"
       - name: Build offline profile image migration utility
         run: dotnet build scripts/OptimizeProfileImages/OptimizeProfileImages.csproj
       - name: Cashier and payment tracking regressions
@@ -163,6 +163,10 @@ jobs:
           done
           echo "New or changed filter bypass lines (requires semantic review):"
           comm -13 "$RUNNER_TEMP/filters-FETCH_HEAD.sorted" "$RUNNER_TEMP/filters-HEAD.sorted"
+          echo "Image optimizer callers (profile uploads and offline profile migration only):"
+          status=0
+          git grep -n -E 'CompressImage[[:space:]]*\(|OptimizeSquareWebp[[:space:]]*\(' -- '*.cs' ':!**/Migrations/**' || status=$?
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
           echo "Legacy profile binary references:"
           status=0
           git grep -n -i -w 'PersonImage' -- '*.cs' '*.cshtml' '*.js' ':!**/Migrations/**' ':!**/wwwroot/lib/**' ':!**/*.min.js' || status=$?

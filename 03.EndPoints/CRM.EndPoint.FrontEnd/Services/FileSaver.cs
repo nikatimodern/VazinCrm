@@ -119,6 +119,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
             return @"\Uploaded\ContractAtt\" + fileName;
         }*/
 
+        // Attachments are source documents: preserve the original bytes and extension.
         private string SaveFile(byte[] fileBytes, string fileName, string fileExten, string folder)
         {
             if (fileBytes == null || fileBytes.Length == 0 || string.IsNullOrWhiteSpace(fileExten)) return null;
@@ -134,6 +135,7 @@ namespace CRM.EndPoint.FrontEnd.Services {
             return $@"\{relativePath.Replace('/', '\\')}\{fileName}";
         }
 
+        // Financial and other document attachments must never pass through an image optimizer.
         public string CreateFileAtt1(byte[] fileBytes, string fileName, string fileExten, string folder)
         {
             if (fileBytes == null || fileBytes.Length <= 0) return null;
