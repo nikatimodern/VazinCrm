@@ -986,15 +986,15 @@ public sealed partial class TaxationSqlTests
         var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
         var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
         users.Users.AddRange(actor, other);
-        foreach (var entity in new[] { "PreFactor", "Accountancy" })
+        foreach (var permissionEntity in new[] { "PreFactor", "Accountancy" })
             users.AccessUserPermissions.Add(new()
             {
                 UserId = actor.Id, IsAllowed = true,
-                Scope = entity == "Accountancy" ? AccessScopes.Own : AccessScopes.All,
+                Scope = permissionEntity == "Accountancy" ? AccessScopes.Own : AccessScopes.All,
                 AccessPermission = new()
                 {
                     Key = "View", SupportsScope = true,
-                    AccessEntity = new() { Key = entity, DbContextName = "Fixture", ModelFullName = entity }
+                    AccessEntity = new() { Key = permissionEntity, DbContextName = "Fixture", ModelFullName = permissionEntity }
                 }
             });
         await users.SaveChangesAsync(Ct);
