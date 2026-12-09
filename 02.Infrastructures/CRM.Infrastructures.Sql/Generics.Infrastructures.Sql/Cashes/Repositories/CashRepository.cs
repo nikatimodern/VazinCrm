@@ -110,9 +110,9 @@ public sealed class CashRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalo
         await (await VisibleBalancesAsync(ct)).Where(x => db.Cashiers.Any(c => c.Id == x.CashierId && c.UserId == userId)).OrderBy(x => x.Title).ToListAsync(ct);
 
     public async Task<bool> HasCashierHistoryAsync(Guid cashierId, CancellationToken ct) =>
-        await db.Accountancies.IgnoreQueryFilters().AnyAsync(a => a.CashierId == cashierId, ct)
-        || await db.Cashes.IgnoreQueryFilters().AnyAsync(c => c.CashierId == cashierId, ct)
-        || await db.RequestAmounts.IgnoreQueryFilters().AnyAsync(r => r.TargetPersonId == cashierId && r.RequestAmountType == CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum.تنخواه, ct);
+        await db.Accountancies.AnyAsync(a => a.CashierId == cashierId, ct)
+        || await db.Cashes.AnyAsync(c => c.CashierId == cashierId, ct)
+        || await db.RequestAmounts.AnyAsync(r => r.TargetPersonId == cashierId && r.RequestAmountType == CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum.تنخواه, ct);
 
     // Deletion is a soft delete; historical deleted records remain linked for audit.
     public async Task<bool> HasCashierActiveTransactionsAsync(Guid cashierId, CancellationToken ct) =>

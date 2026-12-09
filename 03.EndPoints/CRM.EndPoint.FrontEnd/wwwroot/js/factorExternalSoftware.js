@@ -1023,7 +1023,7 @@ document.addEventListener("click", async event => {
         state.completedCount++;
         if (result.dateCheckFailed) {
             toastifyError("فاکتور منتقل شد؛ بررسی تاریخ مقصد انجام نشد.");
-        } else if (result.dateMismatch) {
+        } else if (result.dateMismatch?.canUpdateErpDate === true) {
             const mismatch = result.dateMismatch;
             const answer = await Swal.fire({
                 target: document.getElementById("sendFactorToExternalSoftwareModal"),

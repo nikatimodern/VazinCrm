@@ -19,7 +19,7 @@ using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Commands.DeleteCashier;
 public sealed record DeleteCashierCommand(Guid Id) : ICommand<CashOutcome>;
-public sealed class DeleteCashierCommandHandler(ICashRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit, ICashEffects effects) : ICommandHandler<DeleteCashierCommand, CashOutcome>
+public sealed class DeleteCashierCommandHandler(ICashRepository repository, CurrentActor actor, IApplicationDates dates, IApplicationAudit audit) : ICommandHandler<DeleteCashierCommand, CashOutcome>
 {
     public async Task<CashOutcome> HandleAsync(DeleteCashierCommand request, CancellationToken ct)
     {
@@ -40,9 +40,6 @@ public sealed class DeleteCashierCommandHandler(ICashRepository repository, Curr
             item.ModifyDateTxt = dates.PersianNow();
             item.UserModify = user.FullName;
             item.UserModifyID = user.Id;
-            var otherAccounts = await repository.GetOwnCashiersAsync(item.UserId.ToString(), ct);
-            if (!otherAccounts.Any(c => c.Value != item.Id))
-                await effects.SetCashierRoleAsync(item.UserId, false, ct);
             repository.RemoveCashierMappings(item);
             await audit.LogAsync(item, null, LogActionEnum.حذف, user, ct);
             await repository.SaveAsync(ct);

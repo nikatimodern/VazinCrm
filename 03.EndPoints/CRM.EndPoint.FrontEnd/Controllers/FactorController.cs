@@ -4435,7 +4435,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                             erpDate = erpDate.HasValue ? dtService.GetDatePersian(erpDate.Value) : parent.Date,
                             externalDate = dtService.GetDatePersian(destinationDate),
                             expectedErpDate = parent.Date,
-                            expectedErpDateMiladi = parent.DateMiladi
+                            expectedErpDateMiladi = parent.DateMiladi,
+                            canUpdateErpDate = await CanF("ExportExternal", parent.Id) && await CanF("EditFinancial", parent.Id)
                         }
                     });
                 }
@@ -4462,7 +4463,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public sealed record ExternalFactorDateRequest(Guid FactorId, Guid ExternalSoftwareId, Guid MappingId,
             string ExpectedErpDate, DateTime? ExpectedErpDateMiladi, string ExternalDate);
 
-        [Authorize(Roles = FinancialExportRoles)]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateFactorDateFromExternalSoftware(
@@ -4472,6 +4473,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 || request.ExternalSoftwareId == Guid.Empty || request.MappingId == Guid.Empty
                 || string.IsNullOrWhiteSpace(request.ExternalDate))
                 return BadRequest("اطلاعات تغییر تاریخ معتبر نیست.");
+            if (!await CanF("ExportExternal", request.FactorId) || !await CanF("EditFinancial", request.FactorId))
+                return Forbid();
 
             try
             {
@@ -4511,6 +4514,9 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     x.Status != CRM.Core.Domain.Taxation.TaxDispatchStatus.Rejected, ct))
                     return Conflict("فاکتور دارای سابقه ارسال فعال به سامانه مؤدیان است؛ تغییر تاریخ امکان‌پذیر نیست.");
 
+                if (!await CanF("ExportExternal", factor.Id) || !await CanF("EditFinancial", factor.Id) ||
+                    !await documentAccess.IsWriteAuthorityCurrentAsync(ct)) return Forbid();
+
                 var oldFactor = (Factor)db.Entry(factor).CurrentValues.ToObject();
                 factor.Date = destinationText;
                 factor.DateMiladi = destinationDate.Date;
@@ -4524,6 +4530,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     return BadRequest("ثبت تاریخچه تغییر تاریخ انجام نشد.");
 
                 await db.SaveChangesAsync(ct);
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(ct)) return Forbid();
                 await transaction.CommitAsync(ct);
                 return Ok(new { date = destinationText });
             }

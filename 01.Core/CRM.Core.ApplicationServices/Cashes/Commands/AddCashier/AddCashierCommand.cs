@@ -19,7 +19,7 @@ using CRM.Core.ApplicationServices.Cashes.Services;
 
 namespace CRM.Core.ApplicationServices.Cashes.Commands.AddCashier;
 public sealed record AddCashierCommand(Cashier Model) : ICommand<CashOutcome>;
-public sealed class AddCashierCommandHandler(ICashRepository repository, CurrentActor actor, ICashEffects effects) : ICommandHandler<AddCashierCommand, CashOutcome>
+public sealed class AddCashierCommandHandler(ICashRepository repository, CurrentActor actor) : ICommandHandler<AddCashierCommand, CashOutcome>
 {
     public async Task<CashOutcome> HandleAsync(AddCashierCommand request, CancellationToken ct)
     {
@@ -33,7 +33,6 @@ public sealed class AddCashierCommandHandler(ICashRepository repository, Current
             model.UserCreator = user.FullName;
             model.UserCreatorID = user.Id;
             repository.AddCashier(model);
-            await effects.SetCashierRoleAsync(model.UserId, true, ct);
             await repository.SaveAsync(ct);
             await repository.CommitAsync(ct);
             return new(200);
