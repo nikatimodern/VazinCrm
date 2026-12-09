@@ -9,7 +9,6 @@ using CRM.Core.ApplicationServices.Workspaces.Queries.GetWorkspacePage;
 using CRM.Core.ApplicationServices.Accountancies.Dtos;
 using CRM.Core.Domain.Accountancies.Entities;
 using CRM.Core.Domain.Accountancies.Enum;
-using CRM.Core.Domain.Cartables.Enums;
 using CRM.Core.Domain.Querying;
 using CRM.EndPoint.FrontEnd.Models;
 using CRM.EndPoint.FrontEnd.Models.Accountancy;
@@ -130,8 +129,7 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
     {
         if (!(await access.GetCartableAccessAsync(ct)).Invoice) return Forbid();
         if (!ModelState.IsValid || !ValidInvoiceFilter(model)) return BadRequest();
-        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(model.serVal, CartableEnum.کارشناس_مالی,
-            model.Type, model.PayType, Page: model.Page, Filter: model.ToApplicationFilter()), ct));
+        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(model.serVal, model.Type, model.PayType, Page: model.Page, Filter: model.ToApplicationFilter()), ct));
     }
 
     [HttpPost, Authorize(Policy = "NotCustomerOnly")]
@@ -160,10 +158,9 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
     [HttpGet, Authorize(Policy = "NotCustomerOnly")]
     public async Task<IActionResult> GetReceivedCheckPaymentsPartial(string serVal, int type = 1, CancellationToken ct = default)
     {
-        if (!await access.HasViewAsync("Check", ct) || !(await access.GetCartableAccessAsync(ct)).Invoice) return Forbid();
+        if (!await access.HasViewAsync("Check", ct) || !await access.HasViewAsync("Accountancy", ct)) return Forbid();
         if (type is not (-1 or 1 or 2 or 3)) return BadRequest();
-        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal,
-            CartableEnum.کارشناس_مالی, type, PayTypeEnum.چکی), ct));
+        return Ok(await dispatcher.QueryAsync(new GetAccountancyCartableQuery(serVal, type, PayTypeEnum.چکی), ct));
     }
 
     [HttpGet]

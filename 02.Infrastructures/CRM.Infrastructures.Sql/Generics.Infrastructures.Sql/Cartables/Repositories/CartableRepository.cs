@@ -73,10 +73,10 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             factor.ExternalTransferCount = transferCounts.GetValueOrDefault(factor.Id);
         }
     }
-    private async Task<IQueryable<PreFactor>> ScopedPreFactorListAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct)
+    private async Task<IQueryable<PreFactor>> ScopedPreFactorListAsync(QueryFilter filter, bool exportExcel, int searchNumber, CancellationToken ct)
     {
         var pListQ = await access.PreFactorsAsync(db.PreFactors.Include(p => p.Deal).Include(p => p.CustomerEntity).OrderByDescending(p => p.DateMiladi).ThenByDescending(p => p.CreateDate), "View", ct);
-        if (scope.ExportExcel) pListQ = await access.PreFactorsAsync(pListQ, "ExportExcel", ct);
+        if (exportExcel) pListQ = await access.PreFactorsAsync(pListQ, "ExportExcel", ct);
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var ser = filter.Search;
@@ -101,17 +101,17 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         return pListQ.AsNoTracking();
     }
 
-    public async Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct)
+    public async Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, bool exportExcel, int searchNumber, CancellationToken ct)
     {
-        var query = await ScopedPreFactorListAsync(filter, scope, searchNumber, ct);
+        var query = await ScopedPreFactorListAsync(filter, exportExcel, searchNumber, ct);
         if (!filter.HasFilter) query = query.Take(50);
         return await query.ToListAsync(ct);
     }
 
-    public async Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, CartableReadScope scope, int searchNumber,
+    public async Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, bool exportExcel, int searchNumber,
         CartablePreFactorListOptions options, CancellationToken ct)
     {
-        var query = await ScopedPreFactorListAsync(filter with { Type = 0 }, scope, searchNumber, ct);
+        var query = await ScopedPreFactorListAsync(filter with { Type = 0 }, exportExcel, searchNumber, ct);
         if (options.Stage is int stage)
             query = query.Where(p => p.Pftype == stage);
         // A pending queue is the intersection of View and exact record approval authority.
@@ -127,20 +127,20 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             query = pending;
         var total = await query.CountAsync(ct);
         var counts = new Dictionary<int, int> { [selectedStatus] = total };
-        if (!scope.ExportExcel && selectedStatus != 1)
+        if (!exportExcel && selectedStatus != 1)
             counts[1] = await pending.CountAsync(ct);
         const int size = 50;
         var page = Math.Clamp(options.Page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
         var ordered = query.OrderByDescending(p => p.ModifyDate).ThenByDescending(p => p.CreateDate).ThenBy(p => p.Id);
-        var data = scope.ExportExcel
+        var data = exportExcel
             ? await ordered.ToListAsync(ct)
             : await ordered.Skip((page - 1) * size).Take(size).ToListAsync(ct);
         return new(data, total, page, size) { FilterCounts = counts };
     }
 
-    public async Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct)
+    public async Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, bool exportExcel, int searchNumber, CancellationToken ct)
     {
-        var query = ApplyFactorSearch(await ScopedFactorsAsync(filter, customerId, scope, ct), filter.Search, searchNumber)
+        var query = ApplyFactorSearch(await ScopedFactorsAsync(filter, customerId, exportExcel, ct), filter.Search, searchNumber)
             .OrderByDescending(f => f.DateMiladi).ThenByDescending(f => f.CreateDate).AsQueryable();
         if (!filter.HasFilter && string.IsNullOrWhiteSpace(filter.Search) && string.IsNullOrEmpty(filter.EntityId))
             query = query.Take(50);
@@ -150,10 +150,10 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         return factors;
     }
 
-    private async Task<IQueryable<Factor>> ScopedFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, CancellationToken ct)
+    private async Task<IQueryable<Factor>> ScopedFactorsAsync(QueryFilter filter, Guid? customerId, bool exportExcel, CancellationToken ct)
     {
         var query = await access.FactorsAsync(db.Factors.AsNoTracking().AsQueryable(), "View", ct);
-        if (scope.ExportExcel) query = await access.FactorsAsync(query, "ExportExcel", ct);
+        if (exportExcel) query = await access.FactorsAsync(query, "ExportExcel", ct);
         if (filter.HasFilter)
             query = query.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.SelerId);
 
@@ -199,7 +199,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
     }
 
     public async Task<IReadOnlyList<CartableExternalInvoiceGroup>> GetExternalInvoiceGroupsAsync(
-        QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct)
+        QueryFilter filter, Guid? customerId, bool exportExcel, int searchNumber, CancellationToken ct)
     {
         var groups = new List<CartableExternalInvoiceGroup>();
         if (!await access.HasAsync("Factor", "ViewExternal", ct)) return groups;
@@ -326,12 +326,12 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
     }
 
     public async Task<IList<Factor>> GetMappedFactorsByInvoiceNumberAsync(
-        QueryFilter filter, Guid? customerId, CartableReadScope scope, int number,
+        QueryFilter filter, Guid? customerId, bool exportExcel, int number,
         IReadOnlyList<CartableExternalInvoiceGroup> groups, CancellationToken ct)
     {
         var factorIds = new HashSet<Guid>();
 
-        var eligible = await ScopedFactorsAsync(filter, customerId, scope, ct);
+        var eligible = await ScopedFactorsAsync(filter, customerId, exportExcel, ct);
         var eligibleIds = eligible.Select(f => f.Id);
         foreach (var group in groups.Where(g => !g.Unavailable))
         {

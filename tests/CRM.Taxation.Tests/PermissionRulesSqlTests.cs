@@ -1033,22 +1033,20 @@ public sealed partial class TaxationSqlTests
             Assert.Equal(4, details[pf.Id].VisibleStatementCount);
         }
         var repository = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, access);
-        var invoices = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, 1, null, Ct);
+        var invoices = await repository.GetCartableAsync(null, 0, 1, null, Ct);
         Assert.Equal(6, invoices.Items.Count);
         Assert.Equal(6, invoices.FilterCounts[1]);
         Assert.All(invoices.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
         Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.تهاتری);
         Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.چکی);
         Assert.False((await access.GetCartableAccessAsync(Ct)).Invoice);
-        var filtered = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
-            1, PayTypeEnum.تهاتری, Ct, AcEnum.واریزی, 99);
+        var filtered = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, AcEnum.واریزی, 99);
         Assert.Equal(1, filtered.Page);
         Assert.Equal(50, filtered.PageSize);
         Assert.Equal(2, filtered.TotalCount);
         Assert.Equal(2, filtered.FilterCounts[1]);
         Assert.All(filtered.Items, row => Assert.Equal(PayTypeEnum.تهاتری, row.PayType));
-        var empty = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
-            1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 2);
+        var empty = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 2);
         Assert.Empty(empty.Items);
         Assert.Equal(0, empty.TotalCount);
         Assert.Equal(1, empty.Page);
@@ -1064,10 +1062,8 @@ public sealed partial class TaxationSqlTests
             Return(actor.Id, AccStatusEnum.تایید_شده), Return(actor.Id, AccStatusEnum.رد_شده));
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
-        var page1 = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
-            1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 1);
-        var page2 = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
-            1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 2);
+        var page1 = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 1);
+        var page2 = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 2);
         Assert.Equal(51, page1.TotalCount);
         Assert.Equal(53, page1.FilterCounts[-1]);
         Assert.Equal(51, page1.FilterCounts[1]);
@@ -1080,14 +1076,12 @@ public sealed partial class TaxationSqlTests
 
         var filter = new QueryFilter(null, 0, 0, null, true, false, null, true,
             new DateTime(2026, 12, 1), new DateTime(2026, 12, 2).AddTicks(-1), true, actor.Id);
-        var filteredPage = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
-            1, PayTypeEnum.تهاتری, Ct, page: 1, filter: filter);
+        var filteredPage = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, page: 1, filter: filter);
         Assert.Equal(51, filteredPage.TotalCount);
         Assert.Equal(50, filteredPage.Items.Count);
         Assert.Equal(53, filteredPage.FilterCounts[-1]);
         Assert.False(await access.CanExportExcelAsync("Accountancy", Ct));
-        var deniedExport = await repository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
-            1, PayTypeEnum.تهاتری, Ct, filter: filter, exportExcel: true);
+        var deniedExport = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, filter: filter, exportExcel: true);
         Assert.Empty(deniedExport.Items);
 
         var entity = await users.AccessEntities.SingleAsync(e => e.Key == "Accountancy", Ct);
@@ -1101,8 +1095,7 @@ public sealed partial class TaxationSqlTests
         var exportAccess = new DocumentAccessService(new RuleSubject(actor.Id), exportScopes, db, new SalesDocumentAccess(exportScopes));
         Assert.True(await exportAccess.CanExportExcelAsync("Accountancy", Ct));
         var exportRepository = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, exportAccess);
-        var exported = await exportRepository.GetCartableAsync(null, 0, CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی,
-            1, PayTypeEnum.تهاتری, Ct, filter: filter, exportExcel: true);
+        var exported = await exportRepository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, filter: filter, exportExcel: true);
         Assert.Equal(51, exported.Items.Count);
         Assert.True(page1.Items.Concat(page2.Items).Select(row => row.Id).ToHashSet().SetEquals(exported.Items.Select(row => row.Id)));
         Assert.All(exported.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
@@ -1156,21 +1149,17 @@ public sealed partial class TaxationSqlTests
         Assert.Contains(linked, row => row.Id == otherDeposit.Id);
         Assert.All(linked, row => Assert.True(row.PayType is PayTypeEnum.نقدی or PayTypeEnum.تهاتری));
         var exactRepo = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, exact);
-        var exactExport = await exactRepo.GetCartableAsync(null, 0,
-            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, null, Ct, exportExcel: true);
+        var exactExport = await exactRepo.GetCartableAsync(null, 0, -1, null, Ct, exportExcel: true);
         Assert.True(exactRows.Select(row => row.Id).ToHashSet().SetEquals(exactExport.Items.Select(row => row.Id)));
-        var barterPage = await exactRepo.GetCartableAsync(null, 0,
-            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, 1, PayTypeEnum.تهاتری, Ct, page: 1);
+        var barterPage = await exactRepo.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, page: 1);
         Assert.Equal(exactRows.Count(row => row.PayType == PayTypeEnum.تهاتری), barterPage.FilterCounts[-1]);
         Assert.Equal(exactRows.Count(row => row.PayType == PayTypeEnum.تهاتری &&
             row.Status is AccStatusEnum.ثبت_اولیه or AccStatusEnum.در_دست_تایید), barterPage.TotalCount);
         Assert.All(barterPage.Items, row => Assert.Equal(PayTypeEnum.تهاتری, row.PayType));
-        var forbiddenPage = await exactRepo.GetCartableAsync(null, 0,
-            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, PayTypeEnum.چکی, Ct, page: 1);
+        var forbiddenPage = await exactRepo.GetCartableAsync(null, 0, -1, PayTypeEnum.چکی, Ct, page: 1);
         Assert.Empty(forbiddenPage.Items);
         Assert.All(forbiddenPage.FilterCounts.Values, count => Assert.Equal(0, count));
-        var forbiddenExport = await exactRepo.GetCartableAsync(null, 0,
-            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, PayTypeEnum.چکی, Ct, exportExcel: true);
+        var forbiddenExport = await exactRepo.GetCartableAsync(null, 0, -1, PayTypeEnum.چکی, Ct, exportExcel: true);
         Assert.Empty(forbiddenExport.Items);
 
         // Approval alone cannot restore access after the exact View grant is denied.
@@ -1186,8 +1175,7 @@ public sealed partial class TaxationSqlTests
         Assert.False(await denied.CanViewAccountancyPaymentTypeAsync(PayTypeEnum.تهاتری, Ct));
         Assert.Empty(await denied.AllowedIdsAsync("Accountancy", "Approve", exactIds, Ct));
         var deniedRepo = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, denied);
-        var revokedBarterPage = await deniedRepo.GetCartableAsync(null, 0,
-            CRM.Core.Domain.Cartables.Enums.CartableEnum.کارشناس_مالی, -1, PayTypeEnum.تهاتری, Ct, page: 1);
+        var revokedBarterPage = await deniedRepo.GetCartableAsync(null, 0, -1, PayTypeEnum.تهاتری, Ct, page: 1);
         Assert.Empty(revokedBarterPage.Items);
         Assert.All(revokedBarterPage.FilterCounts.Values, count => Assert.Equal(0, count));
     }

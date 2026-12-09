@@ -18,14 +18,13 @@ public sealed class GetCartablePreFactorsQueryHandler(ICartableRepository reposi
     {
         await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
-        var scope = new CartableReadScope(request.ExportExcel);
         var searchNumber = effects.ParseNumber(filter.Search);
         if (request.ListOptions is { } options)
         {
-            var page = await repository.GetPreFactorPageAsync(filter, scope, searchNumber, options, ct);
+            var page = await repository.GetPreFactorPageAsync(filter, request.ExportExcel, searchNumber, options, ct);
             return new(page.Data, await repository.GetSettingsAsync(ct)) { Page = page };
         }
-        var factors = await repository.GetPreFactorsAsync(filter, scope, searchNumber, ct);
+        var factors = await repository.GetPreFactorsAsync(filter, request.ExportExcel, searchNumber, ct);
         if (!request.ExportExcel && request.PrepareLegacyDetails) await effects.FillPreFactorDetailsAsync(factors, ct);
         return new(factors, await repository.GetSettingsAsync(ct));
     }

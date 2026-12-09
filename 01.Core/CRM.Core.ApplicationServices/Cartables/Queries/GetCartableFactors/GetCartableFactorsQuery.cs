@@ -19,18 +19,17 @@ public sealed class GetCartableFactorsQueryHandler(ICartableRepository repositor
     {
         await actor.GetAsync(ct);
         var filter = QueryFilterResolver.Resolve(request.Filter, dates);
-        var scope = new CartableReadScope(request.ExportExcel);
         var searchNumber = effects.ParseNumber(filter.Search);
-        var factors = await repository.GetFactorsAsync(filter, request.CustomerId, scope, searchNumber, ct);
+        var factors = await repository.GetFactorsAsync(filter, request.CustomerId, request.ExportExcel, searchNumber, ct);
         IReadOnlyList<CartableExternalInvoiceGroup>? groups = null;
         Guid? autoOpenFactorId = null;
         if (request.IncludeExternal && await access.HasAsync("Factor", "ViewExternal", ct))
         {
-            groups = await repository.GetExternalInvoiceGroupsAsync(filter, request.CustomerId, scope, searchNumber, ct);
+            groups = await repository.GetExternalInvoiceGroupsAsync(filter, request.CustomerId, request.ExportExcel, searchNumber, ct);
             if (!string.IsNullOrWhiteSpace(filter.Search))
             {
                 var mappedFactors = await repository.GetMappedFactorsByInvoiceNumberAsync(
-                    filter, request.CustomerId, scope, 0, groups, ct);
+                    filter, request.CustomerId, request.ExportExcel, 0, groups, ct);
                 var directMatches = factors.ToList();
                 factors = mappedFactors.Concat(directMatches)
                     .DistinctBy(f => f.Id).ToList();

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using CRM.Core.Domain.Accountancies.Entities;
 using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.Attachments.Entities;
-using CRM.Core.Domain.Cartables.Enums;
 using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.PreFactors.Rules;
 using CRM.Core.Domain.Deals.Entities;
@@ -177,12 +176,10 @@ public sealed class AccountancyRepository(CRMContextDb db, CRM.Core.Domain.Acces
         return new(await query.ToListAsync(ct), pf, deal);
     }
 
-    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, CartableEnum cartable, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null, QueryFilter? filter = null, bool exportExcel = false)
+    public async Task<AccountancyCartable> GetCartableAsync(string? serVal, int searchNumber, int type, PayTypeEnum? payType, CancellationToken ct, AcEnum? accType = null, int? page = null, QueryFilter? filter = null, bool exportExcel = false)
     {
         var baseQuery = await access.ApplyAsync(db.Accountancies.AsNoTracking().Include(x => x.Deal).Include(x => x.AccountancyTransfer).ForPreFactor().OrderByDescending(x => x.CreateDate), "View", ct);
         // Listing is governed by View; approval permissions apply to individual actions.
-        if (cartable == CartableEnum.کارشناس_تامین)
-            baseQuery = baseQuery.OnlyTamin();
 
         if (accType.HasValue)
             baseQuery = baseQuery.Where(f => f.AccType == accType.Value);

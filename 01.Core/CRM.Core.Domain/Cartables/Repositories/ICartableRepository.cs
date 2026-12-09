@@ -11,7 +11,6 @@ using CRM.Core.Domain.Sepidar.Invoices.Entities;
 
 namespace CRM.Core.Domain.Cartables.Repositories;
 public sealed record CartableExternalInvoiceGroup(Guid SoftwareId, string Title, IList<Invoice> Invoices, bool Unavailable = false, IReadOnlyDictionary<int, Guid[]>? ParentIds = null);
-public sealed record CartableReadScope(bool ExportExcel = false);
 public sealed record CartablePreFactorListOptions(int? Stage, int Page = 1, int ApprovalStatus = -1);
 public sealed record CartablePreFactorPage(IList<PreFactor> Data, int TotalCount, int Page, int PageSize)
 {
@@ -24,12 +23,12 @@ public sealed record CartablePreFactors(IList<PreFactor> Data, ASetting? Setting
 public interface ICartableRepository
 {
     Task<ASetting?> GetSettingsAsync(CancellationToken ct);
-    Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, CartableReadScope scope, int searchNumber, CancellationToken ct);
-    Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, CartableReadScope scope, int searchNumber,
+    Task<IList<PreFactor>> GetPreFactorsAsync(QueryFilter filter, bool exportExcel, int searchNumber, CancellationToken ct);
+    Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, bool exportExcel, int searchNumber,
         CartablePreFactorListOptions options, CancellationToken ct);
-    Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct);
-    Task<IReadOnlyList<CartableExternalInvoiceGroup>> GetExternalInvoiceGroupsAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int searchNumber, CancellationToken ct);
-    Task<IList<Factor>> GetMappedFactorsByInvoiceNumberAsync(QueryFilter filter, Guid? customerId, CartableReadScope scope, int number, IReadOnlyList<CartableExternalInvoiceGroup> groups, CancellationToken ct);
+    Task<IList<Factor>> GetFactorsAsync(QueryFilter filter, Guid? customerId, bool exportExcel, int searchNumber, CancellationToken ct);
+    Task<IReadOnlyList<CartableExternalInvoiceGroup>> GetExternalInvoiceGroupsAsync(QueryFilter filter, Guid? customerId, bool exportExcel, int searchNumber, CancellationToken ct);
+    Task<IList<Factor>> GetMappedFactorsByInvoiceNumberAsync(QueryFilter filter, Guid? customerId, bool exportExcel, int number, IReadOnlyList<CartableExternalInvoiceGroup> groups, CancellationToken ct);
     Task<List<Factor>?> GetModalFactorsAsync(Guid id, int type, CancellationToken ct);
     Task<int> GetUnreadChatsAsync(string userId, CancellationToken ct);
 }
