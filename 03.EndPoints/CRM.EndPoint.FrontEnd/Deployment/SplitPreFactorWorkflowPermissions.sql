@@ -23,7 +23,7 @@ DECLARE @Map TABLE(SourceKey nvarchar(64), TargetKey nvarchar(64) PRIMARY KEY,
     Title nvarchar(150), [Description] nvarchar(1000));
 INSERT INTO @Map VALUES
 (N'ApproveTamin', N'RejectTamin', N'عدم تأیید تأمین', N'عدم تأیید، لغو تأیید و لغو تأیید همراه با بازگشت تأمین'),
-(N'ApproveSales', N'RejectSales', N'عدم تأیید فروش', N'عدم تأیید پیش‌فاکتور در مرحله فروش'),
+(N'ApproveSales', N'RejectSales', N'عدم تأیید مدیر فروش', N'عدم تأیید پیش‌فاکتور در مرحله مدیر فروش'),
 (N'ApproveFinancial', N'RejectFinancial', N'عدم تأیید مالی', N'عدم تأیید، لغو تأیید و لغو تأیید همراه با بازگشت مالی'),
 (N'EditSupply', N'EditSalesAmount', N'تعیین بهای فروش', N'ثبت و ویرایش بهای فروش اقلام پیش‌فاکتور'),
 (N'ChangeStatus', N'Complete', N'اتمام کار پیش‌فاکتور', N'انتقال از مرحله تولید به تحویل'),

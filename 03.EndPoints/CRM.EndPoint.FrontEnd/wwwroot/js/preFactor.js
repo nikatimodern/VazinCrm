@@ -750,7 +750,7 @@ const submitPreFactorOk = async () => {
 
 async function runSharedPreFactorWorkflow(id, operation) {
     const operations = {
-        ApproveSales: ["ApproveSales", "تأیید فروش"],
+        ApproveSales: ["ApproveSales", "تأیید مدیر فروش"],
         ApproveFinancial: ["ApproveFinancial", "تأیید مالی"],
         RejectFinancial: ["RejectFinancial", "لغو تأیید مالی"],
         RejectTaminExpert: ["RejectTamin", "لغو تأیید تأمین"]
