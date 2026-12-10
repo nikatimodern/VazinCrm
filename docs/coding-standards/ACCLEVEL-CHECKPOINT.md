@@ -469,3 +469,6 @@ Reviewed loop/query candidates in the Factor, Order, Deal, Supply, Accountancy, 
 ### Stage 10.4 — regression coverage and deferred work
 
 Add isolated SQL tests for one-command financial aggregate (multiple invoices, another PF, deleted invoice/receipt, return exclusion, empty result and nullable credit) and one-command deal-supply lookup (active and deleted parents/children plus another deal). CI uses existing disposable LocalDB job; no production writes. Cash enrichment retains existing scope and field shape, bounded by actual result IDs. Index and Query Store work remains explicitly deferred. Stage 10.5 may start after latest automated checks pass; production timing, full system-wide performance profiling and live Sepidar execution plans are separate follow-up work.
+
+
+Cash list regression adds two separately mapped cash records, verifies mapping labels across pages and verifies empty pages skip all enrichment queries. No index or Query Store changes. The remaining production measurement work is tracked separately; this scoped source optimization is ready for stage 10.5 once CI passes, not a claim that the entire ERP has no further N+1 or performance bottlenecks.

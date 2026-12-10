@@ -1520,6 +1520,54 @@ public sealed partial class TaxationSqlTests
         Assert.Contains("[Supplies]", counter.Commands[0]);
     }
 
+    [TaxationSqlFact]
+    public async Task CashPageEnrichmentReadsOnlyReturnedMappingsAndSkipsEmptyPages()
+    {
+        var counter = new PerformanceReadInterceptor();
+        await using var db = new CRM.Infrastructures.Sql.CRMContextDb(
+            new DbContextOptionsBuilder<CRM.Infrastructures.Sql.CRMContextDb>(options).AddInterceptors(counter).Options);
+        var center = new CRM.Core.Domain.Cashes.Entities.BaseCenterCash { Id = Guid.NewGuid(), Title = "Fixture center" };
+        var title = new CRM.Core.Domain.Cashes.Entities.BaseCash { Id = Guid.NewGuid(), CostTitle = "Fixture title" };
+        var actor = Guid.NewGuid().ToString();
+        CRM.Core.Domain.Cashes.Entities.Cash Row(decimal amount) => new()
+        {
+            Id = Guid.NewGuid(), CostCenterId = center.Id, CostTitleId = title.Id,
+            Amount = amount, UserCreatorID = actor, Status = CRM.Core.Domain.Cashes.Enums.CashStatusEnum.تایید_شده
+        };
+        var first = Row(10);
+        var second = Row(20);
+        var software1 = new CRM.Core.Domain.ExternalSoftwares.Entites.ExternalSoftware { Id = Guid.NewGuid(), Title = "Fixture A" };
+        var software2 = new CRM.Core.Domain.ExternalSoftwares.Entites.ExternalSoftware { Id = Guid.NewGuid(), Title = "Fixture B" };
+        db.AddRange(center, title, first, second, software1, software2);
+        foreach (var (cash, software) in new[] { (first, software1), (second, software2) })
+            db.ExternalMappings.Add(new()
+            {
+                Id = Guid.NewGuid(), EntityId = cash.Id, EntityName = "Cash", ExternalSoftwareId = software.Id,
+                MapType = CRM.Core.Domain.ExternalSoftwares.Enums.ExternalMappingTypeEnum.تنخواه
+            });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var repo = new CRM.Infrastructures.Sql.Cashes.Repositories.CashRepository(db, TaxationFixtureAccess.Instance);
+        var filter = new QueryFilter(null, 0, 0, null, false, false, null, false, null, null, false, null);
+        counter.Commands.Clear();
+        var page = await repo.GetTableAsync(new("1", 0, 1, "amount", "asc", null), filter, actor, true, 0, Ct);
+        var row = Assert.Single(page.Data);
+        Assert.Equal(first.Id, row.Id);
+        Assert.Equal("Fixture A", Assert.Single(row.ExternalSoftwareTitles));
+        Assert.Single(counter.Commands.Where(sql => sql.Contains("[ExternalMappings]", StringComparison.OrdinalIgnoreCase)));
+        counter.Commands.Clear();
+        page = await repo.GetTableAsync(new("2", 1, 1, "amount", "asc", null), filter, actor, true, 0, Ct);
+        row = Assert.Single(page.Data);
+        Assert.Equal(second.Id, row.Id);
+        Assert.Equal("Fixture B", Assert.Single(row.ExternalSoftwareTitles));
+        counter.Commands.Clear();
+        page = await repo.GetTableAsync(new("3", 2, 1, "amount", "asc", null), filter, actor, true, 0, Ct);
+        Assert.Empty(page.Data);
+        Assert.Equal(2, page.RecordsTotal);
+        Assert.DoesNotContain(counter.Commands, sql => sql.Contains("[ExternalMappings]", StringComparison.OrdinalIgnoreCase)
+            || sql.Contains("[CashOrderHeads]", StringComparison.OrdinalIgnoreCase));
+    }
+
     private sealed class PerformanceReadInterceptor : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
     {
         public List<string> Commands { get; } = new();
