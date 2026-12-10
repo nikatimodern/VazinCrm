@@ -140,13 +140,12 @@ public sealed class PreFactorCardReadRepository(
 
     private async Task<Dictionary<Guid, int>> ReadAttachmentCountsAsync(Guid[] ids, CancellationToken ct)
     {
-        var candidates = await db.Attachments.AsNoTracking().Where(file => !file.IsDeleted &&
-            file.EntityId.HasValue && ids.Contains(file.EntityId.Value) && file._AttachType == _AttachType.AcceptedCusPreFactor)
-            .Select(file => new { file.Id, ParentId = file.EntityId!.Value }).ToListAsync(ct);
-        if (candidates.Count == 0) return [];
-        var allowed = await access.AllowedIdsAsync("Attachment", "View", candidates.Select(file => file.Id), ct);
-        return candidates.Where(file => allowed.Contains(file.Id)).GroupBy(file => file.ParentId)
-            .ToDictionary(group => group.Key, group => group.Count());
+        var visible = await access.ApplyAsync(db.Attachments.AsNoTracking().Where(file => !file.IsDeleted &&
+            file.Id != Guid.Empty && file.EntityId.HasValue && ids.Contains(file.EntityId.Value) &&
+            file._AttachType == _AttachType.AcceptedCusPreFactor), "View", ct);
+        return await visible.GroupBy(file => file.EntityId!.Value)
+            .Select(group => new { ParentId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.ParentId, row => row.Count, ct);
     }
 
     private async Task<Dictionary<Guid, int>> ReadTransferCountsAsync(Guid[] ids, IReadOnlyList<string> actions, CancellationToken ct)

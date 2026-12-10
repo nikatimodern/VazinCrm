@@ -437,3 +437,8 @@ Read repository EF/async performance requirements. Source baseline: envelope pre
 ### Stage 10.4 — coalesce overlapping envelope requests
 
 The shared Layout envelope refresh previously launched a full database-backed GET for each trigger and only discarded older responses after execution. Keep one in-flight request per current account plus one trailing refresh when invalidated; never display superseded responses, never reuse data across accounts, and retain access-change version invalidation. An account switch can immediately start its own read without waiting on the old account. No time-based cache or change to badge/HTML rendering. Extend the existing frontend regression with a 10-event burst, latest response, new tab mount, cross-account isolation and retry after unsuccessful response. Actual browser timing and production SQL plans still unmeasured.
+
+
+### Stage 10.4 — card attachment count projection
+
+Card detail reads already batch by parent ID, including statements, supply, orders, factor mappings and external invoice summaries; no per-card SQL loop was found in the shared card loader. The attachment count path materialized candidate IDs and reloaded authorized IDs before grouping in memory. Apply the same Attachment.View query policy to the filtered active attachment set and group by parent in SQL, preserving the old nonempty ID restriction, parent visibility, type and assignment conditions. Avoid materializing attachment IDs/file content; extend the existing attachment SQL test with shared-card count parity, hidden parent and denied attachment View. Do not change attachment storage or HTML rendering. Pending production query-plan and latency verification.

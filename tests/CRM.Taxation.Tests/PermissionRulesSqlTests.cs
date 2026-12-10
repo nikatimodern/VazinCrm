@@ -844,6 +844,12 @@ public sealed partial class TaxationSqlTests
         Guid[] ids = [ownFile.Id, otherFile.Id, hiddenFile.Id, wrongType.Id];
         var visible = await access.AllowedIdsAsync("Attachment", "View", ids, Ct);
         Assert.True(visible.SetEquals([ownFile.Id, otherFile.Id]));
+        var cards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, access, null!, null!);
+        var details = await cards.GetAsync([ownParent.Id, otherParent.Id], false, Ct);
+        Assert.Equal(2, details[ownParent.Id].AttachmentCount);
+        Assert.False(details.ContainsKey(otherParent.Id));
+        var deniedCards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, Access(other), null!, null!);
+        Assert.Equal(0, (await deniedCards.GetAsync([ownParent.Id], false, Ct))[ownParent.Id].AttachmentCount);
         Assert.Equal(ownFile.Id, Assert.Single(await access.AllowedIdsAsync("Attachment", "Delete", ids, Ct)));
         Assert.True(await access.CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanReadAttachmentPathAsync(ownFile.Url, Ct));
