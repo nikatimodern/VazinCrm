@@ -202,6 +202,8 @@ public sealed class PreFactorCardReadRepository(
     {
         var softwares = await db.ExternalSoftwares.AsNoTracking().Where(s => s.SoftwareType == SoftwareTypeEnum.حسابداری)
             .Select(s => s.Id).ToListAsync(ct);
+        if (softwares.Count == 0)
+            return parents.ToDictionary(p => p.Id, _ => new ExternalSummary(0, null, false));
         var mappings = await (from mapping in db.ExternalMappings.AsNoTracking()
             join factor in visibleFactors on mapping.EntityId equals factor.Id
             where mapping.EntityName == nameof(Factor) && mapping.MapType == ExternalMappingTypeEnum.فاکتور &&
@@ -226,10 +228,18 @@ public sealed class PreFactorCardReadRepository(
                         CultureInfo.InvariantCulture, out var id) ? id : 0))
                     .Where(m => m.InvoiceId > 0).ToLookup(m => m.InvoiceId);
                 var hits = parents.ToDictionary(p => p.Id, _ => new HashSet<int>());
-                var direct = await context.vwInvoice.AsNoTracking()
-                    .Where(x => x.QuotationNumber.HasValue && serials.Contains(x.QuotationNumber.Value))
+                // The normal card page has few mapped invoices. Read quotation
+                // matches and those explicit invoice IDs in one external round trip.
+                // Large mapping sets retain the bounded secondary batches.
+                var mappedIds = links.Select(group => group.Key).ToArray();
+                var invoiceQuery = context.vwInvoice.AsNoTracking();
+                var combine = mappedIds.Length is > 0 and <= 350;
+                var direct = await (combine
+                    ? invoiceQuery.Where(x => (x.QuotationNumber.HasValue && serials.Contains(x.QuotationNumber.Value)) ||
+                        mappedIds.Contains(x.InvoiceId))
+                    : invoiceQuery.Where(x => x.QuotationNumber.HasValue && serials.Contains(x.QuotationNumber.Value)))
                     .Select(x => new { x.InvoiceId, x.QuotationNumber, x.CreationDate }).ToListAsync(ct);
-                foreach (var invoice in direct)
+                foreach (var invoice in direct.Where(x => x.QuotationNumber.HasValue))
                     foreach (var parent in bySerial[invoice.QuotationNumber!.Value])
                     {
                         // Same creation-date safeguard as the old quotation-count projection.
@@ -241,7 +251,7 @@ public sealed class PreFactorCardReadRepository(
                 var directIds = direct.Select(x => x.InvoiceId).ToHashSet();
                 foreach (var id in directIds)
                     foreach (var link in links[id]) hits[link.PfactorID].Add(id);
-                foreach (var batch in links.Select(g => g.Key).Where(id => !directIds.Contains(id)).Chunk(350))
+                foreach (var batch in (combine ? Array.Empty<int>() : mappedIds.Where(id => !directIds.Contains(id))).Chunk(350))
                 {
                     var existing = await context.vwInvoice.AsNoTracking().Where(x => batch.Contains(x.InvoiceId))
                         .Select(x => x.InvoiceId).ToListAsync(ct);
