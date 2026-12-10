@@ -1446,6 +1446,94 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task FactorAmountSummaryUsesOneReadAndPreservesNullableTotals()
+    {
+        var counter = new PerformanceReadInterceptor();
+        await using var db = new CRM.Infrastructures.Sql.CRMContextDb(
+            new DbContextOptionsBuilder<CRM.Infrastructures.Sql.CRMContextDb>(options).AddInterceptors(counter).Options);
+        var customer = new Customer { Id = Guid.NewGuid(), CompanyName = "Fixture" };
+        var firstPf = new PreFactor { Id = Guid.NewGuid(), CustomerId = customer.Id };
+        var secondPf = new PreFactor { Id = Guid.NewGuid(), CustomerId = customer.Id };
+        Factor Invoice(Guid pfId, bool deleted = false) => new()
+        { Id = Guid.NewGuid(), CustomerId = customer.Id, PfactorID = pfId, IsDeleted = deleted };
+        var first = Invoice(firstPf.Id);
+        var second = Invoice(firstPf.Id);
+        var unrelated = Invoice(secondPf.Id);
+        var deleted = Invoice(firstPf.Id, true);
+        db.AddRange(customer, firstPf, secondPf, first, second, unrelated, deleted);
+        Accountancy Entry(Factor factor, AcEnum kind, decimal? amount, bool isDeleted = false) => new()
+        {
+            Id = Guid.NewGuid(), fid = factor.Id, AccType = kind, IsDeleted = isDeleted,
+            debit = kind == AcEnum.بدهکاری ? amount : null, credit = kind == AcEnum.واریزی ? amount : null
+        };
+        db.Accountancies.AddRange(Entry(first, AcEnum.بدهکاری, 100), Entry(second, AcEnum.بدهکاری, 200),
+            Entry(first, AcEnum.واریزی, 40), Entry(second, AcEnum.واریزی, 60),
+            Entry(second, AcEnum.برگشتی, 20), Entry(first, AcEnum.واریزی, 999, true),
+            Entry(deleted, AcEnum.بدهکاری, 999), Entry(unrelated, AcEnum.بدهکاری, 70));
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var service = new CRM.EndPoint.FrontEnd.Services.Service(db, null!, null!, null!, null!, null!, null!);
+        decimal? Value(object result, string name) => (decimal?)result.GetType().GetProperty(name)!.GetValue(result);
+        counter.Commands.Clear();
+        var summary = await service.getDetailAmountFactor(customer.Id, firstPf.Id);
+        Assert.Equal(300m, Value(summary, "FacAmount"));
+        Assert.Equal(100m, Value(summary, "FacPayment"));
+        Assert.Equal(200m, Value(summary, "Remained"));
+        Assert.Single(counter.Commands);
+        Assert.Contains("[Accountancies]", counter.Commands[0]);
+        Assert.Contains("[Factors]", counter.Commands[0]);
+        summary = await service.getDetailAmountFactor(customer.Id, null);
+        Assert.Equal(370m, Value(summary, "FacAmount"));
+        summary = await service.getDetailAmountFactor(Guid.NewGuid(), null);
+        Assert.Equal(0m, Value(summary, "Remained"));
+        db.Accountancies.Add(Entry(second, AcEnum.واریزی, null));
+        await db.SaveChangesAsync(Ct);
+        summary = await service.getDetailAmountFactor(customer.Id, firstPf.Id);
+        Assert.Null(Value(summary, "FacPayment"));
+        Assert.Null(Value(summary, "Remained"));
+    }
+
+    [TaxationSqlFact]
+    public async Task DealSupplyLookupKeepsParentFilterOnServer()
+    {
+        var counter = new PerformanceReadInterceptor();
+        await using var db = new CRM.Infrastructures.Sql.CRMContextDb(
+            new DbContextOptionsBuilder<CRM.Infrastructures.Sql.CRMContextDb>(options).AddInterceptors(counter).Options);
+        var deal = new Deal { Id = Guid.NewGuid() };
+        var other = new Deal { Id = Guid.NewGuid() };
+        var pf = new PreFactor { Id = Guid.NewGuid(), DealId = deal.Id };
+        var deleted = new PreFactor { Id = Guid.NewGuid(), DealId = deal.Id, IsDeleted = true };
+        var outside = new PreFactor { Id = Guid.NewGuid(), DealId = other.Id };
+        CRM.Core.Domain.Supplies.Entities.Supply Row(PreFactor parent, bool isDeleted = false) =>
+            new() { Id = Guid.NewGuid(), PfId = parent.Id, IsDeleted = isDeleted };
+        var visible = Row(pf);
+        db.AddRange(deal, other, pf, deleted, outside, visible, Row(pf, true), Row(deleted), Row(outside));
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var repo = new CRM.Infrastructures.Sql.Supplies.Repositories.SupplyQueryRepository(db, TaxationFixtureAccess.Instance);
+        counter.Commands.Clear();
+        var result = await repo.GetDealSuppliesAsync(deal.Id, Ct);
+        Assert.Equal(CRM.Core.Domain.Supplies.Models.SupplyResultKind.Succeeded, result.Kind);
+        Assert.Equal(visible.Id, Assert.Single(Assert.IsType<List<CRM.Core.Domain.Supplies.Entities.Supply>>(result.Data)).Id);
+        Assert.Single(counter.Commands);
+        Assert.Contains("[PreFactors]", counter.Commands[0]);
+        Assert.Contains("[Supplies]", counter.Commands[0]);
+    }
+
+    private sealed class PerformanceReadInterceptor : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public List<string> Commands { get; } = new();
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Commands.Add(command.CommandText);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    [TaxationSqlFact]
     public async Task CartablePendingCounterCombinesExactApprovalScopesInOneSqlRead()
     {
         var counter = new PendingCountInterceptor();
