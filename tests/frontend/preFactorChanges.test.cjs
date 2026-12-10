@@ -307,3 +307,18 @@ test("standalone pre-factor approval radio updates request and server counters",
     assert.equal(controls["[data-pf-list-prev]"].disabled, false);
     assert.equal(controls["[data-pf-list-next]"].disabled, true);
 });
+test("order cards render related record links only for individually authorized IDs", () => {
+    const view = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/Views/Order/GetAllHeadOrdersPartial.cshtml"), "utf8");
+    for (const [entity, visibleIds, id, action] of [
+        ["PreFactor", "visiblePreFactorIds", "preFactorId", "ShowPreviewPfactor"],
+        ["Customer", "visibleCustomerIds", "customerId", "openCustomerProfile"]
+    ]) {
+        assert.match(view, new RegExp(`${visibleIds} = await DocumentAccess\\.AllowedIdsAsync\\("${entity}", "View",`));
+        const guardedButton = new RegExp(`@if \\(item\\.\\w+ is Guid ${id} && ${visibleIds}\\.Contains\\(${id}\\)\\) \\{\\s*<button[^>]+onclick="${action}\\(`);
+        assert.match(view, guardedButton);
+        assert.equal(view.split(`onclick="${action}(`).length, 2);
+    }
+    assert.match(view, /visibleRequestIds = showRequestAmountList\s*\? await DocumentAccess\.AllowedIdsAsync\("RequestAmount", "View",/);
+    assert.match(view, /var requestCount = item\.RequestAmountOrderHeads\?\.Count\(link => visibleRequestIds\?\.Contains\(link\.RequestAmountId\) == true\) \?\? 0;/);
+    assert.match(view, /@if \(requestCount > 0\) \{\s*<button[^>]+onclick="showAllRequestAmountModal\(/);
+});

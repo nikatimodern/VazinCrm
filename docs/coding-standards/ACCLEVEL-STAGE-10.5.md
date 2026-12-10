@@ -1,5 +1,27 @@
 # AccLevel stage 10.5 — integration and regression acceptance
 
+## Continuation evidence (2026-12-10)
+
+- The remote `AccLevel` head at intake was `84935f2127ba0e7859b618bde0662015e2e0b6ba`, one commit beyond `3a53d566f8e1921b2bf59868fe306057245515e7`. The extra commit changes two workflow labels and expands the invoice list dialog. The worktree also contains a pre-existing untracked upload. It is outside this review and excluded from the release verification checkout.
+- `github/main` is still `cd1f1605fa86f189037de23ea5855f54e1d5b046`. Intake `AccLevel` is 737 ahead, zero behind, with 749 changed files. [Access #266](https://github.com/nikatimodern/VazinCrm/actions/runs/48500873178) and [cross-branch #2](https://github.com/nikatimodern/VazinCrm/actions/runs/48500873341) passed on `3a53d566`. [Access #267](https://github.com/nikatimodern/VazinCrm/actions/runs/48503624749) and both entries in [cross-branch #3](https://github.com/nikatimodern/VazinCrm/actions/runs/48503624933) passed at intake HEAD. These runs precede the local order-card correction.
+- Order board, Deal and the shared pre-factor order modal use the same order-card partial. Its linked pre-factor and customer buttons now use exact, batched `View` checks. Authorized order snapshot values still render as plain text when the linked record is unavailable. The request-amount list and badge use only visible linked requests, including on the regular order board. The linked endpoints retain independent exact record checks.
+- `node --test tests/frontend/*.test.cjs`: 25 passed, zero failures or skips. This includes the new Razor source regression. The solution and Razor compile succeeded using `--artifacts-path` outside the worktree, with zero errors and 153 warnings on the final incremental build. The initial local in-place build hit a DLL lock. Decimal precision passed 4/4 and cashier/payment tracking passed 7/7. The access catalog console reported 404 passed checks. The Onion direct reference and coding-standards structural checks passed. The role inventory reports 50 candidate lines and does not establish exact runtime behavior.
+
+## Source and automated coverage boundaries
+
+| Area | Evidence and remaining verification |
+| --- | --- |
+| Identity and catalog | Access snapshots, mutation authorization, role/user precedence, own and selected records, conditions and dependency graph are covered by the focused access fixtures and structural checks. Authenticated IIS sessions and live grant invalidation need staging. |
+| Cartable and routes | Legacy tab/subtab aliases are parsed at navigation; current producers use module IDs. Node tests cover denied/unmounted tabs, refresh, request sequencing and paging. The old financial-admin pane only displayed a waiting image on main. Verify real bookmarks, browser back/forward and notification deep links. |
+| Customers, deals, pre-factors | Followed related pre-factor requests through `GetRelatedPreFactorsQuery` and the shared card feed, with separate parent and document checks. Historical `Factor/PreviewPfactor` has no matching view or caller; the used `PreviewPfactorPrint` route remains. Verify shared card contents and actions with distinct grants on every host. |
+| Invoices, cheques, transfer, account balances | Existing fixtures cover payment-scope intersection, exact approval keys, settlement, transfer queue counters, decimal arithmetic and cashier ledger. Verify all real transitions, reversals, active/historical account selection, financial totals and Excel with synthetic staging rows. |
+| Requests, supply, production and warehouse | Scoped request pagination, group selection, parent warehouse rules, related-order guards and supply queries have automated evidence. Verify physical stock and workflow transitions, uploads, approval and batch payment on staged data. |
+| Sepidar, reports and dashboard | Bounded mapped/direct Sepidar lookups and report access entry points have fixture evidence. Both external destinations, report exports, permissions on indirect totals and dashboards still require staging. |
+| Notifications, attachments and recycle bin | Focused fixtures cover Push subscription safeguards, queued SMS eligibility, attachment rules and mutation metadata. Verify delivery through test-only providers, real hub revalidation, private file responses and restoration of authorized records. Preserve the earlier HTML-rendering decision. |
+| Soft delete | Source comparison retains the documented deleted pre-factor and recycle-bin paths. Inherited QC history also has a separately scoped delete/restore workflow using `IgnoreQueryFilters`; review it with the operator against the current allowed-exception list before sign-off. |
+
+Manual integration acceptance remains open across the scenario matrix below. Automated success authorizes preparing the release review; it does not close stage 10.5.
+
 ## Baseline
 
 - Main: `cd1f1605fa86f189037de23ea5855f54e1d5b046` (merge base, zero commits behind).

@@ -7,7 +7,12 @@
 @{
     Layout = null;
     var passType = ViewBag.PassType;
-    var headIds = (Model ?? []).Select(row => row.Id).Distinct().ToArray();
+    var orders = Model ?? [];
+    var headIds = orders.Select(row => row.Id).Distinct().ToArray();
+    var visiblePreFactorIds = await DocumentAccess.AllowedIdsAsync("PreFactor", "View",
+        orders.Where(row => row.Prefactor.HasValue).Select(row => row.Prefactor.Value), Context.RequestAborted);
+    var visibleCustomerIds = await DocumentAccess.AllowedIdsAsync("Customer", "View",
+        orders.Where(row => row.Customer.HasValue).Select(row => row.Customer.Value), Context.RequestAborted);
     var unlockedIds = new HashSet<Guid>();
     foreach (var chunk in headIds.Chunk(1000)) {
         unlockedIds.UnionWith(await CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.Unlocked(
@@ -15,21 +20,20 @@
             .Select(row => row.Id).ToListAsync(Context.RequestAborted));
     }
 
-    var showAddRequestAmountBtn = passType != 4 && await DocumentAccess.HasAsync("RequestAmount", "Create", Context.RequestAborted)
-        && (passType != 5 || await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted));
-    var showRequestAmountList = passType == 5 && await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted);
+    var canViewRequestAmounts = await DocumentAccess.HasViewAsync("RequestAmount", Context.RequestAborted);
+    var showAddRequestAmountBtn = passType != 4 && (passType != 5 || canViewRequestAmounts)
+        && await DocumentAccess.HasAsync("RequestAmount", "Create", Context.RequestAborted);
+    var showRequestAmountList = canViewRequestAmounts && (passType == 5 || showAddRequestAmountBtn);
     var visibleRequestIds = showRequestAmountList
-        ? await DocumentAccess.AllowedIdsAsync("RequestAmount", "View", (Model ?? []).SelectMany(row => row.RequestAmountOrderHeads ?? []).Select(link => link.RequestAmountId).Distinct(), Context.RequestAborted)
+        ? await DocumentAccess.AllowedIdsAsync("RequestAmount", "View", orders.SelectMany(row => row.RequestAmountOrderHeads ?? []).Select(link => link.RequestAmountId), Context.RequestAborted)
         : null;
 }
 
-@foreach (var item in Model ?? []) {
+@foreach (var item in orders) {
     var canEdit = await DocumentAccess.AllowsRowAsync(item, "Edit", Context.RequestAborted);
     var canDelete = await DocumentAccess.AllowsRowAsync(item, "Delete", Context.RequestAborted);
     var canChange = await DocumentAccess.AllowsRowAsync(item, "ChangeStatus", Context.RequestAborted);
-    var requestCount = passType == 5
-        ? item.RequestAmountOrderHeads?.Count(link => visibleRequestIds?.Contains(link.RequestAmountId) == true)
-        : item.RequestAmountOrderHeads?.Count;
+    var requestCount = item.RequestAmountOrderHeads?.Count(link => visibleRequestIds?.Contains(link.RequestAmountId) == true) ?? 0;
     var isDealClosed = item.Deal?.FinancialStatus == DealFinancialStausEnum.تایید_شده || (!item.IsDeleted && !unlockedIds.Contains(item.Id));
     var canRequest = !isDealClosed && showAddRequestAmountBtn;
     canChange = canChange && !isDealClosed;
@@ -47,13 +51,27 @@
         <div class="d-flex flex-column justify-content-between p-2 w-100" style="column-gap:14px">
             <div class="order-card-facts">
                 <div><span>شماره حواله</span><strong>@item.OrderNumber</strong></div>
-                <div><span>پیش‌فاکتور</span><button type="button" class="order-card-prefactor" onclick="ShowPreviewPfactor('@item.Prefactor')">@item.PrefactorSer</button></div>
+                <div>
+                    <span>پیش‌فاکتور</span>
+                    @if (item.Prefactor is Guid preFactorId && visiblePreFactorIds.Contains(preFactorId)) {
+                        <button type="button" class="order-card-prefactor" onclick="ShowPreviewPfactor('@preFactorId')">@item.PrefactorSer</button>
+                    } else {
+                        <strong>@item.PrefactorSer</strong>
+                    }
+                </div>
                 <div><span>تاریخ</span><strong>@item.OrderDate</strong></div>
             </div>
             <div class="order-card-people">
                 <div class="order-card-customer">
                     <div class="order-card-field"><span>مشتری</span><strong>@item.CustomerTxt</strong></div>
-                    <div class="order-card-field order-card-customer-code"><span>کد مشتری</span><button type="button" class="order-card-profile" onclick="openCustomerProfile('@item.Customer', '@item.PrefactorSer')">@(item.CustomerCode?.ToString() ?? "-")</button></div>
+                    <div class="order-card-field order-card-customer-code">
+                        <span>کد مشتری</span>
+                        @if (item.Customer is Guid customerId && visibleCustomerIds.Contains(customerId)) {
+                            <button type="button" class="order-card-profile" onclick="openCustomerProfile('@customerId', '@item.PrefactorSer')">@(item.CustomerCode?.ToString() ?? "-")</button>
+                        } else {
+                            <strong>@(item.CustomerCode?.ToString() ?? "-")</strong>
+                        }
+                    </div>
                 </div>
                 <div class="order-card-staff">
                     <div class="order-card-field"><span>کارشناس فروش</span><strong class="order-card-sales-name" title="@item.UserCreator" tabindex="0">@item.UserCreator</strong></div>
@@ -86,10 +104,10 @@
                 </div>
 
                 <div class="order-card-workflow-actions">
-                    @if (canRequest || (showRequestAmountList && requestCount > 0) || (passType != 5 && showAddRequestAmountBtn && requestCount > 0)) {
+                    @if (canRequest || requestCount > 0) {
                         <div class="@(requestCount > 0 ? "buttonGroup" : "")">
                             @if (canRequest) { <button class="buttonGray" onclick="showAddRequestAmountModal('@item.Id', '@item.OrderNumber', '@(passType == 5 ? item.Prefactor : null)')">درخواست پیش‌پرداخت</button> }
-                            @if (requestCount > 0 && (passType != 5 || showRequestAmountList)) {
+                            @if (requestCount > 0) {
                                 <button class="buttonGray d-flex align-content-center gap-1" onclick="showAllRequestAmountModal('@item.Id', '@item.OrderNumber', '@(passType == 5 ? item.Prefactor : null)')">
                                     <i class="fa fa-eye"></i>
                                     <span>(@requestCount)</span>

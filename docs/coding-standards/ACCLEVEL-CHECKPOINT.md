@@ -4,6 +4,10 @@ Stage 9.1 CI 48000274105 succeeded. User requested the old financial pre-factor 
 
 # AccLevel continuation checkpoint
 
+## Stage 10.5 continuation — 2026-12-10
+
+Intake HEAD `84935f21` is one commit beyond the handoff. Access #267 and both cross-branch #3 jobs succeeded for that revision. The local order-card change checks exact PreFactor and Customer `View` before rendering related links and counts only authorized RequestAmount rows. The new source regression, Razor build, financial suites and access catalog console passed locally. See [stage 10.5 evidence and manual matrix](ACCLEVEL-STAGE-10.5.md). Authenticated staging acceptance is still open. Production deployment and merge remain on hold.
+
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.
 
 ## Stage 9.1 — standalone PreFactors module tab (2026-12-08)
