@@ -116,7 +116,7 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
     public async Task<CartablePreFactorPage> GetPreFactorPageAsync(QueryFilter filter, bool exportExcel, int searchNumber,
         CartablePreFactorListOptions options, CancellationToken ct)
     {
-        var query = await ScopedPreFactorListAsync(filter with { Type = 0 }, exportExcel, searchNumber, ct);
+        var query = await ScopedPreFactorListAsync(filter, exportExcel, searchNumber, ct);
         if (options.Stage is int stage)
             query = query.Where(p => p.Pftype == stage);
         // A pending queue is the intersection of View and exact record approval authority.
