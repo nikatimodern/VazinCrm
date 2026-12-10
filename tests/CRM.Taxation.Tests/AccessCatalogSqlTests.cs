@@ -2,6 +2,10 @@ using CRM.Core.ApplicationServices.Abstractions.Cqrs;
 using CRM.Core.ApplicationServices.Reports.Dtos;
 using CRM.Core.Domain.AccessCatalog.Entities;
 using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.Cartables.Repositories;
+using CRM.Core.Domain.Factors.Entities;
+using CRM.Core.Domain.PreFactors.Entities;
+using CRM.Core.Domain.Querying;
 using CRM.EndPoint.FrontEnd.Controllers;
 using CRM.EndPoint.FrontEnd.Models;
 using CRM.EndPoint.FrontEnd.Security;
@@ -10,6 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Infrastructures.Sql;
 using CRM.Infrastructures.Sql.AccessCatalog;
+using CRM.Infrastructures.Sql.Cartables.Repositories;
 using Generics.Infrastructures.Sql;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +33,69 @@ public sealed class AccessCatalogSqlFactAttribute : FactAttribute
 
 public sealed class AccessCatalogSqlTests
 {
+    [AccessCatalogSqlFact]
+    public async Task CartablePreFactorPageAndExcelUseTheSameScopedFactorFilter()
+    {
+        var target = $@"Server=(localdb)\MSSQLLocalDB;Database=VazinAccessTests_{Guid.NewGuid():N}";
+        const string connectionOptions = ";Integrated Security=true;TrustServerCertificate=true";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>()
+            .UseSqlServer(target + "_Identity" + connectionOptions).Options);
+        await using var crm = new CRMContextDb(new DbContextOptionsBuilder<CRMContextDb>()
+            .UseSqlServer(target + "_Crm" + connectionOptions).Options);
+        try
+        {
+            await users.Database.EnsureCreatedAsync();
+            await crm.Database.EnsureCreatedAsync();
+            var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+            var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+            var preFactor = new AccessEntity { Key = "PreFactor", DbContextName = "Fixture", ModelFullName = nameof(PreFactor) };
+            var factor = new AccessEntity { Key = "Factor", DbContextName = "Fixture", ModelFullName = nameof(Factor) };
+            users.AddRange(actor, other);
+            users.AccessUserPermissions.AddRange(Grant(preFactor, "View"), Grant(preFactor, "ExportExcel"), Grant(factor, "View"));
+            await users.SaveChangesAsync();
+
+            const int stage = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.در_انتظار_تایید_مدیر_فروش;
+            var included = Enumerable.Range(0, 51).Select(_ => AddDocuments(actor.Id, actor.Id, stage)).ToHashSet();
+            var hiddenFactor = AddDocuments(actor.Id, other.Id, stage);
+            AddDocuments(actor.Id, actor.Id, 0);
+            AddDocuments(other.Id, actor.Id, stage);
+            await crm.SaveChangesAsync();
+            var scopes = new AccessScopeService(users);
+            var access = new DocumentAccessService(new Subject(actor.Id), scopes, crm, new SalesDocumentAccess(scopes));
+            var repository = new CartableRepository(crm, null!, null!, access);
+            var filter = new QueryFilter(null, 6, 0, null, false, false, null, false, null, null, false, null);
+            var options = new CartablePreFactorListOptions(stage);
+            var first = await repository.GetPreFactorPageAsync(filter, false, 0, options, default);
+            var second = await repository.GetPreFactorPageAsync(filter, false, 0, options with { Page = 2 }, default);
+            var excel = await repository.GetPreFactorPageAsync(filter, true, 0, options with { Page = 2 }, default);
+            Assert.Equal(51, first.TotalCount);
+            Assert.Equal(50, first.Data.Count);
+            Assert.Single(second.Data);
+            Assert.True(included.SetEquals(first.Data.Concat(second.Data).Select(row => row.Id)));
+            Assert.Equal(first.Data.Concat(second.Data).Select(row => row.Id), excel.Data.Select(row => row.Id));
+            var withoutVisibleFactor = await repository.GetPreFactorPageAsync(filter with { Type = 5 }, false, 0, options, default);
+            Assert.Equal(hiddenFactor, Assert.Single(withoutVisibleFactor.Data).Id);
+
+            AccessUserPermission Grant(AccessEntity entity, string key) => new()
+            {
+                UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.Own,
+                AccessPermission = new() { AccessEntity = entity, Key = key, SupportsScope = true }
+            };
+
+            Guid AddDocuments(string owner, string seller, int workflowStage)
+            {
+                var row = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = owner, Pftype = workflowStage };
+                crm.AddRange(row, new Factor { Id = Guid.NewGuid(), PfactorID = row.Id, SelerId = seller, UserCreatorID = seller });
+                return row.Id;
+            }
+        }
+        finally
+        {
+            await crm.Database.EnsureDeletedAsync();
+            await users.Database.EnsureDeletedAsync();
+        }
+    }
+
     [AccessCatalogSqlFact]
     public async Task ScopedSnapshotsIsolateUsersAndDetectRevocation()
     {
