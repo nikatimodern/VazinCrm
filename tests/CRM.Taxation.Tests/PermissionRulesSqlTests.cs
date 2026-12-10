@@ -859,8 +859,11 @@ public sealed partial class TaxationSqlTests
         Assert.False(await Access(other).CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanAsync("Attachment", "View", ownFile.Id, Ct));
         Assert.True(await Access(other).CanAsync("Attachment", "View", wrongType.Id, Ct));
-        Assert.True(await Access(other).CanAsync("Attachment", "Delete", wrongType.Id, Ct));
+        Assert.False(await Access(other).CanAsync("Attachment", "Delete", wrongType.Id, Ct));
         Assert.False(await Access(other).CanAsync("Attachment", "View_UploadCustomerPf", wrongType.Id, Ct));
+        Assert.False(await Access(other).HasAnyAsync("Attachment", "View_UploadCustomerPf", Ct));
+        Assert.False(await Access(other).HasCapabilityAsync("Attachment", "View_UploadCustomerPf", Ct));
+        Assert.True(await Access(other).HasViewAsync("Attachment", Ct));
 
         var changes = await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
             [new Attachment { File = [1, 2, 3], Filename = "test.pdf", fileExten = "pdf", EntityId = otherParent.Id,

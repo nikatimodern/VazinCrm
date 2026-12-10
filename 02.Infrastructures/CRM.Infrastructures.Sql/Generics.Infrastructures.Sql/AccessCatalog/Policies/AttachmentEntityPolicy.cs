@@ -46,6 +46,16 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
                 ids = ids.Union(active.Where(row => types.Contains(row._AttachType) &&
                     parents.Contains(row.EntityId)).Select(row => row.Id));
             }
+            // A submitter can remove their own pending receipt from a visible
+            // pre-factor. Removing another submitter's receipt requires scoped Edit.
+            if (action == "Delete" && !string.IsNullOrEmpty(Context.UserId))
+            {
+                var userId = Context.UserId;
+                var visible = await ParentIdsAsync("PreFactor", ct);
+                ids = ids.Union(active.Where(row => (row._AttachType == _AttachType.UploadCustomerPf ||
+                    row._AttachType == _AttachType.UploadSalesExpertPf) && row.UserCreatorID == userId &&
+                    visible.Contains(row.EntityId)).Select(row => row.Id));
+            }
             return query.Where(row => ids.Contains(row.Id));
         }
 

@@ -13,9 +13,12 @@ public static class AttachmentAccessRules
     public static bool HasIndependentPermission(_AttachType type) =>
         type is _AttachType.AcceptedCusPreFactor or _AttachType.Chat;
 
+    public static bool IsPreFactorReceiptUpload(_AttachType type) =>
+        type is _AttachType.UploadCustomerPf or _AttachType.UploadSalesExpertPf;
+
     public static string ParentOperation(_AttachType type, string action, bool parentCreated = false) =>
-        // The receipt workflow separately verifies the customer/employee account type.
-        action == "View" || (type is _AttachType.UploadCustomerPf or _AttachType.UploadSalesExpertPf)
+        // Receipt submission separately verifies the customer/employee account type.
+        action == "View" || (action == "Create" && IsPreFactorReceiptUpload(type))
             ? "View"
             : parentCreated && action == "Create" ? "Create" : "Edit";
 

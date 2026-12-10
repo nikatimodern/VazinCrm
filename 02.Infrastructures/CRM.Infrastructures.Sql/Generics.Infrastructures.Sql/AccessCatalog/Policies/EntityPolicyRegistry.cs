@@ -127,7 +127,7 @@ internal sealed class EntityPolicyRegistry
     public Task<bool> HasAsync(string entity, string action, CancellationToken ct) =>
         CheckAsync(entity, action, (policy, key) => policy.HasAsync(key, ct), ct, requireUnrestrictedBranch: true);
     public Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct) =>
-        entity == "Accountancy" && action == "View" ? HasViewAsync(entity, ct) :
+        (entity is "Accountancy" or "Attachment") && action == "View" ? HasViewAsync(entity, ct) :
         CheckAsync(entity, action, (policy, key) => policy.HasAnyAsync(key, ct), ct);
     internal Task<bool> HasGeneralAccountancyViewAsync(CancellationToken ct) =>
         CheckAsync("Accountancy", "View", (policy, key) => policy.HasAnyAsync(key, ct), ct);
@@ -150,7 +150,7 @@ internal sealed class EntityPolicyRegistry
         return false;
     }
     public Task<bool> HasCapabilityAsync(string entity, string action, CancellationToken ct) =>
-        entity == "Accountancy" && action == "View" ? HasViewAsync(entity, ct) :
+        (entity is "Accountancy" or "Attachment") && action == "View" ? HasViewAsync(entity, ct) :
         CheckAsync(entity, action, (policy, key) => policy.HasCapabilityAsync(key, ct), ct, requireView: true);
 
     private async Task<AccessSnapshot> SnapshotAsync(CancellationToken ct)
@@ -177,6 +177,9 @@ internal sealed class EntityPolicyRegistry
     private async Task<bool> CheckAsync(string entity, string action, Func<IEntityAccessPolicy, string, Task<bool>> check,
         CancellationToken ct, bool requireUnrestrictedBranch = false, bool requireView = false)
     {
+        // Retired attachment keys must not grant capabilities before SQL cleanup.
+        if (entity == "Attachment" && !AttachmentAccessRules.TryParsePermission(action, out _, out _))
+            return false;
         if (!entities.TryGetValue(entity, out var policy) || !await PrerequisitesAsync(entity, action, ct)) return false;
         var key = new PermissionKey(entity, action);
         if (requireUnrestrictedBranch && (HasMandatoryRecordRules(key) || InheritedView(key) is { } inherited && HasMandatoryRecordRules(inherited)))

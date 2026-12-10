@@ -1950,8 +1950,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 var inputs = model.ListAttach ?? [];
                 if (inputs.Any(file => file == null)) return BadRequest();
 
-                // Existing receipts remain unchanged unless explicitly deleted. A pending
-                // pre-factor receipt may be moved only with source Delete and destination Create.
+                // Conversion of a pending receipt is an accounting workflow, not
+                // an independent Delete: require exact source visibility and destination authority.
                 var referencedIds = inputs.Where(file => file.Id != Guid.Empty).Select(file => file.Id).Distinct().ToArray();
                 var referenced = await db.Attachments.AsNoTracking().Where(file => !file.IsDeleted && referencedIds.Contains(file.Id)).ToListAsync(ct);
                 if (referenced.Count != referencedIds.Length) return Forbid();
@@ -1962,7 +1962,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                         moving.Any(file => file.EntityId != acc.pfid ||
                             file._AttachType is not (_AttachType.UploadCustomerPf or _AttachType.UploadSalesExpertPf) ||
                             inputs.Any(input => input.Id == file.Id && input.IsDeleted))) return Forbid();
-                    var allowed = await documentAccess.AllowedIdsAsync("Attachment", "Delete", moving.Select(file => file.Id), ct);
+                    var allowed = await documentAccess.AllowedIdsAsync("Attachment", "View", moving.Select(file => file.Id), ct);
                     if (moving.Any(file => !allowed.Contains(file.Id))) return Forbid();
                     foreach (var file in moving)
                     {
@@ -2126,8 +2126,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var types = CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.TypesForParent("PreFactor");
             var attachments = await db.Attachments.Where(file => !file.IsDeleted && file.EntityId == id &&
                 types.Contains(file._AttachType)).ToListAsync(ct);
-            var allowed = await documentAccess.AllowedIdsAsync("Attachment", "Delete", attachments.Select(file => file.Id), ct);
-            return attachments.All(file => allowed.Contains(file.Id)) ? attachments : null;
+            // RejectSales/RestoreInvalid already authorize the exact parent workflow.
+            // Its receipt cleanup is intrinsic; independent approval files still
+            // require the dedicated attachment Delete permission and scope.
+            var independent = attachments.Where(file =>
+                CRM.Core.Domain.AccessCatalog.Policies.AttachmentAccessRules.HasIndependentPermission(file._AttachType)).ToArray();
+            var allowed = await documentAccess.AllowedIdsAsync("Attachment", "Delete", independent.Select(file => file.Id), ct);
+            return independent.All(file => allowed.Contains(file.Id)) ? attachments : null;
         }
 
         private void MarkWorkflowAttachmentsDeleted(IEnumerable<Attachment> attachments, AppUser user)

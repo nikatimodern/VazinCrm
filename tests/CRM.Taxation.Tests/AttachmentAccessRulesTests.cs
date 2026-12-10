@@ -45,6 +45,15 @@ public sealed class AttachmentAccessRulesTests
         Assert.Equal("Create", AttachmentAccessRules.ParentOperation(_AttachType.Payment, "Create", parentCreated: true));
         Assert.Equal("Edit", AttachmentAccessRules.ParentOperation(_AttachType.DocPayPreFactor, "Delete"));
         Assert.Equal("View", AttachmentAccessRules.ParentOperation(_AttachType.UploadCustomerPf, "Create"));
-        Assert.Equal("View", AttachmentAccessRules.ParentOperation(_AttachType.UploadSalesExpertPf, "Delete"));
+        Assert.Equal("Edit", AttachmentAccessRules.ParentOperation(_AttachType.UploadSalesExpertPf, "Delete"));
+        Assert.Equal("View", AttachmentAccessRules.ParentOperation(_AttachType.UploadSalesExpertPf, "Create"));
+        foreach (var type in new[] { _AttachType.SupplyFactor, _AttachType.Payment, _AttachType.Cash, _AttachType.requestAmount, _AttachType.transfer,
+                     _AttachType.ContractAttach, _AttachType.DocPayFactor, _AttachType.DocPayPreFactor })
+        {
+            Assert.Equal("View", AttachmentAccessRules.ParentOperation(type, "View"));
+            Assert.Equal("Create", AttachmentAccessRules.ParentOperation(type, "Create", parentCreated: true));
+            Assert.Equal("Edit", AttachmentAccessRules.ParentOperation(type, "Create"));
+            Assert.Equal("Edit", AttachmentAccessRules.ParentOperation(type, "Delete"));
+        }
     }
 }
