@@ -1422,14 +1422,14 @@ public sealed partial class TaxationSqlTests
     public async Task TransferQueueReusesStatusCountsWithoutChangingDraftSemantics()
     {
         await using var db = Open();
-        var status = CRM.Core.Domain.Transfers.Enums.TransferStatusEnum.در_دست_تایید;
-        CRM.Core.Domain.Transfers.Entities.Transfer Row(CRM.Core.Domain.Transfers.Enums.TransferStatusEnum state, string description, bool deleted = false) =>
+        var status = CRM.Core.Domain.Transfers.Entities.TransferStatusEnum.در_دست_تایید;
+        CRM.Core.Domain.Transfers.Entities.Transfer Row(CRM.Core.Domain.Transfers.Entities.TransferStatusEnum state, string description, bool deleted = false) =>
             new() { Id = Guid.NewGuid(), Status = state, Description = description, IsDeleted = deleted, Amount = 10,
                 CreateDate = new DateTime(2026, 12, 1) };
         var first = Row(status, "needle");
         var second = Row(status, "other");
-        db.Transfers.AddRange(first, second, Row(CRM.Core.Domain.Transfers.Enums.TransferStatusEnum.ثبت_اولیه, "needle"),
-            Row(CRM.Core.Domain.Transfers.Enums.TransferStatusEnum.تایید_شده, "needle"), Row(status, "needle", true));
+        db.Transfers.AddRange(first, second, Row(CRM.Core.Domain.Transfers.Entities.TransferStatusEnum.ثبت_اولیه, "needle"),
+            Row(CRM.Core.Domain.Transfers.Entities.TransferStatusEnum.تایید_شده, "needle"), Row(status, "needle", true));
         await db.SaveChangesAsync(Ct);
         var repo = new CRM.Infrastructures.Sql.Transfers.Repositories.TransferRepository(db, TaxationFixtureAccess.Instance);
         var all = await repo.GetTableAsync(new("1", 0, 1, null, 0, null, false, 1), Ct);
