@@ -52,7 +52,7 @@
         @if (canEdit && item.UserCreatorID == Model.CurrentUser.Id && Model._Type < 2 && Model.loc != 2 && !item.Systematic) {
             <p class="carizo-desc" style="font-size:clamp(12px, 2vw, 13px);color:gray;min-height:12px;white-space: pre-line;" contenteditable="true" onfocus="handleFocusEditable(this)" onblur="handleBlurEditable('@item.Id',this,'description')">@item.Description</p>
         } else {
-            <p class="carizo-desc" style="font-size:clamp(12px, 2vw, 13px);color:gray;min-height:12px;white-space: pre-line;">@Html.Raw(item.Description)</p>
+            <p class="carizo-desc" style="font-size:clamp(12px, 2vw, 13px);color:gray;min-height:12px;white-space: pre-line;">@if (item.Systematic) { @Html.Raw(item.Description) } else { @item.Description }</p>
         }
 
         <div class="d-flex w-100 justify-content-between align-items-center mt-3 flex-wrap" style="column-gap:18px;row-gap:8px;">

@@ -126,15 +126,15 @@ namespace CRM.EndPoint.FrontEnd.Services.Carizo {
         private static string CreateDescription(Accountancy ac, PreFactor pf, bool hasVosolDate)
         {
             var description =
-                $"یک {ac.AccTypeTxt} بابت پیش‌فاکتور شماره " +
+                $"یک {System.Net.WebUtility.HtmlEncode(ac.AccTypeTxt)} بابت پیش‌فاکتور شماره " +
                 $"<span class='hoverLink' onclick='ShowPreviewPfactor(\"{pf.Id}\")'>" +
                 $"{pf.SerialNumber}</span> مشتری " +
                 $"<span class='hoverLink' onclick='openCustomerProfile(\"{pf.CustomerId}\")'>" +
-                $"{pf.AgentName} {pf.Customer}</span> توسط کارشناس " +
-                $"<b>{ac.UserCreator}</b>";
+                $"{System.Net.WebUtility.HtmlEncode(pf.AgentName)} {System.Net.WebUtility.HtmlEncode(pf.Customer)}</span> توسط کارشناس " +
+                $"<b>{System.Net.WebUtility.HtmlEncode(ac.UserCreator)}</b>";
 
             description += hasVosolDate
-                ? $" با تاریخ وصول <b>{ac.VosolDate}</b> ثبت شده است."
+                ? $" با تاریخ وصول <b>{System.Net.WebUtility.HtmlEncode(ac.VosolDate)}</b> ثبت شده است."
                 : " ثبت شده است.";
 
             return description;

@@ -286,27 +286,27 @@ function notification(id, title, description, dateMiladi, entityType, entityId) 
             </div>
             <div style="flex: 1; display: flex; flex-direction: column; gap: clamp(5px, 0.6vw, 6px);">
                 <div style="display: flex; justify-content: space-between; align-items: start;">
-                    <span class="fbold" style="font-size: clamp(12px, 1.2vw, 14px); color: #3a005d">${title}</span>
+                    <span class="fbold" style="font-size: clamp(12px, 1.2vw, 14px); color: #3a005d" data-notification-title></span>
                     <div class="d-flex align-items-center gap-1" style="color: #6a1b9a;">
                         <span id="counterNotif" style="line-height: 1; font-size: 12px;"></span>
-                        <span class="d-flex align-items-center justify-content-center" style="cursor:pointer;" onclick="dismissNotif('${id}', this)">
+                        <span class="d-flex align-items-center justify-content-center" style="cursor:pointer;" data-notification-dismiss>
                             <svg style="width: 16px" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                             </svg>
                         </span>
                     </div>
                 </div>
-                <div style="font-size: clamp(11px, 1.1vw, 13px); color: #212529; white-space: pre-line;">${description}</div>
+                <div style="font-size: clamp(11px, 1.1vw, 13px); color: #212529; white-space: pre-line;" data-notification-body></div>
                 <div class="d-flex align-items-start justify-content-between gap-2 w-100">
                     <div class="d-flex align-items-center" style="gap: 4px">
                         <span style="font-size:clamp(9px, 2vw, 10px);color:#8f8f8f" id="relativeTime"></span>
-                        <span class="d-flex align-items-end gap-1 snooze-notification" style="font-size:clamp(9px, 2vw, 10px);cursor:pointer;color:#000" onclick="snoozeNotif('${id}', this)">
+                        <span class="d-flex align-items-end gap-1 snooze-notification" style="font-size:clamp(9px, 2vw, 10px);cursor:pointer;color:#000" data-notification-snooze>
                             <svg style="width:19px;height:19px" fill="none" viewBox="0 0 24 24"><g fill="currentColor"><path d="m19.6916 7.34849c-.25-.33-.72-.4-1.05-.15s-.4.72-.15 1.05c1.08 1.44 1.65 3.12001 1.65 4.86001 0 4.49-3.65 8.14-8.14 8.14-4.49004 0-8.14004-3.65-8.14004-8.14 0-4.49001 3.65-8.13001 8.14004-8.13001.58 0 1.17.07 1.81.22.03.01.06 0 .1 0 .02 0 .05.02.07.02.03 0 .05-.01.08-.01.04 0 .07-.01.1-.02.05-.01.1-.03.15-.06.03-.02.07-.03.1-.05.01-.01.03-.01.04-.02.03-.02.04-.05.06-.07.04-.04.07-.07.1-.12.03-.04.04-.09.06-.13.01-.03.03-.06.04-.09 0-.02 0-.03 0-.05.01-.05.01-.1 0-.15 0-.05 0-.09-.01-.14-.01-.04-.03-.08-.05-.13s-.04-.1-.07-.14c-.01-.02-.01-.03-.02-.04l-1.98-2.47c-.26-.32-.73-.37-1.05-.12-.32.26-.37.73-.12 1.05l.82 1.02c-.08 0-.16-.01-.24-.01-5.31004 0-9.64004 4.32-9.64004 9.64001 0 5.32 4.32 9.64 9.64004 9.64 5.32 0 9.64-4.32 9.64-9.64.01-2.07-.67-4.06001-1.94-5.76001z" /><path d="m9.5415 16.6708c-.41 0-.75-.34-.75-.75v-3.39l-.19.22c-.28.31-.75.33-1.06.06-.31-.28-.33-.75-.06-1.06l1.5-1.67c.21-.22999.54-.30999.83-.19999s.48.38999.48.69999v5.35c0 .41-.33.74-.75.74z" /><path d="m14 16.6703c-1.52 0-2.75-1.23-2.75-2.75v-1.35c0-1.52 1.23-2.74999 2.75-2.74999s2.75 1.22999 2.75 2.74999v1.35c0 1.52-1.23 2.75-2.75 2.75zm0-5.34c-.69 0-1.25.56-1.25 1.25v1.35c0 .69.56 1.25 1.25 1.25s1.25-.56 1.25-1.25v-1.35c0-.69-.56-1.25-1.25-1.25z" /></g></svg>
                             <span>تعویق</span>
                         </span>
                     </div>
                     <div class="d-flex align-items-center justify-content-center" style="cursor:pointer">
-                        <button onclick="readNotifAction('${id}', this, '${entityType}', '${entityId}')" style="font-size: clamp(10px, 1vw, 12px); padding: clamp(3px, 0.5vw, 4px) clamp(6px, 1vw, 8px);background: #6a1b9a; color: #fff; border: none; border-radius: 4px; cursor: pointer;">
+                        <button data-notification-open style="font-size: clamp(10px, 1vw, 12px); padding: clamp(3px, 0.5vw, 4px) clamp(6px, 1vw, 8px);background: #6a1b9a; color: #fff; border: none; border-radius: 4px; cursor: pointer;">
                           مشاهده
                         </button>
                     </div>
@@ -315,7 +315,12 @@ function notification(id, title, description, dateMiladi, entityType, entityId) 
         </div>
     `;
     
-    notifDiv.querySelector("#relativeTime").innerHTML = getRelativeTime(dateMiladi);
+    notifDiv.querySelector("[data-notification-title]").textContent = title ?? "";
+    renderNotificationText(notifDiv.querySelector("[data-notification-body]"), description, entityType === "Acc", entityType === "Acc");
+    notifDiv.querySelector("[data-notification-dismiss]").addEventListener("click", event => dismissNotif(id, event.currentTarget));
+    notifDiv.querySelector("[data-notification-snooze]").addEventListener("click", event => snoozeNotif(id, event.currentTarget));
+    notifDiv.querySelector("[data-notification-open]").addEventListener("click", event => readNotifAction(id, event.currentTarget, entityType, entityId));
+    notifDiv.querySelector("#relativeTime").textContent = getRelativeTime(dateMiladi);
     /*const updateTimeId = setInterval(() => {
         notifDiv.querySelector("#relativeTime").innerHTML = getRelativeTime(dateMiladi);
     }, 60000);*/
@@ -532,7 +537,54 @@ function getRelativeTime(dateTimeStr) {
     }
 }
 
+// Rebuild only the formatting used by system notices; never insert supplied DOM or attributes.
+function renderNotificationText(target, value, formatted = false, taskLinks = false) {
+    if (!formatted) {
+        target.textContent = value ?? "";
+        return;
+    }
+    const source = document.createElement("template");
+    source.innerHTML = String(value ?? "");
+    const allowed = new Set(["B", "STRONG", "U", "EM", "I", "BR", "P"]);
+    const copy = (node, parent) => {
+        if (node.nodeType === 3) {
+            parent.appendChild(document.createTextNode(node.textContent));
+            return;
+        }
+        if (node.nodeType !== 1) return;
+        if (allowed.has(node.tagName)) {
+            const element = document.createElement(node.tagName.toLowerCase());
+            for (const child of node.childNodes) copy(child, element);
+            parent.appendChild(element);
+        } else if (taskLinks && node.tagName === "SPAN") {
+            const match = /^(ShowPreviewPfactor|openCustomerProfile)\("([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"\)$/.exec(node.getAttribute("onclick") ?? "");
+            if (match) {
+                const element = document.createElement("span");
+                element.className = "hoverLink";
+                element.textContent = node.textContent;
+                element.addEventListener("click", () => {
+                    if (match[1] === "ShowPreviewPfactor") ShowPreviewPfactor(match[2]);
+                    else openCustomerProfile(match[2]);
+                });
+                parent.appendChild(element);
+            } else parent.appendChild(document.createTextNode(node.textContent));
+        } else if (!["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "SVG", "MATH"].includes(node.tagName)) {
+            parent.appendChild(document.createTextNode(node.textContent));
+        }
+    };
+    target.replaceChildren();
+    for (const child of source.content.childNodes) copy(child, target);
+}
+
 function notificationChange(text, { link, isBlank = true }, category) {
+    let destination = null;
+    if (link) {
+        try {
+            const parsed = new URL(link, window.location.origin);
+            if (parsed.origin === window.location.origin && /^https?:$/.test(parsed.protocol))
+                destination = parsed.pathname + parsed.search + parsed.hash;
+        } catch { /* Invalid navigation target. */ }
+    }
     const notifStyles = {
         actionRequired: { bg: "#e3f2fd", color: "#1565c0", iconSrc: "activate.gif", title: "نیاز به تایید" },
         info: { bg: "#e8f5e9", color: "#2e7d32", iconSrc: "information.gif", title: "اطلاع رسانی" },
@@ -566,10 +618,10 @@ function notificationChange(text, { link, isBlank = true }, category) {
                   </span>
                 </div>
             </div>
-            <div  style="font-size: clamp(11px, 1.1vw, 13px); color: #212529;">${text}</div>
-            ${link ? `
+            <div  style="font-size: clamp(11px, 1.1vw, 13px); color: #212529;" data-notification-body></div>
+            ${destination ? `
                 <div class="text-end">
-                    <button onclick="goToLink('${link}', this, ${isBlank})" style="font-size: clamp(10px, 1vw, 12px); padding: clamp(3px, 0.5vw, 4px) clamp(6px, 1vw, 8px);background: ${color}; color: #fff; border: none; border-radius: 4px; cursor: pointer;">
+                    <button data-notification-open style="font-size: clamp(10px, 1vw, 12px); padding: clamp(3px, 0.5vw, 4px) clamp(6px, 1vw, 8px);background: ${color}; color: #fff; border: none; border-radius: 4px; cursor: pointer;">
                         مشاهده
                     </button>
                 </div>
@@ -578,6 +630,8 @@ function notificationChange(text, { link, isBlank = true }, category) {
     `;
     
     
+    renderNotificationText(notifDiv.querySelector("[data-notification-body]"), text, category !== "chat");
+    notifDiv.querySelector("[data-notification-open]")?.addEventListener("click", event => goToLink(destination, event.currentTarget, isBlank));
     let i = 7;
     let paused = false;
     notifDiv.querySelector("#counterNotif").innerText = i;
@@ -621,7 +675,7 @@ function notificationChange(text, { link, isBlank = true }, category) {
     toastInstance.showToast();
     
     /*if (Notification.permission === "granted") {
-        sendBrowserNotification(title, text, `/Img/${iconSrc}`, link);
+        sendBrowserNotification(title, notifDiv.querySelector("[data-notification-body]").textContent, `/Img/${iconSrc}`, destination);
     }*/
     
 }
