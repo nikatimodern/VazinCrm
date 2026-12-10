@@ -157,7 +157,7 @@ public class GapgptAi(HttpClient httpClient, AiPrompts aiPrompts, ILogger<Gapgpt
                 return new AiGapgptResult<SupplyFactorAiDto> { Success = true, Data = resultData };
             }
 
-            logger.LogError("Gemini invoice processing failed after {MaxAttempts} attempts due to incomplete or invalid responses.", maxAttempts);
+            logger.LogError("Gemini invoice processing failed after {MaxAttempts} attempts due to incomplete or invalid responses", maxAttempts);
             return new AiGapgptResult<SupplyFactorAiDto> {
                 Success = false,
                 Error = "پاسخ سرویس هوش مصنوعی ناقص یا غیرقابل پردازش بود. لطفاً دوباره تلاش کنید."
@@ -195,7 +195,7 @@ public class GapgptAi(HttpClient httpClient, AiPrompts aiPrompts, ILogger<Gapgpt
         var sw = Stopwatch.StartNew();
         try
         {
-            logger.LogInformation("Gemini Audio Processing.");
+            logger.LogInformation("Gemini Audio Processing");
             var prompt = AiPrompts.AnalyzeAudioCall(string.Join(", ", userNames));
 
             var requestBody = new { // https://gapgpt.app/platform-v2/tokens
