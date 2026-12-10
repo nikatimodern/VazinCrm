@@ -50,7 +50,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
         if (!await documentAccess.HasViewAsync("PreFactor", ct)) return Forbid();
         if (model == null || !ValidPreFactorListStage(model.Stage) || !ValidPreFactorApprovalStatus(model.ApprovalStatus)) return BadRequest();
         return Ok(await dispatcher.QueryAsync(new GetCartablePreFactorsHtmlQuery(model.ToApplicationFilter(),
-            new CartablePreFactorListOptions(model.Stage, model.Page, model.ApprovalStatus)), ct));
+            new CartablePreFactorListOptions(model.Stage, model.Page, model.ApprovalStatus), StandaloneCards: model.Standalone), ct));
     }
 
     private static bool ValidPreFactorListStage(int? stage) => !stage.HasValue || stage.Value is >= 0 and <= 8 or 11;
@@ -61,7 +61,7 @@ public class CartableController(ICqrsDispatcher dispatcher, DocumentAccessPolicy
     {
         if (!await documentAccess.CanExportExcelAsync("PreFactor", ct)) return Forbid();
         if (model == null || !ValidPreFactorListStage(model.Stage) || !ValidPreFactorApprovalStatus(model.ApprovalStatus)) return BadRequest();
-        var listOptions = model.Standalone ? new CartablePreFactorListOptions(model.Stage, model.Page, model.ApprovalStatus) : null;
+        var listOptions = new CartablePreFactorListOptions(model.Stage, model.Page, model.ApprovalStatus);
         var preFactors = (await dispatcher.QueryAsync(new GetCartablePreFactorsQuery(model.ToApplicationFilter(),
             ExportExcel: true, ListOptions: listOptions), ct)).Data;
         var columns = new List<ExcelColumnConfig<PreFactor>>

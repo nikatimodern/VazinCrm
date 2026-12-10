@@ -31,7 +31,7 @@ public sealed class CartableEffects(Service service, PreFactorService factors, C
 
 public sealed class CartablePresentation(IViewRenderService views, IAccountUserRepository users, CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy access) : ICartablePresentation
 {
-    public async Task<object> PreFactorsAsync(CartablePreFactors data, CancellationToken ct)
+    public async Task<object> PreFactorsAsync(CartablePreFactors data, bool standaloneCards, CancellationToken ct)
     {
         var supplyUsers = new List<AppUser>();
         if (data.Data.Any(p => PreFactorWorkflowRules.CanPerform(p, "AssignTamin")) &&
@@ -46,7 +46,7 @@ public sealed class CartablePresentation(IViewRenderService views, IAccountUserR
             filterCounts = data.Page?.FilterCounts,
             html = await views.RenderToStringAsync("PreFactorAcceptedPartial",
                 new PrefactorViewModel { data = data.Data, _Setting = data.Setting, UserTamin = supplyUsers },
-                new Dictionary<string, object> { ["StandalonePreFactorCards"] = data.Page != null })
+                new Dictionary<string, object> { ["StandalonePreFactorCards"] = standaloneCards })
         };
     }
     public async Task<object> FactorsAsync(CartableFactorData data, int passType, CancellationToken ct) => new

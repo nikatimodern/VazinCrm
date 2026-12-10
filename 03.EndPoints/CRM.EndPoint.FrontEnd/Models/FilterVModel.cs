@@ -13,7 +13,7 @@ namespace CRM.EndPoint.FrontEnd.Models {
         public int? Stage { get; set; }
         public int ApprovalStatus { get; set; } = -1;
         public int Page { get; set; } = 1;
-        public bool Standalone { get; set; }
+        public bool Standalone { get; set; } = true;
     }
 
     public class CartableInvoiceFilterVModel : FilterVModel {
