@@ -28,10 +28,11 @@
         var actions = prepared.Actions;
         var visibleCustomers = prepared.VisibleCustomerIds;
         var visibleDeals = await DocumentAccess.AllowedIdsAsync("Deal", "View", rows.Where(row => row.DealId.HasValue).Select(row => row.DealId.Value).Distinct(), ct);
-        var canOpenAttachments = await DocumentAccess.HasViewAsync("Attachment", ct);
+        var canOpenAttachments = await DocumentAccess.HasAttachmentCapabilityAsync(CRM.Core.Domain.Attachments.Enum._AttachType.AcceptedCusPreFactor, "View", ct);
         var canViewStatements = await DocumentAccess.HasViewAsync("Accountancy", ct);
         var canAddStatements = await DocumentAccess.HasAnyAsync("Accountancy", "Create", ct);
-        var canAddOrders = await DocumentAccess.HasAnyAsync("OrderHead", "Create", ct);
+        var orderCreationIds = await DocumentAccess.OrderCreatablePreFactorIdsAsync(rows
+            .Where(item => !item.IsDeleted && PreFactorWorkflowRules.CanPerform(item, "CreateOrder")).Select(item => item.Id), ct);
         var canViewOrders = await DocumentAccess.HasViewAsync("OrderHead", ct);
         var canViewLogs = await DocumentAccess.HasAsync("LogSystem", "View", ct);
         var canCreateFactor = await DocumentAccess.HasAsync("Factor", "Create", ct);
@@ -63,7 +64,7 @@
             var canComplete = actions["Complete"].Contains(item.Id);
             var canUndoComplete = actions["UndoComplete"].Contains(item.Id);
             var hideAddInvoiceBtns = item.IsDeleted || isInvalid || isDealClosed || !canAddStatements;
-            var orderRegistrationAllowed = Model._Setting != null && !isDealClosed && PreFactorWorkflowRules.CanPerform(item, "CreateOrder");
+            var orderRegistrationAllowed = Model._Setting != null && !isDealClosed && orderCreationIds.Contains(item.Id);
             bool CanWorkflow(string permission, string operation) =>
                 actions[permission].Contains(item.Id) && PreFactorWorkflowRules.CanPerform(item, operation);
             var financialReady = PreFactorWorkflowRules.AllStatementsApproved(details.StatementCount,
@@ -143,7 +144,7 @@
                                 <strong>@card.DealSerialNumber</strong>
                             }
                         </div>
-                        <div class="pf-accepted-card__fact"><span>تاریخ ثبت</span><strong>@card.Date</strong></div>
+                        <div class="pf-accepted-card__fact"><span>تاریخ</span><strong>@card.Date</strong></div>
                         <div class="pf-accepted-card__fact"><span>@(approvedDate ? "تاریخ تأیید" : "تاریخ اعتبار")</span><strong class="@(approvedDate ? "pf-unified-card__date-approved" : expiredDate ? "pf-card-balance--debt" : "")">@(approvedDate ? acceptedDateOnly : card.ValidityDate)</strong></div>
                         @if (details.OrderNumbers.Count > 0) {
                             <div class="pf-accepted-card__fact pf-card-order-numbers"><span>شماره حواله‌های تولید</span><strong>@string.Join("، ", details.OrderNumbers)</strong></div>

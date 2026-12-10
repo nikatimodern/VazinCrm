@@ -34,6 +34,92 @@ public sealed class AccessCatalogSqlFactAttribute : FactAttribute
 public sealed class AccessCatalogSqlTests
 {
     [AccessCatalogSqlFact]
+    public async Task OrderCreationUsesPreFactorCreatorAndSeniorAdminOnlyBypassesTheStage()
+    {
+        var target = $@"Server=(localdb)\MSSQLLocalDB;Database=VazinAccessTests_{Guid.NewGuid():N}";
+        const string connectionOptions = ";Integrated Security=true;TrustServerCertificate=true";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>()
+            .UseSqlServer(target + "_Identity" + connectionOptions).Options);
+        await using var crm = new CRMContextDb(new DbContextOptionsBuilder<CRMContextDb>()
+            .UseSqlServer(target + "_Crm" + connectionOptions).Options);
+        try
+        {
+            await users.Database.EnsureCreatedAsync();
+            await crm.Database.EnsureCreatedAsync();
+            var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+            var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+            var admin = new IdentityRole("مدیر ارشد") { Id = Guid.NewGuid().ToString() };
+            var preFactor = new AccessEntity { Key = "PreFactor", DbContextName = "Fixture", ModelFullName = nameof(PreFactor) };
+            var orders = new AccessEntity { Key = "OrderHead", DbContextName = "Fixture", ModelFullName = "OrderHead" };
+            var create = new AccessUserPermission
+            {
+                UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.Own,
+                AccessPermission = new() { AccessEntity = orders, Key = "Create", SupportsScope = true }
+            };
+            users.AddRange(actor, other, admin);
+            users.AccessUserPermissions.AddRange(create, Grant(preFactor, "View", AccessScopes.All),
+                Grant(preFactor, "Edit", AccessScopes.Own), Grant(preFactor, "Delete", AccessScopes.Own));
+            await users.SaveChangesAsync();
+
+            var own = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id, Pftype = 4 };
+            var foreign = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = other.Id, Pftype = 4,
+                UserTaminId = Guid.Parse(actor.Id) };
+            var deleted = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id, Pftype = 4, IsDeleted = true };
+            var delivered = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id,
+                Pftype = (int)CRM.Core.Domain.PreFactors.Enum.PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد };
+            crm.AddRange(own, foreign, deleted, delivered);
+            await crm.SaveChangesAsync();
+
+            DocumentAccessService Access()
+            {
+                var scopes = new AccessScopeService(users);
+                return new(new Subject(actor.Id), scopes, crm, new SalesDocumentAccess(scopes));
+            }
+
+            var normal = Access();
+            Assert.False(await normal.CanAsync("PreFactor", "Edit", own.Id, default));
+            Assert.False(await normal.CanAsync("PreFactor", "Delete", own.Id, default));
+            Assert.Equal(own.Id, Assert.Single(await normal.OrderCreatablePreFactorIdsAsync([own.Id, foreign.Id, deleted.Id], default)));
+
+            var membership = new IdentityUserRole<string> { UserId = actor.Id, RoleId = admin.Id };
+            users.UserRoles.Add(membership);
+            await users.SaveChangesAsync();
+            var senior = Access();
+            Assert.True(await senior.CanAsync("PreFactor", "Edit", own.Id, default));
+            Assert.True(await senior.AllowsPreFactorAsync(own, "Delete", default));
+            Assert.True(await senior.CanAsync("PreFactor", "Edit", delivered.Id, default));
+            Assert.True(await senior.CanAsync("PreFactor", "Delete", delivered.Id, default));
+            Assert.False(await senior.CanAsync("PreFactor", "Edit", foreign.Id, default));
+            Assert.False(await senior.CanAsync("PreFactor", "Delete", deleted.Id, default));
+
+            users.UserRoles.Remove(membership);
+            await users.SaveChangesAsync();
+            Assert.False(await senior.IsWriteAuthorityCurrentAsync(default));
+
+            create.Scope = AccessScopes.SelectedUsers;
+            users.AccessUserScopeMembers.Add(new() { UserId = actor.Id, AccessPermissionId = create.AccessPermission.Id, TargetUserId = other.Id });
+            await users.SaveChangesAsync();
+            var selected = await Access().OrderCreatablePreFactorIdsAsync([own.Id, foreign.Id], default);
+            Assert.True(selected.SetEquals([own.Id, foreign.Id]));
+
+            create.Scope = AccessScopes.AllExceptSelectedUsers;
+            await users.SaveChangesAsync();
+            Assert.Equal(own.Id, Assert.Single(await Access().OrderCreatablePreFactorIdsAsync([own.Id, foreign.Id], default)));
+
+            AccessUserPermission Grant(AccessEntity entity, string key, byte scope) => new()
+            {
+                UserId = actor.Id, IsAllowed = true, Scope = scope,
+                AccessPermission = new() { AccessEntity = entity, Key = key, SupportsScope = true }
+            };
+        }
+        finally
+        {
+            await crm.Database.EnsureDeletedAsync();
+            await users.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [AccessCatalogSqlFact]
     public async Task CartablePreFactorPageAndExcelUseTheSameScopedFactorFilter()
     {
         var target = $@"Server=(localdb)\MSSQLLocalDB;Database=VazinAccessTests_{Guid.NewGuid():N}";

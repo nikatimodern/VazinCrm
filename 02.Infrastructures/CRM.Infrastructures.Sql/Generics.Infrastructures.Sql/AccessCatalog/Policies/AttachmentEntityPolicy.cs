@@ -19,37 +19,47 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
         AttachmentAccessRules.ParentEntities.Append("Factor").Distinct(StringComparer.Ordinal)
             .Select(entity => new PermissionKey(entity, "View")).ToArray();
 
+    public override bool RequiresView(string action) => !AttachmentAccessRules.TryParsePermission(action, out _, out _) &&
+        base.RequiresView(action);
+
+    public override async Task<IQueryable<Attachment>> ApplyAsync(IQueryable<Attachment> query, string action, CancellationToken ct)
+    {
+        if (AttachmentAccessRules.IsOperation(action))
+        {
+            var ids = query.Where(row => false).Select(row => row.Id);
+            foreach (var type in AttachmentAccessRules.KnownTypes)
+            {
+                var permission = AttachmentAccessRules.Permission(action, type);
+                if (!await Registry.HasAnyAsync(Entity, permission, ct)) continue;
+                ids = ids.Union((await ApplyAsync(query, permission, ct)).Select(row => row.Id));
+            }
+            return query.Where(row => ids.Contains(row.Id));
+        }
+
+        if (!AttachmentAccessRules.TryParsePermission(action, out var operation, out var attachmentType))
+            return query.Where(row => false);
+
+        var typed = query.Where(row => row._AttachType == attachmentType);
+        if (operation != "View")
+            typed = await base.ApplyAsync(typed, AttachmentAccessRules.Permission("View", attachmentType), ct);
+        return await base.ApplyAsync(typed, action, ct);
+    }
+
     protected override async Task<IQueryable<Attachment>> ApplyActionAsync(IQueryable<Attachment> query, string action, CancellationToken ct)
     {
-        var preFactors = await ParentIdsAsync("PreFactor", ct);
-        var accountancies = await ParentIdsAsync("Accountancy", ct);
-        var contracts = await ParentIdsAsync("Contract", ct);
-        var chats = await ParentIdsAsync("Chat", ct);
-        var supplyFactors = await ParentIdsAsync("SupplyFactor", ct);
-        var payments = await ParentIdsAsync("Payment", ct);
-        var cashes = await ParentIdsAsync("Cash", ct);
-        var requests = await ParentIdsAsync("RequestAmount", ct);
-        var transfers = await ParentIdsAsync("Transfer", ct);
-        var preFactorTypes = AttachmentAccessRules.TypesForParent("PreFactor");
-        var accountancyTypes = AttachmentAccessRules.TypesForParent("Accountancy");
-
-        query = query.Where(row => !row.IsDeleted && row.EntityId.HasValue && row.EntityId != Guid.Empty &&
-            ((preFactorTypes.Contains(row._AttachType) && preFactors.Contains(row.EntityId)) ||
-             (accountancyTypes.Contains(row._AttachType) && accountancies.Contains(row.EntityId)) ||
-             (row._AttachType == _AttachType.ContractAttach && contracts.Contains(row.EntityId)) ||
-             (row._AttachType == _AttachType.Chat && chats.Contains(row.EntityId)) ||
-             (row._AttachType == _AttachType.SupplyFactor && supplyFactors.Contains(row.EntityId)) ||
-             (row._AttachType == _AttachType.Payment && payments.Contains(row.EntityId)) ||
-             (row._AttachType == _AttachType.Cash && cashes.Contains(row.EntityId)) ||
-             (row._AttachType == _AttachType.requestAmount && requests.Contains(row.EntityId)) ||
-             (row._AttachType == _AttachType.transfer && transfers.Contains(row.EntityId))));
-        return await base.ApplyActionAsync(query, action, ct);
+        if (!AttachmentAccessRules.TryParsePermission(action, out _, out var type) ||
+            AttachmentAccessRules.ParentEntity(type) is not string entity)
+            return query.Where(row => false);
+        var parentIds = await ParentIdsAsync(entity, ct);
+        return await base.ApplyActionAsync(query.Where(row => !row.IsDeleted && row._AttachType == type &&
+            row.EntityId.HasValue && row.EntityId != Guid.Empty && parentIds.Contains(row.EntityId)), action, ct);
     }
 
     internal override async Task<bool> AllowsProposedScopeAsync(Attachment row, string action, CancellationToken ct)
     {
         if (row.IsDeleted || row.EntityId is not Guid parentId || parentId == Guid.Empty ||
-            AttachmentAccessRules.ParentEntity(row._AttachType) is not string entity ||
+            !AttachmentAccessRules.TryParsePermission(action, out _, out var type) || row._AttachType != type ||
+            AttachmentAccessRules.ParentEntity(type) is not string entity ||
             !DocumentOwnerAccessRules.For<Attachment>(await OwnersAsync(action, ct)).Compile()(row))
             return false;
 

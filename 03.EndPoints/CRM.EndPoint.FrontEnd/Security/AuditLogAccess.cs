@@ -24,7 +24,7 @@ public static class AuditLogAccess
             "PreFactor" or "Factor" or "OrderHead" or "Supply" or "SupplyFactor" or "Accountancy" or
             "RequestAmount" or "Payment" or "BankAccount" or "Checkbook" or "Check" or "Transfer" or
             "Cashier" or "Cash" or "BaseCash" or "BaseCenterCash" or "CashGroup" or "Warehouse" or
-            "WarehouseProduct" or "WarehouseTransaction" or "WarehouseVoucher" or "Contract" or
+            "WarehouseProduct" or "WarehouseTransaction" or "WarehouseVoucher" or "Contract" or "Attachment" or
             "Carizo" or "Report" or "CallRecording" or "Contact" or "Agent" =>
                 access.IsEnforced(entity),
             "AppUser" => await access.HasAsync("LogSystem", "ViewUserEvents", ct),
@@ -64,7 +64,7 @@ public static class AuditLogAccess
                 return !hasParent && log.ActionType is (LogActionEnum.ثبت or LogActionEnum.ورود_کاربر or LogActionEnum.خروج_کاربر)
                     && Allows(log.EntityName, log.EntityId);
             if (hasParent && !Allows(log.ParentEntityName, log.ParentEntityId)) return false;
-            return log.EntityName == "Attachment" && hasParent || Allows(log.EntityName, log.EntityId);
+            return Allows(log.EntityName, log.EntityId);
         }).ToList();
     }
 }

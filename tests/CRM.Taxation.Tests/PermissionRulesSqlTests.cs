@@ -792,9 +792,11 @@ public sealed partial class TaxationSqlTests
         var parentEntity = new AccessEntity { Key = "PreFactor", DbContextName = "Fixture", ModelFullName = nameof(PreFactor) };
         var attachments = new AccessEntity { Key = "Attachment", DbContextName = "Fixture", ModelFullName = nameof(Attachment) };
         var parentView = new AccessPermission { AccessEntity = parentEntity, Key = "View", SupportsScope = true };
-        var view = new AccessPermission { AccessEntity = attachments, Key = "View", SupportsScope = true };
-        var create = new AccessPermission { AccessEntity = attachments, Key = "Create", SupportsScope = true };
-        var delete = new AccessPermission { AccessEntity = attachments, Key = "Delete", SupportsScope = true };
+        var view = new AccessPermission { AccessEntity = attachments, Key = "View_AcceptedCusPreFactor", SupportsScope = true };
+        var create = new AccessPermission { AccessEntity = attachments, Key = "Create_AcceptedCusPreFactor", SupportsScope = true };
+        var delete = new AccessPermission { AccessEntity = attachments, Key = "Delete_AcceptedCusPreFactor", SupportsScope = true };
+        var customerUploadView = new AccessPermission { AccessEntity = attachments, Key = "View_UploadCustomerPf", SupportsScope = true };
+        var legacyView = new AccessPermission { AccessEntity = attachments, Key = "View", SupportsScope = true };
         var condition = PermissionAssignmentStorage.Write(new(PermissionConditionMode.Custom,
             [new(PermissionConditionTarget.Record,
                 [new("attachment-parent", "PreFactor", PermissionConditionOperator.Equal),
@@ -804,7 +806,9 @@ public sealed partial class TaxationSqlTests
             new() { UserId = actor.Id, AccessPermission = view, IsAllowed = true, Scope = AccessScopes.All, ConditionSettings = condition },
             new() { UserId = actor.Id, AccessPermission = create, IsAllowed = true, Scope = AccessScopes.Own },
             new() { UserId = actor.Id, AccessPermission = delete, IsAllowed = true, Scope = AccessScopes.Own },
+            new() { UserId = actor.Id, AccessPermission = legacyView, IsAllowed = true, Scope = AccessScopes.All },
             new() { UserId = other.Id, AccessPermission = parentView, IsAllowed = true, Scope = AccessScopes.All },
+            new() { UserId = other.Id, AccessPermission = customerUploadView, IsAllowed = true, Scope = AccessScopes.All },
             new() { UserId = other.Id, AccessPermission = view, IsAllowed = false, Scope = AccessScopes.All });
         await users.SaveChangesAsync(Ct);
 
@@ -854,6 +858,8 @@ public sealed partial class TaxationSqlTests
         Assert.True(await access.CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanAsync("Attachment", "View", ownFile.Id, Ct));
+        Assert.True(await Access(other).CanAsync("Attachment", "View", wrongType.Id, Ct));
+        Assert.False(await Access(other).CanAsync("Attachment", "Delete", wrongType.Id, Ct));
 
         var changes = await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
             [new Attachment { File = [1, 2, 3], Filename = "test.pdf", fileExten = "pdf", EntityId = otherParent.Id,

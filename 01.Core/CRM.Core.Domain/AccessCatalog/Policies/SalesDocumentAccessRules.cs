@@ -11,7 +11,7 @@ namespace CRM.Core.Domain.AccessCatalog.Policies;
 
 public static class SalesDocumentAccessRules
 {
-    public static Expression<Func<PreFactor, bool>> PreFactor(DealOwnerAccess owners, string action)
+    public static Expression<Func<PreFactor, bool>> PreFactor(DealOwnerAccess owners, string action, bool bypassDraftStage = false)
     {
         var unrestricted = owners.AllowedOwnerIds == null;
         var allowed = (owners.AllowedOwnerIds ?? []).Select(id => id.ToUpperInvariant()).ToArray();
@@ -20,7 +20,7 @@ public static class SalesDocumentAccessRules
         var excludedGuids = ToGuids(excluded);
         var view = action == "View";
         var supply = action is "ApproveTamin" or "RejectTamin" or "EditSupply" or "EditSalesAmount" or "ChangeSupplyExpert";
-        var requiresDraft = action is "Edit" or "Delete";
+        var requiresDraft = !bypassDraftStage && action is ("Edit" or "Delete");
 
         var requiredStage = action switch
         {

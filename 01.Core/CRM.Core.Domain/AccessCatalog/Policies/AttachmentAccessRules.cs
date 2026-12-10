@@ -8,6 +8,19 @@ namespace CRM.Core.Domain.AccessCatalog.Policies;
 /// <summary>Allowlisted attachment-to-parent relationships. Unknown types never authorize a record.</summary>
 public static class AttachmentAccessRules
 {
+    public static bool IsOperation(string action) => action is "View" or "Create" or "Delete";
+
+    public static string Permission(string action, _AttachType type) => action + "_" + type;
+
+    public static bool TryParsePermission(string key, out string action, out _AttachType type)
+    {
+        type = default;
+        var separator = key.IndexOf('_');
+        action = separator < 0 ? "" : key[..separator];
+        return IsOperation(action) && Enum.TryParse(key[(separator + 1)..], out type) &&
+            ParentEntity(type) != null && key == Permission(action, type);
+    }
+
     public static string? ParentEntity(_AttachType type) => type switch
     {
         _AttachType.AcceptedCusPreFactor or _AttachType.UploadCustomerPf or _AttachType.UploadSalesExpertPf => "PreFactor",

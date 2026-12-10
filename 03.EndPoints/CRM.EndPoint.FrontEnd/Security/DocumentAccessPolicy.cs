@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Entities;
+using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Accountancies.Entities;
 using CRM.Core.Domain.Customers.Entities;
@@ -153,6 +154,19 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
 
     public Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct) =>
         access.GetCartableAccessAsync(ct);
+
+    public Task<IQueryable<PreFactor>> ApplyOrderCreationPreFactorsAsync(IQueryable<PreFactor> rows, CancellationToken ct) =>
+        access.ApplyOrderCreationPreFactorsAsync(rows, ct);
+
+    public Task<IReadOnlySet<Guid>> OrderCreatablePreFactorIdsAsync(IEnumerable<Guid> ids, CancellationToken ct) =>
+        access.OrderCreatablePreFactorIdsAsync(ids, ct);
+
+    public async Task<bool> HasAttachmentCapabilityAsync(_AttachType type, string action, CancellationToken ct)
+    {
+        if (AttachmentAccessRules.ParentEntity(type) == null || !AttachmentAccessRules.IsOperation(action)) return false;
+        if (!await access.HasAnyAsync("Attachment", AttachmentAccessRules.Permission("View", type), ct)) return false;
+        return action == "View" || await access.HasCapabilityAsync("Attachment", AttachmentAccessRules.Permission(action, type), ct);
+    }
 
     public Task<bool> HasViewAsync(string entity, CancellationToken ct) =>
         access.HasViewAsync(entity, ct);

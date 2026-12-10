@@ -23,7 +23,7 @@ public sealed class SaveOrderHeadsCommandHandler(IOrderRepository repository, Cu
         var ids = request.Heads.Where(head => head.Id != Guid.Empty).Select(head => head.Id).Distinct().ToArray();
         var editable = await repository.GetEditableHeadsAsync(ids, ct);
         if (editable.Count != ids.Length ||
-            request.Heads.Any(head => head.Id == Guid.Empty) && !await repository.CanCreateHeadAsync(ct))
+            !await repository.CanCreateHeadsAsync(request.Heads.Where(head => head.Id == Guid.Empty).Select(head => head.Prefactor).ToArray(), ct))
             return 403;
         foreach (var head in request.Heads)
         {

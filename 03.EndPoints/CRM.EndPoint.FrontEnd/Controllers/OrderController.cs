@@ -73,12 +73,12 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
     {
         if (models.Any(row => row == null)) return false;
         var creates = models.Where(row => row.Id == Guid.Empty).ToArray();
-        if (creates.Length != 0 && !await access.HasAsync("OrderHead", "Create", ct)) return false;
+        if (creates.Any(row => !row.Prefactor.HasValue) && !await access.HasAsync("OrderHead", "Create", ct)) return false;
         var preFactorIds = creates.Where(row => row.Prefactor.HasValue).Select(row => row.Prefactor.Value).Distinct().ToArray();
         var orderIds = models.Where(row => row.Id != Guid.Empty).Select(row => row.Id).Distinct().ToArray();
         var preFactors = preFactorIds.Length == 0 ? new Dictionary<Guid, PreFactor>() :
-            await (await access.ApplyAsync(db.PreFactors.AsNoTracking(), "View", ct))
-                .Where(row => preFactorIds.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
+            await (await access.ApplyOrderCreationPreFactorsAsync(db.PreFactors.AsNoTracking().Where(row => preFactorIds.Contains(row.Id)), ct))
+                .ToDictionaryAsync(row => row.Id, ct);
         var existing = orderIds.Length == 0 ? new Dictionary<Guid, OrderHead>() :
             await (await access.ApplyAsync(db.OrderHeads.AsNoTracking(), "Edit", ct))
                 .Where(row => orderIds.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
@@ -291,14 +291,14 @@ public class OrderController(ICqrsDispatcher dispatcher, DocumentAccessPolicy ac
         var dealClosed = await CRM.Infrastructures.Sql.Orders.Repositories.OrderFinancialLock.IsClosedAsync(db, parent.Id, parent.DealId, ct);
         var setting = await db.ASettings.AsNoTracking().Select(row => new { row.SetAmountByRoleType }).FirstOrDefaultAsync(ct);
         var canCreate = setting != null && !dealClosed && PreFactorWorkflowRules.CanPerform(parent, "CreateOrder")
-            && await access.HasAsync("OrderHead", "Create", ct);
+            && (await access.OrderCreatablePreFactorIdsAsync([pfId], ct)).Contains(pfId);
         var heads = await (await access.ApplyPreFactorRelatedViewAsync(db.OrderHeads.AsNoTracking()
             .Where(row => !row.IsDeleted && row.Prefactor == pfId), ct))
             .Include(row => row.Deal).Include(row => row.RequestAmountOrderHeads)
             .OrderBy(row => row.Status).ThenByDescending(row => row.CreateDate).ToListAsync(ct);
         return Ok(new {
             count = heads.Count, canCreate,
-            registrationAllowed = setting != null && !dealClosed && PreFactorWorkflowRules.CanPerform(parent, "CreateOrder"),
+            registrationAllowed = canCreate,
             type = setting == null ? 0 : (int)setting.SetAmountByRoleType,
             pfId = parent.Id, serial = parent.SerialNumber, customerId = parent.CustomerId,
             dealId = parent.DealId, dealSerialNumber = parent.DealSerialNumber,

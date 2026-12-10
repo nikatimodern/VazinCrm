@@ -68,7 +68,8 @@ public sealed class AccessSnapshot
         if (UserId != current.UserId || IsEmployee != current.IsEmployee || IsSupplier != current.IsSupplier ||
             IsCustomer != current.IsCustomer || IsExternalCustomer != current.IsExternalCustomer ||
             ExternalPersonId != current.ExternalPersonId || Permissions.Count != current.Permissions.Count ||
-            assignments.Count != current.assignments.Count || Rules.Revision != current.Rules.Revision) return false;
+            assignments.Count != current.assignments.Count || Rules.Revision != current.Rules.Revision ||
+            !Roles.SequenceEqual(current.Roles, StringComparer.Ordinal)) return false;
 
         foreach (var (key, scope) in Permissions)
         {

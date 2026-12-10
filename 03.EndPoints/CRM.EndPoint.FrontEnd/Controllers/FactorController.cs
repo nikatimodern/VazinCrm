@@ -1703,7 +1703,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         {
             if (id == Guid.Empty || (type.HasValue && !System.Enum.IsDefined(typeof(_AttachType), type.Value)))
                 return BadRequest();
-            if (!await documentAccess.HasViewAsync("Attachment", AccessCt)) return Forbid();
+            if (type.HasValue ? !await documentAccess.HasAttachmentCapabilityAsync((_AttachType)type.Value, "View", AccessCt)
+                : !await documentAccess.HasViewAsync("Attachment", AccessCt)) return Forbid();
             var query = db.Attachments.AsNoTracking().Where(file => file.EntityId == id && !file.IsDeleted);
             if (type.HasValue) query = query.Where(file => file._AttachType == (_AttachType)type.Value);
             return Ok(await (await documentAccess.ApplyAsync(query, "View", AccessCt)).ToListAsync(AccessCt));
@@ -2035,7 +2036,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
         public async Task<IActionResult> GetAcceptedPreFactorAttachmentEditor(Guid id)
         {
             if (await documentAccess.IsExternalCustomerAsync(AccessCt) ||
-                !await CanPf("View", id) || !await documentAccess.HasViewAsync("Attachment", AccessCt)) return Forbid();
+                !await CanPf("View", id) || !await documentAccess.HasAttachmentCapabilityAsync(_AttachType.AcceptedCusPreFactor, "View", AccessCt)) return Forbid();
             var user = await userManager.GetUserAsync(User);
             if (user == null) return Forbid();
             var proposal = new Attachment { EntityId = id, _AttachType = _AttachType.AcceptedCusPreFactor, UserCreatorID = user.Id };
@@ -3477,7 +3478,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             var user = await userManager.GetUserAsync(HttpContext.User);
             var pf = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
             if (pf == null) return NotFound();
-            if (!await documentAccess.AllowsPreFactorAsync(pf, "Delete", AccessCt)) return Forbid();
+            if (!await documentAccess.AllowsPreFactorAsync(pf, "Delete", AccessCt) ||
+                !await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
 
             await preFactorService.DeletePreFactor(pf, user);
             await db.SaveChangesAsync();

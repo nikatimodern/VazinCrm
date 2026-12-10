@@ -14,6 +14,7 @@ using CRM.Core.Domain.PreFactors.Entities;
 using CRM.Core.Domain.Factors.Entities;
 using CRM.Framework.Domain;
 using CRM.Infrastructures.Sql.Accountancies.QueryExtensions;
+using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog;
 
@@ -52,6 +53,28 @@ public sealed partial class DocumentAccessService
         }
 
         return query.Where(row => false);
+    }
+
+    public async Task<IQueryable<PreFactor>> ApplyOrderCreationPreFactorsAsync(IQueryable<PreFactor> rows, CancellationToken ct)
+    {
+        var visible = await policies.ApplyAsync(rows.Where(row => !row.IsDeleted), "View", ct);
+        var owners = await policies.DestinationOwnersAsync("OrderHead", "Create", ct);
+        var permitted = visible.Where(row => false);
+        foreach (var owner in owners)
+            permitted = permitted.Union(visible.Where(DocumentOwnerAccessRules.For<PreFactor>(owner)));
+        return permitted;
+    }
+
+    public async Task<IReadOnlySet<Guid>> OrderCreatablePreFactorIdsAsync(IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        var allowed = new HashSet<Guid>();
+        foreach (var page in ids.Where(id => id != Guid.Empty).Distinct().Chunk(1000))
+        {
+            var rows = await ApplyOrderCreationPreFactorsAsync(
+                db.PreFactors.AsNoTracking().Where(row => page.Contains(row.Id)), ct);
+            allowed.UnionWith(await rows.Select(row => row.Id).ToListAsync(ct));
+        }
+        return allowed;
     }
 
     private IQueryable<PreFactor> PreFactorsForRelatedRead() => db.PreFactors.Where(row => !row.IsDeleted);

@@ -21,7 +21,7 @@ public sealed class SalesDocumentAccess(IAccessScopeService scopes) : ISalesDocu
 
     public async Task<Expression<Func<PreFactor, bool>>> PreFactorFilterAsync(string userId, string action, CancellationToken ct, bool includeView = true) =>
         includeView ? (await PreFactorRuleAsync(userId, action, ct)).Filter :
-            await ScopeFilterAsync(userId, "PreFactor", action, SalesDocumentAccessRules.PreFactor, (PreFactor row) => row.CustomerId, ct);
+            await PreFactorScopeFilterAsync(userId, action, ct);
 
     public async Task<Expression<Func<Factor, bool>>> FactorFilterAsync(string userId, string action, CancellationToken ct, bool includeView = true) =>
         includeView ? (await FactorRuleAsync(userId, action, ct)).Filter :
@@ -37,13 +37,23 @@ public sealed class SalesDocumentAccess(IAccessScopeService scopes) : ISalesDocu
     {
         var key = (userId, action);
         if (preFactorRules.TryGetValue(key, out var cached)) return cached;
-        var filter = await ScopeFilterAsync(userId, "PreFactor", action, SalesDocumentAccessRules.PreFactor,
-            (PreFactor row) => row.CustomerId, ct);
+        var filter = await PreFactorScopeFilterAsync(userId, action, ct);
         if (action != "View")
             filter = Intersect((await PreFactorRuleAsync(userId, "View", ct)).Filter, filter);
         var rule = new RecordAccessRule<PreFactor>(filter);
         preFactorRules.Add(key, rule);
         return rule;
+    }
+
+    private async Task<Expression<Func<PreFactor, bool>>> PreFactorScopeFilterAsync(string userId, string action, CancellationToken ct)
+    {
+        // Temporary stage exception. The verified role never grants View, Edit, Delete or a wider owner scope.
+        var bypassDraftStage = action is ("Edit" or "Delete") &&
+            (await scopes.GetSnapshotAsync(userId, ct)) is { IsEmployee: true } snapshot &&
+            snapshot.Roles.Contains("مدیر ارشد", StringComparer.Ordinal);
+        return await ScopeFilterAsync(userId, "PreFactor", action,
+            (owners, operation) => SalesDocumentAccessRules.PreFactor(owners, operation, bypassDraftStage),
+            (PreFactor row) => row.CustomerId, ct);
     }
 
     private async Task<RecordAccessRule<Factor>> FactorRuleAsync(string userId, string action, CancellationToken ct)

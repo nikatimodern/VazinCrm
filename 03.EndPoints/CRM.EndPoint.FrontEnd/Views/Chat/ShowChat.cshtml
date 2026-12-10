@@ -4,7 +4,7 @@
 @{
     var mainChat = Model.MainChat;
     var canCreate = await Access.HasAsync("Chat", "Create", Context.RequestAborted);
-    var canAttach = canCreate && await Access.HasCapabilityAsync("Attachment", "Create", Context.RequestAborted);
+    var canAttach = canCreate && await Access.HasAttachmentCapabilityAsync(CRM.Core.Domain.Attachments.Enum._AttachType.Chat, "Create", Context.RequestAborted);
     var canEdit = await Access.HasAsync("Chat", "Edit", Context.RequestAborted);
     var canDelete = await Access.HasAsync("Chat", "Delete", Context.RequestAborted);
     string currentDate = null;

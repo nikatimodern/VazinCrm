@@ -11,7 +11,7 @@
     var permissions = ViewData["PreFactorActions"] as IReadOnlyDictionary<string, IReadOnlySet<Guid>>;
     bool Can(string action) => (!unified || !Model.IsDeleted) && permissions?.TryGetValue(action, out var ids) == true && ids.Contains(Model.Id);
     var externalCustomer = ViewData["ExternalCustomer"] is true;
-    // The shared policy also requires workflow status 0 or 1 for Edit/Delete.
+    // The shared policy applies both permissions and the workflow-stage rule.
     var canEdit = Can("Edit");
     var canOpenAttachments = ViewData["CanOpenAttachments"] is true;
     var canDelete = Can("Delete");
@@ -29,7 +29,7 @@
 
 <div class="@(acceptedCard ? "pf-accepted-card__action-list" : "d-flex flex-row flex-sm-column mt-2 mt-sm-0 mx-0 mx-sm-2 align-items-center justify-content-evenly")" style="@(acceptedCard ? null : "row-gap:8px;font-size:15px")">
 
-    @if ((canEdit || canDelete) && Model.Pftype != (int)PreFactorEnum.جنس_به_مشتری_تحویل_داده_شد) {
+    @if (canEdit || canDelete) {
         if (canDelete) {
             <button data-document-permission="PreFactor.Delete" type="button" class="flex-center" aria-label="حذف" data-title-right="حذف" style="color:var(--DarkColor)" onclick="deletePreFactor('@Model.Id')">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
@@ -73,7 +73,7 @@
 
     @if (!externalCustomer) {
         if (canOpenAttachments && (!unified || !Model.IsDeleted)) {
-            <button type="button" class="flex-center @(unified ? "icon-action-counted" : "")" aria-label="@(unified ? $"پیوست‌ها، {attachmentCount} مورد" : "پیوست ها")" data-title-right="@(unified ? $"پیوست‌ها ({attachmentCount})" : "پیوست ها")" style="color:var(--DarkColor)" data-document-permission="Attachment.View" onclick="AttachDoc('@Model.Id')">
+            <button type="button" class="flex-center @(unified ? "icon-action-counted" : "")" aria-label="@(unified ? $"پیوست‌ها، {attachmentCount} مورد" : "پیوست ها")" data-title-right="@(unified ? $"پیوست‌ها ({attachmentCount})" : "پیوست ها")" style="color:var(--DarkColor)" data-document-permission="Attachment.View_AcceptedCusPreFactor" onclick="AttachDoc('@Model.Id')">
                 <span class="pf-accepted-card__action-icon" style="@(acceptedCard ? null : "display:contents")" aria-hidden="true">
                     <i class="fa fa-paperclip"></i>
                 </span>

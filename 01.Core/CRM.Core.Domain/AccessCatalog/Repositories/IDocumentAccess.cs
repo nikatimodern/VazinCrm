@@ -63,6 +63,10 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<bool> CanExportDepositAsync(Guid id, CancellationToken ct);
     Task<CartableAccessState> GetCartableAccessAsync(CancellationToken ct);
     Task<bool> HasViewAsync(string entity, CancellationToken ct);
+    Task<IQueryable<PreFactor>> ApplyOrderCreationPreFactorsAsync(IQueryable<PreFactor> rows, CancellationToken ct) =>
+        Task.FromResult(rows.Where(row => false));
+    Task<IReadOnlySet<Guid>> OrderCreatablePreFactorIdsAsync(IEnumerable<Guid> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
     Task<bool> CanViewAccountancyPaymentTypeAsync(CRM.Core.Domain.Accountancies.Enum.PayTypeEnum payType, CancellationToken ct) => Task.FromResult(false);
 }
 public sealed record DealDocumentCreationAccess(bool CanCreatePreFactor, bool CanCreateReport);
