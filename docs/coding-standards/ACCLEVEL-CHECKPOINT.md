@@ -8,6 +8,12 @@ Stage 9.1 CI 48000274105 succeeded. User requested the old financial pre-factor 
 
 Intake HEAD `84935f21` is one commit beyond the handoff. Access #267 and both cross-branch #3 jobs succeeded for that revision. The local order-card change checks exact PreFactor and Customer `View` before rendering related links and counts only authorized RequestAmount rows. The new source regression, Razor build, financial suites and access catalog console passed locally. See [stage 10.5 evidence and manual matrix](ACCLEVEL-STAGE-10.5.md). Authenticated staging acceptance is still open. Production deployment and merge remain on hold.
 
+During the review, `github/AccLevel` advanced to `c6965ced`. The two cartable filter/contract changes are included beneath the local correction `2215f112`. Access #269 and cross-branch #5 passed on `c6965ced`. Those workflow runs precede the local commits.
+
+## Stage 10.6 continuation — 2026-12-10
+
+The [release and rollback runbook](ACCLEVEL-STAGE-10.6.md) records the current migration and SQL ordering, package inspection, backup plan and staged gates. Both EF snapshots agree with model metadata. Separate regular migration batches completed on disposable LocalDB; generated idempotent scripts hit column-binding errors. LocalDB also verified that the overdue grant bootstrap succeeds before Conditions and rejects the initial copy after Conditions, and that repeating the pre-factor split preserves overrides and does not restore revoked grants. The Customer/Deal bootstrap baseline and permission mappings for the target installation, compatible file manifest, IIS smoke test and coordinated restore remain open. No operational database or external provider was used.
+
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.
 
 ## Stage 9.1 — standalone PreFactors module tab (2026-12-08)

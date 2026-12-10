@@ -1,6 +1,7 @@
 -- Run manually in SimuUserDb / UserContextDb, never the CRM database.
 -- Adds a separate view grant for the overdue open-orders page.
 -- On first creation only, copies Deal.View assignments to preserve current access.
+-- Run the initial copy before assignment conditions and stored permission rules are installed.
 -- Existing ViewOverdue assignments are never overwritten or restored on rerun.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -21,6 +22,11 @@ BEGIN TRY
 
     IF @PermissionId IS NULL
     BEGIN
+        IF COL_LENGTH(N'dbo.AccessRolePermissions', N'ConditionSettings') IS NOT NULL OR
+           COL_LENGTH(N'dbo.AccessUserPermissions', N'ConditionSettings') IS NOT NULL OR
+           COL_LENGTH(N'dbo.AccessPermissions', N'RuleSettings') IS NOT NULL
+            THROW 51132, 'The initial overdue grant copy requires a reviewed condition-aware plan on this database.', 1;
+
         SET @PermissionId = NEWID();
         INSERT INTO dbo.AccessPermissions
             (Id, AccessEntityId, [Key], Title, Description, IsActive, SupportsScope, CreatedAtUtc)
