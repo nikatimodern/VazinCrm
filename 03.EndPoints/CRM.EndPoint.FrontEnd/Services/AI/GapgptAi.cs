@@ -36,7 +36,7 @@ public class GapgptAi(HttpClient httpClient, AiPrompts aiPrompts, ILogger<Gapgpt
         }
 
         const int maxAttempts = 3;
-        var maxTokens = 8192;
+        var maxTokens = 16384;
         var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 
         try
@@ -105,7 +105,7 @@ public class GapgptAi(HttpClient httpClient, AiPrompts aiPrompts, ILogger<Gapgpt
                     string.Equals(finishReason, "MAX_TOKENS", StringComparison.OrdinalIgnoreCase))
                 {
                     logger.LogWarning("Gemini invoice response reached the token limit. Attempt={Attempt}/{MaxAttempts}", attempt, maxAttempts);
-                    maxTokens = Math.Min(maxTokens * 2, 32768);
+                    maxTokens = Math.Min(maxTokens * 2, 65536);
                     continue;
                 }
 
