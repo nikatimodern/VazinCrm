@@ -1938,18 +1938,40 @@ const initializeHeaderAccess = () => {
 
 
 let envelopeReadVersion = 0;
-async function refreshCounterCartable() {
+let envelopeReadFlight = null;
+function refreshCounterCartable() {
     const version = ++envelopeReadVersion;
     const userId = window.userContext?.id;
-    const data = await sendApiRequest({
-        url: "/Cartable/GetCountEnvelope",
-        showLoading: false,
-    });
-    if (!data || version !== envelopeReadVersion || userId !== window.userContext?.id) return;
-    locationTabIdEnvelope = data.cartableTab || undefined;
-    setCountEnvelope(data.countObj);
-    setCountEmail(data.emailsCount);
-    setCountChat(data.chatsCount);
+    // Do not run overlapping count queries for the same account. If an event
+    // arrives during a read, perform one trailing read of the latest state.
+    if (envelopeReadFlight?.userId === userId && envelopeReadFlight) {
+        envelopeReadFlight.version = version;
+        return envelopeReadFlight.promise;
+    }
+    const flight = { userId, version, promise: null };
+    envelopeReadFlight = flight;
+    flight.promise = (async () => {
+        try {
+            while (envelopeReadFlight === flight && userId === window.userContext?.id) {
+                const readingVersion = flight.version;
+                const data = await sendApiRequest({
+                    url: "/Cartable/GetCountEnvelope",
+                    showLoading: false,
+                });
+                if (envelopeReadFlight !== flight || userId !== window.userContext?.id) return;
+                if (readingVersion !== flight.version) continue;
+                if (!data || readingVersion !== envelopeReadVersion) return;
+                locationTabIdEnvelope = data.cartableTab || undefined;
+                setCountEnvelope(data.countObj);
+                setCountEmail(data.emailsCount);
+                setCountChat(data.chatsCount);
+                return;
+            }
+        } finally {
+            if (envelopeReadFlight === flight) envelopeReadFlight = null;
+        }
+    })();
+    return flight.promise;
 }
 
 window.addEventListener("erp:access-state", event => {

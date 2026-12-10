@@ -249,7 +249,7 @@ test("group payment stays in the chosen filter and retains selections across pag
     manager.destroy();
 });
 
-test("envelope refresh uses latest response and renders newly mounted Cartable badges", async () => {
+test("envelope refresh coalesces overlapping reads and renders newly mounted Cartable badges", async () => {
     const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/Layout.js"), "utf8");
     const start = source.indexOf("let envelopeReadVersion");
     const end = source.indexOf("const setCountChat", start);
@@ -278,17 +278,32 @@ test("envelope refresh uses latest response and renders newly mounted Cartable b
     assert.equal(badges["#TRequestAmountsId .badge-count"].textContent, "");
     mounted = true;
     const stale = refresh(), latest = refresh();
-    responses[2]({ countObj: { invoiceCount: 4, requestAmountCount: 7 }, cartableTab: "TRequestAmountsId" });
-    await latest;
+    const burst = Array.from({ length: 10 }, () => refresh());
+    assert.equal(responses.length, 2, "only one in-flight request");
     responses[1]({ countObj: { invoiceCount: 99 } });
-    await stale;
+    await Promise.resolve();
+    assert.equal(responses.length, 3, "one trailing read for the whole burst");
+    assert.equal(envelope.textContent, 5, "invalidated response not rendered");
+    responses[2]({ countObj: { invoiceCount: 4, requestAmountCount: 7 }, cartableTab: "TRequestAmountsId" });
+    await Promise.all([stale, latest, ...burst]);
     assert.equal(badges["#TRequestAmountsId .badge-count"].textContent, 7);
     assert.equal(badges["#TInvoicesId .badge-count"].textContent, 4);
     assert.equal(envelope.textContent, 11);
     assert.equal(context.locationTabIdEnvelope, "TRequestAmountsId");
     const nextUser = refresh();
     context.window.userContext.id = "another";
+    const newAccount = refresh();
+    assert.equal(responses.length, 5, "a different account never waits for the old request");
+    responses[4]({ countObj: { invoiceCount: 8 } });
+    await newAccount;
     responses[3]({ countObj: { invoiceCount: 88 } });
     await nextUser;
-    assert.equal(envelope.textContent, 11);
+    assert.equal(envelope.textContent, 8);
+    const failed = refresh();
+    responses[5](null);
+    await failed;
+    const retry = refresh();
+    responses[6]({ countObj: { preFactorCount: 1 } });
+    await retry;
+    assert.equal(envelope.textContent, 1);
 });
