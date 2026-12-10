@@ -25,8 +25,9 @@ public sealed class TransferRepository(CRMContextDb db, CRM.Core.Domain.AccessCa
             query = query.Where(t => (!t.FromAccountId.HasValue || banks.Any(b => b.Id == t.FromAccountId.Value)) &&
                                      (!t.ToAccountId.HasValue || banks.Any(b => b.Id == t.ToAccountId.Value)));
         }
-        var total = await query.CountAsync(ct);
-        if (!string.IsNullOrEmpty(request.Search))
+        var hasSearch = !string.IsNullOrEmpty(request.Search);
+        var total = hasSearch ? await query.CountAsync(ct) : 0;
+        if (hasSearch)
             query = query.Where(t => t.TransferNumber == request.SearchNumber || t.Description.Contains(request.Search) || t.ToAccountTxt.Contains(request.Search) || t.FromAccountTxt.Contains(request.Search));
         var grouped = await query.GroupBy(t => t.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Status, g => g.Count, ct);
         var counts = new Dictionary<int, int>
@@ -36,6 +37,7 @@ public sealed class TransferRepository(CRMContextDb db, CRM.Core.Domain.AccessCa
             [2] = grouped.GetValueOrDefault(TransferStatusEnum.تایید_شده),
             [3] = grouped.GetValueOrDefault(TransferStatusEnum.رد_شده)
         };
+        if (!hasSearch) total = counts[-1];
         query = request.Status switch
         {
             1 => query.Where(t => t.Status == TransferStatusEnum.در_دست_تایید),
@@ -43,7 +45,15 @@ public sealed class TransferRepository(CRMContextDb db, CRM.Core.Domain.AccessCa
             3 => query.Where(t => t.Status == TransferStatusEnum.رد_شده),
             _ => query
         };
-        var filtered = await query.CountAsync(ct);
+        // Status 1 filters pending rows only; its badge also includes drafts.
+        // Preserve that distinction rather than using counts[1] for paging.
+        var filtered = request.Status switch
+        {
+            1 => grouped.GetValueOrDefault(TransferStatusEnum.در_دست_تایید),
+            2 => counts[2],
+            3 => counts[3],
+            _ => counts[-1]
+        };
         query = (request.SortColumn, request.Ascending) switch
         {
             ("transferNumber", true) => query.OrderBy(t => t.TransferNumber),
@@ -58,6 +68,7 @@ public sealed class TransferRepository(CRMContextDb db, CRM.Core.Domain.AccessCa
             ("transferDate", false) => query.OrderByDescending(t => t.TransferDateMiladi),
             ("createDateTxt", true) => query.OrderBy(t => t.CreateDate),
             _ => query.OrderByDescending(t => t.CreateDate)};
+        query = ((IOrderedQueryable<Transfer>)query).ThenBy(t => t.Id);
         if (request.Length != -1)
             query = query.Skip(request.Start).Take(request.Length);
         return new(request.Draw, total, filtered, await query.ToListAsync(ct), counts);

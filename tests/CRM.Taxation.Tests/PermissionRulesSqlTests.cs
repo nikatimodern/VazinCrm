@@ -1300,6 +1300,33 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task TransferQueueReusesStatusCountsWithoutChangingDraftSemantics()
+    {
+        await using var db = Open();
+        var status = CRM.Core.Domain.Transfers.Enums.TransferStatusEnum.در_دست_تایید;
+        CRM.Core.Domain.Transfers.Entities.Transfer Row(CRM.Core.Domain.Transfers.Enums.TransferStatusEnum state, string description, bool deleted = false) =>
+            new() { Id = Guid.NewGuid(), Status = state, Description = description, IsDeleted = deleted, Amount = 10,
+                CreateDate = new DateTime(2026, 12, 1) };
+        var first = Row(status, "needle");
+        var second = Row(status, "other");
+        db.Transfers.AddRange(first, second, Row(CRM.Core.Domain.Transfers.Enums.TransferStatusEnum.ثبت_اولیه, "needle"),
+            Row(CRM.Core.Domain.Transfers.Enums.TransferStatusEnum.تایید_شده, "needle"), Row(status, "needle", true));
+        await db.SaveChangesAsync(Ct);
+        var repo = new CRM.Infrastructures.Sql.Transfers.Repositories.TransferRepository(db, TaxationFixtureAccess.Instance);
+        var all = await repo.GetTableAsync(new("1", 0, 1, null, 0, null, false, 1), Ct);
+        Assert.Equal(4, all.RecordsTotal);
+        Assert.Equal(2, all.RecordsFiltered);
+        Assert.Equal(3, all.FilterCounts[1]);
+        var next = await repo.GetTableAsync(new("2", 1, 1, null, 0, null, false, 1), Ct);
+        Assert.NotEqual(Assert.Single(all.Data).Id, Assert.Single(next.Data).Id);
+        var searched = await repo.GetTableAsync(new("3", 0, 50, "needle", -1, null, false, 1), Ct);
+        Assert.Equal(4, searched.RecordsTotal);
+        Assert.Equal(1, searched.RecordsFiltered);
+        Assert.Equal(2, searched.FilterCounts[1]);
+        Assert.Equal(first.Id, Assert.Single(searched.Data).Id);
+    }
+
+    [TaxationSqlFact]
     public async Task CartablePendingCounterCombinesExactApprovalScopesInOneSqlRead()
     {
         var counter = new PendingCountInterceptor();
@@ -1428,6 +1455,13 @@ public sealed partial class TaxationSqlTests
             new DateTime(2026, 12, 1), new DateTime(2026, 12, 2).AddTicks(-1), true, actor.Id);
         var filtered = await repo.GetListAsync(-1, null, 0, null, actor.Id, false, Ct, kind, 1, filter);
         Assert.Equal(55, filtered.TotalCount);
+        Assert.All(first.Data, row =>
+        {
+            Assert.NotNull(row.SupplyFactorSerials);
+            Assert.NotNull(row.OrderHeadSerials);
+            Assert.NotNull(row.CustomerNames);
+            Assert.Equal(0m, row.SupplierDebt);
+        });
         // Only visible and actionable approval rows; finance dispatch requires its own grant.
         Assert.Equal(52, await repo.GetPendingCartableCountAsync(Ct));
         users.AccessUserPermissions.Add(new()

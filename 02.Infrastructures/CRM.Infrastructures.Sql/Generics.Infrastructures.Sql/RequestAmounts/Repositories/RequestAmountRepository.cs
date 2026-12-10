@@ -169,10 +169,15 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
             await transaction.DisposeAsync();
     }
 
-    private IQueryable<SupplierFinancialSummaryVModel> GetSupplierFinancialSummaries()
+    private IQueryable<SupplierFinancialSummaryVModel> GetSupplierFinancialSummaries(Guid[]? supplierIds = null)
     {
-        var supplyAmounts = db.SupplyFactors.AsNoTracking().GroupBy(x => x.SupplierId).Select(g => new { SupplierId = g.Key, SupplyAmount = g.Sum(x => x.PaymentAmount), PaidAmount = 0m });
-        var paidAmounts = db.RequestAmountPayments.AsNoTracking()
+        var supplies = db.SupplyFactors.AsNoTracking().AsQueryable();
+        if (supplierIds != null) supplies = supplies.Where(x => supplierIds.Contains(x.SupplierId));
+        var supplyAmounts = supplies.GroupBy(x => x.SupplierId).Select(g => new { SupplierId = g.Key, SupplyAmount = g.Sum(x => x.PaymentAmount), PaidAmount = 0m });
+        var paymentRows = db.RequestAmountPayments.AsNoTracking().AsQueryable();
+        if (supplierIds != null)
+            paymentRows = paymentRows.Where(x => x.RequestAmount.TargetPersonId.HasValue && supplierIds.Contains(x.RequestAmount.TargetPersonId.Value));
+        var paidAmounts = paymentRows
             .Where(x => x.RequestAmount.TargetPersonId.HasValue
                 && x.RequestAmount.RequestAmountType != RequestAmountTypeEnum.تنخواه
                 && x.RequestAmount.RequestAmountType != RequestAmountTypeEnum.عودت_به_مشتری)
@@ -250,7 +255,57 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
         var currentPage = page.HasValue
             ? Math.Clamp(page.Value, 1, Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize))) : 1;
         query = query.OrderByDescending(row => row.CreateDate).ThenByDescending(row => row.Id);
-        if (page.HasValue) query = query.Skip((currentPage - 1) * pageSize).Take(pageSize);
+        if (page.HasValue)
+        {
+            query = query.Skip((currentPage - 1) * pageSize).Take(pageSize);
+            // Fetch only page rows and scalar totals, then load the two independent
+            // child collections in bounded batches. No sibling collection cross product.
+            var pageData = await query.Select(ra => new RequestAmountRow
+            {
+                RequestAmount = ra,
+                TotalPaymentAmount = ra.RequestAmountPayments.Sum(link => link.Amount)
+            }).ToListAsync(ct);
+            if (pageData.Count == 0)
+                return new(pageData, filterCounts) { Page = currentPage, PageSize = pageSize, TotalCount = totalCount };
+
+            var ids = pageData.Select(row => row.RequestAmount.Id).ToArray();
+            var supplyLinks = await db.RequestAmountSupplyFactors.AsNoTracking()
+                .Where(link => ids.Contains(link.RequestAmountId) &&
+                    visibleSupplyFactors.Any(sf => sf.Id == link.SupplyFactorId))
+                .Select(link => new { link.RequestAmountId, link.SupplyFactor.SerialNumber }).ToListAsync(ct);
+            var orderLinks = await db.RequestAmountOrderHeads.AsNoTracking()
+                .Where(link => ids.Contains(link.RequestAmountId) &&
+                    visibleOrders.Any(order => order.Id == link.OrderHeadId))
+                .Select(link => new { link.RequestAmountId, link.OrderHead.OrderNumber, link.OrderHead.CustomerTxt }).ToListAsync(ct);
+            var suppliesByRequest = supplyLinks.ToLookup(link => link.RequestAmountId);
+            var ordersByRequest = orderLinks.ToLookup(link => link.RequestAmountId);
+            var supplierIds = pageData.Select(row => row.RequestAmount)
+                .Where(row => row.TargetPersonId.HasValue && row.RequestAmountType != RequestAmountTypeEnum.تنخواه &&
+                    row.RequestAmountType != RequestAmountTypeEnum.عودت_به_مشتری)
+                .Select(row => row.TargetPersonId!.Value).Distinct().ToArray();
+            Dictionary<Guid, SupplierFinancialSummaryVModel> financials = new();
+            if (supplierIds.Length > 0 && await access.HasAsync("SupplyFactor", "View", ct) &&
+                await access.HasAsync("Payment", "View", ct) && await access.HasAsync("RequestAmount", "View", ct))
+                financials = await GetSupplierFinancialSummaries(supplierIds).ToDictionaryAsync(row => row.SupplierId, ct);
+
+            foreach (var row in pageData)
+            {
+                var request = row.RequestAmount;
+                row.SupplyFactorSerials = suppliesByRequest[request.Id].Select(link => link.SerialNumber).ToList();
+                row.OrderHeadSerials = ordersByRequest[request.Id].Select(link => link.OrderNumber).ToList();
+                row.CustomerNames = ordersByRequest[request.Id].Select(link => link.CustomerTxt).ToList();
+                if (request.RequestAmountType != RequestAmountTypeEnum.تنخواه &&
+                    request.RequestAmountType != RequestAmountTypeEnum.عودت_به_مشتری &&
+                    request.TargetPersonId is Guid supplierId && financials.TryGetValue(supplierId, out var summary))
+                {
+                    row.SupplierDebt = summary.SupplierDebt;
+                    row.TotalSupplyFactor = summary.TotalSupplyAmount;
+                    row.TotalSupplyPayment = summary.TotalPaidAmount;
+                }
+            }
+            await PopulateCashierTargetTextsAsync(pageData.Select(row => row.RequestAmount), ct);
+            return new(pageData, filterCounts) { Page = currentPage, PageSize = pageSize, TotalCount = totalCount };
+        }
         var supplierFinancials = GetSupplierFinancialSummaries();
         if (!await access.HasAsync("SupplyFactor", "View", ct) ||
             !await access.HasAsync("Payment", "View", ct) ||
