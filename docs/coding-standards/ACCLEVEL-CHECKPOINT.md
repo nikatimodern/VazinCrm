@@ -14,6 +14,10 @@ During the review, `github/AccLevel` advanced to `c6965ced`. The two cartable fi
 
 The [release and rollback runbook](ACCLEVEL-STAGE-10.6.md) records the current migration and SQL ordering, package inspection, backup plan and staged gates. Both EF snapshots agree with model metadata. Separate regular migration batches completed on disposable LocalDB; generated idempotent scripts hit column-binding errors. LocalDB also verified that the overdue grant bootstrap succeeds before Conditions and rejects the initial copy after Conditions, and that repeating the pre-factor split preserves overrides and does not restore revoked grants. The Customer/Deal bootstrap baseline and permission mappings for the target installation, compatible file manifest, IIS smoke test and coordinated restore remain open. No operational database or external provider was used.
 
+## Stage 10.7 decision — 2026-12-10
+
+Hold merge and release. The fixed remote review baseline is `cd44d423`. The local application/test revision `b33f1e74` passed 26 frontend tests and Release publish. The C# sources were identical to the preceding tested local revision, which passed the solution/Razor build, 59 selected access/security/SQL cases, 4 decimal and 7 cashier tests. The deployment SQL guard in `d90c782f` was independently rehearsed. `9a036507` arrived on the remote after the review baseline and requires integration and verification before final sign-off. Use the [final assessment and operator checklist](ACCLEVEL-STAGE-10.7.md) for missing staging evidence, expected behavior against main and the release sign-off. Accepted security and performance deferrals and dedicated taxpayer-system testing remain open or deferred as documented.
+
 Status as of 2026-12-05 (Tehran). Phase-two configuration and the follow-up changes below are in the AccLevel working tree. The acceptance counts are tracked in the [catalog inventory](ACCLEVEL-ACCESS-INVENTORY.md). Apply the User database migration to a disposable environment for simulation. Merge to `main` requires explicit user instruction.
 
 ## Stage 9.1 — standalone PreFactors module tab (2026-12-08)

@@ -1,5 +1,7 @@
 # AccessCatalog: migration from CRMContextDb to UserContextDb (DEV/TEST)
 
+This document records the original development transition and its staged behavior. For current deployment order and release gates, use the [AccLevel release runbook](../../../docs/coding-standards/ACCLEVEL-STAGE-10.6.md).
+
 On branch `AccLevel`, the two experimental migrations for `CRMContextDb` have been **removed from source**. The access catalog now belongs to `UserContextDb`. Data in these experimental access tables is intentionally not preserved.
 
 ## Historical steps for disposable trial databases only

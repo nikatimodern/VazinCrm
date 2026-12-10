@@ -1,5 +1,7 @@
 # PreFactor card consolidation — stage 7
 
+The implementation snapshots and remaining work in this historical record describe Stage 7. See the [current AccLevel checkpoint](ACCLEVEL-CHECKPOINT.md) for subsequent card migrations and release acceptance.
+
 Baseline: a247e5929e982e8746818bd0bda83af90975b689. Stage 6.3 CI succeeded. Stage 7 implements the first unified visual design for user review, not migration of legacy consumers.
 
 ## Layout and decisions
