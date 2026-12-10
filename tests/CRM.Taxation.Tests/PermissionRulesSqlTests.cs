@@ -1294,6 +1294,61 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task CartablePendingCounterCombinesExactApprovalScopesInOneSqlRead()
+    {
+        var counter = new PendingCountInterceptor();
+        await using var db = new CRM.Infrastructures.Sql.CRMContextDb(
+            new DbContextOptionsBuilder<CRM.Infrastructures.Sql.CRMContextDb>(options).AddInterceptors(counter).Options);
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other);
+        var entity = new AccessEntity { Key = "PreFactor", DbContextName = "Fixture", ModelFullName = "PreFactor" };
+        foreach (var action in new[] { "View", "ApproveTamin", "ApproveSales", "ApproveFinancial" })
+            users.AccessUserPermissions.Add(new()
+            {
+                UserId = actor.Id, IsAllowed = true,
+                Scope = action == "View" ? AccessScopes.Own : AccessScopes.All,
+                AccessPermission = new() { AccessEntity = entity, Key = action, SupportsScope = true }
+            });
+        await users.SaveChangesAsync(Ct);
+        PreFactor Row(int stage, string owner, bool deleted = false, bool acceptedFinancial = false) => new()
+        {
+            Id = Guid.NewGuid(), Pftype = stage, UserCreatorID = owner, IsDeleted = deleted,
+            AcceptedFinancial = acceptedFinancial
+        };
+        db.PreFactors.AddRange(Row(1, actor.Id), Row(4, actor.Id), Row(5, actor.Id),
+            Row(5, actor.Id, acceptedFinancial: true), Row(4, other.Id), Row(1, actor.Id, deleted: true), Row(2, actor.Id));
+        await db.SaveChangesAsync(Ct);
+        var scopes = new AccessScopeService(users);
+        var access = new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
+        var adapter = new CRM.EndPoint.FrontEnd.Security.DocumentAccessPolicy(access);
+        var repository = new CRM.Infrastructures.Sql.RequestAmounts.Repositories.RequestAmountRepository(db, access);
+        var service = new CRM.EndPoint.FrontEnd.Services.Service(db, null!, null!, null!, new RuleSubject(actor.Id), adapter, repository);
+        counter.Commands = 0;
+        var result = await service.GetCartableCountObj(actor, Ct);
+        Assert.Equal(3, result.PreFactorCount);
+        Assert.Equal(1, counter.Commands);
+    }
+
+    private sealed class PendingCountInterceptor : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public int Commands { get; set; }
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("COUNT(", StringComparison.OrdinalIgnoreCase) &&
+                command.CommandText.Contains("[PreFactors]", StringComparison.OrdinalIgnoreCase)) Commands++;
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    [TaxationSqlFact]
     public async Task UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging()
     {
         await using var db = Open();

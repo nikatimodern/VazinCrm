@@ -39,21 +39,32 @@ public sealed class RequestAmountRepository(CRMContextDb db, CRM.Core.Domain.Acc
 
     public async Task<int> GetPendingCartableCountAsync(CancellationToken ct)
     {
+        var canApprove = await access.HasCapabilityAsync("RequestAmount", "Approve", ct);
+        var canPay = await access.HasCapabilityAsync("RequestAmount", "Pay", ct);
+        if (!canApprove && !canPay) return 0;
+
         var requests = await VisibleRequestsAsync(db.RequestAmounts.AsNoTracking(), ct);
-        var count = 0;
-        if (await access.HasCapabilityAsync("RequestAmount", "Approve", ct))
+        IQueryable<Guid>? pending = null;
+        void Add(IQueryable<RequestAmount> rows)
+        {
+            var ids = rows.Select(row => row.Id);
+            pending = pending == null ? ids : pending.Concat(ids);
+        }
+
+        if (canApprove)
         {
             var approvals = await access.ApplyAsync(requests, "Approve", ct);
-            count += await approvals.CountAsync(row => row.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل, ct);
+            Add(approvals.Where(row => row.RequestStatus == RequestStatusEnum.در_انتظار_تایید_مدیرعامل));
             var dispatch = await access.ApplyAsync(approvals, "ChangeStatus", ct);
-            count += await dispatch.CountAsync(row => row.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی, ct);
+            Add(dispatch.Where(row => row.RequestStatus == RequestStatusEnum.در_انتظار_ارسال_به_مالی));
         }
-        if (await access.HasCapabilityAsync("RequestAmount", "Pay", ct))
+        if (canPay)
         {
             var payable = await access.ApplyAsync(requests, "Pay", ct);
-            count += await payable.CountAsync(row => row.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت, ct);
+            Add(payable.Where(row => row.RequestStatus == RequestStatusEnum.در_انتظار_پرداخت));
         }
-        return count;
+        // Statuses are disjoint, so UNION ALL preserves the former sum of counts.
+        return pending == null ? 0 : await pending.CountAsync(ct);
     }
 
     public async Task<List<RequestAmount>> GetByPaymentAsync(Guid id, CancellationToken ct) => await (await VisibleRequestsAsync(db.RequestAmounts.AsNoTracking(), ct)).Include(r => r.RequestAmountPayments.Where(p => p.PaymentId == id)).Where(r => r.RequestAmountPayments.Any(p => p.PaymentId == id)).ToListAsync(ct);

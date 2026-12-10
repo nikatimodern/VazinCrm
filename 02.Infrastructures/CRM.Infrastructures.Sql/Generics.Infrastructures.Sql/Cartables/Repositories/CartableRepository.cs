@@ -81,9 +81,14 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
         {
             var ser = filter.Search;
             int? serNum = searchNumber;
-            var visibleOrders = await access.ApplyAsync(db.OrderHeads.AsNoTracking().Where(o => !o.IsDeleted), "View", ct);
-            pListQ = pListQ.Where(s => EF.Functions.Like(s.AgentName, "%" + ser + "%") || EF.Functions.Like(s.Customer, "%" + ser + "%") || s.SerialNumber == serNum || s.CustomerEntity.CustomerCode == serNum ||
-                (searchNumber > 0 && visibleOrders.Any(order => order.Prefactor == s.Id && order.OrderNumber == searchNumber)));
+            if (searchNumber > 0)
+            {
+                var visibleOrders = await access.ApplyAsync(db.OrderHeads.AsNoTracking().Where(o => !o.IsDeleted), "View", ct);
+                pListQ = pListQ.Where(s => EF.Functions.Like(s.AgentName, "%" + ser + "%") || EF.Functions.Like(s.Customer, "%" + ser + "%") || s.SerialNumber == serNum || s.CustomerEntity.CustomerCode == serNum ||
+                    visibleOrders.Any(order => order.Prefactor == s.Id && order.OrderNumber == searchNumber));
+            }
+            else
+                pListQ = pListQ.Where(s => EF.Functions.Like(s.AgentName, "%" + ser + "%") || EF.Functions.Like(s.Customer, "%" + ser + "%") || s.SerialNumber == serNum || s.CustomerEntity.CustomerCode == serNum);
         }
 
         if (filter.HasFilter)
@@ -91,13 +96,13 @@ public sealed class CartableRepository(CRMContextDb db, Sepidar1ContextDb first,
             pListQ = pListQ.ApplyFilter(filter, f => f.CustomerId, f => f.DateMiladi, f => f.UserCreatorID);
         }
 
-        var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
-        pListQ = filter.Type switch
+        if (filter.Type is 5 or 6)
         {
-            5 => pListQ.Where(f => !visibleFactors.Any(x => x.PfactorID == f.Id)),
-            6 => pListQ.Where(f => visibleFactors.Any(x => x.PfactorID == f.Id)),
-            _ => pListQ
-        };
+            var visibleFactors = await access.FactorsAsync(db.Factors.AsNoTracking(), "View", ct);
+            pListQ = filter.Type == 5
+                ? pListQ.Where(f => !visibleFactors.Any(x => x.PfactorID == f.Id))
+                : pListQ.Where(f => visibleFactors.Any(x => x.PfactorID == f.Id));
+        }
         return pListQ.AsNoTracking();
     }
 

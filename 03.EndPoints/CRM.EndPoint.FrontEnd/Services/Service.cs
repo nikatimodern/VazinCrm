@@ -165,28 +165,41 @@ namespace CRM.EndPoint.FrontEnd.Services {
             var permissions = await documentAccess.GetCartableAccessAsync(ct);
             if (!permissions.CanOpen) return countObj;
 
-            var pf = await documentAccess.PreFactorsAsync(db.PreFactors.AsNoTracking(), "View", ct);
-            var accPf = await documentAccess.ApplyAsync(db.Accountancies.AsNoTracking().ForPreFactor(), "View", ct);
-            var transfers = await documentAccess.ApplyAsync(db.Transfers.AsNoTracking(), "View", ct);
-
-            // The three pending approval stages are disjoint; count only record-authorized rows.
-            if (permissions.PreFactor)
+            // The pending stages are mutually exclusive. Concatenate ID projections
+            // and count on SQL Server once, without loading rows or weakening any grant.
+            if (permissions.PreFactor && (permissions.CanApprovePreFactorSales ||
+                permissions.CanApprovePreFactorSupply || permissions.CanApprovePreFactorFinancial))
             {
+                var pf = await documentAccess.PreFactorsAsync(db.PreFactors.AsNoTracking(), "View", ct);
+                IQueryable<Guid> pending = null;
+                void Add(IQueryable<PreFactor> rows)
+                {
+                    var ids = rows.Select(row => row.Id);
+                    pending = pending == null ? ids : pending.Concat(ids);
+                }
+
                 if (permissions.CanApprovePreFactorSales)
-                    countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveSales", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش, ct);
+                    Add((await documentAccess.PreFactorsAsync(pf, "ApproveSales", ct)).Where(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مدیر_فروش));
                 if (permissions.CanApprovePreFactorSupply)
-                    countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveTamin", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین, ct);
+                    Add((await documentAccess.PreFactorsAsync(pf, "ApproveTamin", ct)).Where(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مسئول_تامین));
                 if (permissions.CanApprovePreFactorFinancial)
-                    countObj.PreFactorCount += await (await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).CountAsync(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial != true, ct);
+                    Add((await documentAccess.PreFactorsAsync(pf, "ApproveFinancial", ct)).Where(f => f.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && f.AcceptedFinancial != true));
+                countObj.PreFactorCount = pending == null ? 0 : await pending.CountAsync(ct);
             }
 
             if (permissions.Invoice)
+            {
+                var accPf = await documentAccess.ApplyAsync(db.Accountancies.AsNoTracking().ForPreFactor(), "View", ct);
                 countObj.InvoiceCount = await accPf.CountAsync(a => a.Status == AccStatusEnum.در_دست_تایید || a.Status == AccStatusEnum.ثبت_اولیه, ct);
+            }
             if (permissions.RequestAmount)
                 countObj.RequestAmountCount = await requestAmounts.GetPendingCartableCountAsync(ct);
             if (permissions.CanApproveTransfer)
+            {
+                var transfers = await documentAccess.ApplyAsync(db.Transfers.AsNoTracking(), "View", ct);
                 countObj.TransferCount = await (await documentAccess.ApplyAsync(transfers, "Approve", ct))
                     .CountAsync(f => f.Status == TransferStatusEnum.در_دست_تایید, ct);
+            }
 
             return countObj;
         }
