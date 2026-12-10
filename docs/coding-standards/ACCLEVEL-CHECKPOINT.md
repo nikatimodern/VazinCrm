@@ -472,3 +472,8 @@ Add isolated SQL tests for one-command financial aggregate (multiple invoices, a
 
 
 Cash list regression adds two separately mapped cash records, verifies mapping labels across pages and verifies empty pages skip all enrichment queries. No index or Query Store changes. The remaining production measurement work is tracked separately; this scoped source optimization is ready for stage 10.5 once CI passes, not a claim that the entire ERP has no further N+1 or performance bottlenecks.
+
+
+## Stage 10.5 — integration and cross-branch regression (started 2026-12-10)
+
+Full Git tree comparison at 0711739 vs main cd1f160: 237 added, 23 removed, 487 changed, 734 commits ahead, zero behind. The stage 10.4 final CI 48498061212 was still running when stage 10.5 preparation began; any failure remains a blocker. Add independent pinned-main vs triggering-candidate regression workflow with full solution build, all three xUnit projects (including previously unfiltered taxation/HTTP/SQL fixtures), release-note domain and mocked browser checks, TRX summaries and short-lived artifacts. Existing candidate security/frontend/publish gates remain intact. Manual acceptance and scope equivalence checklist: ACCLEVEL-STAGE-10.5.md. No production code, grants, database, schema/indexes or main changed. Results pending; no claim of stage completion.

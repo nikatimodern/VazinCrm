@@ -1,0 +1,81 @@
+name: Stage 10.5 cross-branch regression
+on:
+  push:
+    branches: [AccLevel]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    name: Regression (${{ matrix.label }})
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: main-baseline
+            ref: 'cd1f1605fa86f189037de23ea5855f54e1d5b046'
+          - label: AccLevel-candidate
+            ref: '${{ github.sha }}'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '${{ matrix.ref }}'
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Record exact revision
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          "## Regression: ${{ matrix.label }}" >> $env:GITHUB_STEP_SUMMARY
+          $revision = git rev-parse HEAD
+          "Revision: $revision" >> $env:GITHUB_STEP_SUMMARY
+      - name: Build all solution projects and Razor
+        id: build
+        run: dotnet build VazinProject.sln -p:MvcRazorCompileOnBuild=true
+      - name: Decimal precision regressions
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test tests/CRM.DecimalPrecision.Tests/CRM.DecimalPrecision.Tests.csproj --no-build --results-directory "${{ runner.temp }}/stage105" --logger "trx;LogFileName=decimal.trx" --logger "console;verbosity=normal"
+      - name: Cashier balances and payment tracking
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test tests/CRM.CashierBalance.Tests/CRM.CashierBalance.Tests.csproj --no-build --results-directory "${{ runner.temp }}/stage105" --logger "trx;LogFileName=cashier.trx" --logger "console;verbosity=normal"
+      - name: Entire taxation and access regression suite with isolated SQL
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        env:
+          VAZIN_TAX_LOCALDB_TESTS: '1'
+          VAZIN_ACCESS_LOCALDB_TESTS: '1'
+        run: |
+          sqllocaldb create VazinTaxationStage2Tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          sqllocaldb start VazinTaxationStage2Tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          sqllocaldb start MSSQLLocalDB
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --results-directory "$env:RUNNER_TEMP/stage105" --logger "trx;LogFileName=taxation.trx" --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Release notes domain and mocked browser regression
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet run --project tests/CRM.ReleaseNotes.Checks/CRM.ReleaseNotes.Checks.csproj -- --browser
+      - name: Summarize test results including skipped cases
+        if: always()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "$env:RUNNER_TEMP/stage105" -Filter '*.trx' -ErrorAction SilentlyContinue
+          "| Suite | Total | Passed | Failed | Not executed |" >> $env:GITHUB_STEP_SUMMARY
+          "|---|---:|---:|---:|---:|" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in $files) {
+            [xml]$result = Get-Content $file.FullName -Raw
+            $counts = $result.TestRun.ResultSummary.Counters
+            "| $($file.BaseName) | $($counts.total) | $($counts.passed) | $($counts.failed) | $($counts.notExecuted) |" >> $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage105-${{ matrix.label }}
+          path: ${{ runner.temp }}/stage105/*.trx
+          if-no-files-found: warn
+          retention-days: 7
