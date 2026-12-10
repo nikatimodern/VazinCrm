@@ -19,6 +19,9 @@ Check(new CartableAccessState { CanApproveRequestAmount = true, CanApproveTransf
 Check(new CartableAccessState { CanPayRequestAmount = true }.PreferredTab == "TRequestAmountsId", "Payment-only user opens unified requests");
 Check(!new CartableAccessState().RequestAmount, "No request workflow capability means no request queue");
 Check(new CartableAccessState().PreferredTab == null, "No work queue has no preferred tab");
+Check(new CartableAccessState { PreFactor = true, CanApprovePreFactorSales = true, CanApproveTransfer = true }.PreferredTab == "TPrefactorFactorId", "Pre-factor approvals prefer the combined workspace");
+Check(new CartableAccessState { Factor = true }.PreferredTab == "TPrefactorFactorId", "Factor-only users retain the combined workspace");
+Check(new CartableAccessState { CanApprovePreFactorSales = true }.PreferredTab == null, "Pre-factor approval without View cannot open the combined workspace");
 var me = Guid.NewGuid().ToString();
 var selected = Guid.NewGuid().ToString();
 var other = Guid.NewGuid().ToString();

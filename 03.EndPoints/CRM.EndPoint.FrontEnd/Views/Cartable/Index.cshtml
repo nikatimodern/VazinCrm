@@ -10,12 +10,14 @@
     <div id="CartableTabs" class="d-flex justify-content-center flex-wrap-reverse">
         @if (canViewPreFactor || canViewFactor) {
             <div class="TCar" id="TPrefactorFactorId" onclick="GetCartable('TPrefactorFactorId')">
+                @if (canViewPreFactor) {
+                    <span class="badge-count cartable-tab-count d-none"></span>
+                }
                 <p>پیش فاکتور و فاکتور</p>
             </div>
         }
         @if (canViewPreFactor) {
             <div class="TCar" id="TPreFactorsId" onclick="GetCartable('TPreFactorsId')">
-                <span class="badge-count cartable-tab-count d-none"></span>
                 <p>پیش‌فاکتورها</p>
             </div>
         }

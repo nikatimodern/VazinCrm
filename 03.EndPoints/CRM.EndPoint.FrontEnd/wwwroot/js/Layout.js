@@ -2046,7 +2046,7 @@ const setCountEnvelope = (countObj = {}) => {
     const countResult = {
         preFactors: {
             count: countValue(countObj?.preFactorCount),
-            id: "TPreFactorsId",
+            id: "TPrefactorFactorId",
         },
         invoices: {
             count: countValue(countObj?.invoiceCount),

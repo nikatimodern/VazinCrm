@@ -260,16 +260,20 @@ function resolveCartableLocation(tab, sub) {
     };
     const modules = ["TPrefactorFactorId", "TPreFactorsId", "TInvoicesId", "TRequestAmountsId", "TDealsId", "TTransfersId"];
     const legacy = {
-        TSalesAdminId: { default: "TPreFactorsId" },
-        TSalesExpertId: { default: "TPreFactorsId" },
-        TTaminExpertId: { default: "TPreFactorsId", TaminPrefactorTab: "TPreFactorsId", TaminInvoiceTab: "TInvoicesId" },
-        TFinancialExpertId: { default: "TPreFactorsId", FinancialPrefactorTab: "TPreFactorsId", FinancialInvoiceTab: "TInvoicesId", FinancialDealTab: "TDealsId", FinancialRequestTab: "TRequestAmountsId" },
+        TPreFactorsId: { default: "TPrefactorFactorId" },
+        TSalesAdminId: { default: "TPrefactorFactorId" },
+        TSalesExpertId: { default: "TPrefactorFactorId" },
+        TTaminExpertId: { default: "TPrefactorFactorId", TaminPrefactorTab: "TPrefactorFactorId", TaminInvoiceTab: "TInvoicesId" },
+        TFinancialExpertId: { default: "TPrefactorFactorId", FinancialPrefactorTab: "TPrefactorFactorId", FinancialInvoiceTab: "TInvoicesId", FinancialDealTab: "TDealsId", FinancialRequestTab: "TRequestAmountsId" },
         TManagingDirectorId: { default: "TRequestAmountsId", MDRequestAmountTab: "TRequestAmountsId", MDTransferTab: "TTransfersId" }
     };
     const aliases = Object.hasOwn(legacy, tab) ? legacy[tab] : null;
     const requested = aliases ? (Object.hasOwn(aliases, sub) ? aliases[sub] : aliases.default) : tab;
     const selected = modules.includes(requested) && visible(requested) ? requested : document.querySelector("#CartableTabs .TCar:not(.d-none)")?.id;
-    return { tab: selected, sub: selected === tab && selected === "TPrefactorFactorId" && ["allPreFactorTab", "allFactorTab"].includes(sub) ? sub : undefined };
+    const requestedSub = aliases && requested === "TPrefactorFactorId" ? "allPreFactorTab" : sub;
+    const validSub = selected === requested && selected === "TPrefactorFactorId" &&
+        ["allPreFactorTab", "allFactorTab"].includes(requestedSub) && visible(requestedSub);
+    return { tab: selected, sub: validSub ? requestedSub : undefined };
 }
 
 const GetCartable = (tabId, subId) => {
@@ -283,7 +287,11 @@ const GetCartable = (tabId, subId) => {
                 case "TPrefactorFactorId":
                     document.getElementById("CPrefactorFactorId")?.classList.remove("d-none");
                     removeTabAllFactorsDesktop();
-                    if (!document.getElementById("allPreFactorTab") && document.getElementById("allFactorTab")) ShowTab("allFactorTab");
+                    if (window.innerWidth < 1400 && ["allPreFactorTab", "allFactorTab"].includes(subId) && document.getElementById(subId)) {
+                        ShowTab(subId);
+                    } else if (!document.getElementById("allPreFactorTab") && document.getElementById("allFactorTab")) {
+                        ShowTab("allFactorTab");
+                    }
                     const promises = [];
                     if (document.getElementById("allFactorTab-pane") && filConfigSession?.filterVar) {
                         const config = filConfigSession;

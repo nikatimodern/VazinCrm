@@ -9,28 +9,34 @@ test("module bookmarks resolve only to rendered cartable tabs", () => {
     const start = js.indexOf("function resolveCartableLocation");
     const end = js.indexOf("const GetCartable =", start);
     assert.ok(start >= 0 && end > start);
-    const tabs = new Set(["TDealsId", "TTransfersId", "TPreFactorsId", "TRequestAmountsId", "TInvoicesId"]);
+    const tabs = new Set(["TDealsId", "TTransfersId", "TPrefactorFactorId", "TPreFactorsId", "TRequestAmountsId", "TInvoicesId"]);
     const context = { document: {
-        getElementById: id => tabs.has(id) ? { classList: { contains: () => false } } : null,
+        getElementById: id => (tabs.has(id) || (tabs.has("TPrefactorFactorId") && ["allPreFactorTab", "allFactorTab"].includes(id))) ? { classList: { contains: () => false } } : null,
         querySelector: () => ({ id: Array.from(tabs)[0] })
     } };
     const resolve = vm.runInNewContext(js.slice(start, end) + "\nresolveCartableLocation", context);
     assert.equal(resolve("TFinancialExpertId", "FinancialDealTab").tab, "TDealsId");
     assert.equal(resolve("TFinancialExpertId", "FinancialDealTab").sub, undefined);
     assert.equal(resolve("TManagingDirectorId", "MDTransferTab").tab, "TTransfersId");
-    assert.equal(resolve("TSalesAdminId").tab, "TPreFactorsId");
+    assert.equal(resolve("TSalesAdminId").tab, "TPrefactorFactorId");
     assert.equal(resolve("TFinancialExpertId", "FinancialInvoiceTab").tab, "TInvoicesId");
     assert.equal(resolve("TTaminExpertId", "TaminInvoiceTab").tab, "TInvoicesId");
-    assert.equal(resolve("TTaminExpertId", "TaminPrefactorTab").tab, "TPreFactorsId");
+    assert.equal(resolve("TTaminExpertId", "TaminPrefactorTab").tab, "TPrefactorFactorId");
     assert.equal(resolve("TFinancialExpertId", "FinancialRequestTab").tab, "TRequestAmountsId");
     assert.equal(resolve("TManagingDirectorId", "MDRequestAmountTab").tab, "TRequestAmountsId");
     assert.equal(resolve("TManagingDirectorId").tab, "TRequestAmountsId");
     tabs.delete("TRequestAmountsId");
-    assert.equal(resolve("TFinancialExpertId").tab, "TPreFactorsId");
-    assert.equal(resolve("TTaminExpertId").tab, "TPreFactorsId");
+    assert.equal(resolve("TFinancialExpertId").tab, "TPrefactorFactorId");
+    assert.equal(resolve("TTaminExpertId").tab, "TPrefactorFactorId");
     tabs.delete("TInvoicesId");
-    assert.equal(resolve("TFinancialExpertId").tab, "TPreFactorsId");
+    assert.equal(resolve("TFinancialExpertId").tab, "TPrefactorFactorId");
+    assert.equal(resolve("TPreFactorsId").tab, "TPrefactorFactorId");
+    assert.equal(resolve("TPreFactorsId").sub, "allPreFactorTab");
+    assert.equal(resolve("TTaminExpertId", "TaminPrefactorTab").sub, "allPreFactorTab");
+    assert.equal(resolve("TPrefactorFactorId", "allFactorTab").sub, "allFactorTab");
     tabs.delete("TPreFactorsId");
+    assert.equal(resolve("TPreFactorsId").tab, "TPrefactorFactorId");
+    tabs.delete("TPrefactorFactorId");
     assert.equal(resolve("TFinancialExpertId").tab, "TDealsId");
     assert.equal(resolve("TDealsId", "FinancialDealTab").sub, undefined);
     assert.equal(resolve("TDealsId").tab, "TDealsId");
@@ -403,4 +409,28 @@ test("combined factor selection survives busy buttons and re-rendered cards", ()
     assert.equal(selected.label["d-none"], false);
     assert.equal(other["aria-pressed"], "false");
     assert.equal(unavailable["aria-pressed"], "false");
+});
+
+
+test("pending pre-factor badge belongs only to the combined cartable tab", () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/Layout.js"), "utf8");
+    const start = source.indexOf("const setCountEnvelope =");
+    const end = source.indexOf("const GoToCarEnvelope =", start);
+    const badges = new Map(["TPrefactorFactorId", "TInvoicesId", "TRequestAmountsId", "TTransfersId"].map(id =>
+        [`#${id} .badge-count`, { textContent: "", classList: { toggle: () => {} } }]));
+    const header = { textContent: "", classList: { toggle: () => {} } };
+    const queries = [];
+    const context = {
+        document: { getElementById: id => id === "CountEnvelopeId" ? header : id === "CartableTabs" ?
+            { querySelector: key => { queries.push(key); return badges.get(key); } } : null },
+        locationTabIdEnvelope: "TPrefactorFactorId",
+        notifyOnCountIncrease: () => {}
+    };
+    const setCount = vm.runInNewContext(source.slice(start, end) + "\nsetCountEnvelope", context);
+    setCount({ preFactorCount: 71, invoiceCount: 3, requestAmountCount: 2, transferCount: 1 });
+    assert.equal(header.textContent, 77);
+    assert.equal(badges.get("#TPrefactorFactorId .badge-count").textContent, 71);
+    assert.equal(queries.includes("#TPreFactorsId .badge-count"), false);
+    setCount({});
+    assert.equal(badges.get("#TPrefactorFactorId .badge-count").textContent, "");
 });

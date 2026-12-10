@@ -18,7 +18,7 @@ public sealed class CartableAccessState
     public bool RequestAmount => CanPayRequestAmount || CanApproveRequestAmount;
     public bool Invoice => CanViewAccountancy && CanApproveAccountancy;
     public bool CanOpen => PreFactor || Factor || Invoice || RequestAmount || CanApproveDealFinancial || CanApproveTransfer;
-    public string? PreferredTab => PreFactor && (CanApprovePreFactorSales || CanApprovePreFactorSupply || CanApprovePreFactorFinancial) ? "TPreFactorsId" :
+    public string? PreferredTab => PreFactor && (CanApprovePreFactorSales || CanApprovePreFactorSupply || CanApprovePreFactorFinancial) ? "TPrefactorFactorId" :
         Invoice ? "TInvoicesId" : RequestAmount ? "TRequestAmountsId" :
         CanApproveDealFinancial ? "TDealsId" :
         CanApproveTransfer ? "TTransfersId" : PreFactor || Factor ? "TPrefactorFactorId" : null;
