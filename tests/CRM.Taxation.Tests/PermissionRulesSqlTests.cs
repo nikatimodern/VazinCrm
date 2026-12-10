@@ -1300,6 +1300,125 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task PagedRequestAmountsPreserveRelatedRowsAndSupplierTotals()
+    {
+        await using var db = Open();
+        var supplier = Guid.NewGuid();
+        var request = new CRM.Core.Domain.RequestAmounts.Entities.RequestAmount
+        {
+            Id = Guid.NewGuid(), TargetPersonId = supplier, Amount = 500, AcceptedAmount = 500,
+            RequestAmountType = CRM.Core.Domain.RequestAmounts.Enums.RequestAmountTypeEnum.بابت_بدهی
+        };
+        var supplies = new[] { 200m, 300m }.Select((amount, index) => new CRM.Core.Domain.Supplies.Entities.SupplyFactor
+        {
+            Id = Guid.NewGuid(), SupplierId = supplier, PaymentAmount = amount, SerialNumber = "SF-" + index
+        }).ToArray();
+        var orders = new[] { "customer A", "customer B", "customer C" }.Select(name =>
+            new CRM.Core.Domain.Orders.Entities.OrderHead { Id = Guid.NewGuid(), CustomerTxt = name }).ToArray();
+        var payment = new CRM.Core.Domain.Payments.Entities.Payment { Id = Guid.NewGuid(), Amount = 120 };
+        db.Add(request);
+        db.AddRange(supplies);
+        db.AddRange(orders);
+        db.Add(payment);
+        db.RequestAmountSupplyFactors.AddRange(supplies.Select(row =>
+            new CRM.Core.Domain.RequestAmounts.Entities.RequestAmountSupplyFactor { RequestAmountId = request.Id, SupplyFactorId = row.Id }));
+        db.RequestAmountOrderHeads.AddRange(orders.Select(row =>
+            new CRM.Core.Domain.RequestAmounts.Entities.RequestAmountOrderHead { RequestAmountId = request.Id, OrderHeadId = row.Id }));
+        db.RequestAmountPayments.Add(new() { RequestAmountId = request.Id, PaymentId = payment.Id, Amount = 120 });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var repo = new CRM.Infrastructures.Sql.RequestAmounts.Repositories.RequestAmountRepository(db, TaxationFixtureAccess.Instance);
+        var legacy = Assert.Single((await repo.GetListAsync(-1, null, 0, null, "", true, Ct)).Data);
+        var paged = Assert.Single((await repo.GetListAsync(-1, null, 0, null, "", true, Ct, page: 1)).Data);
+        Assert.Equal(legacy.RequestAmount.Id, paged.RequestAmount.Id);
+        Assert.Equal(supplies.Select(row => row.SerialNumber).Order(), paged.SupplyFactorSerials.Order());
+        Assert.Equal(legacy.SupplyFactorSerials.Order(), paged.SupplyFactorSerials.Order());
+        Assert.Equal(orders.Select(row => row.OrderNumber).Order(), paged.OrderHeadSerials.Order());
+        Assert.Equal(legacy.OrderHeadSerials.Order(), paged.OrderHeadSerials.Order());
+        Assert.Equal(legacy.CustomerNames.Order(), paged.CustomerNames.Order());
+        Assert.Equal(3, paged.CustomerNames.Count);
+        Assert.Equal(120m, paged.TotalPaymentAmount);
+        Assert.Equal(500m, paged.TotalSupplyFactor);
+        Assert.Equal(120m, paged.TotalSupplyPayment);
+        Assert.Equal(380m, paged.SupplierDebt);
+        Assert.Equal(legacy.TotalPaymentAmount, paged.TotalPaymentAmount);
+        Assert.Equal(legacy.SupplierDebt, paged.SupplierDebt);
+    }
+
+    [TaxationSqlFact]
+    public async Task SepidarCardLookupCombinesMappedAndDirectInvoicesWithoutDoubleCounting()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.Add(actor);
+        foreach (var name in new[] { "PreFactor", "Factor" })
+        {
+            var entity = new AccessEntity { Key = name, DbContextName = "Fixture", ModelFullName = name };
+            foreach (var action in name == "Factor" ? new[] { "View", "ViewExternal" } : new[] { "View" })
+                users.AccessUserPermissions.Add(new()
+                {
+                    UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.All,
+                    AccessPermission = new() { AccessEntity = entity, Key = action, SupportsScope = true }
+                });
+        }
+        await users.SaveChangesAsync(Ct);
+        var created = new DateTime(2026, 12, 1);
+        var pf = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id, CreateDate = created, SerialNumber = 123456 };
+        var factor = new Factor { Id = Guid.NewGuid(), PfactorID = pf.Id, UserCreatorID = actor.Id };
+        var softwareId = CRM.Core.Domain.ExternalSoftwares.ExternalSoftwareIds.Sepidar1SoftwareId;
+        if (!await db.ExternalSoftwares.AnyAsync(row => row.Id == softwareId, Ct))
+            db.ExternalSoftwares.Add(new() { Id = softwareId, Title = "Fixture accounting", SoftwareType = CRM.Core.Domain.ExternalSoftwares.Enums.SoftwareTypeEnum.حسابداری });
+        db.AddRange(pf, factor);
+        foreach (var id in new[] { "1", "2", "4", "999" })
+            db.ExternalMappings.Add(new()
+            {
+                Id = Guid.NewGuid(), EntityId = factor.Id, EntityName = nameof(Factor), ExternalSoftwareId = softwareId,
+                MapType = CRM.Core.Domain.ExternalSoftwares.Enums.ExternalMappingTypeEnum.فاکتور, ExEntityName = "Invoice", ExEntityId = id
+            });
+        await db.SaveChangesAsync(Ct);
+        // Only the disposable LocalDB database created by this test class.
+        // Match the narrow three-column Sepidar projection, not the production view.
+        await db.Database.ExecuteSqlRawAsync("IF SCHEMA_ID(N'SLS') IS NULL EXEC(N'CREATE SCHEMA SLS');", Ct);
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE SLS.CardInvoiceFixture (InvoiceId int NOT NULL, QuotationNumber int NULL, CreationDate datetime2 NULL);", Ct);
+        await db.Database.ExecuteSqlRawAsync("CREATE VIEW SLS.vwInvoice AS SELECT InvoiceId, QuotationNumber, CreationDate FROM SLS.CardInvoiceFixture;", Ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO SLS.CardInvoiceFixture (InvoiceId, QuotationNumber, CreationDate)
+            VALUES (1, {pf.SerialNumber}, {created.AddDays(1)}),
+                   (2, NULL, {created.AddDays(-1)}),
+                   (3, {pf.SerialNumber}, {created.AddDays(-1)}),
+                   (4, {pf.SerialNumber}, {created.AddDays(-1)});", Ct);
+        var interceptor = new ExternalCardReadInterceptor();
+        await using var external = new CRM.Infrastructures.Sql.Sepidar1ContextDb(
+            new DbContextOptionsBuilder<CRM.Infrastructures.Sql.Sepidar1ContextDb>()
+                .UseSqlServer(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString)
+                .AddInterceptors(interceptor).Options);
+        var scopes = new AccessScopeService(users);
+        var access = new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
+        var cards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, access, external, null!);
+        var detail = (await cards.GetAsync([pf.Id], true, Ct))[pf.Id];
+        Assert.Equal(3, detail.ExternalInvoiceCount);
+        Assert.Equal(1, detail.LegacyFirstConnectorInvoiceCount);
+        Assert.Equal(1, interceptor.Commands);
+    }
+
+    private sealed class ExternalCardReadInterceptor : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public int Commands { get; private set; }
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("[SLS].[vwInvoice]", StringComparison.OrdinalIgnoreCase)) Commands++;
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    [TaxationSqlFact]
     public async Task TransferQueueReusesStatusCountsWithoutChangingDraftSemantics()
     {
         await using var db = Open();
