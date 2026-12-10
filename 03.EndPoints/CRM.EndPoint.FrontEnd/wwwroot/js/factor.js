@@ -871,6 +871,7 @@ const updateFactorUI = (element, passType, serialNumber) => {
         return;
     }
     
+    document.querySelectorAll("#cartableWorkspace .SelectedPf").forEach(card => card.classList.remove("SelectedPf"));
     document.querySelector(".SelectedPf")?.classList.remove("SelectedPf");
     element.closest(".InfoDataItem_Prefactor")?.classList.add("SelectedPf");
     
@@ -1129,6 +1130,7 @@ async function showPreFactorInvoices(button) {
         }
         return;
     }
+    if (!document.getElementById("fAcceptedList") || window.AccessLive?.can("Factor", "View") === false) return;
     updateFactorUI(button, 0, pfSerial);
     currentFactorContext = {
         id: pfId, serialNumber: pfSerial, passType: 0, customerId: null,
@@ -1148,7 +1150,7 @@ let combinedInvoiceRequest = 0;
 
 async function loadCombinedPreFactorInvoices(context, showLoading = true, openExternalMatch = false) {
     const wrapper = document.getElementById("fAcceptedList");
-    if (!wrapper) return;
+    if (!wrapper || window.AccessLive?.can("Factor", "View") === false) return;
     const request = ++combinedInvoiceRequest;
     const search = document.getElementById("f_searchId")?.value.trim() ?? "";
     const response = await sendApiRequest({
@@ -1162,13 +1164,20 @@ async function loadCombinedPreFactorInvoices(context, showLoading = true, openEx
     });
     if (response && request === combinedInvoiceRequest && currentFactorContext === context && wrapper.isConnected) {
         renderFactorPartial(response.data, 0);
-        const selectedButton = Array.from(document.querySelectorAll("#PfAcceptedList .pf-accepted-card__view-factors-btn"))
-            .find(button => button.dataset.pfId === context.id);
-        if (selectedButton) {
-            selectedButton.setAttribute("aria-pressed", "true");
-            selectedButton.closest(".pf-accepted-card__workflow")?.querySelector(".pf-accepted-card__invoice-selected-label")?.classList.remove("d-none");
-        }
+        syncCombinedPreFactorSelection();
         if (openExternalMatch) openMatchedExternalFactor(response.data, search);
+    }
+}
+
+// The selected factor context can outlive a page of pre-factor cards.
+function syncCombinedPreFactorSelection() {
+    const context = currentFactorContext;
+    if (!context.combined || !context.id) return;
+    for (const button of document.querySelectorAll("#PfAcceptedList .pf-accepted-card__view-factors-btn")) {
+        const selected = !button.disabled && button.dataset.pfId?.toLowerCase() === context.id.toLowerCase();
+        button.setAttribute("aria-pressed", String(selected));
+        button.closest(".InfoDataItem_Prefactor")?.classList.toggle("SelectedPf", selected);
+        button.closest(".pf-accepted-card__workflow")?.querySelector(".pf-accepted-card__invoice-selected-label")?.classList.toggle("d-none", !selected);
     }
 }
 

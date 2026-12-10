@@ -309,3 +309,67 @@ test("envelope refresh coalesces overlapping reads and renders newly mounted Car
     await retry;
     assert.equal(envelope.textContent, 1);
 });
+
+
+test("combined cartable refresh uses the requested page and preserves all filters", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/cartable/cartable.js"), "utf8");
+    const start = source.indexOf("function initCartablePreFactorList");
+    const end = source.indexOf("function cartableInvoiceFilterModel", start);
+    const controls = {
+        "#combinedPreFactorListStage": { value: "5" },
+        "#searchId": { value: " 123 " },
+        'input[name="financeFilter"]:checked': { value: "6" },
+        'input[name="combinedPreFactorApprovalFilter"]:checked': { value: "1" },
+        "[data-pf-list-cards]": {}, "[data-pf-list-count]": {},
+        "[data-pf-list-page]": {}, "[data-pf-list-pages]": {},
+        "[data-pf-list-prev]": {}, "[data-pf-list-next]": {},
+        "[data-pf-list-empty]": {}, "[data-pf-list-scroll]": { scrollTop: 40 }
+    };
+    const pane = { dataset: { page: "1" }, querySelector: key => controls[key], querySelectorAll: () => [] };
+    const requests = [];
+    let version = 0, allowed = true, selectionSyncs = 0;
+    const context = {
+        document: { getElementById: id => id === "allPreFactorTab-pane" ? pane : null },
+        window: { AccessLive: { can: () => allowed }, PreFactorChanges: {
+            beginRead: () => { const readVersion = ++version; return { isCurrent: () => readVersion === version }; },
+            renderList: (container, html) => { container.html = html; }
+        }},
+        varList: { filterVar: { DateFilterChk: true } },
+        syncCombinedPreFactorSelection: () => selectionSyncs++,
+        sendApiRequest: request => new Promise(resolve => requests.push({ ...request, resolve }))
+    };
+    const api = vm.runInNewContext(source.slice(start, end) + "\n({ load: GetPreFactorPartial, page: cartablePreFactorPage, model: combinedPreFactorFilter, exportRows: exportCartablePreFactorList })", context);
+    const first = api.load(true, 2);
+    assert.equal(api.page(pane), 2);
+    const refresh = api.load(false, api.page(pane));
+    assert.equal(requests[1].data.page, 2);
+    assert.equal(requests[1].data._type, 6);
+    assert.equal(requests[1].data.stage, 5);
+    assert.equal(requests[1].data.approvalStatus, 1);
+    assert.equal(requests[1].data.standalone, false);
+    assert.equal(requests[1].data.serVal, "123");
+    assert.equal(requests[1].data.filt.DateFilterChk, true);
+    requests[0].onSuccess({ data: { html: "stale" } });
+    requests[0].resolve();
+    await first;
+    assert.equal(api.page(pane), 2);
+    assert.equal(controls["[data-pf-list-cards]"].html, undefined);
+    requests[1].onSuccess({ data: { html: "current", page: 2, count: 1, totalCount: 51, pageSize: 50 } });
+    requests[1].resolve();
+    await refresh;
+    assert.equal(pane.dataset.page, "2");
+    assert.equal(pane.dataset.requestedPage, undefined);
+    assert.equal(selectionSyncs, 1);
+    assert.equal(controls["[data-pf-list-next]"].disabled, true);
+    assert.equal(controls["[data-pf-list-scroll]"].scrollTop, 0);
+    const exporting = api.exportRows(api.model());
+    assert.equal(requests[2].url, "/Cartable/PrefactorExportToExcel");
+    assert.equal(requests[2].data._type, 6);
+    assert.equal(requests[2].data.stage, 5);
+    requests[2].resolve();
+    await exporting;
+    allowed = false;
+    await api.load();
+    await api.exportRows(api.model());
+    assert.equal(requests.length, 3);
+});

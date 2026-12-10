@@ -137,25 +137,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     void refreshCounterCartable();
     
     //////////////////////preFactor//////////////////////
-    initSearchInput("searchId", () => GetPreFactorPartial());
+    initCartablePreFactorList(document.getElementById("allPreFactorTab-pane"), "searchId", GetPreFactorPartial);
     initChangeRadio("financeFilter", () => GetPreFactorPartial());
-    const combinedPfList = document.getElementById("allPreFactorTab-pane");
-    combinedPfList?.querySelectorAll("[data-pf-list-filter]").forEach(el =>
-        el.addEventListener("change", () => GetPreFactorPartial()));
-    combinedPfList?.querySelector("[data-pf-list-prev]")?.addEventListener("click", () =>
-        GetPreFactorPartial(true, Number(combinedPfList.dataset.page || 1) - 1));
-    combinedPfList?.querySelector("[data-pf-list-next]")?.addEventListener("click", () =>
-        GetPreFactorPartial(true, Number(combinedPfList.dataset.page || 1) + 1));
-    initSearchInput("preFactorListSearch", () => GetStandalonePreFactors());
     const pfList = document.getElementById("CPreFactorsId");
     if (pfList) window.preFactorListFilter = {};
-    pfList?.querySelectorAll("[data-pf-list-filter]").forEach(el =>
-        el.addEventListener("change", () => GetStandalonePreFactors()));
-    pfList?.querySelector("[data-pf-list-prev]")?.addEventListener("click", () =>
-        GetStandalonePreFactors(true, Number(pfList.dataset.page || 1) - 1));
-    pfList?.querySelector("[data-pf-list-next]")?.addEventListener("click", () =>
-        GetStandalonePreFactors(true, Number(pfList.dataset.page || 1) + 1));
-    
+    initCartablePreFactorList(pfList, "preFactorListSearch", GetStandalonePreFactors);
+
     //////////////////////factor//////////////////////
     initSearchInput("f_searchId", () => refreshFactorPartial(true));
     initChangeRadio("f_type", refreshFactorPartial);
@@ -236,23 +223,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 const exportExcelPreFactors = async () => {
-    if (!document.getElementById("allPreFactorTab-pane") || window.AccessLive?.can("PreFactor", "ExportExcel") === false) return;
-    const model = combinedPreFactorFilter();
-    if (!model) return;
-
-    await sendApiRequest({
-        url: "/Cartable/PrefactorExportToExcel",
-        method: "POST",
-        data: model,
-        responseType: "blob",
-        successMsg: null,
-        onSuccess: (response) => {
-            const blob = response.data;
-            const url = URL.createObjectURL(blob);
-            triggerDownload(url, "PrefactorsExcel.xlsx");
-            URL.revokeObjectURL(url);
-        },
-    });
+    await exportCartablePreFactorList(combinedPreFactorFilter());
 };
 
 const exportExcelFactors = async () => {
@@ -315,12 +286,16 @@ const GetCartable = (tabId, subId) => {
                     if (!document.getElementById("allPreFactorTab") && document.getElementById("allFactorTab")) ShowTab("allFactorTab");
                     const promises = [];
                     if (document.getElementById("allFactorTab-pane") && filConfigSession?.filterVar) {
-                        promises.push(FilterAccepted(filConfigSession));
+                        const config = filConfigSession;
+                        filConfigSession = null;
+                        promises.push(FilterAccepted(config));
                         if (window.innerWidth < 1400) {
                             ShowTab("allFactorTab");
                         }
                     } else if (!fromWarning && document.getElementById("allFactorTab-pane")) {
-                        promises.push(GetFactorPartial({ showLoading: false }));
+                        promises.push(currentFactorContext.combined
+                            ? loadCombinedPreFactorInvoices(currentFactorContext, false)
+                            : GetFactorPartial({ ...currentFactorContext, passType: 0, showLoading: false }));
                     }
                     
                     if (!fromWarning && document.getElementById("allPreFactorTab-pane")) {
@@ -328,6 +303,7 @@ const GetCartable = (tabId, subId) => {
                     }
                     
 
+                    fromWarning = false;
                     await Promise.all(promises);
                     break;
                 
@@ -361,6 +337,21 @@ const GetCartable = (tabId, subId) => {
         }
     });
 };
+
+function initCartablePreFactorList(pane, searchId, load) {
+    if (!pane) return;
+    initSearchInput(searchId, () => load());
+    pane.querySelectorAll("[data-pf-list-filter]").forEach(el =>
+        el.addEventListener("change", () => load()));
+    pane.querySelector("[data-pf-list-prev]")?.addEventListener("click", () =>
+        load(true, cartablePreFactorPage(pane) - 1));
+    pane.querySelector("[data-pf-list-next]")?.addEventListener("click", () =>
+        load(true, cartablePreFactorPage(pane) + 1));
+}
+
+function cartablePreFactorPage(pane) {
+    return Number(pane?.dataset.requestedPage || pane?.dataset.page || 1);
+}
 
 function combinedPreFactorFilter(page = 1) {
     const pane = document.getElementById("allPreFactorTab-pane");
@@ -409,45 +400,53 @@ async function loadCartablePreFactorList(pane, model, showLoading, retry) {
     const container = pane.querySelector("[data-pf-list-cards]");
     const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
     if (!read || !model) return;
-    await sendApiRequest({
-        url: "/Cartable/PreFactorListPartial", method: "POST", data: model, signal: read.signal,
-        skeleton: showLoading !== false ? { target: container, retry } : null,
-        showLoading, successMsg: null,
-        onSuccess: res => {
-            if (!read.isCurrent()) return;
-            const data = res.data;
-            const pageChanged = Number(pane.dataset.page || 1) !== Number(data.page);
-            window.PreFactorChanges.renderList(container, data.html);
-            pane.dataset.page = String(data.page);
-            if (pageChanged) {
-                const scroll = pane.querySelector("[data-pf-list-scroll]");
-                if (scroll) scroll.scrollTop = 0;
+    pane.dataset.requestedPage = String(model.page);
+    try {
+        await sendApiRequest({
+            url: "/Cartable/PreFactorListPartial", method: "POST", data: model, signal: read.signal,
+            skeleton: showLoading !== false ? { target: container, retry } : null,
+            showLoading, successMsg: null,
+            onSuccess: res => {
+                if (!read.isCurrent()) return;
+                const data = res.data;
+                const pageChanged = Number(pane.dataset.page || 1) !== Number(data.page);
+                window.PreFactorChanges.renderList(container, data.html);
+                pane.dataset.page = String(data.page);
+                if (!model.standalone) syncCombinedPreFactorSelection();
+                if (pageChanged) {
+                    const scroll = pane.querySelector("[data-pf-list-scroll]");
+                    if (scroll) scroll.scrollTop = 0;
+                }
+                const format = value => Number(value || 0).toLocaleString("fa-IR");
+                pane.querySelector("[data-pf-list-count]").textContent = format(data.count);
+                const mobileCount = pane.querySelector("#CountMobileId");
+                if (mobileCount) mobileCount.textContent = format(data.count);
+                pane.querySelectorAll("[data-pf-approval-count]").forEach(badge => {
+                    badge.textContent = format(data.filterCounts?.[badge.dataset.pfApprovalCount]);
+                });
+                const pages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
+                pane.querySelector("[data-pf-list-page]").textContent = format(data.page);
+                pane.querySelector("[data-pf-list-pages]").textContent = format(pages);
+                pane.querySelector("[data-pf-list-prev]").disabled = data.page <= 1;
+                pane.querySelector("[data-pf-list-next]").disabled = data.page >= pages;
+                const empty = pane.querySelector("[data-pf-list-empty]");
+                empty.hidden = data.count !== 0;
+                empty.textContent = model.approvalStatus === 1
+                    ? "پیش‌فاکتوری در انتظار تأیید شما یافت نشد."
+                    : "پیش‌فاکتوری با این فیلترها یافت نشد.";
             }
-            const format = value => Number(value || 0).toLocaleString("fa-IR");
-            pane.querySelector("[data-pf-list-count]").textContent = format(data.count);
-            const mobileCount = pane.querySelector("#CountMobileId");
-            if (mobileCount) mobileCount.textContent = format(data.count);
-            pane.querySelectorAll("[data-pf-approval-count]").forEach(badge => {
-                badge.textContent = format(data.filterCounts?.[badge.dataset.pfApprovalCount]);
-            });
-            const pages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
-            pane.querySelector("[data-pf-list-page]").textContent = format(data.page);
-            pane.querySelector("[data-pf-list-pages]").textContent = format(pages);
-            pane.querySelector("[data-pf-list-prev]").disabled = data.page <= 1;
-            pane.querySelector("[data-pf-list-next]").disabled = data.page >= pages;
-            const empty = pane.querySelector("[data-pf-list-empty]");
-            empty.hidden = data.count !== 0;
-            empty.textContent = model.approvalStatus === 1
-                ? "پیش‌فاکتوری در انتظار تأیید شما یافت نشد."
-                : "پیش‌فاکتوری با این فیلترها یافت نشد.";
-        }
-    });
+        });
+    } finally {
+        if (read.isCurrent()) delete pane.dataset.requestedPage;
+    }
 }
 
 const exportStandalonePreFactors = async () => {
-    if (window.AccessLive?.can("PreFactor", "ExportExcel") === false) return;
-    const model = standalonePreFactorFilter();
-    if (!model) return;
+    await exportCartablePreFactorList(standalonePreFactorFilter());
+};
+
+async function exportCartablePreFactorList(model) {
+    if (!model || window.AccessLive?.can("PreFactor", "ExportExcel") === false) return;
     await sendApiRequest({
         url: "/Cartable/PrefactorExportToExcel", method: "POST", data: model,
         responseType: "blob", successMsg: null,
@@ -457,7 +456,7 @@ const exportStandalonePreFactors = async () => {
             URL.revokeObjectURL(url);
         }
     });
-};
+}
 
 function cartableInvoiceFilterModel(pane, page = 1) {
     if (!pane) return null;
@@ -890,6 +889,8 @@ const showPrefac = async (pfNumber) => {
     document.getElementById("f0").checked = true;
     document.getElementById("combinedPreFactorApprovalAll").checked = true;
     document.getElementById("combinedPreFactorListStage").value = "";
+    varList.filterVar = null;
+    document.getElementById("ContentFilterId")?.replaceChildren();
     document.getElementById("searchId").value = pfNumber;
     await GetPreFactorPartial();
     if (window.innerWidth < 1400) {
@@ -902,7 +903,7 @@ const showFac = async (pfNumber) => {
     if (!document.getElementById("allFactorTab-pane")) return;
     document.getElementById("f_all").checked = true;
     document.getElementById("f_searchId").value = pfNumber;
-    await refreshFactorPartial();
+    await GetFactorPartial();
     if (window.innerWidth < 1400) {
         ShowTab("allFactorTab");
     }
@@ -923,15 +924,16 @@ function removeTabAllFactorsDesktop() {
 window.addEventListener("resize", removeTabAllFactorsDesktop);
 
 
-// Refresh only the currently active pre-factor list; the server applies the current filters and Scope.
+// Refresh only the active list, retaining the requested page during an in-flight read.
 window.PreFactorChanges.subscribe("cartable", async ids => {
     if (window.AccessLive?.can("PreFactor", "View") === false) return;
     const activeTab = document.querySelector(".TCar.TCarActive")?.id;
-    if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
-        await GetPreFactorPartial(false, Number(document.getElementById("allPreFactorTab-pane").dataset.page || 1));
-        if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
-    } else if (activeTab === "TPreFactorsId" && document.getElementById("CPreFactorsId")) {
-        await GetStandalonePreFactors(false, Number(document.getElementById("CPreFactorsId").dataset.page || 1));
-        if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
-    }
+    const combined = activeTab === "TPrefactorFactorId";
+    const pane = document.getElementById(combined ? "allPreFactorTab-pane" :
+        activeTab === "TPreFactorsId" ? "CPreFactorsId" : "");
+    if (!pane) return;
+    const load = combined ? GetPreFactorPartial : GetStandalonePreFactors;
+    await load(false, cartablePreFactorPage(pane));
+    if (document.querySelector(".TCar.TCarActive")?.id === activeTab &&
+        typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
 }, { signal: window.PageRuntime?.current?.signal });
