@@ -33,12 +33,15 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
     public Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null) =>
         access.OwnsAttachmentsAsync(parentId, attachmentIds, ct, type);
 
+    public Task<bool> CanCreateAttachmentAsync(Attachment proposal, bool parentCreated, CancellationToken ct) =>
+        access.CanCreateAttachmentAsync(proposal, parentCreated, ct);
+
     public Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct) =>
         access.CanReadAttachmentPathAsync(path, ct);
 
     public Task<IList<Attachment>?> PrepareAttachmentChangesAsync(Guid parentId, _AttachType type,
-        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct) =>
-        access.PrepareAttachmentChangesAsync(parentId, type, submitted, actorName, ct);
+        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct, bool parentCreated = false) =>
+        access.PrepareAttachmentChangesAsync(parentId, type, submitted, actorName, ct, parentCreated);
 
     public bool IsEnforced(string entity) =>
         access.IsEnforced(entity);
@@ -163,7 +166,13 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
 
     public async Task<bool> HasAttachmentCapabilityAsync(_AttachType type, string action, CancellationToken ct)
     {
-        if (AttachmentAccessRules.ParentEntity(type) == null || !AttachmentAccessRules.IsOperation(action)) return false;
+        if (AttachmentAccessRules.ParentEntity(type) is not string parent || !AttachmentAccessRules.IsOperation(action)) return false;
+        if (!AttachmentAccessRules.HasIndependentPermission(type))
+        {
+            var parentAction = AttachmentAccessRules.ParentOperation(type, action);
+            return parentAction == "View" ? await access.HasViewAsync(parent, ct) : await access.HasCapabilityAsync(parent, parentAction, ct);
+        }
+
         if (!await access.HasAnyAsync("Attachment", AttachmentAccessRules.Permission("View", type), ct)) return false;
         return action == "View" || await access.HasCapabilityAsync("Attachment", AttachmentAccessRules.Permission(action, type), ct);
     }

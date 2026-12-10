@@ -88,9 +88,12 @@ INSERT INTO @Entities VALUES
 (N'Attachment',N'پیوست‌ها',N'مدیریت مستقل پیوست‌ها با کنترل دسترسی سند والد',N'CRM.Core.Domain.Attachments.Entities.Attachment');
 DECLARE @Permissions TABLE(EntityKey nvarchar(128),PermissionKey nvarchar(128),Title nvarchar(256),[Description] nvarchar(512),SupportsScope bit,PRIMARY KEY(EntityKey,PermissionKey));
 INSERT INTO @Permissions VALUES
-(N'Attachment',N'View',N'مشاهده پیوست',N'مشاهده و دریافت فایل در محدوده مجاز سند والد',1),
-(N'Attachment',N'Create',N'افزودن پیوست',N'ثبت فایل در محدوده مجاز سند والد',1),
-(N'Attachment',N'Delete',N'حذف پیوست',N'حذف منطقی پیوست مجاز',1),
+(N'Attachment',N'View_AcceptedCusPreFactor',N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور',N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور',1),
+(N'Attachment',N'Create_AcceptedCusPreFactor',N'ثبت پیوست تأیید دستی پیش‌فاکتور',N'ثبت پیوست تأیید دستی پیش‌فاکتور',1),
+(N'Attachment',N'Delete_AcceptedCusPreFactor',N'حذف پیوست تأیید دستی پیش‌فاکتور',N'حذف پیوست تأیید دستی پیش‌فاکتور',1),
+(N'Attachment',N'View_Chat',N'مشاهدهٔ پیوست پیام',N'مشاهدهٔ پیوست پیام',1),
+(N'Attachment',N'Create_Chat',N'ثبت پیوست پیام',N'ثبت پیوست پیام',1),
+(N'Attachment',N'Delete_Chat',N'حذف پیوست پیام',N'حذف پیوست پیام',1),
 (N'ASetting',N'ChangeUserStatus',N'قفل و بازکردن حساب کاربران',N'قفل و بازکردن حساب کاربران',0),
 (N'Factor',N'DeleteExternal',N'حذف فاکتور از نرم‌افزار مقصد',N'حذف فاکتور از نرم‌افزار مقصد',1),
 (N'PreFactor',N'DeleteExternal',N'حذف پیش‌فاکتور از نرم‌افزار مقصد',N'حذف پیش‌فاکتور از نرم‌افزار مقصد',1),

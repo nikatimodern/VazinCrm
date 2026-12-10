@@ -23,10 +23,11 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct);
     Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct);
     Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null);
+    Task<bool> CanCreateAttachmentAsync(Attachment proposal, bool parentCreated, CancellationToken ct) => CanCreateAsync(proposal, ct);
     Task<bool> CanReadAttachmentPathAsync(string path, CancellationToken ct);
     // Canonical changed records only; null means invalid input or denied mutation.
     Task<IList<Attachment>?> PrepareAttachmentChangesAsync(Guid parentId, _AttachType type,
-        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct) =>
+        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct, bool parentCreated = false) =>
         Task.FromResult<IList<Attachment>?>(null);
     Task<IQueryable<Customer>> CustomersAsync(IQueryable<Customer> query, string action, CancellationToken ct);
     Task<IQueryable<Deal>> DealsAsync(IQueryable<Deal> query, string action, CancellationToken ct);

@@ -10,6 +10,15 @@ public static class AttachmentAccessRules
 {
     public static bool IsOperation(string action) => action is "View" or "Create" or "Delete";
 
+    public static bool HasIndependentPermission(_AttachType type) =>
+        type is _AttachType.AcceptedCusPreFactor or _AttachType.Chat;
+
+    public static string ParentOperation(_AttachType type, string action, bool parentCreated = false) =>
+        // The receipt workflow separately verifies the customer/employee account type.
+        action == "View" || (type is _AttachType.UploadCustomerPf or _AttachType.UploadSalesExpertPf)
+            ? "View"
+            : parentCreated && action == "Create" ? "Create" : "Edit";
+
     public static string Permission(string action, _AttachType type) => action + "_" + type;
 
     public static bool TryParsePermission(string key, out string action, out _AttachType type)
@@ -18,7 +27,7 @@ public static class AttachmentAccessRules
         var separator = key.IndexOf('_');
         action = separator < 0 ? "" : key[..separator];
         return IsOperation(action) && Enum.TryParse(key[(separator + 1)..], out type) &&
-            ParentEntity(type) != null && key == Permission(action, type);
+            HasIndependentPermission(type) && key == Permission(action, type);
     }
 
     public static string? ParentEntity(_AttachType type) => type switch

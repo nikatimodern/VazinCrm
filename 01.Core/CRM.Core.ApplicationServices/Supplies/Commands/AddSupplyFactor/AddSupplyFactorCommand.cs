@@ -33,7 +33,7 @@ public sealed class AddSupplyFactorCommandHandler(ISupplyWriteRepository reposit
             model.DateMiladi = integrations.GetDateMiladi(model.Date) ?? DateTime.Now;
             await repository.AddSupplyFactorAsync(model, cancellationToken);
             await repository.SaveChangesAsync(cancellationToken);
-            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.SupplyFactor, model.Attachments, user.FullName, cancellationToken);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.SupplyFactor, model.Attachments, user.FullName, cancellationToken, parentCreated: true);
             if (changes == null) return SupplyResult.Denied();
             if (changes.Any(file => file.Id != Guid.Empty)) return SupplyResult.Invalid();
             var attach = integrations.SaveAttachments(changes, _AttachType.SupplyFactor, false);

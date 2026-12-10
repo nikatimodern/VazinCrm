@@ -17,9 +17,12 @@ IF OBJECT_ID(N'dbo.AspNetUsers', N'U') IS NULL
 
 DECLARE @Permissions TABLE ([Key] nvarchar(128) PRIMARY KEY, Title nvarchar(256), [Description] nvarchar(512));
 INSERT INTO @Permissions VALUES
-(N'View', N'مشاهده پیوست', N'مشاهده و دریافت فایل در محدوده مجاز سند والد'),
-(N'Create', N'افزودن پیوست', N'ثبت فایل در محدوده مجاز سند والد'),
-(N'Delete', N'حذف پیوست', N'حذف منطقی پیوست مجاز');
+(N'View_AcceptedCusPreFactor', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور'),
+(N'Create_AcceptedCusPreFactor', N'ثبت پیوست تأیید دستی پیش‌فاکتور', N'ثبت پیوست تأیید دستی پیش‌فاکتور'),
+(N'Delete_AcceptedCusPreFactor', N'حذف پیوست تأیید دستی پیش‌فاکتور', N'حذف پیوست تأیید دستی پیش‌فاکتور'),
+(N'View_Chat', N'مشاهدهٔ پیوست پیام', N'مشاهدهٔ پیوست پیام'),
+(N'Create_Chat', N'ثبت پیوست پیام', N'ثبت پیوست پیام'),
+(N'Delete_Chat', N'حذف پیوست پیام', N'حذف پیوست پیام');
 
 IF @Apply = 1 AND (@ExpectedDatabase IS NULL OR DB_NAME() <> @ExpectedDatabase)
     THROW 51149, 'Set @ExpectedDatabase to the exact reviewed UserConnection database name.', 1;
@@ -76,7 +79,7 @@ BEGIN TRY
     SELECT DB_NAME() AS DatabaseName, e.[Key] AS EntityKey, p.[Key] AS PermissionKey, p.SupportsScope,
         p.GrantToAllAccounts, p.IsActive
     FROM dbo.AccessEntities e JOIN dbo.AccessPermissions p ON p.AccessEntityId = e.Id
-    WHERE e.Id = @Entity AND p.[Key] IN (N'View', N'Create', N'Delete') ORDER BY p.[Key];
+    WHERE e.Id = @Entity AND p.[Key] IN (SELECT [Key] FROM @Permissions) ORDER BY p.[Key];
     PRINT N'Registered or already present. Existing grants preserved. No new grants assigned.';
 END TRY
 BEGIN CATCH

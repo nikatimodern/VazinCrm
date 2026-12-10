@@ -840,26 +840,27 @@ public sealed partial class TaxationSqlTests
         Assert.False(await access.CanCreateAsync(proposed, Ct));
         proposed.EntityId = ownParent.Id;
         proposed._AttachType = _AttachType.UploadCustomerPf;
-        Assert.False(await access.CanCreateAsync(proposed, Ct));
+        Assert.True(await access.CanCreateAsync(proposed, Ct));
         proposed._AttachType = _AttachType.AcceptedCusPreFactor;
         proposed.UserCreatorID = other.Id;
         Assert.False(await access.CanCreateAsync(proposed, Ct));
 
         Guid[] ids = [ownFile.Id, otherFile.Id, hiddenFile.Id, wrongType.Id];
         var visible = await access.AllowedIdsAsync("Attachment", "View", ids, Ct);
-        Assert.True(visible.SetEquals([ownFile.Id, otherFile.Id]));
+        Assert.True(visible.SetEquals([ownFile.Id, otherFile.Id, wrongType.Id]));
         var cards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, access, null!, null!);
         var details = await cards.GetAsync([ownParent.Id, otherParent.Id], false, Ct);
         Assert.Equal(2, details[ownParent.Id].AttachmentCount);
         Assert.False(details.ContainsKey(otherParent.Id));
         var deniedCards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, Access(other), null!, null!);
         Assert.Equal(0, (await deniedCards.GetAsync([ownParent.Id], false, Ct))[ownParent.Id].AttachmentCount);
-        Assert.Equal(ownFile.Id, Assert.Single(await access.AllowedIdsAsync("Attachment", "Delete", ids, Ct)));
+        Assert.True((await access.AllowedIdsAsync("Attachment", "Delete", ids, Ct)).SetEquals([ownFile.Id, wrongType.Id]));
         Assert.True(await access.CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanAsync("Attachment", "View", ownFile.Id, Ct));
         Assert.True(await Access(other).CanAsync("Attachment", "View", wrongType.Id, Ct));
-        Assert.False(await Access(other).CanAsync("Attachment", "Delete", wrongType.Id, Ct));
+        Assert.True(await Access(other).CanAsync("Attachment", "Delete", wrongType.Id, Ct));
+        Assert.False(await Access(other).CanAsync("Attachment", "View_UploadCustomerPf", wrongType.Id, Ct));
 
         var changes = await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
             [new Attachment { File = [1, 2, 3], Filename = "test.pdf", fileExten = "pdf", EntityId = otherParent.Id,

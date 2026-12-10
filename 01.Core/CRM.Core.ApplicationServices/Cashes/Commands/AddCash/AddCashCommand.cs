@@ -104,7 +104,7 @@ public sealed class AddCashCommandHandler(ICashRepository repository, CurrentAct
             }
 
             await repository.SaveAsync(ct);
-            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Cash, model.Attachments, user.FullName, ct);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Cash, model.Attachments, user.FullName, ct, parentCreated: oldCash == null);
             if (changes == null)
             {
                 await repository.RollbackAsync(CancellationToken.None);

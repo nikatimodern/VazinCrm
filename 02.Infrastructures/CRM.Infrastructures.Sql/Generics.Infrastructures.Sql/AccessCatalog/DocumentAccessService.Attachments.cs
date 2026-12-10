@@ -25,6 +25,9 @@ public sealed partial class DocumentAccessService
         return true;
     }
 
+    public Task<bool> CanCreateAttachmentAsync(Attachment proposal, bool parentCreated, CancellationToken ct) =>
+        parentCreated ? policies.AllowsNewParentAttachmentAsync(proposal, ct) : CanCreateAsync(proposal, ct);
+
     private static readonly HashSet<string> AllowedUploadExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         "jpg", "jpeg", "png", "gif", "webp", "jfif", "bmp", "tif", "tiff", "pdf", "doc", "docx",
@@ -32,7 +35,7 @@ public sealed partial class DocumentAccessService
     };
 
     public async Task<IList<Attachment>?> PrepareAttachmentChangesAsync(Guid parentId, _AttachType type,
-        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct)
+        IEnumerable<Attachment>? submitted, string actorName, CancellationToken ct, bool parentCreated = false)
     {
         if (!subject.IsAuthenticated || string.IsNullOrWhiteSpace(UserId)) return null;
         var inputs = (submitted ?? []).ToArray();
@@ -47,7 +50,7 @@ public sealed partial class DocumentAccessService
         {
             // All new files share the same server-established owner, parent and attachment type.
             var proposal = new Attachment { EntityId = parentId, _AttachType = type, UserCreatorID = UserId };
-            if (!await CanCreateAsync(proposal, ct)) return null;
+            if (!await CanCreateAttachmentAsync(proposal, parentCreated, ct)) return null;
             foreach (var input in additions)
             {
                 var extension = input.fileExten?.TrimStart('.').ToLowerInvariant();

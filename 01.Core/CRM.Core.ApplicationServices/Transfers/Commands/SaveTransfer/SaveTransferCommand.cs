@@ -59,7 +59,7 @@ public sealed class SaveTransferCommandHandler(ITransferRepository repository, C
         await repository.SaveAsync(model, create, ct);
         await repository.SaveChangesAsync(ct);
         await audit.LogAsync(original ?? model, create ? null : model, create ? LogActionEnum.ثبت : LogActionEnum.ویرایش, user, ct);
-        var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.transfer, model.Attachments, user.FullName, ct);
+        var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.transfer, model.Attachments, user.FullName, ct, parentCreated: create);
         if (changes == null)
         {
             await repository.RollbackAsync(CancellationToken.None);

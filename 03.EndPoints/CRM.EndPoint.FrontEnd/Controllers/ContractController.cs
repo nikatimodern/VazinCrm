@@ -121,7 +121,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 if (create) db.Contracts.Add(target);
                 await db.SaveChangesAsync(ct);
-                var changes = await access.PrepareAttachmentChangesAsync(target.Id, _AttachType.ContractAttach, model.Attachments, user.FullName, ct);
+                var changes = await access.PrepareAttachmentChangesAsync(target.Id, _AttachType.ContractAttach, model.Attachments, user.FullName, ct, parentCreated: create);
                 if (changes == null) return Forbid();
                 db.Attachments.UpdateRange(fileSaver.SaveAttachments(changes, _AttachType.ContractAttach, removeFile: false));
                 if (!await access.IsWriteAuthorityCurrentAsync(ct)) return Forbid();

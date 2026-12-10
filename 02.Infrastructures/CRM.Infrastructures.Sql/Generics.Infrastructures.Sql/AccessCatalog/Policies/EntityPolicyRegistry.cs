@@ -135,8 +135,11 @@ internal sealed class EntityPolicyRegistry
     {
         if (entity == "Attachment")
         {
-            foreach (var type in AttachmentAccessRules.KnownTypes)
+            foreach (var type in AttachmentAccessRules.KnownTypes.Where(AttachmentAccessRules.HasIndependentPermission))
                 if (await HasAnyAsync(entity, AttachmentAccessRules.Permission("View", type), ct)) return true;
+            foreach (var parent in AttachmentAccessRules.KnownTypes.Where(type => !AttachmentAccessRules.HasIndependentPermission(type))
+                         .Select(AttachmentAccessRules.ParentEntity).OfType<string>().Distinct(StringComparer.Ordinal))
+                if (await HasViewAsync(parent, ct)) return true;
             return false;
         }
         if (entity != "Accountancy")
@@ -452,6 +455,8 @@ internal sealed class EntityPolicyRegistry
         var typed = (EntityAccessPolicy<T>)policy;
         if (proposed is Attachment attachment)
         {
+            if (!AttachmentAccessRules.HasIndependentPermission(attachment._AttachType))
+                return await ((AttachmentEntityPolicy)policy).AllowsInheritedProposalAsync(attachment, action, false, ct);
             if (AttachmentAccessRules.IsOperation(action)) action = AttachmentAccessRules.Permission(action, attachment._AttachType);
             if (!AttachmentAccessRules.TryParsePermission(action, out var operation, out var type) || type != attachment._AttachType)
                 return false;
@@ -460,6 +465,11 @@ internal sealed class EntityPolicyRegistry
         }
         return await AllowsProposedAsync(typed, proposed, action, [], ct);
     }
+
+    internal Task<bool> AllowsNewParentAttachmentAsync(Attachment attachment, CancellationToken ct) =>
+        AttachmentAccessRules.HasIndependentPermission(attachment._AttachType)
+            ? AllowsProposedAsync(attachment, "Create", ct)
+            : ((AttachmentEntityPolicy)records[typeof(Attachment)]).AllowsInheritedProposalAsync(attachment, "Create", true, ct);
 
     private async Task<bool> AllowsProposedAsync<T>(EntityAccessPolicy<T> policy, T proposed, string action,
         HashSet<PermissionKey> path, CancellationToken ct) where T : BaseEntity

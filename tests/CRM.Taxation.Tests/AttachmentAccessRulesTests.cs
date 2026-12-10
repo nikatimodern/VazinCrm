@@ -29,4 +29,22 @@ public sealed class AttachmentAccessRulesTests
         Assert.Null(AttachmentAccessRules.ParentEntity((_AttachType)999));
         Assert.Empty(AttachmentAccessRules.TypesForParent("Unknown"));
     }
+
+    [Fact]
+    public void OnlyManualApprovalAndChatHaveIndependentPermissions()
+    {
+        foreach (var type in Enum.GetValues<_AttachType>())
+        {
+            var independent = type is _AttachType.AcceptedCusPreFactor or _AttachType.Chat;
+            foreach (var action in new[] { "View", "Create", "Delete" })
+                Assert.Equal(independent, AttachmentAccessRules.TryParsePermission(
+                    AttachmentAccessRules.Permission(action, type), out _, out _));
+        }
+
+        Assert.Equal("Edit", AttachmentAccessRules.ParentOperation(_AttachType.SupplyFactor, "Create"));
+        Assert.Equal("Create", AttachmentAccessRules.ParentOperation(_AttachType.Payment, "Create", parentCreated: true));
+        Assert.Equal("Edit", AttachmentAccessRules.ParentOperation(_AttachType.DocPayPreFactor, "Delete"));
+        Assert.Equal("View", AttachmentAccessRules.ParentOperation(_AttachType.UploadCustomerPf, "Create"));
+        Assert.Equal("View", AttachmentAccessRules.ParentOperation(_AttachType.UploadSalesExpertPf, "Delete"));
+    }
 }

@@ -31,7 +31,7 @@ public sealed class AddPaymentCommandHandler(ISupplyWriteRepository repository, 
             model.PaymentTypeTxt = model.PaymentType.ToString().Replace("_", " ");
             await repository.AddPaymentAsync(model, cancellationToken);
             await repository.SaveChangesAsync(cancellationToken);
-            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Payment, model.Attachments, user.FullName, cancellationToken);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Payment, model.Attachments, user.FullName, cancellationToken, parentCreated: true);
             if (changes == null) return SupplyResult.Denied();
             if (changes.Any(file => file.Id != Guid.Empty)) return SupplyResult.Invalid();
             var attach = integrations.SaveAttachments(changes, _AttachType.Payment, false);

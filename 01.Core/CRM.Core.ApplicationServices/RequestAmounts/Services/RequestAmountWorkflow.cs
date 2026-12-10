@@ -187,7 +187,7 @@ public sealed class RequestAmountWorkflow(IRequestAmountRepository repository, I
             }
 
             await repository.SaveAsync(ct);
-            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Payment, model.Attachments, user.FullName, ct);
+            var changes = await access.PrepareAttachmentChangesAsync(model.Id, _AttachType.Payment, model.Attachments, user.FullName, ct, parentCreated: isNewPayment);
             if (changes == null) return false;
             repository.SaveAttachments(effects.SaveAttachments(changes));
             await repository.SaveAsync(ct);

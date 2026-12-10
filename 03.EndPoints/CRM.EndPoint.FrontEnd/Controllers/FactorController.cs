@@ -1783,6 +1783,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
                 var cus = await db.Customers.Where(f => f.Id == model.CustomerId).FirstOrDefaultAsync();
                 //صورت حساب ثبت میشود
+                var parentCreated = model.Id == Guid.Empty;
                 var accountancyID = await regAccountancy(model, user);
                 if (accountancyID == null) return BadRequest("صورتحساب ثبت نشد.");
 
@@ -1790,7 +1791,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (!accountancyID.HasValue) return BadRequest();
                 await db.SaveChangesAsync(ct);
                 var attachType = model.InvoiceType == InvoiceTypeEnum.پیش_فاکتور ? _AttachType.DocPayPreFactor : _AttachType.DocPayFactor;
-                var changes = await documentAccess.PrepareAttachmentChangesAsync(accountancyID.Value, attachType, ListAtt, user.FullName, ct);
+                var changes = await documentAccess.PrepareAttachmentChangesAsync(accountancyID.Value, attachType, ListAtt, user.FullName, ct, parentCreated);
                 if (changes == null) return Forbid();
                 SavePreparedFinancialAttachments(changes, fileN);
 
@@ -1937,6 +1938,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     fileN = cus?.CustomerCode + "_APayCustomer_";
 
                 //صورت حساب ثبت میشود
+                var parentCreated = acc.Id == Guid.Empty;
                 var accountancyId = await regAccountancy(acc, user);
                 if (accountancyId == null)
                 {
@@ -1965,13 +1967,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                     foreach (var file in moving)
                     {
                         var proposal = new Attachment { EntityId = accountancyId, _AttachType = attachType, UserCreatorID = file.UserCreatorID };
-                        if (!await documentAccess.CanCreateAsync(proposal, ct)) return Forbid();
+                        if (!await documentAccess.CanCreateAttachmentAsync(proposal, parentCreated, ct)) return Forbid();
                     }
                 }
                 var movingIds = moving.Select(file => file.Id).ToHashSet();
                 if (referenced.Any(file => !movingIds.Contains(file.Id) && file._AttachType != attachType)) return Forbid();
                 var changes = await documentAccess.PrepareAttachmentChangesAsync(accountancyId.Value, attachType,
-                    inputs.Where(file => !movingIds.Contains(file.Id)), user.FullName, ct);
+                    inputs.Where(file => !movingIds.Contains(file.Id)), user.FullName, ct, parentCreated);
                 if (changes == null) return Forbid();
                 SavePreparedFinancialAttachments(changes, fileN);
                 foreach (var file in moving)
