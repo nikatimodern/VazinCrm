@@ -854,7 +854,7 @@ public sealed partial class TaxationSqlTests
         Assert.False(details.ContainsKey(otherParent.Id));
         var deniedCards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, Access(other), null!, null!);
         Assert.Equal(0, (await deniedCards.GetAsync([ownParent.Id], false, Ct))[ownParent.Id].AttachmentCount);
-        Assert.True((await access.AllowedIdsAsync("Attachment", "Delete", ids, Ct)).SetEquals([ownFile.Id, wrongType.Id]));
+        Assert.True((await access.AllowedIdsAsync("Attachment", "Delete", ids, Ct)).SetEquals([ownFile.Id, otherFile.Id, wrongType.Id]));
         Assert.True(await access.CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanReadAttachmentPathAsync(ownFile.Url, Ct));
         Assert.False(await Access(other).CanAsync("Attachment", "View", ownFile.Id, Ct));
@@ -873,12 +873,34 @@ public sealed partial class TaxationSqlTests
         Assert.Equal(ownParent.Id, canonical.EntityId);
         Assert.Null(await access.PrepareAttachmentChangesAsync(otherParent.Id, _AttachType.AcceptedCusPreFactor,
             [new Attachment { Id = ownFile.Id, IsDeleted = true }], "Fixture actor", Ct));
-        Assert.Null(await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
-            [new Attachment { Id = otherFile.Id, IsDeleted = true }], "Fixture actor", Ct));
+        Assert.Equal(otherFile.Id, Assert.Single((await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
+            [new Attachment { Id = otherFile.Id, IsDeleted = true }], "Fixture actor", Ct))!).Id);
         Assert.Null(await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
             [new Attachment { Id = hiddenFile.Id }], "Fixture actor", Ct));
         Assert.Null(await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
             [new Attachment { Id = wrongType.Id }], "Fixture actor", Ct));
+
+        // With wider parent visibility, Own Create still uses the parent owner.
+        // Own Delete accepts either creator, but never a file owned by neither.
+        var parentGrant = await users.AccessUserPermissions.SingleAsync(
+            grant => grant.UserId == actor.Id && grant.AccessPermissionId == parentView.Id, Ct);
+        parentGrant.Scope = AccessScopes.All;
+        await users.SaveChangesAsync(Ct);
+        var neitherFile = new Attachment { Id = Guid.NewGuid(), EntityId = otherParent.Id,
+            UserCreatorID = other.Id, _AttachType = _AttachType.AcceptedCusPreFactor };
+        db.Attachments.Add(neitherFile);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var widerAccess = Access(actor);
+        var ownProposal = new Attachment { EntityId = ownParent.Id, UserCreatorID = actor.Id,
+            _AttachType = _AttachType.AcceptedCusPreFactor };
+        Assert.True(await widerAccess.CanCreateAsync(ownProposal, Ct));
+        ownProposal.EntityId = otherParent.Id;
+        Assert.False(await widerAccess.CanCreateAsync(ownProposal, Ct));
+        Assert.True(await widerAccess.CanAsync("Attachment", "View", hiddenFile.Id, Ct));
+        Assert.True(await widerAccess.CanAsync("Attachment", "Delete", hiddenFile.Id, Ct));
+        Assert.True(await widerAccess.CanAsync("Attachment", "Delete", otherFile.Id, Ct));
+        Assert.False(await widerAccess.CanAsync("Attachment", "Delete", neitherFile.Id, Ct));
     }
 
     [TaxationSqlFact]

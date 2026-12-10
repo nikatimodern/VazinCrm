@@ -506,3 +506,8 @@ The previous 36-key registration script path RegisterTypedAttachmentPermissions.
 
 
 Attachment follow-up: retired generic and obsolete typed keys are not independent runtime capabilities even if database cleanup is pending. Aggregate Attachment.View is a derived capability, not a persisted grant. Pending receipt submission keeps the account-type-specific parent View workflow; direct deletion is limited to the submitter of that receipt with visible parent or the scoped parent Edit authority. Existing authorized accounting conversion and RejectSales/RestoreInvalid cleanup retain their intrinsic receipt relink/cleanup; independently protected manual-approval attachment deletion still requires its exact grant. No additional permission, catalog condition, index or database write. The existing scoped tests assert retired grants cannot authorize a capability and that a read-only viewer cannot delete another submitter's receipt. No new full test campaign; normal push-triggered CI remains enabled.
+
+
+### Manual approval attachment scope correction (2026-12-10)
+
+User clarified AcceptedCusPreFactor Create scope uses persisted PreFactor.UserCreatorID; Delete scope matches either PreFactor.UserCreatorID or Attachment.UserCreatorID. Both require the existing typed View and parent View; explicit owner exclusions remain restrictive across both Delete ownership paths. All/Own/selected scopes use the existing owner resolver, no new conditions or permission keys. Chat and raw receipt rules unchanged. Updated the existing focused SQL regression: Own Create denies another visible pre-factor, Own Delete allows either owner but denies neither and still denies hidden parents. No migration, SQL cleanup, or main changes.

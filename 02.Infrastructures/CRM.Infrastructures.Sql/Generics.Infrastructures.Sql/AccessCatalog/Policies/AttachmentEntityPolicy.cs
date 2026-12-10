@@ -70,20 +70,57 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
 
     protected override async Task<IQueryable<Attachment>> ApplyActionAsync(IQueryable<Attachment> query, string action, CancellationToken ct)
     {
-        if (!AttachmentAccessRules.TryParsePermission(action, out _, out var type) ||
+        if (!AttachmentAccessRules.TryParsePermission(action, out var operation, out var type) ||
             AttachmentAccessRules.ParentEntity(type) is not string entity)
             return query.Where(row => false);
         var parentIds = await ParentIdsAsync(entity, ct);
-        return await base.ApplyActionAsync(query.Where(row => !row.IsDeleted && row._AttachType == type &&
-            row.EntityId.HasValue && row.EntityId != Guid.Empty && parentIds.Contains(row.EntityId)), action, ct);
+        var visible = query.Where(row => !row.IsDeleted && row._AttachType == type &&
+            row.EntityId.HasValue && row.EntityId != Guid.Empty && parentIds.Contains(row.EntityId));
+
+        if (type != _AttachType.AcceptedCusPreFactor || operation == "View")
+            return await base.ApplyActionAsync(visible, action, ct);
+
+        // Manual approval creation is scoped to the pre-factor creator.
+        // Deletion accepts either the pre-factor creator or the file creator.
+        var owners = await OwnersAsync(action, ct);
+        var ownedParents = Context.Database.PreFactors.AsNoTracking().Where(row => !row.IsDeleted)
+            .Where(DocumentOwnerAccessRules.For<CRM.Core.Domain.PreFactors.Entities.PreFactor>(owners))
+            .Select(row => (Guid?)row.Id);
+        if (operation == "Create")
+            return visible.Where(row => ownedParents.Contains(row.EntityId));
+
+        // Explicit owner exclusions must not be bypassed via the alternate owner.
+        if (owners.ExcludedOwnerIds.Length > 0)
+        {
+            var excluded = owners.ExcludedOwnerIds.Select(id => id.ToUpperInvariant()).ToArray();
+            var excludedParents = Context.Database.PreFactors.AsNoTracking()
+                .Where(row => !row.IsDeleted && excluded.Contains((row.UserCreatorID ?? "").ToUpper()))
+                .Select(row => (Guid?)row.Id);
+            visible = visible.Where(row => !excluded.Contains((row.UserCreatorID ?? "").ToUpper()) &&
+                !excludedParents.Contains(row.EntityId));
+        }
+        var ownedFiles = (await base.ApplyActionAsync(visible, action, ct)).Select(row => row.Id);
+        return visible.Where(row => ownedParents.Contains(row.EntityId) || ownedFiles.Contains(row.Id));
     }
 
     internal override async Task<bool> AllowsProposedScopeAsync(Attachment row, string action, CancellationToken ct)
     {
         if (row.IsDeleted || row.EntityId is not Guid parentId || parentId == Guid.Empty ||
-            !AttachmentAccessRules.TryParsePermission(action, out _, out var type) || row._AttachType != type ||
-            AttachmentAccessRules.ParentEntity(type) is not string entity ||
-            !DocumentOwnerAccessRules.For<Attachment>(await OwnersAsync(action, ct)).Compile()(row))
+            !AttachmentAccessRules.TryParsePermission(action, out var operation, out var type) || row._AttachType != type ||
+            AttachmentAccessRules.ParentEntity(type) is not string entity)
+            return false;
+
+        var owners = await OwnersAsync(action, ct);
+        if (type == _AttachType.AcceptedCusPreFactor && operation == "Create")
+        {
+            if (!string.Equals(row.UserCreatorID, Context.UserId, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!await Context.Database.PreFactors.AsNoTracking().Where(parent => !parent.IsDeleted)
+                    .Where(DocumentOwnerAccessRules.For<CRM.Core.Domain.PreFactors.Entities.PreFactor>(owners))
+                    .AnyAsync(parent => parent.Id == parentId, ct))
+                return false;
+        }
+        else if (!DocumentOwnerAccessRules.For<Attachment>(owners).Compile()(row))
             return false;
 
         return await (await ParentIdsAsync(entity, ct)).AnyAsync(id => id == parentId, ct);
