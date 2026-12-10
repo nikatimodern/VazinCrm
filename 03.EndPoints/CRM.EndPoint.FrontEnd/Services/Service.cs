@@ -241,30 +241,23 @@ namespace CRM.EndPoint.FrontEnd.Services {
 
         public async Task<object> getDetailAmountFactor(Guid? cusId, Guid? pfid)
         {
-            IList<CRM.Core.Domain.Factors.Entities.Factor> fac = null;
-            if (pfid != null)
-            {
-                fac = await db.Factors.Where(f => f.CustomerId == cusId && f.PfactorID == pfid).ToListAsync();
-            } else
-            {
-                fac = await db.Factors.Where(f => f.CustomerId == cusId).ToListAsync();
-            }
-
-            decimal? FacAmount = 0;
-            decimal? FacPayment = 0;
-            decimal? Remained = 0;
-            foreach (var item in fac)
-            {
-                //SumAmountFactors += (item.SumTotalAmount + item.TotalTax);
-                var payfac = await db.Accountancies.Where(f => f.fid == item.Id).ToListAsync();
-                FacAmount += payfac.Where(f => f.AccType == 0).Sum(f => f.debit);
-                foreach (var p in payfac.Where(f => f.AccType == AcEnum.واریزی).ToList())
+            var ct = ControllerContext.HttpContext?.RequestAborted ?? CancellationToken.None;
+            var factors = db.Factors.AsNoTracking().Where(f => f.CustomerId == cusId);
+            if (pfid.HasValue) factors = factors.Where(f => f.PfactorID == pfid);
+            var factorIds = factors.Select(f => f.Id);
+            var totals = await db.Accountancies.AsNoTracking()
+                .Where(row => row.fid.HasValue && factorIds.Contains(row.fid.Value))
+                .GroupBy(_ => 1)
+                .Select(group => new
                 {
-                    FacPayment += p.credit;
-                }
-            }
-
-            Remained = FacAmount - FacPayment;
+                    Debit = group.Sum(row => row.AccType == AcEnum.بدهکاری ? row.debit ?? 0m : 0m),
+                    Credit = group.Sum(row => row.AccType == AcEnum.واریزی ? row.credit ?? 0m : 0m),
+                    // The former nullable addition propagated an unknown receipt amount.
+                    HasUnknownCredit = group.Any(row => row.AccType == AcEnum.واریزی && row.credit == null)
+                }).SingleOrDefaultAsync(ct);
+            decimal? FacAmount = totals?.Debit ?? 0m;
+            decimal? FacPayment = totals?.HasUnknownCredit == true ? null : totals?.Credit ?? 0m;
+            decimal? Remained = FacAmount - FacPayment;
             return new { Remained, FacAmount, FacPayment };
         }
 

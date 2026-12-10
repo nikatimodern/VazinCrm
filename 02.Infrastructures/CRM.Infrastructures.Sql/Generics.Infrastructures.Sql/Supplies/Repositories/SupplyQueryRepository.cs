@@ -775,7 +775,7 @@ public sealed class SupplyQueryRepository(CRMContextDb db, CRM.Core.Domain.Acces
     {
         try
         {
-            var pfIds = await db.PreFactors.AsNoTracking().Where(f => f.DealId == dealId).Select(f => f.Id).ToListAsync(cancellationToken);
+            var pfIds = db.PreFactors.AsNoTracking().Where(f => f.DealId == dealId).Select(f => f.Id);
             var supplies = await (await access.ApplyAsync(db.Supplies.AsNoTracking().Where(f => pfIds.Contains(f.PfId)), "View", cancellationToken)).ToListAsync(cancellationToken);
             return SupplyResult.Success(supplies);
         }

@@ -192,7 +192,6 @@ public sealed class CashRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalo
         var isExported = false;
         var query = await VisibleCashesAsync(ct);
         var visibleGroups = await access.ApplyAsync(db.CashGroups.AsNoTracking(), "View", ct);
-        var mappedCash = await db.ExternalMappings.AsNoTracking().Where(f => f.MapType == ExternalMappingTypeEnum.تنخواه && f.EntityName == nameof(Cash)).Select(f => new { f.EntityId, SoftwareTitle = f.ExternalSoftware.Title }).ToListAsync(ct);
         if (Guid.TryParse(filter.EntityId, out var groupId))
         {
             query = query.Where(f => f.CashGroupId == groupId && visibleGroups.Any(g => g.Id == groupId));
@@ -249,6 +248,15 @@ public sealed class CashRepository(CRMContextDb db, CRM.Core.Domain.AccessCatalo
             query = query.Skip(start).Take(length);
         object cashierBalance = null;
         var data = await query.ToListAsync(ct);
+        if (data.Count == 0)
+            return new(draw, recordsTotal, recordsTotal, data, isExported, cashierBalance);
+
+        var pageIds = data.Select(cash => cash.Id).ToArray();
+        // Reuse the authorized result IDs; do not read mappings for other pages.
+        var mappedCash = await db.ExternalMappings.AsNoTracking()
+            .Where(f => f.MapType == ExternalMappingTypeEnum.تنخواه && f.EntityName == nameof(Cash)
+                && pageIds.Contains(f.EntityId))
+            .Select(f => new { f.EntityId, SoftwareTitle = f.ExternalSoftware.Title }).ToListAsync(ct);
         var softwareTitles = mappedCash.GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.Select(f => f.SoftwareTitle).Distinct().ToList());
         foreach (var cash in data)
         {
