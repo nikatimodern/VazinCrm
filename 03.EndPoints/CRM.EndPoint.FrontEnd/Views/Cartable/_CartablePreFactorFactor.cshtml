@@ -3,6 +3,10 @@
     var access = await DocumentAccess.GetCartableAccessAsync(Context.RequestAborted);
     var pfVisible = access.PreFactor;
     var factorVisible = access.Factor;
+    var ct = Context.RequestAborted;
+    var hasApproval = pfVisible && (await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveTamin", ct) ||
+        await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveSales", ct) ||
+        await DocumentAccess.HasCapabilityAsync("PreFactor", "ApproveFinancial", ct));
 }
 <style>
     #cartableWorkspace[data-pf-view="false"] #tabContentAllFactors,
@@ -26,44 +30,69 @@
 
         @*پیش فاکتور*@
         @if (pfVisible) {
-            <div class="tab-pane fade @(pfVisible ? "show active" : "") border-0" id="allPreFactorTab-pane" role="tabpanel" aria-labelledby="allPreFactorTab" tabindex="0" style="flex-direction:column;width:100%">
+            <div class="tab-pane fade @(pfVisible ? "show active" : "") border-0" id="allPreFactorTab-pane" data-page="1" role="tabpanel" aria-labelledby="allPreFactorTab" tabindex="0" style="flex-direction:column;width:100%">
 
-                <div class="cartable-column-heading"><h2>پیش‌فاکتورها</h2><div class="crm-toolbar-count-group"><span class="cartable-column-count">تعداد: <span id="CountId"></span></span><button type="button" class="crm-toolbar-icon crm-toolbar-icon--refresh" title="تازه‌سازی" aria-label="تازه‌سازی پیش‌فاکتورها" onclick="GetPreFactorPartial(true)"><partial name="~/Views/Shared/Icons/_ToolbarRefresh.cshtml" /></button></div><span id="CountMobileId" hidden></span></div>
+                <div class="cartable-column-heading"><h2>پیش‌فاکتورها</h2><div class="crm-toolbar-count-group"><span class="cartable-column-count">تعداد: <span id="CountId" data-pf-list-count>—</span></span><button type="button" class="crm-toolbar-icon crm-toolbar-icon--refresh" title="تازه‌سازی" aria-label="تازه‌سازی پیش‌فاکتورها" onclick="GetPreFactorPartial(true, Number(document.getElementById('allPreFactorTab-pane').dataset.page || 1))"><partial name="~/Views/Shared/Icons/_ToolbarRefresh.cshtml" /></button></div><span id="CountMobileId" hidden></span></div>
                 <div class="InfoData" style="width:100%;display:flex; flex-direction:column;  justify-content:center;align-items:center">
-                    <div class="cartable-list-toolbar">
-
-
-
-                        <div class="search-group cartable-list-toolbar__search">
-                            <input class="form-control" type="text" id="searchId" aria-label="جستجوی پیش‌فاکتورها" placeholder="شماره پیش‌فاکتور، مشتری و ..." />
-                            <div class="search-icon">
-                                <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
+                    <div class="cartable-list-toolbar pf-list-toolbar combined-pf-toolbar">
+                        <div class="pf-list-search-filters">
+                            <div class="search-group cartable-list-toolbar__search">
+                                <input class="form-control" type="text" id="searchId" aria-label="جستجوی پیش‌فاکتورها" placeholder="شماره پیش‌فاکتور، مشتری و ..." />
+                                <div class="search-icon">
+                                    <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
+                                </div>
+                            </div>
+                            <div class="pf-list-status-row">
+                                <ul class="filter-switch" role="group" aria-label="وضعیت تأیید پیش‌فاکتورها">
+                                    <li class="filter-switch-item">
+                                        <input type="radio" name="combinedPreFactorApprovalFilter" id="combinedPreFactorApprovalAll" value="-1" checked="@(!hasApproval)" data-pf-list-filter />
+                                        <label for="combinedPreFactorApprovalAll">همه</label>
+                                    </li>
+                                    <li class="filter-switch-item">
+                                        <input type="radio" name="combinedPreFactorApprovalFilter" id="combinedPreFactorApprovalPending" value="1" checked="@hasApproval" data-pf-list-filter />
+                                        <label for="combinedPreFactorApprovalPending">در انتظار تأیید <span class="pf-list-status-count" data-pf-approval-count="1">—</span></label>
+                                    </li>
+                                </ul>
                             </div>
                         </div>
-                        <ul class="filter-switch filter-switch-light">
-                            <li class="filter-switch-item">
-                                <input type="radio" name="financeFilter" id="f0" value="0" checked />
-                                <label for="f0">همه</label>
-                            </li>
-                            <li class="filter-switch-item">
-                                <input type="radio" name="financeFilter" id="f6" value="6" />
-                                <label for="f6">فاکتور شده</label>
-                            </li>
-                            <li class="filter-switch-item">
-                                <input type="radio" name="financeFilter" id="f5" value="5" />
-                                <label for="f5">فاکتور نشده</label>
-                            </li>
-                        </ul>
-
-                        <div class="cartable-list-toolbar__actions">
-                            <button type="button" data-filterVarConfig="varList" data-filterCallBack="GetPreFactorPartial" data-filterContentId="ContentFilterId" data-filterInpSearchId="searchId" onclick="ShowFilterPopup(this)" class="crm-toolbar-icon" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته">
-                                <partial name="~/Views/Shared/Icons/_ToolbarFilter.cshtml" />
-                            </button>
-                            @if (await DocumentAccess.CanExportExcelAsync("PreFactor", Context.RequestAborted)) {
-                                <button type="button" class="crm-toolbar-icon crm-toolbar-icon--excel" data-document-permission="PreFactor.ExportExcel" title="خروجی اکسل" aria-label="خروجی اکسل" onclick="exportExcelPreFactors()">
-                                    <partial name="~/Views/Shared/Icons/_ToolbarExcel.cshtml" />
+                        <div class="combined-pf-toolbar__filters">
+                            <select id="combinedPreFactorListStage" class="form-select form-select-sm pf-list-select pf-list-stage" data-pf-list-filter aria-label="مرحله پیش‌فاکتور">
+                            <option value="">همه مراحل</option>
+                            <option value="0">در انتظار واگذاری به تأمین</option>
+                            <option value="1">در انتظار تأیید تأمین</option>
+                            <option value="2">در انتظار ارسال به مشتری</option>
+                            <option value="3">در انتظار تأیید مشتری</option>
+                            <option value="4">در انتظار تأیید مدیر فروش</option>
+                            <option value="5">در انتظار تأیید مالی</option>
+                            <option value="6">در انتظار تولید</option>
+                            <option value="7">تحویل شده</option>
+                            <option value="8">بسته شده</option>
+                            <option value="11">فاقد اعتبار</option>
+                        </select>
+                            <ul class="filter-switch filter-switch-light" role="group" aria-label="وضعیت صدور فاکتور">
+                                <li class="filter-switch-item">
+                                    <input type="radio" name="financeFilter" id="f0" value="0" checked />
+                                    <label for="f0">همه</label>
+                                </li>
+                                <li class="filter-switch-item">
+                                    <input type="radio" name="financeFilter" id="f6" value="6" />
+                                    <label for="f6">فاکتور شده</label>
+                                </li>
+                                <li class="filter-switch-item">
+                                    <input type="radio" name="financeFilter" id="f5" value="5" />
+                                    <label for="f5">فاکتور نشده</label>
+                                </li>
+                            </ul>
+                            <div class="cartable-list-toolbar__actions">
+                                <button type="button" data-filterVarConfig="varList" data-filterCallBack="GetPreFactorPartial" data-filterContentId="ContentFilterId" data-filterInpSearchId="searchId" onclick="ShowFilterPopup(this)" class="crm-toolbar-icon" title="فیلتر پیشرفته" aria-label="فیلتر پیشرفته">
+                                    <partial name="~/Views/Shared/Icons/_ToolbarFilter.cshtml" />
                                 </button>
-                            }
+                                @if (await DocumentAccess.CanExportExcelAsync("PreFactor", Context.RequestAborted)) {
+                                    <button type="button" class="crm-toolbar-icon crm-toolbar-icon--excel" data-document-permission="PreFactor.ExportExcel" title="خروجی اکسل" aria-label="خروجی اکسل" onclick="exportExcelPreFactors()">
+                                        <partial name="~/Views/Shared/Icons/_ToolbarExcel.cshtml" />
+                                    </button>
+                                }
+                            </div>
                         </div>
                     </div>
 
@@ -73,7 +102,23 @@
                     </div>
 
 
-                    <div class="cartable-document-scroll" id="PfAcceptedList"></div>
+                    <div class="cartable-document-scroll combined-pf-scroll" data-pf-list-scroll>
+                        <div id="PfAcceptedList" data-pf-list-cards></div>
+                        <div class="pf-list-empty" data-pf-list-empty hidden>پیش‌فاکتوری یافت نشد.</div>
+                        <nav class="pf-list-pagination" aria-label="صفحه‌بندی پیش‌فاکتورها">
+                            <button type="button" class="crm-btn crm-btn--neutral" data-pf-list-prev disabled aria-label="صفحه قبلی">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                                قبلی
+                            </button>
+                            <span class="pf-list-page-position" aria-live="polite">
+                                صفحه <span class="pf-list-page-current" data-pf-list-page>۱</span> از <span data-pf-list-pages>۱</span>
+                            </span>
+                            <button type="button" class="crm-btn crm-btn--neutral" data-pf-list-next disabled aria-label="صفحه بعدی">
+                                بعدی
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                            </button>
+                        </nav>
+                    </div>
 
                 </div>
             </div>

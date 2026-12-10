@@ -137,8 +137,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     void refreshCounterCartable();
     
     //////////////////////preFactor//////////////////////
-    initSearchInput("searchId", GetPreFactorPartial);
-    initChangeRadio("financeFilter", GetPreFactorPartial);
+    initSearchInput("searchId", () => GetPreFactorPartial());
+    initChangeRadio("financeFilter", () => GetPreFactorPartial());
+    const combinedPfList = document.getElementById("allPreFactorTab-pane");
+    combinedPfList?.querySelectorAll("[data-pf-list-filter]").forEach(el =>
+        el.addEventListener("change", () => GetPreFactorPartial()));
+    combinedPfList?.querySelector("[data-pf-list-prev]")?.addEventListener("click", () =>
+        GetPreFactorPartial(true, Number(combinedPfList.dataset.page || 1) - 1));
+    combinedPfList?.querySelector("[data-pf-list-next]")?.addEventListener("click", () =>
+        GetPreFactorPartial(true, Number(combinedPfList.dataset.page || 1) + 1));
     initSearchInput("preFactorListSearch", () => GetStandalonePreFactors());
     const pfList = document.getElementById("CPreFactorsId");
     if (pfList) window.preFactorListFilter = {};
@@ -230,12 +237,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 const exportExcelPreFactors = async () => {
     if (!document.getElementById("allPreFactorTab-pane") || window.AccessLive?.can("PreFactor", "ExportExcel") === false) return;
-    const model = {
-        serVal: document.getElementById("searchId")?.value.trim() ?? "",
-        _type: Number(document.querySelector("input[type='radio'][name='financeFilter']:checked")?.value ?? 0),
-        filt: varList?.filterVar || null,
-    };
-    
+    const model = combinedPreFactorFilter();
+    if (!model) return;
+
     await sendApiRequest({
         url: "/Cartable/PrefactorExportToExcel",
         method: "POST",
@@ -320,7 +324,7 @@ const GetCartable = (tabId, subId) => {
                     }
                     
                     if (!fromWarning && document.getElementById("allPreFactorTab-pane")) {
-                        promises.push(GetPreFactorPartial());
+                        promises.push(GetPreFactorPartial(true, Number(document.getElementById("allPreFactorTab-pane").dataset.page || 1)));
                     }
                     
 
@@ -358,32 +362,26 @@ const GetCartable = (tabId, subId) => {
     });
 };
 
-const GetPreFactorPartial = async (showLoading = true) => {
-    if (document.getElementById("cartableWorkspace")?.dataset.pfView === "false" || window.AccessLive?.can("PreFactor", "View") === false) return;
-    const container = document.getElementById("PfAcceptedList");
-    const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
-    if (!read) return;
-    const model = {
-        serVal: document.getElementById("searchId")?.value.trim() ?? "",
-        _type: Number(document.querySelector("input[type='radio'][name='financeFilter']:checked")?.value ?? 0),
-        filt: varList?.filterVar || null,
+function combinedPreFactorFilter(page = 1) {
+    const pane = document.getElementById("allPreFactorTab-pane");
+    if (!pane) return null;
+    const stage = pane.querySelector("#combinedPreFactorListStage").value;
+    return {
+        serVal: pane.querySelector("#searchId").value.trim(),
+        _type: Number(pane.querySelector('input[name="financeFilter"]:checked')?.value ?? 0),
+        stage: stage === "" ? null : Number(stage),
+        approvalStatus: Number(pane.querySelector('input[name="combinedPreFactorApprovalFilter"]:checked')?.value ?? -1),
+        page: Math.max(1, page),
+        standalone: false,
+        filt: varList?.filterVar || null
     };
-    
-    await sendApiRequest({
-        url: "/Cartable/PreFactorAcceptedPartial",
-        signal: read.signal,
-        skeleton: showLoading !== false ? { target: container, retry: () => GetPreFactorPartial(true) } : null,
-        method: "POST",
-        data: model,
-        successMsg: null,
-        showLoading,
-        onSuccess: (res) => {
-            if (!read.isCurrent()) return;
-            window.PreFactorChanges.renderList(container, res.data.html);
-            document.getElementById("CountId").innerText = res.data.count;
-            document.getElementById("CountMobileId").innerText = res.data.count;
-        },
-    });
+}
+
+const GetPreFactorPartial = async (showLoading = true, page = 1) => {
+    const pane = document.getElementById("allPreFactorTab-pane");
+    if (!pane || window.AccessLive?.can("PreFactor", "View") === false) return;
+    await loadCartablePreFactorList(pane, combinedPreFactorFilter(page), showLoading,
+        () => GetPreFactorPartial(true, page));
 };
 
 function standalonePreFactorFilter(page = 1) {
@@ -403,13 +401,17 @@ function standalonePreFactorFilter(page = 1) {
 const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
     const pane = document.getElementById("CPreFactorsId");
     if (!pane || window.AccessLive?.can("PreFactor", "View") === false) return;
+    await loadCartablePreFactorList(pane, standalonePreFactorFilter(page), showLoading,
+        () => GetStandalonePreFactors(true, page));
+};
+
+async function loadCartablePreFactorList(pane, model, showLoading, retry) {
     const container = pane.querySelector("[data-pf-list-cards]");
-    const model = standalonePreFactorFilter(page);
     const read = window.PreFactorChanges.beginRead(container, window.PageRuntime?.current?.signal);
     if (!read || !model) return;
     await sendApiRequest({
         url: "/Cartable/PreFactorListPartial", method: "POST", data: model, signal: read.signal,
-        skeleton: showLoading !== false ? { target: container, retry: () => GetStandalonePreFactors(true, page) } : null,
+        skeleton: showLoading !== false ? { target: container, retry } : null,
         showLoading, successMsg: null,
         onSuccess: res => {
             if (!read.isCurrent()) return;
@@ -423,6 +425,8 @@ const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
             }
             const format = value => Number(value || 0).toLocaleString("fa-IR");
             pane.querySelector("[data-pf-list-count]").textContent = format(data.count);
+            const mobileCount = pane.querySelector("#CountMobileId");
+            if (mobileCount) mobileCount.textContent = format(data.count);
             pane.querySelectorAll("[data-pf-approval-count]").forEach(badge => {
                 badge.textContent = format(data.filterCounts?.[badge.dataset.pfApprovalCount]);
             });
@@ -438,7 +442,7 @@ const GetStandalonePreFactors = async (showLoading = true, page = 1) => {
                 : "پیش‌فاکتوری با این فیلترها یافت نشد.";
         }
     });
-};
+}
 
 const exportStandalonePreFactors = async () => {
     if (window.AccessLive?.can("PreFactor", "ExportExcel") === false) return;
@@ -884,6 +888,8 @@ function initCartableRequestSelection(pane) {
 const showPrefac = async (pfNumber) => {
     if (!document.getElementById("allPreFactorTab-pane")) return;
     document.getElementById("f0").checked = true;
+    document.getElementById("combinedPreFactorApprovalAll").checked = true;
+    document.getElementById("combinedPreFactorListStage").value = "";
     document.getElementById("searchId").value = pfNumber;
     await GetPreFactorPartial();
     if (window.innerWidth < 1400) {
@@ -922,7 +928,7 @@ window.PreFactorChanges.subscribe("cartable", async ids => {
     if (window.AccessLive?.can("PreFactor", "View") === false) return;
     const activeTab = document.querySelector(".TCar.TCarActive")?.id;
     if (activeTab === "TPrefactorFactorId" && document.getElementById("PfAcceptedList")) {
-        await GetPreFactorPartial(false);
+        await GetPreFactorPartial(false, Number(document.getElementById("allPreFactorTab-pane").dataset.page || 1));
         if (document.querySelector(".TCar.TCarActive")?.id === activeTab && typeof refreshChangedPreFactorInvoices === "function") await refreshChangedPreFactorInvoices(ids);
     } else if (activeTab === "TPreFactorsId" && document.getElementById("CPreFactorsId")) {
         await GetStandalonePreFactors(false, Number(document.getElementById("CPreFactorsId").dataset.page || 1));
