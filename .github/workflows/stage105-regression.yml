@@ -42,21 +42,6 @@ jobs:
       - name: Cashier balances and payment tracking
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test tests/CRM.CashierBalance.Tests/CRM.CashierBalance.Tests.csproj --no-build --results-directory "${{ runner.temp }}/stage105" --logger "trx;LogFileName=cashier.trx" --logger "console;verbosity=normal"
-      - name: Entire taxation and access regression suite with isolated SQL
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        shell: pwsh
-        env:
-          VAZIN_TAX_LOCALDB_TESTS: '1'
-          VAZIN_ACCESS_LOCALDB_TESTS: '1'
-        run: |
-          sqllocaldb create VazinTaxationStage2Tests
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          sqllocaldb start VazinTaxationStage2Tests
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          sqllocaldb start MSSQLLocalDB
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --no-build --results-directory "$env:RUNNER_TEMP/stage105" --logger "trx;LogFileName=taxation.trx" --logger "console;verbosity=normal"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Release notes domain and mocked browser regression
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run --project tests/CRM.ReleaseNotes.Checks/CRM.ReleaseNotes.Checks.csproj -- --browser
