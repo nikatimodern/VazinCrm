@@ -281,7 +281,9 @@ test("envelope refresh coalesces overlapping reads and renders newly mounted Car
     const burst = Array.from({ length: 10 }, () => refresh());
     assert.equal(responses.length, 2, "only one in-flight request");
     responses[1]({ countObj: { invoiceCount: 99 } });
-    await Promise.resolve();
+    // The test executes a VM-context async function with a host Promise;
+    // cross-realm promise adoption can take more than one microtask.
+    await new Promise(resolve => setImmediate(resolve));
     assert.equal(responses.length, 3, "one trailing read for the whole burst");
     assert.equal(envelope.textContent, 5, "invalidated response not rendered");
     responses[2]({ countObj: { invoiceCount: 4, requestAmountCount: 7 }, cartableTab: "TRequestAmountsId" });
