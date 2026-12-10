@@ -1,6 +1,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using CRM.Core.Domain.AccessCatalog.Repositories;
+using CRM.Core.Domain.AppUsers.Repositories;
+using CRM.Core.Domain.Sms.Enums;
 using CRM.EndPoint.FrontEnd.IServices.Sms;
 using CRM.EndPoint.FrontEnd.Models.Sms;
 using CRM.EndPoint.FrontEnd.Services.SignalR;
@@ -41,15 +44,13 @@ public class SmsBackgroundService(
     private async Task ProcessSms(SmsJob job, CancellationToken token)
     {
         var notifyUser = !string.IsNullOrEmpty(job.ConnectionId);
+        var internalSupplyNotice = job.PatternType == SmsPatternType.AcceptPfactorToTamin;
         job.Mobile = TextService.NormalizeIranMobile(job.Mobile);
-        if (!TextService.IsValidPhoneNumber(job.Mobile))
+        if (!internalSupplyNotice && !TextService.IsValidPhoneNumber(job.Mobile))
         {
             if (notifyUser) await hub.Clients.Client(job.ConnectionId).SendAsync("SmsFailed", "شماره موبایل نامعتبر است", cancellationToken: token);
             return;
         }
-
-        using var scope = scopeFactory.CreateScope();
-        var smsService = scope.ServiceProvider.GetRequiredService<SmsService>();
 
         if (notifyUser) await hub.Clients.Client(job.ConnectionId).SendAsync("SmsSending", cancellationToken: token);
         const int maxRetry = 5;
@@ -58,21 +59,42 @@ public class SmsBackgroundService(
         {
             try
             {
+                // A fresh scope per attempt prevents a queued retry from reusing revoked grants.
+                using var scope = scopeFactory.CreateScope();
+                if (internalSupplyNotice)
+                {
+                    var access = scope.ServiceProvider.GetRequiredService<IDocumentAccess>();
+                    if (job.PfactorId is not Guid pfId ||
+                        !await access.CanNotifyAssignedSupplyExpertAsync(pfId, job.RecipientUserId, token))
+                    {
+                        if (notifyUser) await hub.Clients.Client(job.ConnectionId).SendAsync("SmsFailed", cancellationToken: token);
+                        return;
+                    }
+                    var users = scope.ServiceProvider.GetRequiredService<IAccountUserRepository>();
+                    var recipient = await users.FindByIdAsync(job.RecipientUserId, token);
+                    job.Mobile = TextService.NormalizeIranMobile(recipient?.PhoneNumber);
+                    if (!TextService.IsValidPhoneNumber(job.Mobile))
+                    {
+                        if (notifyUser) await hub.Clients.Client(job.ConnectionId).SendAsync("SmsFailed", cancellationToken: token);
+                        return;
+                    }
+                }
+                var smsService = scope.ServiceProvider.GetRequiredService<SmsService>();
                 var result = await smsService.SendPatternAsync(job);
 
                 if (result.Code == 200)
                 {
-                    logger.LogInformation("Sms sent successfully. Mobile:{Mobile}", job.Mobile);
+                    logger.LogInformation("SMS sent successfully. Pattern:{Pattern}", job.PatternType);
                     if (notifyUser) await hub.Clients.Client(job.ConnectionId).SendAsync("SmsSuccess", cancellationToken: token);
 
                     return;
                 }
 
-                logger.LogWarning("Sms failed. Retry:{Retry} Mobile:{Mobile} Desc:{Desc}", retry, job.Mobile, result.Message);
+                logger.LogWarning("SMS failed. Retry:{Retry} Pattern:{Pattern} Code:{Code}", retry, job.PatternType, result.Code);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Sms Error Retry:{Retry} Mobile:{Mobile}", retry, job.Mobile);
+                logger.LogError("SMS error. Retry:{Retry} Pattern:{Pattern} ErrorType:{ErrorType}", retry, job.PatternType, ex.GetType().Name);
             }
 
             if (retry < maxRetry)
@@ -81,7 +103,7 @@ public class SmsBackgroundService(
             }
         }
 
-        logger.LogError("Sms failed after all retries. Mobile:{Mobile}", job.Mobile);
+        logger.LogError("SMS failed after all retries. Pattern:{Pattern}", job.PatternType);
         if (notifyUser) await hub.Clients.Client(job.ConnectionId).SendAsync("SmsFailed", cancellationToken: token);
     }
 }

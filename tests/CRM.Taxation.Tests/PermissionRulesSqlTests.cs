@@ -1181,6 +1181,55 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task QueuedSupplySmsRequiresCurrentAssignmentStageAndRecipientView()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var recipient = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(recipient, other);
+        var grant = new AccessUserPermission
+        {
+            UserId = recipient.Id, IsAllowed = true, Scope = AccessScopes.All,
+            AccessPermission = new()
+            {
+                Key = "View", SupportsScope = true,
+                AccessEntity = new() { Key = "PreFactor", DbContextName = "Fixture", ModelFullName = "PreFactor" }
+            }
+        };
+        users.AccessUserPermissions.Add(grant);
+        await users.SaveChangesAsync(Ct);
+        var row = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = other.Id,
+            UserTaminId = Guid.Parse(recipient.Id), Pftype = 1 };
+        db.PreFactors.Add(row);
+        await db.SaveChangesAsync(Ct);
+        DocumentAccessService Access()
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new RuleSubject(other.Id), scopes, db, new SalesDocumentAccess(scopes));
+        }
+        Assert.True(await Access().CanNotifyAssignedSupplyExpertAsync(row.Id, recipient.Id, Ct));
+        Assert.False(await Access().CanNotifyAssignedSupplyExpertAsync(row.Id, other.Id, Ct));
+        Assert.False(await Access().CanNotifyAssignedSupplyExpertAsync(Guid.NewGuid(), recipient.Id, Ct));
+        row.Pftype = 2;
+        await db.SaveChangesAsync(Ct);
+        Assert.False(await Access().CanNotifyAssignedSupplyExpertAsync(row.Id, recipient.Id, Ct));
+        row.Pftype = 1;
+        await db.SaveChangesAsync(Ct);
+        grant.IsAllowed = false;
+        await users.SaveChangesAsync(Ct);
+        Assert.False(await Access().CanNotifyAssignedSupplyExpertAsync(row.Id, recipient.Id, Ct));
+        grant.IsAllowed = true;
+        await users.SaveChangesAsync(Ct);
+        row.IsDeleted = true;
+        await db.SaveChangesAsync(Ct);
+        Assert.False(await Access().CanNotifyAssignedSupplyExpertAsync(row.Id, recipient.Id, Ct));
+    }
+
+    [TaxationSqlFact]
     public async Task ReceivedChequeQueueIntersectsCheckAndAccountancyViewBeforeCounting()
     {
         await using var db = Open();

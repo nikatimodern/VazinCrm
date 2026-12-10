@@ -144,7 +144,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           sqllocaldb start MSSQLLocalDB
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --filter "FullyQualifiedName~AccessCatalogSqlTests|FullyQualifiedName~WarehouseParentConditionsFilterDestinationsProductsAndMovements|FullyQualifiedName~PaymentApprovalUsesTheExactPermissionWithItsConfiguredDependency|FullyQualifiedName~PublishedReleaseReadSeedPreservesRolelessReadersAndExplicitDenies|FullyQualifiedName~StoredPermissionGraphControlsSqlAndRestoresWithoutDiscardingGrants|FullyQualifiedName~CustomerDirectoryFiltersBeforePaginationAndProtectsCascadeDeletion|FullyQualifiedName~OverdueDealsUseRecordRulesForListCountDetailsAndFollowUp|FullyQualifiedName~SharedTaskStatusRequiresPermissionForEachAffectedTask|FullyQualifiedName~PermissionRulesShareSqlScopeAndDenyInvalidDefinitions|FullyQualifiedName~AttachmentRulesIntersectParentAndOwnScopeWithoutPreFactorEdit|FullyQualifiedName~RelatedOrdersInheritParentReadButNotMutationScopeAndFinancialLockIsMandatory|FullyQualifiedName~AccountancyEditDeleteShareDefaultWorkflowConditionsAndIndependentGrants|FullyQualifiedName~SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries|FullyQualifiedName~ReceivedChequeQueueIntersectsCheckAndAccountancyViewBeforeCounting|FullyQualifiedName~UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging" --logger "console;verbosity=normal"
+          dotnet test tests/CRM.Taxation.Tests/CRM.Taxation.Tests.csproj --filter "FullyQualifiedName~AccessCatalogSqlTests|FullyQualifiedName~WarehouseParentConditionsFilterDestinationsProductsAndMovements|FullyQualifiedName~PaymentApprovalUsesTheExactPermissionWithItsConfiguredDependency|FullyQualifiedName~PublishedReleaseReadSeedPreservesRolelessReadersAndExplicitDenies|FullyQualifiedName~StoredPermissionGraphControlsSqlAndRestoresWithoutDiscardingGrants|FullyQualifiedName~CustomerDirectoryFiltersBeforePaginationAndProtectsCascadeDeletion|FullyQualifiedName~OverdueDealsUseRecordRulesForListCountDetailsAndFollowUp|FullyQualifiedName~SharedTaskStatusRequiresPermissionForEachAffectedTask|FullyQualifiedName~PermissionRulesShareSqlScopeAndDenyInvalidDefinitions|FullyQualifiedName~AttachmentRulesIntersectParentAndOwnScopeWithoutPreFactorEdit|FullyQualifiedName~RelatedOrdersInheritParentReadButNotMutationScopeAndFinancialLockIsMandatory|FullyQualifiedName~AccountancyEditDeleteShareDefaultWorkflowConditionsAndIndependentGrants|FullyQualifiedName~SharedPreFactorCardsAndCartableInvoicesTranslateStatementQueries|FullyQualifiedName~QueuedSupplySmsRequiresCurrentAssignmentStageAndRecipientView|FullyQualifiedName~ReceivedChequeQueueIntersectsCheckAndAccountancyViewBeforeCounting|FullyQualifiedName~UnifiedRequestAmountQueueUsesViewScopeAndStableFilteredPaging" --logger "console;verbosity=normal"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   security-source-inventory:
@@ -183,4 +183,9 @@ jobs:
           echo "Raw SQL and direct SQL execution candidates (requires semantic review):"
           status=0
           git grep -n -E 'FromSqlRaw\(|FromSqlInterpolated\(|ExecuteSqlRaw(Async)?\(|ExecuteSqlInterpolated(Async)?\(|new SqlCommand\(' -- '*.cs' ':!**/Migrations/**' || status=$?
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+
+          echo "SMS workflow route callers:"
+          status=0
+          git grep -n -E 'AcceptPfactorToTamin|/Factor/(SendToCustomer|UtaminReg|ResendRegUtamin)' -- '*.cs' '*.cshtml' '*.js' ':!**/Migrations/**' ':!**/wwwroot/lib/**' || status=$?
           if [ "$status" -gt 1 ]; then exit "$status"; fi

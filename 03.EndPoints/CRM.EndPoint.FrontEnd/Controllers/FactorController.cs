@@ -1620,11 +1620,12 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             return cus;
         }
 
-        [Authorize]
-        [HttpGet]
+        [Authorize, HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> SendToCustomer(Guid id, string toNumber)
         {
             if (!await CanPf("SendToCustomer", id)) return Forbid();
+            toNumber = TextService.NormalizeIranMobile(toNumber);
+            if (!TextService.IsValidPhoneNumber(toNumber)) return BadRequest("شماره موبایل نامعتبر است.");
             var user = await userManager.GetUserAsync(HttpContext.User);
             var oldPfactor = await db.PreFactors.AsNoTracking().Where(f => f.Id == id).FirstOrDefaultAsync();
             var pfactor = await db.PreFactors.Where(f => f.Id == id).FirstOrDefaultAsync();
@@ -1642,7 +1643,8 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
 
             await _logSystemService.LogChange(oldPfactor, pfactor, LogActionEnum.تغییر_وضعیت, user);
-            await db.SaveChangesAsync();
+            if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
+            await db.SaveChangesAsync(AccessCt);
 
             await smsQueue.QueueAsync(new SmsJob {
                 PatternType = pfactor.HasReturned && pfactor.ReturnFromPftype > (int)PreFactorEnum.در_انتظار_تایید_مشتری
@@ -3210,7 +3212,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             }
         }
 
-        [Authorize]
+        [Authorize, HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> UtaminReg(Guid pfId, Guid usId)
         {
             if (!await CanPf("AssignTamin", pfId)) return Forbid();
@@ -3237,10 +3239,13 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
 
             await _logSystemService.LogChange(oldPf, pf, LogActionEnum.تغییر_وضعیت, user);
 
-            await db.SaveChangesAsync();
+            if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
+            await db.SaveChangesAsync(AccessCt);
 
             await smsQueue.QueueAsync(new SmsJob {
                 PatternType = SmsPatternType.AcceptPfactorToTamin,
+                RecipientUserId = userTamin.Id,
+                PfactorId = pf.Id,
                 Mobile = userTamin.PhoneNumber,
                 SerialNumber = pf.SerialNumber.ToString(),
                 ConnectionId = Request.GetSignalRConnectionId()
@@ -3267,7 +3272,7 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
             return Ok();
         }
 
-        [Authorize]
+        [Authorize, HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> ResendRegUtamin(Guid pfId, Guid usId)
         {
             if (!await CanPf("AssignTamin", pfId)) return Forbid();
@@ -3281,8 +3286,11 @@ namespace CRM.EndPoint.FrontEnd.Controllers {
                 if (userTamin == null) return BadRequest("کارشناس تامین یافت نشد.");
 
                 //await smsServ.SendAcceptPfactorToTamin(userTamin.PhoneNumber, pf.SerialNumber);
+                if (!await documentAccess.IsWriteAuthorityCurrentAsync(AccessCt)) return Forbid();
                 await smsQueue.QueueAsync(new SmsJob {
                     PatternType = SmsPatternType.AcceptPfactorToTamin,
+                    RecipientUserId = userTamin.Id,
+                    PfactorId = pf.Id,
                     Mobile = userTamin.PhoneNumber,
                     SerialNumber = pf.SerialNumber.ToString(),
                     ConnectionId = Request.GetSignalRConnectionId()

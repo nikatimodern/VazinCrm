@@ -9,6 +9,9 @@ public sealed class MutationEndpointSecurityTests
 {
     [Theory]
     [InlineData(typeof(PushController), nameof(PushController.Subscribe))]
+    [InlineData(typeof(FactorController), nameof(FactorController.SendToCustomer))]
+    [InlineData(typeof(FactorController), nameof(FactorController.UtaminReg))]
+    [InlineData(typeof(FactorController), nameof(FactorController.ResendRegUtamin))]
     [InlineData(typeof(AccountController), nameof(AccountController.UpPersonSetting))]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveVosolInvoice))]
     [InlineData(typeof(AccountancyController), nameof(AccountancyController.RemoveTransferInvoice))]

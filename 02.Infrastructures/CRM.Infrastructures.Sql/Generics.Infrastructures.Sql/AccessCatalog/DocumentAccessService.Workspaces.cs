@@ -46,6 +46,18 @@ public sealed partial class DocumentAccessService
         return await rows.AnyAsync(ct) && !await rows.AnyAsync(row => !allowed.Any(item => item.Id == row.Id), ct);
     }
 
+    public async Task<bool> CanNotifyAssignedSupplyExpertAsync(Guid preFactorId, string recipientId, CancellationToken ct)
+    {
+        if (preFactorId == Guid.Empty || !Guid.TryParse(recipientId, out var assignedId)) return false;
+        var row = await db.PreFactors.AsNoTracking().SingleOrDefaultAsync(p => p.Id == preFactorId, ct);
+        if (row == null || row.UserTaminId != assignedId ||
+            !CRM.Core.Domain.PreFactors.Rules.PreFactorWorkflowRules.CanPerform(row, "ResendTamin")) return false;
+        RecordAccessTarget[] sources = row.CustomerId is Guid customerId
+            ? [new("PreFactor", row.Id), new("Customer", customerId)]
+            : [new("PreFactor", row.Id)];
+        return (await AllowedRecipientsAsync([recipientId], sources, ct)).Contains(recipientId);
+    }
+
     public async Task<bool> CanChatAsync(Guid id, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(UserId) || !await HasAsync("Chat", "View", ct)) return false;

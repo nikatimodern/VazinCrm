@@ -1123,6 +1123,8 @@ const regUtamin = async (pfId, type, button) => {
     
     await sendApiRequest({
         url: "/Factor/UtaminReg",
+        method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         params: { pfId, usId: el.value },
         onSuccess: async () => {
             await window.PreFactorChanges.publish(pfId);
@@ -1134,6 +1136,8 @@ const resendRegUtamin = async (pfId, userTaminId, type) => {
     if (window.AccessLive && !window.AccessLive.can("PreFactor", "assignTamin")) { toastifyError("مجوز این عملیات روی پیش‌فاکتور را ندارید."); return; }
     await sendApiRequest({
         url: "/Factor/ResendRegUtamin",
+        method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         params: { pfId, usId: userTaminId },
         onSuccess: async () => {
             await window.PreFactorChanges.publish(pfId);
@@ -1184,6 +1188,8 @@ const SendToCustomer = async () => {
     try {
     await sendApiRequest({
         url: "/Factor/SendToCustomer",
+        method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         params: { id, toNumber },
         onSuccess: async () => {
             if (version === smsPhoneReadVersion && modal.isConnected) {

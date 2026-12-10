@@ -35,6 +35,7 @@ public interface IDocumentAccess : IDocumentReadAccess
     Task<DealDocumentCreationAccess?> GetRelatedDocumentCreationAsync(Guid id, CancellationToken ct) =>
         Task.FromResult<DealDocumentCreationAccess?>(null);
     Task<bool> CanChatAsync(Guid id, CancellationToken ct);
+    Task<bool> CanNotifyAssignedSupplyExpertAsync(Guid preFactorId, string recipientId, CancellationToken ct) => Task.FromResult(false);
     Task<bool> HasAnyAsync(string entity, string action, CancellationToken ct);
      Task<bool> CanUseMappingWorkspaceAsync(CancellationToken ct);
     Task<bool> HasDashboardSourceViewAsync(string entity, CancellationToken ct);

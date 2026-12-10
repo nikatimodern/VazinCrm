@@ -8,6 +8,7 @@ public class SmsJob {
     public string Mobile { get; set; }
     public string SerialNumber { get; set; }
     public Guid? PfactorId { get; set; }
+    public string RecipientUserId { get; set; }
     public string Code { get; set; }
     public string ConnectionId { get; set; }
 }
