@@ -12,10 +12,27 @@ public class AiGapgptResult<T> {
 
 public class AiGapgptModel {
     public List<Choice> Choices { get; init; }
+
+    [JsonPropertyName("usage")]
+    public AiGapgptUsage Usage { get; init; }
+}
+
+public class AiGapgptUsage {
+    [JsonPropertyName("prompt_tokens")]
+    public int? PromptTokens { get; init; }
+
+    [JsonPropertyName("completion_tokens")]
+    public int? CompletionTokens { get; init; }
+
+    [JsonPropertyName("total_tokens")]
+    public int? TotalTokens { get; init; }
 }
 
 public class Choice {
     public Message Message { get; set; }
+
+    [JsonPropertyName("finish_reason")]
+    public string FinishReason { get; set; }
 }
 
 public class Message {
