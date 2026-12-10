@@ -373,3 +373,34 @@ test("combined cartable refresh uses the requested page and preserves all filter
     await api.exportRows(api.model());
     assert.equal(requests.length, 3);
 });
+
+
+test("combined factor selection survives busy buttons and re-rendered cards", () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../03.EndPoints/CRM.EndPoint.FrontEnd/wwwroot/js/factor.js"), "utf8");
+    const start = source.indexOf("function syncCombinedPreFactorSelection()");
+    const end = source.indexOf("async function refreshChangedPreFactorInvoices", start);
+    const makeButton = (id, disabled, busy) => {
+        const card = { classList: { toggle: (key, value) => card[key] = value } };
+        const label = { classList: { toggle: (key, value) => label[key] = value } };
+        const button = {
+            dataset: { pfId: id }, disabled, card, label,
+            getAttribute: name => name === "aria-busy" && busy ? "true" : null,
+            setAttribute: (key, value) => button[key] = value,
+            closest: selector => selector === ".InfoDataItem_Prefactor" ? card : { querySelector: () => label }
+        };
+        return button;
+    };
+    const selected = makeButton("ABC", true, true);
+    const other = makeButton("def", false, false);
+    const unavailable = makeButton("abc", true, false);
+    const context = {
+        currentFactorContext: { combined: true, id: "abc" },
+        document: { querySelectorAll: () => [selected, other, unavailable] }
+    };
+    vm.runInNewContext(source.slice(start, end) + "\nsyncCombinedPreFactorSelection();", context);
+    assert.equal(selected["aria-pressed"], "true");
+    assert.equal(selected.card.SelectedPf, true);
+    assert.equal(selected.label["d-none"], false);
+    assert.equal(other["aria-pressed"], "false");
+    assert.equal(unavailable["aria-pressed"], "false");
+});

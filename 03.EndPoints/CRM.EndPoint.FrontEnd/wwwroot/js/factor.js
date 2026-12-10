@@ -866,8 +866,10 @@ const updateFactorUI = (element, passType, serialNumber) => {
     document.querySelectorAll("#cartableWorkspace .pf-accepted-card__factor-button[aria-pressed=\"true\"]")
         .forEach(button => button.setAttribute("aria-pressed", "false"));
     if (!element) {
-        if (passType === 0 && !serialNumber)
+        if (passType === 0 && !serialNumber) {
             document.getElementById("HideFactorPartialId")?.classList.add("d-none");
+            document.querySelectorAll("#PfAcceptedList .SelectedPf").forEach(card => card.classList.remove("SelectedPf"));
+        }
         return;
     }
     
@@ -1174,7 +1176,8 @@ function syncCombinedPreFactorSelection() {
     const context = currentFactorContext;
     if (!context.combined || !context.id) return;
     for (const button of document.querySelectorAll("#PfAcceptedList .pf-accepted-card__view-factors-btn")) {
-        const selected = !button.disabled && button.dataset.pfId?.toLowerCase() === context.id.toLowerCase();
+        const available = !button.disabled || button.getAttribute("aria-busy") === "true";
+        const selected = available && button.dataset.pfId?.toLowerCase() === context.id.toLowerCase();
         button.setAttribute("aria-pressed", String(selected));
         button.closest(".InfoDataItem_Prefactor")?.classList.toggle("SelectedPf", selected);
         button.closest(".pf-accepted-card__workflow")?.querySelector(".pf-accepted-card__invoice-selected-label")?.classList.toggle("d-none", !selected);
@@ -1189,7 +1192,8 @@ async function refreshChangedPreFactorInvoices(ids) {
         return;
     }
     const context = currentFactorContext;
-    if (!context.combined || !changed(context.id) || !document.getElementById("fAcceptedList")) return;
+    if (!context.combined || !changed(context.id) || !document.getElementById("fAcceptedList") ||
+        document.querySelector(".TCar.TCarActive")?.id !== "TPrefactorFactorId") return;
     const button = [...document.querySelectorAll("#PfAcceptedList .pf-accepted-card__view-factors-btn")]
         .find(element => element.dataset.pfId?.toLowerCase() === context.id.toLowerCase());
     if (!button || button.disabled) {
