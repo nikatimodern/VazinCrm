@@ -173,7 +173,8 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
             return parentAction == "View" ? await access.HasViewAsync(parent, ct) : await access.HasCapabilityAsync(parent, parentAction, ct);
         }
 
-        if (!await access.HasAnyAsync("Attachment", AttachmentAccessRules.Permission("View", type), ct)) return false;
+        if (!await access.HasViewAsync(parent, ct) ||
+            !await access.HasAnyAsync("Attachment", AttachmentAccessRules.Permission("View", type), ct)) return false;
         return action == "View" || await access.HasCapabilityAsync("Attachment", AttachmentAccessRules.Permission(action, type), ct);
     }
 

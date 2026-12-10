@@ -872,6 +872,10 @@ public sealed partial class TaxationSqlTests
             [new Attachment { Id = ownFile.Id, IsDeleted = true }], "Fixture actor", Ct));
         Assert.Null(await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
             [new Attachment { Id = otherFile.Id, IsDeleted = true }], "Fixture actor", Ct));
+        Assert.Null(await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
+            [new Attachment { Id = hiddenFile.Id }], "Fixture actor", Ct));
+        Assert.Null(await access.PrepareAttachmentChangesAsync(ownParent.Id, _AttachType.AcceptedCusPreFactor,
+            [new Attachment { Id = wrongType.Id }], "Fixture actor", Ct));
     }
 
     [TaxationSqlFact]
@@ -982,7 +986,29 @@ public sealed partial class TaxationSqlTests
             Assert.False(await access.CanAsync("Accountancy", action, pending.Id, Ct));
             Assert.False(await access.CanAsync("Accountancy", action, closed.Id, Ct));
         }
+        // Payment attachments inherit the exact accountancy record access without
+        // any independent Attachment or additional PreFactor grant.
+        var parent = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id };
+        db.PreFactors.Add(parent);
+        initial.pfid = parent.Id;
+        db.Accountancies.Update(initial);
+        var paymentFile = new Attachment { Id = Guid.NewGuid(), EntityId = initial.Id, _AttachType = _AttachType.DocPayPreFactor };
+        var closedFile = new Attachment { Id = Guid.NewGuid(), EntityId = closed.Id, _AttachType = _AttachType.DocPayFactor };
+        db.Attachments.AddRange(paymentFile, closedFile);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        Assert.True(await access.CanAsync("Attachment", "View", paymentFile.Id, Ct));
+        Assert.True(await access.CanAsync("Attachment", "Delete", paymentFile.Id, Ct));
+        Assert.False(await access.CanAsync("Attachment", "Delete", closedFile.Id, Ct));
+        Assert.True(await access.CanCreateAsync(new Attachment
+        {
+            EntityId = initial.Id, _AttachType = _AttachType.DocPayPreFactor, UserCreatorID = actor.Id
+        }, Ct));
+        Assert.False(await access.CanAsync("Attachment", "View_DocPayPreFactor", paymentFile.Id, Ct));
+
         var ownOverride = Access(overrideActor);
+        Assert.True(await ownOverride.CanAsync("Attachment", "View", paymentFile.Id, Ct));
+        Assert.False(await ownOverride.CanAsync("Attachment", "Delete", paymentFile.Id, Ct));
         Assert.True(await ownOverride.CanAsync("Accountancy", "Edit", pending.Id, Ct));
         Assert.False(await ownOverride.CanAsync("Accountancy", "Edit", initial.Id, Ct));
         Assert.False(await ownOverride.CanAsync("Accountancy", "Delete", pending.Id, Ct));

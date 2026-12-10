@@ -16,7 +16,7 @@ namespace CRM.Infrastructures.Sql.AccessCatalog.Policies;
 internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : RelatedEntityPolicy<Attachment>(context)
 {
     public override IReadOnlyList<PermissionKey> RelatedViews { get; } =
-        AttachmentAccessRules.ParentEntities.Append("Factor").Distinct(StringComparer.Ordinal)
+        AttachmentAccessRules.ParentEntities
             .Select(entity => new PermissionKey(entity, "View")).ToArray();
 
     public override bool RequiresView(string action) => !AttachmentAccessRules.TryParsePermission(action, out _, out _) &&
@@ -28,20 +28,23 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
         {
             var active = query.Where(row => !row.IsDeleted && row.EntityId.HasValue && row.EntityId != Guid.Empty);
             var ids = active.Where(row => false).Select(row => row.Id);
-            foreach (var type in AttachmentAccessRules.KnownTypes)
+            foreach (var type in AttachmentAccessRules.KnownTypes.Where(AttachmentAccessRules.HasIndependentPermission))
             {
-                if (AttachmentAccessRules.HasIndependentPermission(type))
-                {
-                    var permission = AttachmentAccessRules.Permission(action, type);
-                    if (await Registry.HasAnyAsync(Entity, permission, ct))
-                        ids = ids.Union((await ApplyAsync(active, permission, ct)).Select(row => row.Id));
-                }
-                else if (AttachmentAccessRules.ParentEntity(type) is string parent)
-                {
-                    var parentAction = AttachmentAccessRules.ParentOperation(type, action);
-                    var parents = await ParentIdsAsync(parent, ct, parentAction);
-                    ids = ids.Union(active.Where(row => row._AttachType == type && parents.Contains(row.EntityId)).Select(row => row.Id));
-                }
+                var permission = AttachmentAccessRules.Permission(action, type);
+                if (await Registry.HasAnyAsync(Entity, permission, ct))
+                    ids = ids.Union((await ApplyAsync(active, permission, ct)).Select(row => row.Id));
+            }
+
+            // Types sharing an immediate parent and operation share the same scoped SQL query.
+            foreach (var group in AttachmentAccessRules.KnownTypes
+                         .Where(type => !AttachmentAccessRules.HasIndependentPermission(type))
+                         .GroupBy(type => (Parent: AttachmentAccessRules.ParentEntity(type)!,
+                             Action: AttachmentAccessRules.ParentOperation(type, action))))
+            {
+                var types = group.ToArray();
+                var parents = await ParentIdsAsync(group.Key.Parent, ct, group.Key.Action);
+                ids = ids.Union(active.Where(row => types.Contains(row._AttachType) &&
+                    parents.Contains(row.EntityId)).Select(row => row.Id));
             }
             return query.Where(row => ids.Contains(row.Id));
         }
@@ -103,12 +106,10 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
             case "Cash": return await VisibleIdsAsync(db.Cashes, ct, action);
             case "RequestAmount": return await VisibleIdsAsync(db.RequestAmounts, ct, action);
             case "Transfer": return await VisibleIdsAsync(db.Transfers, ct, action);
-            case "Accountancy":
-                var preFactors = await VisibleIdsAsync(db.PreFactors, ct);
-                var factors = await VisibleIdsAsync(db.Factors, ct);
-                var accounts = await Registry.ApplyRelatedAsync(db.Accountancies.AsNoTracking().Where(row => !row.IsDeleted), action, ct);
-                return accounts.Where(row => (!row.pfid.HasValue || preFactors.Contains(row.pfid)) &&
-                    (!row.fid.HasValue || factors.Contains(row.fid))).Select(row => (Guid?)row.Id);
+            // A payment document belongs to the accountancy record, not to the
+            // pre-factor/factor referenced by that accountancy. Its exact payment
+            // method View and mutation rules are evaluated by Accountancy's policy.
+            case "Accountancy": return await VisibleIdsAsync(db.Accountancies, ct, action);
             case "Chat":
                 var userId = Context.UserId;
                 if (string.IsNullOrEmpty(userId) || !await Registry.HasAsync("Chat", "View", ct))

@@ -1,7 +1,9 @@
 -- UserConnection only. Preview with @Apply = 0, then apply on the reviewed database.
 -- Keep the six independent permissions and their existing role/user assignments.
 -- Remove 30 former typed keys and the three legacy generic Attachment keys.
--- No attachment files, CRM rows or parent permissions are changed.
+-- No attachment files, CRM rows, parent permissions or access history are changed.
+-- Existing six IDs, assignments, scopes, selected owners, explicit denies and stored rules are preserved.
+-- Stop on unexpected keys or surviving rule dependencies; never silently rewrite them.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
@@ -38,7 +40,14 @@ CROSS JOIN (VALUES
 ) attachment([Key]);
 
 BEGIN TRY
-    IF @Apply = 1 BEGIN TRANSACTION;
+    IF @Apply = 1
+    BEGIN
+        BEGIN TRANSACTION;
+        DECLARE @LockResult int;
+        EXEC @LockResult = sys.sp_getapplock @Resource = N'AccLevel.AttachmentRegistration',
+            @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000;
+        IF @LockResult < 0 THROW 51295, 'Could not acquire Attachment registration lock.', 1;
+    END;
 
     DECLARE @Entity uniqueidentifier;
     IF @Apply = 1
@@ -60,22 +69,34 @@ BEGIN TRY
     JOIN dbo.AccessEntities e ON e.Id = p.AccessEntityId
     CROSS APPLY OPENJSON(CASE WHEN ISJSON(p.RuleSettings) = 1 THEN p.RuleSettings END, '$.Dependencies')
         WITH (TargetEntity nvarchar(64) '$.Target.Entity', TargetKey nvarchar(64) '$.Target.Action') d
-    JOIN @Obsolete o ON o.PermissionKey = d.TargetKey
+    JOIN @Retire o ON o.PermissionKey = d.TargetKey
     WHERE d.TargetEntity = N'Attachment' AND NOT EXISTS (SELECT 1 FROM @Obsolete self WHERE self.Id = p.Id);
+
+    DECLARE @Unexpected TABLE (PermissionKey nvarchar(128) PRIMARY KEY);
+    INSERT @Unexpected
+    SELECT p.[Key] FROM dbo.AccessPermissions p
+    WHERE p.AccessEntityId = @Entity
+      AND NOT EXISTS (SELECT 1 FROM @Keep k WHERE k.PermissionKey = p.[Key])
+      AND NOT EXISTS (SELECT 1 FROM @Retire k WHERE k.PermissionKey = p.[Key]);
 
     IF @Apply = 0 OR EXISTS (SELECT 1 FROM @Dependencies)
         SELECT EntityKey, PermissionKey, TargetKey AS RetiredDependency FROM @Dependencies;
+
+    IF @Apply = 0 OR EXISTS (SELECT 1 FROM @Unexpected)
+        SELECT PermissionKey AS UnexpectedPermission FROM @Unexpected;
 
     IF @Apply = 0
     BEGIN
         SELECT DB_NAME() AS DatabaseName, @Apply AS Applied, o.PermissionKey,
             (SELECT COUNT(*) FROM dbo.AccessRolePermissions r WHERE r.AccessPermissionId = o.Id) AS RoleGrantsToRemove,
-            (SELECT COUNT(*) FROM dbo.AccessUserPermissions u WHERE u.AccessPermissionId = o.Id) AS UserOverridesToRemove
+            (SELECT COUNT(*) FROM dbo.AccessUserPermissions u WHERE u.AccessPermissionId = o.Id) AS UserOverridesToRemove,
+            (SELECT COUNT(*) FROM dbo.AccessUserScopeMembers m WHERE m.AccessPermissionId = o.Id) AS SelectedOwnersToRemove
         FROM @Obsolete o ORDER BY o.PermissionKey;
 
         SELECT k.PermissionKey, p.IsActive, p.SupportsScope,
             (SELECT COUNT(*) FROM dbo.AccessRolePermissions r WHERE r.AccessPermissionId = p.Id) AS RoleGrantsToKeep,
-            (SELECT COUNT(*) FROM dbo.AccessUserPermissions u WHERE u.AccessPermissionId = p.Id) AS UserOverridesToKeep
+            (SELECT COUNT(*) FROM dbo.AccessUserPermissions u WHERE u.AccessPermissionId = p.Id) AS UserOverridesToKeep,
+            (SELECT COUNT(*) FROM dbo.AccessUserScopeMembers m WHERE m.AccessPermissionId = p.Id) AS SelectedOwnersToKeep
         FROM @Keep k LEFT JOIN dbo.AccessPermissions p ON p.AccessEntityId = @Entity AND p.[Key] = k.PermissionKey
         ORDER BY k.PermissionKey;
         RETURN;
@@ -83,10 +104,12 @@ BEGIN TRY
 
     IF EXISTS (SELECT 1 FROM @Dependencies)
         THROW 51293, 'Resolve saved rules that depend on the obsolete attachment keys before cleanup.', 1;
+    IF EXISTS (SELECT 1 FROM @Unexpected)
+        THROW 51296, 'Unexpected Attachment permission keys exist. Review them before cleanup.', 1;
 
     IF EXISTS (SELECT 1 FROM dbo.AccessPermissions p JOIN @Keep k ON k.PermissionKey = p.[Key]
-        WHERE p.AccessEntityId = @Entity AND (p.SupportsScope = 0 OR p.GrantToAllAccounts = 1))
-        THROW 51294, 'Review incompatible scope or universal grants on the six retained permissions.', 1;
+        WHERE p.AccessEntityId = @Entity AND (p.IsActive = 0 OR p.SupportsScope = 0 OR p.GrantToAllAccounts = 1))
+        THROW 51294, 'Review inactive, unscoped or universal retained permissions before cleanup.', 1;
 
     DELETE m FROM dbo.AccessUserScopeMembers m JOIN @Obsolete o ON o.Id = m.AccessPermissionId;
     DELETE u FROM dbo.AccessUserPermissions u JOIN @Obsolete o ON o.Id = u.AccessPermissionId;
@@ -98,10 +121,18 @@ BEGIN TRY
     FROM @Keep k WHERE NOT EXISTS (SELECT 1 FROM dbo.AccessPermissions p
         WHERE p.AccessEntityId = @Entity AND p.[Key] = k.PermissionKey);
 
+    IF (SELECT COUNT(*) FROM dbo.AccessPermissions WHERE AccessEntityId = @Entity) <> 6
+        THROW 51297, 'Expected exactly six Attachment permissions. All changes will be rolled back.', 1;
+
     COMMIT TRANSACTION;
     SELECT DB_NAME() AS DatabaseName, (SELECT COUNT(*) FROM @Obsolete) AS RemovedPermissions,
            (SELECT COUNT(*) FROM dbo.AccessPermissions p JOIN @Keep k ON k.PermissionKey = p.[Key]
             WHERE p.AccessEntityId = @Entity) AS KeptPermissions;
+    SELECT p.Id, p.[Key] AS PermissionKey, p.IsActive, p.SupportsScope,
+           (SELECT COUNT(*) FROM dbo.AccessRolePermissions r WHERE r.AccessPermissionId = p.Id) AS RoleGrantsKept,
+           (SELECT COUNT(*) FROM dbo.AccessUserPermissions u WHERE u.AccessPermissionId = p.Id) AS UserOverridesKept,
+           (SELECT COUNT(*) FROM dbo.AccessUserScopeMembers m WHERE m.AccessPermissionId = p.Id) AS SelectedOwnersKept
+    FROM dbo.AccessPermissions p WHERE p.AccessEntityId = @Entity ORDER BY p.[Key];
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

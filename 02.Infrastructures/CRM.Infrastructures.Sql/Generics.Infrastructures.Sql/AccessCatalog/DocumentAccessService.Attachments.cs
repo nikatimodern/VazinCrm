@@ -15,7 +15,7 @@ public sealed partial class DocumentAccessService
 {
     public async Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null)
     {
-        var files = db.Attachments.AsNoTracking().Where(file => file.EntityId == parentId);
+        var files = db.Attachments.AsNoTracking().Where(file => !file.IsDeleted && file.EntityId == parentId);
         if (type.HasValue) files = files.Where(file => file._AttachType == type.Value);
         foreach (var ids in attachmentIds.Where(id => id != Guid.Empty).Distinct().Chunk(1000))
         {
@@ -43,8 +43,14 @@ public sealed partial class DocumentAccessService
         var additions = inputs.Where(file => file.Id == Guid.Empty && !file.IsDeleted).ToArray();
         var deleteIds = inputs.Where(file => file.Id != Guid.Empty && file.IsDeleted).Select(file => file.Id).Distinct().ToArray();
         var result = new List<Attachment>();
-        if (additions.Length == 0 && deleteIds.Length == 0) return result;
+        if (inputs.Length == 0) return result;
         if (parentId == Guid.Empty || AttachmentAccessRules.ParentEntity(type) == null) return null;
+
+        // A non-new submitted ID must belong to this active parent and type even
+        // when it is retained rather than deleted. Do not silently accept foreign IDs.
+        var existingIds = inputs.Where(file => file.Id != Guid.Empty).Select(file => file.Id);
+        if (!await OwnsAttachmentsAsync(parentId, existingIds, ct, type)) return null;
+        if (additions.Length == 0 && deleteIds.Length == 0) return result;
 
         if (additions.Length > 0)
         {
