@@ -6,7 +6,7 @@ namespace CRM.EndPoint.FrontEnd.IServices.PushNotification;
 
 public interface IPushService {
     string GetPublicKey();
-    Task SubscribeAsync(PushSubscriptionDto subscription, string userId);
+    Task<bool> SubscribeAsync(PushSubscriptionDto subscription, string userId);
     Task SendToUserAsync(string userId, string title, string body, string url, string tag, CancellationToken ctsToken);
     Task SendToAllAsync(string title, string body, string url, string tag, CancellationToken ctsToken);
 }

@@ -5,7 +5,8 @@ window.addEventListener("load", async () => {
     
     
     // initInstallPrompt();
-    await initPush();
+    try { await initPush(); }
+    catch { console.warn("Push subscription could not be synchronized."); }
     // await showIosPwaInstall();
 });
 
@@ -68,14 +69,16 @@ document.getElementById("pwaInstallBtn")?.addEventListener("click", async () => 
 // Push Init
 async function initPush() {
     if (!("Notification" in window)) return;
-    
+    const token = document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value;
+    if (!token) return;
     const registration = await navigator.serviceWorker.ready;
+    if (!registration.pushManager) return;
     
     // آیا قبلاً subscribe شده؟
     const existingSubscription = await registration.pushManager.getSubscription();
     
     if (existingSubscription) {
-        //console.log("Already subscribed", existingSubscription);
+        await bindPushSubscription(existingSubscription, token);
         return;
     }
     
@@ -86,12 +89,12 @@ async function initPush() {
         return;
     }
     
-    await subscribeUser(registration);
+    await subscribeUser(registration, token);
 }
 
 
 // Subscribe User
-async function subscribeUser(registration) {
+async function subscribeUser(registration, token) {
     const publicKey = (await axios.get("/Push/GetPublicKey")).data;
     const applicationServerKey = urlBase64ToUint8Array(publicKey);
     
@@ -100,12 +103,14 @@ async function subscribeUser(registration) {
         applicationServerKey,
     });
     
-    console.log("New subscription", subscription);
-    
-    const res = await axios.post("/Push/Subscribe", subscription);
-    if (res.status === 200) {
-        console.log("Subscribed successfully", res);
-    }
+    await bindPushSubscription(subscription, token);
+}
+
+async function bindPushSubscription(subscription, token) {
+    // Never log subscription endpoint or encryption keys.
+    await axios.post("/Push/Subscribe", subscription, {
+        headers: { RequestVerificationToken: token }
+    });
 }
 
 // Utils

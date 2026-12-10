@@ -3,6 +3,8 @@ using System.Threading.Tasks;
 using CRM.EndPoint.FrontEnd.IServices.PushNotification;
 using CRM.EndPoint.FrontEnd.Models.PushNotification;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using CRM.EndPoint.FrontEnd.Services.PushNotification;
 
 namespace CRM.EndPoint.FrontEnd.Controllers;
 
@@ -14,13 +16,13 @@ public class PushController(IPushService pushService) : Controller {
         return Ok(pushService.GetPublicKey());
     }
 
-    [HttpPost]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Subscribe([FromBody] PushSubscriptionDto model)
     {
-        var userId = User.Identity?.IsAuthenticated == true
-            ? User.FindFirstValue(ClaimTypes.NameIdentifier)
-            : null;
-        await pushService.SubscribeAsync(model, userId);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        if (!PushSubscriptionRules.IsValid(model)) return BadRequest();
+        if (!await pushService.SubscribeAsync(model, userId)) return Conflict();
         return Ok();
     }
 

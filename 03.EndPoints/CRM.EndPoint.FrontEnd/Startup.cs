@@ -247,6 +247,7 @@ namespace CRM.EndPoint.FrontEnd {
             services.AddSingleton<WebPushClient>(sp => {
                 var handler = new SocketsHttpHandler {
                     EnableMultipleHttp2Connections = false,
+                    AllowAutoRedirect = false,
                     PooledConnectionLifetime = TimeSpan.FromMinutes(5)
                 };
 

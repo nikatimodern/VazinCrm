@@ -37,15 +37,17 @@ public class PushService : IPushService {
         return _config["Vapid:PublicKey"];
     }
 
-    public async Task SubscribeAsync(PushSubscriptionDto subDto, string userId)
+    public async Task<bool> SubscribeAsync(PushSubscriptionDto subDto, string userId)
     {
+        if (string.IsNullOrWhiteSpace(userId) || !PushSubscriptionRules.IsValid(subDto)) return false;
         var sub = await db.WebPushSubscriptions.FirstOrDefaultAsync(x => x.Endpoint == subDto.Endpoint);
+        if (!PushSubscriptionRules.CanBind(sub, subDto, userId)) return false;
         if (sub != null)
         {
             sub.P256dh = subDto.Keys.P256dh;
             sub.Auth = subDto.Keys.Auth;
             sub.IsActive = true;
-            sub.UserId = userId ?? sub.UserId;
+            sub.UserId = userId;
         } else
         {
             sub = new WebPushSubscription {
@@ -60,6 +62,7 @@ public class PushService : IPushService {
         }
 
         await db.SaveChangesAsync();
+        return true;
     }
 
 
@@ -86,6 +89,8 @@ public class PushService : IPushService {
     {
         foreach (var sub in subs.Where(x => x.IsActive))
         {
+            // Validate legacy persisted destinations as well as new registrations.
+            if (!PushSubscriptionRules.IsAllowedEndpoint(sub.Endpoint) || string.IsNullOrWhiteSpace(sub.UserId)) continue;
             try
             {
                 await SendAsync(
@@ -97,7 +102,7 @@ public class PushService : IPushService {
                     ctsToken
                 );
             }
-            catch (WebPushException ex) when (ex.StatusCode == HttpStatusCode.Gone)
+            catch (WebPushException ex) when (ex.StatusCode is HttpStatusCode.Gone or HttpStatusCode.NotFound)
             {
                 sub.IsActive = false;
             }
