@@ -19,6 +19,9 @@ This is the approved specification for new UI, not a claim that these variables 
     --color-danger: #A41350;
     --color-danger-light: #FCE8F0;
 
+    /* Warning / awaiting financial approval (readable gold text) */
+    --color-warning: #946200;
+
     /* Neutrals */
     --color-gray: #6C757D;
     --color-gray-dark: #545961;
@@ -42,7 +45,8 @@ This is the approved specification for new UI, not a claim that these variables 
 | --- | --- |
 | Primary | Main actions, save, confirmation, success, important interactive elements. Use primary-action for filled action buttons and primary for emphasis. |
 | Secondary | Secondary actions, selection, selected menu elements, pending processes, limited emphasis. Avoid competing teal and purple emphasis everywhere. |
-| Danger | Delete, validation errors, important warnings, discrepancies, sensitive or irreversible operations. |
+| Danger | Delete, validation errors, discrepancies, sensitive or irreversible operations. |
+| Warning | Readable dark gold text for awaiting financial approval; keep other pending workflows on their existing semantic palette. |
 | Gray | Secondary information, neutral actions, disabled controls, separators. Gray-light is not automatically suitable for small text. |
 | Text | Default headings and body copy; prefer charcoal over pure black for long text. |
 | Surfaces | Background for the page, white for cards/modals, border for subtle separation. |
@@ -118,6 +122,7 @@ Status pairs (foreground on background):
 | --- | --- | --- | --- |
 | Success | `--color-primary` | `--color-primary-light` | Success text and optional check icon |
 | Pending process | `--color-secondary` | `--color-secondary-light` | Pending text and optional clock icon |
+| Awaiting financial approval | `--color-warning` | Existing surface | Gold text; no badge required |
 | Error or discrepancy | `--color-danger` | `--color-danger-light` | Error/discrepancy text and optional warning icon |
 | Neutral or unchecked | `--color-gray-dark` | `--color-background` | Neutral/unchecked text and optional status icon |
 
@@ -137,7 +142,9 @@ Use `crm-btn` with exactly one semantic variant for new and revised text actions
 Search placeholders in compact toolbars should name at most two important search keys followed by Persian "و ..." when other keys exist. Keep complete searchable-field help in accessible labels or tooltips where helpful. Truncate text within the field without changing search predicates or layout.
 
 
-**Modal footer actions (approved 2026-12-12):** use `crm-btn crm-btn--lg` with exactly one semantic variant for ordinary text actions in modal footers. The shared large modifier is based on the Invoice registration footer: minimum height 34px, minimum width 72px, padding 6px 14px, font size 13px and radius 6px. Keep this size on mobile; let long labels wrap. Do not apply it to table, toolbar, header close-icon, or ordinary inline actions. In RTL markup, put cancel, close and navigation/back first (on the right), then submit, confirm and other operations (on the left). A business operation such as reversing an approval or closing a pre-factor is not a navigation/back action. Use `modal-footer` for standard footers, or `crm-modal-actions` for a custom footer; use `data-crm-modal-dismiss` on navigation buttons with nonstandard labels. The shared modal footer normalizer covers existing and dynamically rendered Bootstrap footer rows; new views must still declare the size and logical DOM order explicitly. Legacy controls can use the size-only modifier during migration without changing their behavior. SweetAlert actions use the same sizing and RTL cancel placement.
+**Modal footer actions (approved 2026-12-12):** Only buttons already using `crm-btn` may use `crm-btn--lg`. The large size uses minimum height 34px, minimum width 72px, padding 6px 14px, font 13px and radius 6px, including on mobile. Apply it only to modal footer text actions, not to table, toolbar or icon actions. In RTL place cancel, close and navigation/back first (on the right) and submit, confirm and other operations afterward (on the left). Actual business operations such as reversing an approval are not navigation. Declare the size and logical order in new markup; use `modal-footer` or `crm-modal-actions` for custom footer groups. The shared normalizer is limited to modern `crm-btn` controls. Do not apply the modifier to legacy button classes, do not reorder legacy/mixed footers, and do not migrate legacy modals as part of this size rule. Adopt the modifier when a legacy modal is separately redesigned with the new shared component.
+
+**Accountancy status text:** use `crm-accountancy-status--initial`, `--pending`, `--approved` and `--rejected` (full class prefix `crm-accountancy-status`) for neutral, gold, primary-action and danger text respectively; no status background or action changes.
 
 **No feature overrides for shared buttons:** once a control uses `crm-btn`, do not add page-, toolbar-, card-, or ID-specific CSS rules for its font, height, padding, colors, border, radius, hover or disabled state. Do not retain obsolete legacy button classes alongside it for visual styling. Use the shared `crm-btn--icon` variant for icon-only actions; position controls through their parent layout/utility classes. New shared variants require a reusable semantic or size need, not a single page exception. Keep status/card-specific accent semantics separate from ordinary action button styling.
 

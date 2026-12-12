@@ -1720,11 +1720,7 @@ th {
 
 
 .swal2-actions {
-	direction: rtl;
-	flex-direction: row;
-}
-.swal2-actions > .swal2-cancel {
-	order: -1;
+	flex-direction: row-reverse;
 }
 
 
@@ -6419,6 +6415,36 @@ table tr.payment-vosoled > td {
 	background: #fff;
 }
 
+#InvoiceModalId .invoice-dialog-footer button {
+	min-width: 72px;
+	min-height: 34px;
+	margin: 0;
+	padding: 6px 14px;
+	border-radius: 6px;
+	font-size: 13px;
+	box-shadow: none;
+}
+
+#InvoiceModalId .invoice-dialog-footer .invoice-submit-button {
+	background: var(--invoice-theme-action);
+	color: #fff;
+}
+
+#InvoiceModalId .invoice-dialog-footer .invoice-submit-button:hover {
+	background: var(--invoice-theme);
+}
+
+#InvoiceModalId .invoice-dialog-footer .invoice-cancel-button {
+	background: #F0F1F7;
+	border: 1px solid var(--invoice-surface-border);
+	color: #545961;
+}
+
+#InvoiceModalId .invoice-dialog-footer .invoice-cancel-button:hover {
+	background: #E5E8EF;
+}
+
+#InvoiceModalId .invoice-dialog-footer button:focus-visible,
 #InvoiceModalId .invoice-receipt-upload > label:focus-visible {
 	outline: 2px solid var(--invoice-theme-action);
 	outline-offset: 2px;
@@ -9263,6 +9289,11 @@ div:where(.swal2-container) div:where(.swal2-html-container) {
 #FilterModal #DateFilterDivContent > div { flex:1 1 160px; min-width:0; }
 #FilterModal #DateFilterDivContent label { font:500 12px/1.6 IRANSansMedium; color:#545961; }
 #FilterModal .filter-modal-footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; padding-top:10px; border-top:1px solid var(--filter-border); }
+#FilterModal .filter-modal-footer button { min-height:34px; padding:6px 18px; border:1px solid var(--filter-border); border-radius:6px; font:500 13px/1.5 IRANSansMedium; box-shadow:none; }
+#FilterModal .filter-modal-apply { background:var(--filter-action); color:#fff; }
+#FilterModal .filter-modal-apply:hover { background:var(--filter-primary); }
+#FilterModal .filter-modal-cancel { background:#fff; color:#545961; }
+#FilterModal .filter-modal-cancel:hover { background:#F0F1F7; }
 #FilterModal button:focus-visible { outline:2px solid var(--filter-secondary); outline-offset:2px; }
 @media (max-width:575px) { #FilterModal .modal-dialog { margin:8px; } #FilterModal .modal-body { padding:8px; } #FilterModal .filter-modal-section { padding:8px; } }
 
@@ -9283,11 +9314,16 @@ div:where(.swal2-container) div:where(.swal2-html-container) {
 #addRequestAmountModal textarea { resize:vertical; min-height:76px; }
 #addRequestAmountModal .currencyHint { color:#545961; font-size:12px; }
 #addRequestAmountModal .request-amount-modal-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:7px; border-top:1px solid var(--request-border); padding-top:12px; margin-top:2px; }
+#addRequestAmountModal .request-amount-modal-actions button { min-height:36px; min-width:76px; padding:5px 14px; border:1px solid var(--request-border); border-radius:6px; box-shadow:none; font:500 14px/1.7 IRANSansMedium; }
+#addRequestAmountModal .request-amount-modal-actions .buttonGreen3 { background:#00665C; color:#fff; border-color:#00665C; }
+#addRequestAmountModal .request-amount-modal-actions .buttonCancel2 { background:#fff; color:#545961; }
+#addRequestAmountModal .request-amount-modal-actions .buttonCancel2:hover { background:#F0F1F7; }
 #addRequestAmountModal button:focus-visible { outline:2px solid var(--request-purple); outline-offset:2px; }
 @media (max-width:575px) {
     #addRequestAmountModal .request-amount-modal-header { padding:10px 12px; }
     #addRequestAmountModal #reqAmountModalTitleId { font-size:14px; }
     #addRequestAmountModal .modal-body { padding:12px; }
+    #addRequestAmountModal .request-amount-modal-actions button { min-height:40px; }
 }
 
 /* Shared settings navigation modal. */
@@ -9567,6 +9603,7 @@ button.icon-action-counted[data-title-right] {
 /* Shared action palette — the compact pre-factor operations are the visual baseline.
    Use semantic variants rather than feature-specific literal colors. */
 :root {
+    --color-warning:#946200;
     --crm-btn-neutral-border:#AEB5BF;
     --crm-btn-disabled-bg:var(--color-background,#F0F1F7);
     --crm-btn-disabled-border:#C9CED6;
@@ -9661,28 +9698,23 @@ button.icon-action-counted[data-title-right] {
     .crm-btn:not(.crm-btn--lg) { min-height:23px; padding:1px 5px; font-size:11px; }
 }
 
-/* Shared large text action size for modal footers. The explicit size modifier
-   overrides historical feature-specific sizing, not colors or behavior.
-   Keep the same dimensions on mobile; ordinary table actions remain compact. */
-.crm-btn--lg,
-.swal2-actions > :is(.swal2-confirm, .swal2-deny, .swal2-cancel) {
-    min-width:72px !important;
-    min-height:34px !important;
-    height:auto !important;
-    padding:6px 14px !important;
-    margin:0;
-    border-radius:6px !important;
-    font-size:13px !important;
-    line-height:1.5;
+/* Large size is an opt-in modifier of the shared crm-btn component only. */
+.crm-btn.crm-btn--lg {
+    min-width:72px;
+    min-height:34px;
+    height:auto;
+    padding:6px 14px;
+    border-radius:6px;
+    font-size:13px;
     max-width:100%;
     white-space:normal;
 }
-.crm-modal-actions {
-    direction:rtl;
-}
-.crm-modal-actions.crm-modal-actions--row {
-    flex-direction:row !important;
-}
+
+/* Shared financial statement status text; no background or badge. */
+.crm-accountancy-status--initial { color:var(--color-text-muted,#545961); }
+.crm-accountancy-status--pending { color:var(--color-warning); }
+.crm-accountancy-status--approved { color:var(--color-primary-action,#00665C); }
+.crm-accountancy-status--rejected { color:var(--color-danger,#A41350); }
 
 /* Shared compact toolbar actions: filter, Excel export and count-adjacent refresh. */
 .crm-toolbar-icon {

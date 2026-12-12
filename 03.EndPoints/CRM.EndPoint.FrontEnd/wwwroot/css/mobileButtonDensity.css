@@ -5,14 +5,13 @@
 @media (max-width: 767px) {
     :is(#mainContent, .modal, .offcanvas, .swal2-popup) :is(
         button:not(
-            .crm-mobile-density-exempt, .crm-btn--lg, .btn-close, .swal2-close,
-            .swal2-confirm, .swal2-deny, .swal2-cancel,
+            .crm-mobile-density-exempt, .crm-btn.crm-btn--lg, .btn-close, .swal2-close,
             .buttonExcel, .buttonPrint, .btnFilter,
             .dt-paging-button, .cartable-mobile-search-clear,
             .search-icon, .icon-button, .btn-icon, .crm-action-icon, .crm-action-text
         ):not(:has(> svg:only-child, > i:only-child)),
-        a.btn:not(.crm-mobile-density-exempt, .crm-btn--lg, .btn-close),
-        input:is([type="button"], [type="submit"], [type="reset"]):not(.crm-mobile-density-exempt, .crm-btn--lg),
+        a.btn:not(.crm-mobile-density-exempt, .crm-btn.crm-btn--lg, .btn-close),
+        input:is([type="button"], [type="submit"], [type="reset"]):not(.crm-mobile-density-exempt, .crm-btn.crm-btn--lg),
         :is(a, div, span):is(
             .crm-mobile-dense-action,
             .button, .buttonGreen, .buttonGreen0, .buttonGreen1,
@@ -26,10 +25,10 @@
             .buttonCusPartial, .button_border,
             .btn1, .btnTable, .btnLeft, .btnCenter, .btnRight,
             .btnRightRed, .btnLeftGreen, .btn-purple, .btn-outline-purple
-        ):not(.crm-mobile-density-exempt, .crm-btn--lg),
-        .filter-switch label:not(.crm-mobile-density-exempt, .crm-btn--lg),
-        .nav-tabs .nav-link:not(.crm-mobile-density-exempt, .crm-btn--lg),
-        .nav-pills .nav-link:not(.crm-mobile-density-exempt, .crm-btn--lg)
+        ):not(.crm-mobile-density-exempt, .crm-btn.crm-btn--lg),
+        .filter-switch label:not(.crm-mobile-density-exempt),
+        .nav-tabs .nav-link:not(.crm-mobile-density-exempt),
+        .nav-pills .nav-link:not(.crm-mobile-density-exempt)
     ) {
         height: auto !important;
         min-height: 23px !important;

@@ -161,16 +161,16 @@
                     {
                         data: "statusTxt", name: "StatusTxt", autoWidth: true, defaultContent: "-",
                         render: (data, type, row) => {
-                            const colors = {
-                                0: "#545961",
-                                1: "#5811B4",
-                                2: "#00665C",
-                                3: "#C2185B",
+                            const statusClasses = {
+                                0: "crm-accountancy-status--initial",
+                                1: "crm-accountancy-status--pending",
+                                2: "crm-accountancy-status--approved",
+                                3: "crm-accountancy-status--rejected",
                             };
                             if ((row.payType === 2 || row.payType === 3) && row.vosoled) {
                                 return `<span class="fbold hoverLink text-decoration-underline" style="color: #00665C" onclick="showAccountancyDetails('${row.id}', true)">وصول شده</span>`;
                             }
-                            return `<span class="fbold" style="color: ${colors[row.status]}">${data ?? "-"}</span>`;
+                            return `<span class="fbold ${statusClasses[row.status] ?? ""}">${data ?? "-"}</span>`;
                         },
                     },
                     {

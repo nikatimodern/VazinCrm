@@ -27,7 +27,7 @@ A button with a long or wrapped label may exceed 23px naturally. **Do not impose
 
 ## Modal footer exception (approved 2026-12-12)
 
-Text actions in modal footers use the shared `crm-btn--lg` size (34px minimum height, 72px minimum width, 13px font, 6px 14px padding) at every viewport. Do not reduce them to 23px. Keep cancellation, closing and navigation/back at the right of submit/confirm actions in RTL. Other text buttons remain compact. See the project UI design-system reference for semantic variants and markup.
+Only text actions already using `crm-btn` in modal footers may use `crm-btn--lg` (34px minimum height, 72px minimum width, 13px font, 6px 14px padding) at every viewport. Do not shrink those to 23px. Keep cancel/close/back at the right of submit/confirm in RTL. Do not resize or migrate legacy buttons or reorder legacy/mixed footers under this rule. Other actions retain their existing mobile density.
 
 ## Permitted changes — strict scope
 

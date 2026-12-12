@@ -73,12 +73,12 @@
             var canApproveOrReject = approvalIds.Contains(item.Id);
             var canViewActions = canOperate && (canEdit || canDelete || canVosol || canTransfer || canApproveOrReject || canTransferDepositFinancial);
 
-            var statusColor = item.Status switch {
-                AccStatusEnum.ثبت_اولیه => "#777",
-                AccStatusEnum.در_دست_تایید => "#CC9900",
-                AccStatusEnum.تایید_شده => "darkgreen",
-                AccStatusEnum.رد_شده => "darkred",
-                _ => "#333"
+            var statusClass = item.Status switch {
+                AccStatusEnum.ثبت_اولیه => "crm-accountancy-status--initial",
+                AccStatusEnum.در_دست_تایید => "crm-accountancy-status--pending",
+                AccStatusEnum.تایید_شده => "crm-accountancy-status--approved",
+                AccStatusEnum.رد_شده => "crm-accountancy-status--rejected",
+                _ => ""
             };
 
             <tr class="@((item.PayType == PayTypeEnum.اعتباری) && item.Vosoled ? "payment-vosoled" : "") @(Model.PassType == 57 && item.Status != AccStatusEnum.تایید_شده ? "payment-unapproved" : "")">
@@ -159,7 +159,7 @@
                 <td>
                     <span class="paymentTable-statusCol inline-flex-center gap-2">
                         @if (Model.IsCustomer) {
-                            <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
+                            <span class="fbold @statusClass">@item.StatusTxt</span>
                         } else {
                             if (!string.IsNullOrEmpty(item.CommentText)) {
                                 <span data-bs-toggle="popover" data-bs-title="توضیحات" data-bs-content="@Html.Raw(item.CommentText)">
@@ -172,7 +172,7 @@
                                     if (canSend) {
                                         <button data-document-permission="Accountancy.SendToFinancial" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     } else {
-                                        <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
+                                        <span class="fbold @statusClass">@item.StatusTxt</span>
                                     }
 
                                     break;
@@ -183,7 +183,7 @@
                                         <button type="button" class="crm-btn crm-btn--success"
                                                 onclick="acceptAccountancy('@item.Id', @((int)AccStatusEnum.تایید_شده), null, @(canTransferDepositFinancial ? "true" : "false"))">تایید</button>
                                     } else {
-                                        <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
+                                        <span class="fbold @statusClass">@item.StatusTxt</span>
                                     }
 
                                     break;
@@ -210,7 +210,7 @@
                                             </button>
                                         }
                                     } else {
-                                        <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
+                                        <span class="fbold @statusClass">@item.StatusTxt</span>
                                         if (canApproveOrReject) {
                                             <button type="button" class="crm-action-icon" aria-label="بازگشت" onclick="acceptAccountancy('@item.Id', @((int)AccStatusEnum.در_دست_تایید))" data-title-right="بازگشت">
                                                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" /></svg>
@@ -220,7 +220,7 @@
 
                                     break;
                                 case AccStatusEnum.رد_شده:
-                                    <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
+                                    <span class="fbold @statusClass">@item.StatusTxt</span>
                                     if (canSend) {
                                         <button data-document-permission="Accountancy.SendToFinancial" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     }

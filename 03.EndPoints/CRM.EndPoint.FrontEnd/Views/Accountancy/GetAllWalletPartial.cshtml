@@ -58,11 +58,11 @@
                         }
                         @switch (item.Status) {
                             case AccStatusEnum.ثبت_اولیه:
-                                <span class="fbold" style="color:#777">در دست ارسال</span>
+                                <span class="fbold crm-accountancy-status--initial">در دست ارسال</span>
                                 break;
 
                             case AccStatusEnum.در_دست_تایید:
-                                <span class="fbold" style="color: #CC9900">در دست تایید</span>
+                                <span class="fbold crm-accountancy-status--pending">در دست تایید</span>
                                 break;
                             case AccStatusEnum.تایید_شده:
                                 if (!string.IsNullOrEmpty(item.AcceptedUser)) {
@@ -75,12 +75,12 @@
                                 if ((item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) && item.Vosoled) {
                                     <span class="fbold hoverLink" style="color:#0074bb" onclick="showAccountancyDetails('@item.Id', true)">وصول شده</span>
                                 } else {
-                                    <span class="fbold" style="color:darkgreen">تایید شده</span>
+                                    <span class="fbold crm-accountancy-status--approved">تایید شده</span>
                                 }
 
                                 break;
                             case AccStatusEnum.رد_شده:
-                                <span class="fbold" style="color:darkred">رد شده</span>
+                                <span class="fbold crm-accountancy-status--rejected">رد شده</span>
                                 break;
                         }
                     </span>

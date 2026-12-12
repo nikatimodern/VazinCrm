@@ -445,9 +445,6 @@ const ShowModalInvoice = async (acType = 1, original = null) => {
     await getAllBankAccounts([{ element: "#InvoiceModalId select[name='bankAccountId']", type: [1], historicalId: original?.bankAccountId, historicalText: original?.bankAccountTxt }]);
     
     const invoiceModalElm = document.getElementById("InvoiceModalId");
-    const submitButton = invoiceModalElm.querySelector("[data-invoice-submit]");
-    submitButton.classList.toggle("crm-btn--success", AccType !== 2);
-    submitButton.classList.toggle("crm-btn--danger", AccType === 2);
     if (AccType === 1) {
         invoiceModalElm.querySelector(".modalHeader-invoice").innerText = InvoiceType === 1 ? "ثبت واریزی" : "ثبت واریز";
         invoiceModalElm.classList.add("deposit-mode");

@@ -2228,93 +2228,51 @@ function debounce(fn, delay = 300) {
  * @param {"toggle" | "show" | "hide"} [action="toggle"] - Modal action.
  */
 /**
- * Apply the shared large action size to modal footers, including legacy and
- * AJAX-rendered action rows. Keep navigation actions first in RTL DOM order.
- * Only direct sibling text actions are moved; events, IDs and permission
- * markup are preserved. Header close icons and body toolbar actions are excluded.
+ * Apply the large shared button size to modern modal footer actions only.
+ * Legacy actions and mixed footer layouts are not reordered or restyled.
  */
-const crmModalFooterObservers = new WeakMap();
-const crmModalActionSelector = 'button, input[type="button"], input[type="submit"], a[role="button"], a.btn';
-const crmModalNavigationLabels = new Set([
+const crmFooterActionSelector = '.crm-btn:not(.crm-btn--icon, .crm-modal-action-exempt)';
+const crmFooterContainerSelector = '.modal-footer, .crm-modal-actions, .pf-modal-footer';
+const crmFooterDismissLabels = new Set([
     "انصراف", "بستن", "برگشت", "بازگشت", "قبلی", "مرحله قبل", "مرحله قبلی",
     "بازگشت به مرحله قبل", "برگشت به مرحله قبل", "لغو", "خروج", "انصراف از ویرایش"
 ]);
+const crmFooterObservers = new WeakMap();
 
-function crmModalActionLabel(button) {
-    return (button.tagName === "INPUT" ? button.value : button.textContent)
+function isCrmFooterDismiss(button) {
+    const label = (button.tagName === "INPUT" ? button.value : button.textContent)
         .replace(/[\u200c\u200e\u200f]/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک")
         .replace(/\s+/g, " ").trim();
-}
-
-function isCrmModalTextAction(button) {
-    return button.matches(crmModalActionSelector) &&
-        !button.matches('.btn-close, .crm-btn--icon, .crm-action-icon, .crm-action-text, .icon-button, .btn-icon, [role="tab"], [data-bs-toggle="tab"], [data-bs-toggle="pill"], .crm-modal-action-exempt') &&
-        !!crmModalActionLabel(button);
-}
-
-function isCrmModalNavigation(button) {
-    // "برگشت از تأیید" and "بستن پیش‌فاکتور" are actual operations, not navigation.
     return button.hasAttribute("data-crm-modal-dismiss") ||
         button.hasAttribute("data-access-cancel") ||
-        crmModalNavigationLabels.has(crmModalActionLabel(button));
+        crmFooterDismissLabels.has(label);
 }
 
 function normalizeCrmModalFooter(modal) {
     const groups = new Set();
-    modal.querySelectorAll(crmModalActionSelector).forEach(button => {
-        if (button.closest(".modal") !== modal || !isCrmModalTextAction(button) ||
-            button.closest(".modal-header, .nav, [role='tablist'], .crm-toolbar, .crm-modal-action-exempt")) return;
-        const parent = button.parentElement;
-        if (!parent) return;
-        if (parent.closest("table, .modal-header, .nav, [role='tablist']")) return;
-        const footer = parent.closest(".modal-footer, .crm-modal-actions, .filter-modal-footer, .pf-modal-footer, .qc-client-issue-footer, .request-amount-modal-actions");
-        if (footer && footer.closest(".modal") === modal) {
-            groups.add(parent);
-            return;
-        }
-        // Older modal action rows have no modal-footer class. Recognize only
-        // standalone sibling action rows with a navigation button at the end
-        // of a modal content/body/form, not the action buttons in tables.
-        const children = [...parent.children];
-        if (!children.length || !children.every(isCrmModalTextAction) ||
-            !children.some(isCrmModalNavigation)) return;
-        const style = getComputedStyle(parent);
-        if (!["flex", "inline-flex", "grid", "inline-grid"].includes(style.display)) return;
-        let row = parent;
-        while (row.parentElement && row.parentElement !== modal &&
-            !row.parentElement.matches(".modal-body, .modal-content, form, .modal-dialog")) {
-            if (row.nextElementSibling) return;
-            row = row.parentElement;
-        }
-        if (row.nextElementSibling && !row.nextElementSibling.matches(".modal-footer")) return;
-        groups.add(parent);
+    modal.querySelectorAll(crmFooterActionSelector).forEach(button => {
+        if (button.closest(".modal") !== modal ||
+            button.closest("table, .modal-header, .nav, [role='tablist'], .crm-toolbar")) return;
+        const footer = button.closest(crmFooterContainerSelector);
+        if (!footer || footer.closest(".modal") !== modal) return;
+        button.classList.add("crm-btn--lg");
+        if (button.parentElement) groups.add(button.parentElement);
     });
 
     for (const group of groups) {
         const children = [...group.children];
-        const actions = children.filter(isCrmModalTextAction);
-        for (const action of actions) action.classList.add("crm-btn--lg");
-        if (actions.length < 2 || !actions.some(isCrmModalNavigation)) continue;
-
-        // Sort contiguous action runs, leaving any status text, fields or pagination
-        // in place. Move the original DOM nodes, keeping keyboard and visual order.
-        group.classList.add("crm-modal-actions");
-        if (getComputedStyle(group).flexDirection === "row-reverse")
-            group.classList.add("crm-modal-actions--row");
-        let run = [];
-        const orderRun = anchor => {
-            if (run.length < 2) { run = []; return; }
-            const ordered = [...run.filter(isCrmModalNavigation),
-                ...run.filter(action => !isCrmModalNavigation(action))];
-            if (ordered.some((action, index) => action !== run[index]))
-                for (const action of ordered) group.insertBefore(action, anchor);
-            run = [];
-        };
-        for (const child of children) {
-            if (isCrmModalTextAction(child)) run.push(child);
-            else orderRun(child);
-        }
-        orderRun(null);
+        const actions = children.filter(child => child.matches(crmFooterActionSelector));
+        if (actions.length < 2 || children.length !== actions.length ||
+            !actions.some(isCrmFooterDismiss)) continue;
+        // Only modern sibling action groups are reordered, with dismissal first
+        // in an RTL row. Leave old and mixed controls in their original order.
+        const style = getComputedStyle(group);
+        const reverse = (style.direction === "ltr") !== (style.flexDirection === "row-reverse");
+        const dismiss = actions.filter(isCrmFooterDismiss);
+        const operations = actions.filter(button => !isCrmFooterDismiss(button));
+        const ordered = reverse ? [...operations, ...dismiss] : [...dismiss, ...operations];
+        if (ordered.some((button, index) => button !== actions[index]))
+            ordered.forEach(button => group.appendChild(button));
     }
 }
 
@@ -2322,26 +2280,24 @@ document.addEventListener("show.bs.modal", event => {
     const modal = event.target;
     if (!modal.matches?.(".modal")) return;
     normalizeCrmModalFooter(modal);
-    crmModalFooterObservers.get(modal)?.disconnect();
-    // Ignore ordinary updates to values and lists. Dynamic action markup is
-    // normalized when inserted or when the label of an existing action changes.
+    crmFooterObservers.get(modal)?.disconnect();
     const observer = new MutationObserver(records => {
         if (records.some(record => {
             const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-            if (target?.closest(crmModalActionSelector)) return true;
+            if (target?.closest(crmFooterActionSelector)) return true;
             return [...record.addedNodes].some(node => node.nodeType === 1 &&
-                (node.matches(crmModalActionSelector) || node.querySelector(crmModalActionSelector)));
+                (node.matches(crmFooterActionSelector) || node.querySelector(crmFooterActionSelector)));
         })) normalizeCrmModalFooter(modal);
     });
     observer.observe(modal, { childList: true, subtree: true, characterData: true });
-    crmModalFooterObservers.set(modal, observer);
+    crmFooterObservers.set(modal, observer);
 });
 document.addEventListener("shown.bs.modal", event => {
     if (event.target.matches?.(".modal")) normalizeCrmModalFooter(event.target);
 });
 document.addEventListener("hidden.bs.modal", event => {
-    crmModalFooterObservers.get(event.target)?.disconnect();
-    crmModalFooterObservers.delete(event.target);
+    crmFooterObservers.get(event.target)?.disconnect();
+    crmFooterObservers.delete(event.target);
 });
 
 function ModalToggle(target, action = "toggle") {

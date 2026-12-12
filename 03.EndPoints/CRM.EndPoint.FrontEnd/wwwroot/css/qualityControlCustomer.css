@@ -1832,7 +1832,7 @@
         margin-inline: 10px;
     }
     #qualityControlCustomerPage .qc-client-notes-modal .qc-client-notes-actions .qc-client-button,
-    #qualityControlCustomerPage .qc-client-notes-modal .modal-footer .qc-client-button:not(.crm-btn--lg) {
+    #qualityControlCustomerPage .qc-client-notes-modal .modal-footer .qc-client-button {
         min-height: 23px;
         font-size: 11px;
         padding: 1px 5px;
