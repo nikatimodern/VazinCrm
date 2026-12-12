@@ -2707,7 +2707,7 @@ async function readNotifAction(id, btn, entityType = null, entityId = null) {
     await handleNotifAction(id, true);
     
     if (entityType === "Acc") {
-        await showPayment(entityId);
+        await showAccountancyDetails(entityId);
     } else {
         window.open("/Carizo/Index", "_blank");
     }

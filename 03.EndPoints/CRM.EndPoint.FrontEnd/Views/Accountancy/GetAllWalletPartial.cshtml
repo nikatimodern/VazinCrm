@@ -43,7 +43,7 @@
                 <td>@item.UserCreator</td>
                 <td>
                     <span class="d-inline-flex flex-column align-items-center justify-content-center gap-2">
-                        <button class="buttonGray" onclick="showPayment('@item.Id')">مشاهده</button>
+                        <button class="buttonGray" onclick="showAccountancyDetails('@item.Id')">مشاهده</button>
                         @if (usableWallets?.Contains(item.Id) == true) {
                             <button type="button" class="buttonBlue2" onclick="addInvoiceWalletToPf('@item.Id')">افزودن</button>
                         }
@@ -73,7 +73,7 @@
                                 }
 
                                 if ((item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) && item.Vosoled) {
-                                    <span class="fbold hoverLink" style="color:#0074bb" onclick="showPayment('@item.Id', true)">وصول شده</span>
+                                    <span class="fbold hoverLink" style="color:#0074bb" onclick="showAccountancyDetails('@item.Id', true)">وصول شده</span>
                                 } else {
                                     <span class="fbold" style="color:darkgreen">تایید شده</span>
                                 }

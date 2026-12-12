@@ -6185,7 +6185,7 @@ table tr.payment-vosoled > td {
 
 
 /* Compact, theme-aligned deposit/refund dialog. Scope to this modal, used across CRM pages. */
-#InvoiceModalId {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) {
 	--invoice-theme: #004944;
 	--invoice-theme-action: #00665C;
 	--invoice-theme-light: #E7F3F0;
@@ -6193,14 +6193,14 @@ table tr.payment-vosoled > td {
 	--invoice-theme-focus: rgb(0 102 92 / 14%);
 }
 
-#InvoiceModalId.backward-mode {
+:is(#InvoiceModalId, #AccountancyDetailsModalId).backward-mode {
 	--invoice-theme: #A41350;
 	--invoice-theme-action: #A41350;
 	--invoice-theme-light: #FCE8F0;
 	--invoice-theme-focus: rgb(164 19 80 / 14%);
 }
 
-#InvoiceModalId .invoice-dialog-content {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-content {
 	padding: 0;
 	background: #fff;
 	border: 1px solid var(--invoice-surface-border);
@@ -6208,7 +6208,7 @@ table tr.payment-vosoled > td {
 	box-shadow: 0 14px 32px rgb(33 37 41 / 12%);
 }
 
-#InvoiceModalId .modalHeader-invoice {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .modalHeader-invoice {
 	background: var(--invoice-theme);
 	color: #fff;
 	border-radius: 8px;
@@ -6220,11 +6220,11 @@ table tr.payment-vosoled > td {
 	line-height: 1.6;
 }
 
-#InvoiceModalId .invoice-dialog-body {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-body {
 	padding: 12px 14px;
 }
 
-#InvoiceModalId .modalContent-invoice {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .modalContent-invoice {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
@@ -6237,7 +6237,7 @@ table tr.payment-vosoled > td {
 	gap: 12px;
 }
 
-#InvoiceModalId .invoice-dialog-section {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-section {
 	padding: 12px;
 	border: 1px solid var(--invoice-surface-border);
 	border-radius: 8px;
@@ -6245,7 +6245,7 @@ table tr.payment-vosoled > td {
 	box-shadow: none;
 }
 
-#InvoiceModalId .invoice-dialog-section .sectionTitle-invoice {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-section .sectionTitle-invoice {
 	position: static;
 	display: block;
 	margin: 0 0 10px;
@@ -6405,7 +6405,7 @@ table tr.payment-vosoled > td {
 	padding-top: 7px;
 }
 
-#InvoiceModalId .invoice-dialog-footer {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-footer {
 	display: flex;
 	justify-content: center;
 	gap: 8px;
@@ -6451,16 +6451,16 @@ table tr.payment-vosoled > td {
 }
 
 @media (max-width: 575.98px) {
-	#InvoiceModalId .modalHeader-invoice {
+	:is(#InvoiceModalId, #AccountancyDetailsModalId) .modalHeader-invoice {
 		margin: 8px 8px 0;
 		min-height: 34px;
 		padding: 6px 10px;
 		font-size: 14px;
 	}
-	#InvoiceModalId .invoice-dialog-body {
+	:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-body {
 		padding: 10px;
 	}
-	#InvoiceModalId .invoice-dialog-section {
+	:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-section {
 		padding: 10px;
 	}
 	#InvoiceModalId .invoice-payment-options {
@@ -6474,12 +6474,98 @@ table tr.payment-vosoled > td {
 		height: 40px;
 		min-height: 40px;
 	}
-	#InvoiceModalId .invoice-dialog-footer {
+	:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-dialog-footer {
 		padding: 10px;
 	}
 }
 
 
+
+/* Read-only statement details reuse the invoice dialog shell without editable controls. */
+#AccountancyDetailsModalId .modal-dialog {
+    --bs-modal-width: 640px;
+}
+
+#AccountancyDetailsModalId .accountancy-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    margin: 0;
+}
+
+#AccountancyDetailsModalId .accountancy-details-grid > div {
+    min-width: 0;
+}
+
+#AccountancyDetailsModalId .accountancy-details-grid dt {
+    margin: 0 0 4px;
+    color: #545961;
+    font-weight: normal;
+    font-size: 12px;
+}
+
+#AccountancyDetailsModalId .accountancy-details-grid dd {
+    margin: 0;
+    color: #212529;
+    font-family: IRANSansBold;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
+#AccountancyDetailsModalId .accountancy-details-grid dd[dir="ltr"] {
+    text-align: right;
+}
+
+#AccountancyDetailsModalId .accountancy-details-amount {
+    grid-column: 1 / -1;
+    padding: 10px 12px;
+    border-radius: 7px;
+    background: var(--invoice-theme-light);
+}
+
+#AccountancyDetailsModalId .accountancy-details-amount dd:not(.accountancy-details-amount-hint) {
+    color: var(--invoice-theme);
+    font-size: 21px;
+}
+
+#AccountancyDetailsModalId .accountancy-details-grid dd.accountancy-details-amount-hint,
+#AccountancyDetailsModalId .accountancy-details-receipt-hint {
+    margin: 0;
+    color: #545961;
+    font-size: 12px;
+    font-family: IRANSans;
+}
+
+#AccountancyDetailsModalId .accountancy-details-wide {
+    grid-column: 1 / -1;
+    padding-top: 8px;
+    border-top: 1px solid var(--invoice-surface-border);
+}
+
+#AccountancyDetailsModalId .accountancy-details-receipts {
+    width: 100%;
+    margin: 10px 0 0;
+    justify-content: flex-start;
+}
+
+#AccountancyDetailsModalId .accountancy-details-receipts .boxAttach {
+    max-width: 100%;
+    border: 1px solid var(--invoice-surface-border);
+}
+
+@media (max-width: 575.98px) {
+    #AccountancyDetailsModalId .accountancy-details-grid {
+        gap: 10px;
+    }
+    #AccountancyDetailsModalId .accountancy-details-amount dd:not(.accountancy-details-amount-hint) {
+        font-size: 18px;
+    }
+    #AccountancyDetailsModalId .accountancy-details-receipts .boxAttach {
+        width: 104px;
+        height: 104px;
+    }
+}
 
 .cursor-pointer {
 	cursor: pointer;

@@ -132,7 +132,7 @@
                                         <i class="fa fa-paperclip"></i>
                                     </button>
                                 } else {
-                                    <button type="button" class="crm-btn crm-btn--neutral" onclick="showPayment('@item.Id')">مشاهده</button>
+                                    <button type="button" class="crm-btn crm-btn--neutral" onclick="showAccountancyDetails('@item.Id')">مشاهده</button>
                                 }
 
 
@@ -152,7 +152,7 @@
 
                             </span>
                         } else {
-                            <button type="button" class="crm-btn crm-btn--neutral" onclick="showPayment('@item.Id')">مشاهده</button>
+                            <button type="button" class="crm-btn crm-btn--neutral" onclick="showAccountancyDetails('@item.Id')">مشاهده</button>
                         }
                     </span>
                 </td>
@@ -196,14 +196,14 @@
                                     }
 
                                     if ((item.PayType == PayTypeEnum.اعتباری || item.PayType == PayTypeEnum.چکی) && item.Vosoled) {
-                                        <button type="button" class="crm-action-text" title="مشاهده جزئیات وصول" onclick="showPayment('@item.Id', @(item.PayType == PayTypeEnum.اعتباری ? "true" : "false"))">وصول شده</button>
+                                        <button type="button" class="crm-action-text" title="مشاهده جزئیات وصول" onclick="showAccountancyDetails('@item.Id', @(item.PayType == PayTypeEnum.اعتباری ? "true" : "false"))">وصول شده</button>
                                         @if (canUndoSettle) {
                                             <button type="button" class="crm-action-icon" aria-label="لغو وصول" title="لغو وصول" onclick="removeVosolInvoice('@item.Id')">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
                                             </button>
                                         }
                                     } else if (item.PayType == PayTypeEnum.چکی && item.AccountancyTransfer != null) {
-                                        <button type="button" class="crm-action-text" title="مشاهده جزئیات انتقال" onclick="showPayment('@item.Id')">منتقل شده</button>
+                                        <button type="button" class="crm-action-text" title="مشاهده جزئیات انتقال" onclick="showAccountancyDetails('@item.Id')">منتقل شده</button>
                                         @if (canUndoTransfer) {
                                             <button type="button" class="crm-action-icon" aria-label="لغو انتقال" title="لغو انتقال" onclick="removeTransferInvoice('@item.AccountancyTransfer.AccountancyId')">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>

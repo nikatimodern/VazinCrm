@@ -168,7 +168,7 @@
                                 3: "#C2185B",
                             };
                             if ((row.payType === 2 || row.payType === 3) && row.vosoled) {
-                                return `<span class="fbold hoverLink text-decoration-underline" style="color: #00665C" onclick="showPayment('${row.id}', true)">وصول شده</span>`;
+                                return `<span class="fbold hoverLink text-decoration-underline" style="color: #00665C" onclick="showAccountancyDetails('${row.id}', true)">وصول شده</span>`;
                             }
                             return `<span class="fbold" style="color: ${colors[row.status]}">${data ?? "-"}</span>`;
                         },
@@ -179,7 +179,7 @@
                             if (row.invoiceType === 1 && row.accType !== 0) {
                                 return `
                                     <div class="d-inline-flex justify-content-center">
-                                        <button data-title-right="جزئیات" class="icon-button icon-button--gray" onclick="showPayment('${row.id}')">
+                                        <button data-title-right="جزئیات" class="icon-button icon-button--gray" onclick="showAccountancyDetails('${row.id}')">
                                             <i class="fa fa-eye"></i>
                                         </button>
                                     </div>

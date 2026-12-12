@@ -535,65 +535,85 @@ async function removeTransferInvoice(id) {
     });
 }
 
-async function showPayment(id, parent = false) {
-    const data = await getAccountancy(id, parent);
-    if (!data?.accData) return;
-    
-    await getAllBankAccounts([{ element: "#ShowPaymentModal select[name='bankAccountId']", type: [1], isDisable: true, historicalId: data.accData.bankAccountId, historicalText: data.accData.bankAccountTxt }]);
-    
-    let accData = data.accData;
-    
-    const paymentModalElm = document.getElementById("ShowPaymentModal");
-    if (accData.accType === 1) {
-        paymentModalElm.classList.add("deposit-mode");
-        paymentModalElm.classList.remove("backward-mode");
-        paymentModalElm.querySelector(".modalHeader-invoice").innerText = "واریزی " + accData.payTypeTxt;
-    } else if (accData.accType === 2) {
-        paymentModalElm.classList.remove("deposit-mode");
-        paymentModalElm.classList.add("backward-mode");
-        paymentModalElm.querySelector(".modalHeader-invoice").innerText = "برگشتی " + accData.payTypeTxt;
-    }
-    
-    PayFormChange("ShowPaymentModal", accData.payType);
-    
-    accData.reciveAmount = accData.accType === 2 ? accData.backWard : accData.credit;
-    mySer.convertJsonToForm(accData, "ShowPaymentFormId");
+let accountancyDetailsRequestVersion = 0;
 
-    // A credit settlement is a child Accountancy; cheque settlement and transfer
-    // are recorded on the cheque itself. Display those details without edit controls.
-    if (accData.payType === 2) {
-        const transfer = accData.accountancyTransfer;
-        paymentModalElm.querySelector(".beneficiaryWrapper").classList.toggle("d-none", !transfer);
-        paymentModalElm.querySelector("input[name='beneficiary']").value = transfer?.beneficiary ?? "";
-        const recipient = paymentModalElm.querySelector(".toNameWrapper");
-        recipient.classList.toggle("d-none", !transfer);
-        recipient.querySelector("label").classList.remove("d-none");
-        recipient.querySelector("label").textContent = "نام گیرنده";
-        recipient.querySelector("input").value = transfer?.toName ?? "";
-        const bankSelect = paymentModalElm.querySelector(".toBankAccountWrapperSelect");
-        const bankText = paymentModalElm.querySelector(".toBankAccountWrapperTxt");
-        bankSelect.classList.toggle("d-none", !!transfer || !accData.vosoled || !accData.bankAccountId);
-        bankText.classList.toggle("d-none", !!transfer || !accData.vosoled || !!accData.bankAccountId || !accData.bankAccountTxt);
-    } else {
-        paymentModalElm.querySelector(".toNameWrapper label").textContent = "واریز به نام";
+async function showAccountancyDetails(id, parent = false) {
+    const modal = document.getElementById("AccountancyDetailsModalId");
+    if (!modal) return;
+    const version = ++accountancyDetailsRequestVersion;
+    const data = await getAccountancy(id, parent);
+    if (!data?.accData || version !== accountancyDetailsRequestVersion) return;
+
+    const accountancy = data.accData;
+    const payType = Number(accountancy.payType);
+    const isReturn = Number(accountancy.accType) === 2;
+    const isCheque = payType === 2;
+    const isBarter = payType === 4;
+    const transfer = isCheque ? accountancy.accountancyTransfer : null;
+    const hasBankId = !!accountancy.bankAccountId &&
+        accountancy.bankAccountId !== "00000000-0000-0000-0000-000000000000";
+    const showBank = payType === 1 || isBarter ||
+        (isCheque && !transfer && accountancy.vosoled && (hasBankId || !!accountancy.bankAccountTxt));
+
+    // The historical account label belongs to this authorized statement. Only
+    // resolve its exact ID for older records that have no saved label.
+    let bankText = accountancy.bankAccountTxt;
+    if (showBank && hasBankId && !bankText?.trim()) {
+        const accounts = await getAllBankAccountsJson(false, 1);
+        if (version !== accountancyDetailsRequestVersion) return;
+        bankText = Array.isArray(accounts)
+            ? accounts.find(bank => bank.type === 1 &&
+                String(bank.value).toLowerCase() === String(accountancy.bankAccountId).toLowerCase())?.accountName
+            : null;
+        bankText ||= "حساب بانکی قبلی";
     }
-    
-    const attachList = data.listAttach;
-    
-    const containerUploader = paymentModalElm.querySelector(".sanadPayBox");
-    const divShow = containerUploader.querySelector(".image-display");
-    divShow.innerHTML = "";
-    if (attachList.length) {
-        containerUploader.classList.remove("d-none");
-        attachList.forEach(fileItem => {
-            const imageBox = createImageBox(fileItem);
-            divShow.appendChild(imageBox);
-        });
-    } else {
-        containerUploader.classList.add("d-none");
-    }
-    
-    ModalToggle(paymentModalElm);
+
+    const value = (key, text) => {
+        modal.querySelector(`[data-accountancy-value="${key}"]`).textContent =
+            text == null || String(text).trim() === "" ? "—" : text;
+    };
+    const field = (key, visible) => {
+        modal.querySelector(`[data-accountancy-field="${key}"]`).classList.toggle("d-none", !visible);
+    };
+    const label = (key, text) => {
+        modal.querySelector(`[data-accountancy-label="${key}"]`).textContent = text;
+    };
+
+    modal.classList.toggle("backward-mode", isReturn);
+    modal.classList.toggle("deposit-mode", Number(accountancy.accType) === 1);
+    modal.querySelector("#accountancyDetailsTitle").textContent =
+        [accountancy.accTypeTxt || (isReturn ? "برگشتی" : "واریزی"), accountancy.payTypeTxt]
+            .filter(Boolean).join(" ");
+    const amount = isReturn ? accountancy.backWard : accountancy.credit;
+    const amountNumber = amount == null ? NaN : Number(amount);
+    value("amount", Number.isFinite(amountNumber) ? amountNumber.toLocaleString("fa-IR") : null);
+    const hint = modal.querySelector('[data-accountancy-value="amountHint"]');
+    hint.textContent = Number.isFinite(amountNumber) ? formatAmountHint(amountNumber) : "";
+    hint.classList.toggle("d-none", !hint.textContent);
+    field("status", !!accountancy.statusTxt);
+    value("status", accountancy.statusTxt);
+    field("receiveDate", isCheque);
+    value("receiveDate", accountancy.reciveDate);
+    label("date", isCheque || payType === 3 ? "تاریخ وصول" : "تاریخ پرداخت");
+    value("date", accountancy.vosolDate);
+    field("bank", showBank);
+    value("bank", bankText);
+    field("beneficiary", isBarter || !!transfer);
+    value("beneficiary", transfer ? transfer.beneficiary : accountancy.beneficiary);
+    field("recipient", isBarter || !!transfer);
+    label("recipient", transfer ? "نام گیرنده" : "واریز به نام");
+    value("recipient", transfer ? transfer.toName : accountancy.toName);
+
+    const receiptSection = modal.querySelector("[data-accountancy-receipts]");
+    const gallery = receiptSection.querySelector(".image-display");
+    const attachments = Array.isArray(data.listAttach) ? data.listAttach : [];
+    gallery.replaceChildren(...attachments.map(file => createImageBox(file)));
+    receiptSection.classList.toggle("d-none", attachments.length === 0);
+    receiptSection.querySelector("#accountancyDetailsReceiptTitle").textContent =
+        isCheque ? "تصویر چک و مستندات" : "رسید پرداخت";
+
+    enableMomentumScroll(modal.querySelector(".modal-body"));
+    ModalToggle(modal, "show");
 }
 
 async function checkEtebariWarning() {
