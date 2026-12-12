@@ -24,9 +24,6 @@ public sealed class DocumentAccessPolicy(IDocumentAccess access) : IDocumentAcce
     public Task<bool> CanReadDescriptionDefaultsAsync(string entity, Guid? documentId, CancellationToken ct) =>
         access.CanReadDescriptionDefaultsAsync(entity, documentId, ct);
 
-    public Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct) =>
-        access.CanSubmitPreFactorAccountanciesAsync(preFactorId, ct);
-
     public Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct) =>
         access.CanTaxationRecordAsync(kind, id, ct);
 

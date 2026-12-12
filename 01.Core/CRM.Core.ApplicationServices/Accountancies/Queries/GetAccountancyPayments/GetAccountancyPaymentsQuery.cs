@@ -30,7 +30,6 @@ public sealed class GetAccountancyPaymentsQueryHandler(IAccountancyRepository re
         PreFactor pf = null;
         Deal deal = null;
         var showAcceptPfBtn = false;
-        var showChangeStatusAllBtn = false;
         var model = new PaymentPartialData
         {
             PassType = passType,
@@ -53,20 +52,15 @@ public sealed class GetAccountancyPaymentsQueryHandler(IAccountancyRepository re
             {
                 model.IsCreatorParent = pf?.UserCreatorID == user.Id;
                 showAcceptPfBtn = await access.CanAsync("PreFactor", "ApproveFinancial", pf!.Id, ct) && pf?.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && pf.AcceptedFinancial != true && acc.All(f => f.Status == AccStatusEnum.تایید_شده);
-                var isInvalid = pf?.Pftype is (int)PreFactorEnum.فاقد_اعتبار or (int)PreFactorEnum.بسته_شده or (int)PreFactorEnum.حذف_شده or (int)PreFactorEnum.برگشت_خورده_از_طرف_مدیر_فروش;
-                var hasPendingOrRejected = acc.Any(f => f.Status is AccStatusEnum.ثبت_اولیه or AccStatusEnum.رد_شده);
-                showChangeStatusAllBtn = passType != 5 && await access.CanSubmitPreFactorAccountanciesAsync(pf!.Id, ct) && hasPendingOrRejected && !isInvalid;
             }
         }
 
         model.CanApprovePreFactor = !model.IsCustomer && showAcceptPfBtn;
-        model.CanSubmitAll = !model.IsCustomer && showChangeStatusAllBtn;
         return new
         {
             data = new
             {
                 showAcceptPfBtn,
-                showChangeStatusAllBtn,
                 customerId
             },
             html = await effects.RenderPaymentsAsync(model, ct)

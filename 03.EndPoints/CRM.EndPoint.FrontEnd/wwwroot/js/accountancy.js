@@ -810,23 +810,34 @@ async function selectPfFromPfListModal(pfId) {
 }
 
 
-async function changeStatusAllAcc() {
-    if (window.AccessLive?.can("Accountancy", "changeStatus") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
-    await sendApiRequest({
-        url: "/Accountancy/ChangeStatusAllAcc",
-        params: { pfId: pfactorID },
-        successMsg: "به مالی ارسال شد.",
-        onSuccess: async () => {
-            ModalToggle("#InvoiceListModalId", "hide");
-            await refreshInvoiceSuccess();
-        },
-    });
+async function changeStatusAllAcc(button) {
+    if (window.AccessLive?.can("Accountancy", "sendToFinancial") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
+    const ids = (button?.dataset.accountancyIds || "").split(",").filter(Boolean);
+    if (!ids.length || button.disabled) return;
+    button.disabled = true;
+    try {
+        await sendApiRequest({
+            url: "/Accountancy/ChangeStatusAllAcc",
+            method: "POST",
+            headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
+            data: ids,
+            successMsg: "به مالی ارسال شد.",
+            onSuccess: async () => {
+                if (button.closest("#InvoiceListModalId")) ModalToggle("#InvoiceListModalId", "hide");
+                await refreshInvoiceSuccess();
+            },
+        });
+    } finally {
+        button.disabled = false;
+    }
 }
 
 async function changeStatusAcc(id) {
-    if (window.AccessLive?.can("Accountancy", "changeStatus") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
+    if (window.AccessLive?.can("Accountancy", "sendToFinancial") === false) { toastifyError("مجوز این عملیات روی واریزی را ندارید."); return; }
     await sendApiRequest({
         url: "/Accountancy/ChangeStatusAcc",
+        method: "POST",
+        headers: { RequestVerificationToken: document.querySelector("#accessLiveToken input[name='__RequestVerificationToken']")?.value },
         params: { id },
         successMsg: "به مالی ارسال شد.",
         onSuccess: refreshInvoiceSuccess,

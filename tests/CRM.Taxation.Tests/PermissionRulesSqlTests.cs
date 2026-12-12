@@ -1145,8 +1145,8 @@ public sealed partial class TaxationSqlTests
         db.ChangeTracker.Clear();
         var scopes = new AccessScopeService(users);
         var access = new DocumentAccessService(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
-        // The shared card uses parent View for monetary totals, while the independent
-        // invoice queue uses the exact Accountancy.View scope.
+        // Statement View scope includes the creator of the statement or its parent;
+        // the independent queue and linked statements use the same ownership rule.
         var cards = new CRM.Infrastructures.Sql.PreFactors.Repositories.PreFactorCardReadRepository(db, access, null!, null!);
         var details = await cards.GetAsync([sales.Id, financial.Id], false, Ct);
         foreach (var pf in new[] { sales, financial })
@@ -1158,9 +1158,9 @@ public sealed partial class TaxationSqlTests
         }
         var repository = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, access);
         var invoices = await repository.GetCartableAsync(null, 0, 1, null, Ct);
-        Assert.Equal(6, invoices.Items.Count);
-        Assert.Equal(6, invoices.FilterCounts[1]);
-        Assert.All(invoices.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
+        Assert.Equal(8, invoices.Items.Count);
+        Assert.Equal(8, invoices.FilterCounts[1]);
+        Assert.Equal(2, invoices.Items.Count(row => row.UserCreatorID == other.Id));
         Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.تهاتری);
         Assert.Contains(invoices.Items, row => row.PayType == PayTypeEnum.چکی);
         Assert.False((await access.GetCartableAccessAsync(Ct)).Invoice);
@@ -1188,15 +1188,15 @@ public sealed partial class TaxationSqlTests
         db.ChangeTracker.Clear();
         var page1 = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 1);
         var page2 = await repository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, AcEnum.برگشتی, 2);
-        Assert.Equal(51, page1.TotalCount);
-        Assert.Equal(53, page1.FilterCounts[-1]);
-        Assert.Equal(51, page1.FilterCounts[1]);
+        Assert.Equal(52, page1.TotalCount);
+        Assert.Equal(54, page1.FilterCounts[-1]);
+        Assert.Equal(52, page1.FilterCounts[1]);
         Assert.Equal(1, page1.FilterCounts[2]);
         Assert.Equal(1, page1.FilterCounts[3]);
         Assert.Equal(50, page1.Items.Count);
-        Assert.Single(page2.Items);
+        Assert.Equal(2, page2.Items.Count);
         Assert.Empty(page1.Items.Select(row => row.Id).Intersect(page2.Items.Select(row => row.Id)));
-        Assert.All(page1.Items.Concat(page2.Items), row => Assert.Equal(actor.Id, row.UserCreatorID));
+        Assert.Single(page1.Items.Concat(page2.Items).Where(row => row.UserCreatorID == other.Id));
 
         var filter = new QueryFilter(null, 0, 0, null, true, false, null, true,
             new DateTime(2026, 12, 1), new DateTime(2026, 12, 2).AddTicks(-1), true, actor.Id);
@@ -1221,7 +1221,8 @@ public sealed partial class TaxationSqlTests
         var exportRepository = new CRM.Infrastructures.Sql.Accountancies.Repositories.AccountancyRepository(db, exportAccess);
         var exported = await exportRepository.GetCartableAsync(null, 0, 1, PayTypeEnum.تهاتری, Ct, filter: filter, exportExcel: true);
         Assert.Equal(51, exported.Items.Count);
-        Assert.True(page1.Items.Concat(page2.Items).Select(row => row.Id).ToHashSet().SetEquals(exported.Items.Select(row => row.Id)));
+        Assert.True(page1.Items.Concat(page2.Items).Where(row => row.UserCreatorID == actor.Id)
+            .Select(row => row.Id).ToHashSet().SetEquals(exported.Items.Select(row => row.Id)));
         Assert.All(exported.Items, row => Assert.Equal(actor.Id, row.UserCreatorID));
 
         // A user with exact grants does not need the legacy general View grant.
@@ -1258,8 +1259,7 @@ public sealed partial class TaxationSqlTests
         Assert.False(await exact.CanViewAccountancyPaymentTypeAsync(PayTypeEnum.اعتباری, Ct));
         var exactRows = await (await exact.ApplyAsync(db.Accountancies.AsNoTracking(), "View", Ct)).ToListAsync(Ct);
         Assert.Contains(exactRows, row => row.Id == otherDeposit.Id);
-        Assert.All(exactRows, row => Assert.True(row.PayType == PayTypeEnum.تهاتری ||
-            row.PayType == PayTypeEnum.نقدی && row.UserCreatorID == actor.Id));
+        Assert.All(exactRows, row => Assert.True(row.PayType is PayTypeEnum.تهاتری or PayTypeEnum.نقدی));
         Assert.True(await exact.CanAsync("Accountancy", "View", otherDeposit.Id, Ct));
         Assert.True(await exact.CanAsync("Accountancy", "Approve", otherDeposit.Id, Ct));
         var exactIds = exactRows.Select(row => row.Id).ToArray();
@@ -1302,6 +1302,72 @@ public sealed partial class TaxationSqlTests
         var revokedBarterPage = await deniedRepo.GetCartableAsync(null, 0, -1, PayTypeEnum.تهاتری, Ct, page: 1);
         Assert.Empty(revokedBarterPage.Items);
         Assert.All(revokedBarterPage.FilterCounts.Values, count => Assert.Equal(0, count));
+    }
+
+    [TaxationSqlFact]
+    public async Task AccountancyViewAndFinancialSubmissionShareParentOwnershipAndRecordEligibility()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other);
+        var entity = new AccessEntity { Key = "Accountancy", DbContextName = "Fixture", ModelFullName = nameof(Accountancy) };
+        var view = new AccessUserPermission
+        {
+            UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.Own,
+            AccessPermission = new() { AccessEntity = entity, Key = "View", SupportsScope = true }
+        };
+        var submit = new AccessUserPermission
+        {
+            UserId = actor.Id, IsAllowed = true, Scope = AccessScopes.Own,
+            AccessPermission = new() { AccessEntity = entity, Key = "SendToFinancial", SupportsScope = true }
+        };
+        users.AccessUserPermissions.AddRange(view, submit);
+        await users.SaveChangesAsync(Ct);
+        var pf = new PreFactor { Id = Guid.NewGuid(), UserCreatorID = actor.Id };
+        var deal = new Deal { Id = Guid.NewGuid(), UserCreatorID = actor.Id };
+        var closedDeal = new Deal { Id = Guid.NewGuid(), UserCreatorID = actor.Id,
+            FinancialStatus = DealFinancialStausEnum.تایید_شده };
+        Accountancy Row(string owner, AccStatusEnum status = AccStatusEnum.ثبت_اولیه) => new()
+        {
+            Id = Guid.NewGuid(), UserCreatorID = owner, InvoiceType = InvoiceTypeEnum.پیش_فاکتور,
+            AccType = AcEnum.واریزی, PayType = PayTypeEnum.نقدی, Status = status
+        };
+        var own = Row(actor.Id);
+        var byPf = Row(other.Id, AccStatusEnum.رد_شده);
+        byPf.pfid = pf.Id;
+        var byDeal = Row(other.Id);
+        byDeal.Deal = deal;
+        var unrelated = Row(other.Id);
+        var approved = Row(actor.Id, AccStatusEnum.تایید_شده);
+        var awaiting = Row(actor.Id, AccStatusEnum.در_دست_تایید);
+        var closed = Row(actor.Id);
+        closed.Deal = closedDeal;
+        var deleted = Row(actor.Id);
+        deleted.IsDeleted = true;
+        db.AddRange(pf, own, byPf, byDeal, unrelated, approved, awaiting, closed, deleted);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        DocumentAccessService Access()
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new RuleSubject(actor.Id), scopes, db, new SalesDocumentAccess(scopes));
+        }
+        var access = Access();
+        var ids = new[] { own.Id, byPf.Id, byDeal.Id, unrelated.Id, approved.Id, awaiting.Id, closed.Id, deleted.Id };
+        var visible = await access.AllowedIdsAsync("Accountancy", "View", ids, Ct);
+        Assert.True(visible.SetEquals([own.Id, byPf.Id, byDeal.Id, approved.Id, awaiting.Id, closed.Id]));
+        var sendable = await access.AllowedIdsAsync("Accountancy", "SendToFinancial", ids, Ct);
+        Assert.True(sendable.SetEquals([own.Id, byPf.Id, byDeal.Id]));
+        foreach (var id in ids)
+            Assert.Equal(sendable.Contains(id), await access.CanAsync("Accountancy", "SendToFinancial", id, Ct));
+        submit.IsAllowed = false;
+        await users.SaveChangesAsync(Ct);
+        Assert.Empty(await Access().AllowedIdsAsync("Accountancy", "SendToFinancial", ids, Ct));
     }
 
     [TaxationSqlFact]

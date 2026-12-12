@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using CRM.Core.Domain.AccessCatalog.Policies;
 using CRM.Core.Domain.AccessCatalog.Repositories;
 using CRM.Core.Domain.Accountancies.Entities;
+using CRM.Core.Domain.Accountancies.Enum;
+using CRM.Core.Domain.Deals.Enums;
 
 namespace CRM.Infrastructures.Sql.AccessCatalog.Policies;
 
@@ -50,6 +52,51 @@ internal sealed class AccountancyEntityPolicy(AccessPolicyContext context) : Ent
         }
 
         return permitted == null ? query.Where(row => false) : query.Where(row => permitted.Contains(row.Id));
+    }
+
+    // Statement View and submission use the creator of the statement or its actual parent.
+    // Other mutation scopes retain their existing, independent ownership rules.
+    protected override async Task<IQueryable<Accountancy>> ApplyActionAsync(
+        IQueryable<Accountancy> query, string action, CancellationToken ct)
+    {
+        if (action != "View" && action != "SendToFinancial" && !AccountancyViewAccessRules.IsExactView(action))
+            return await base.ApplyActionAsync(query, action, ct);
+
+        var owners = await OwnersAsync(action, ct);
+        var preFactors = Context.Database.PreFactors;
+        var deals = Context.Database.Deals;
+        if (owners.AllowedOwnerIds is { } allowedOwners)
+        {
+            var allowed = allowedOwners.Select(id => id.ToUpperInvariant()).ToArray();
+            query = query.Where(row => allowed.Contains((row.UserCreatorID ?? "").ToUpper()) ||
+                preFactors.Any(parent => parent.Id == row.pfid &&
+                    allowed.Contains((parent.UserCreatorID ?? "").ToUpper())) ||
+                deals.Any(parent => (parent.Id == row.DealId ||
+                    preFactors.Any(pf => pf.Id == row.pfid && pf.DealId == parent.Id)) &&
+                    allowed.Contains((parent.UserCreatorID ?? "").ToUpper())));
+        }
+        if (owners.ExcludedOwnerIds.Length > 0)
+        {
+            var excluded = owners.ExcludedOwnerIds.Select(id => id.ToUpperInvariant()).ToArray();
+            query = query.Where(row => !excluded.Contains((row.UserCreatorID ?? "").ToUpper()) &&
+                !preFactors.Any(parent => parent.Id == row.pfid &&
+                    excluded.Contains((parent.UserCreatorID ?? "").ToUpper())) &&
+                !deals.Any(parent => (parent.Id == row.DealId ||
+                    preFactors.Any(pf => pf.Id == row.pfid && pf.DealId == parent.Id)) &&
+                    excluded.Contains((parent.UserCreatorID ?? "").ToUpper())));
+        }
+
+        if (AccountancyViewAccessRules.IsExactView(action))
+        {
+            var method = AccountancyViewAccessRules.Permissions.Single(permission => permission.Action == action).PayType;
+            query = query.Where(row => row.PayType == method);
+        }
+        if (action == "SendToFinancial")
+            query = query.Where(row => row.InvoiceType != InvoiceTypeEnum.تنخواه &&
+                (row.Status == AccStatusEnum.ثبت_اولیه || row.Status == AccStatusEnum.رد_شده) &&
+                !deals.Any(deal => deal.Id == row.DealId &&
+                    deal.FinancialStatus == DealFinancialStausEnum.تایید_شده));
+        return query;
     }
 
     protected override async Task<Expression<System.Func<Accountancy, bool>>> FilterAsync(string action, CancellationToken ct)

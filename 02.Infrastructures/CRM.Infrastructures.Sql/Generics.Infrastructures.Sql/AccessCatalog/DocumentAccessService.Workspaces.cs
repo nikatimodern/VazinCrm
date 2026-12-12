@@ -39,13 +39,6 @@ public sealed partial class DocumentAccessService
             : await HasCapabilityAsync(entity, "Create", ct);
     }
 
-    public async Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct)
-    {
-        var rows = db.Accountancies.AsNoTracking().Where(row => row.pfid == preFactorId);
-        var allowed = await ApplyAsync(rows, "ChangeStatus", ct);
-        return await rows.AnyAsync(ct) && !await rows.AnyAsync(row => !allowed.Any(item => item.Id == row.Id), ct);
-    }
-
     public async Task<bool> CanNotifyAssignedSupplyExpertAsync(Guid preFactorId, string recipientId, CancellationToken ct)
     {
         if (preFactorId == Guid.Empty || !Guid.TryParse(recipientId, out var assignedId)) return false;

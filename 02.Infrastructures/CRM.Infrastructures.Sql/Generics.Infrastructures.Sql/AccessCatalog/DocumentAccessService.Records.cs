@@ -28,16 +28,10 @@ public sealed partial class DocumentAccessService
         if (typeof(T) == typeof(Accountancy))
         {
             var rows = ((IQueryable<Accountancy>)query).ForPreFactor();
-            var visible = (await policies.ApplyLinkedViewAsync(rows, PreFactorsForRelatedRead(), row => row.pfid, ct)).Select(row => row.Id);
-            foreach (var permission in AccountancyViewAccessRules.Permissions)
-            {
-                if (!await policies.HasAnyAsync("Accountancy", permission.Action, ct)) continue;
-                var method = permission.PayType;
-                var exact = await policies.ApplyLinkedViewAsync(rows.Where(row => row.PayType == method),
-                    PreFactorsForRelatedRead(), row => row.pfid, ct, permission.Action);
-                visible = visible.Union(exact.Select(row => row.Id));
-            }
-            return (IQueryable<T>)rows.Where(row => visible.Contains(row.Id));
+            var parents = (await policies.ApplyAsync(PreFactorsForRelatedRead(), "View", ct))
+                .Select(row => (Guid?)row.Id);
+            return (IQueryable<T>)await policies.ApplyAsync(
+                rows.Where(row => parents.Contains(row.pfid)), "View", ct);
         }
 
         if (typeof(T) == typeof(CRM.Core.Domain.Supplies.Entities.Supply))

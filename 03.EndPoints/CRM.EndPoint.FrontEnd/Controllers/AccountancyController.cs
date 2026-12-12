@@ -335,18 +335,14 @@ public class AccountancyController(ICqrsDispatcher dispatcher, DocumentAccessPol
         if (!Enum.IsDefined(status)) return BadRequest();
         return Map(await dispatcher.CommandAsync(new AcceptAccountancyCommand(status, model.Id, model.Description), ct));
     }
-    [HttpGet]
-    public async Task<IActionResult> ChangeStatusAllAcc(Guid pfId, CancellationToken ct)
-    {
-        if (!await access.CanSubmitPreFactorAccountanciesAsync(pfId, ct)) return Forbid();
-        return Map(await dispatcher.CommandAsync(new ChangeStatusAllAccCommand(pfId), ct));
-    }
-    [HttpGet]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeStatusAllAcc([FromBody] Guid[] ids, CancellationToken ct)
+        => Map(await dispatcher.CommandAsync(new ChangeStatusAllAccCommand(ids), ct));
+
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangeStatusAcc(Guid id, CancellationToken ct)
-    {
-        if (!await CanAcc("ChangeStatus", id, ct)) return Forbid();
-        return Map(await dispatcher.CommandAsync(new ChangeStatusAccCommand(id), ct));
-    }
+        => Map(await dispatcher.CommandAsync(new ChangeStatusAccCommand(id), ct));
+
     private IActionResult Map(AccountancyOutcome result) => result.Message == null ? StatusCode(result.Status) : StatusCode(result.Status, result.Message);
     private async Task<TableRequest> ReadTableAsync(CancellationToken ct)
     {

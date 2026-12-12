@@ -4,9 +4,13 @@
 
 @model CRM.EndPoint.FrontEnd.Models.Accountancy.PaymentPartialVModel
 
+@{
+    IReadOnlySet<Guid> sendIds = new HashSet<Guid>();
+}
+
 @if (Model.Items.Any()) {
     var ct = Context.RequestAborted;
-    var canOperate = !Model.ReadOnly && !Model.IsCustomer;
+    var canOperate = !Model.IsCustomer;
     var items = Model.Items.OrderByDescending(item => item.CreateDate).ThenByDescending(item => item.Id).ToArray();
     var ids = items.Select(item => item.Id).ToArray();
     async Task<IReadOnlySet<Guid>> Allowed(string action, IEnumerable<Guid> candidates)
@@ -18,10 +22,7 @@
     var approvalIds = await Allowed("Approve", ids);
     var editableIds = await Allowed("Edit", ids);
     var deletableIds = await Allowed("Delete", ids);
-    var sendIds = await Allowed("ChangeStatus", items
-        .Where(item => item.Deal?.FinancialStatus != DealFinancialStausEnum.تایید_شده &&
-            item.Status is AccStatusEnum.ثبت_اولیه or AccStatusEnum.رد_شده)
-        .Select(item => item.Id));
+    sendIds = await Allowed("SendToFinancial", ids);
     var settleIds = await Allowed("Settle", items
         .Where(item => item.Status == AccStatusEnum.تایید_شده &&
             item.PayType is PayTypeEnum.اعتباری or PayTypeEnum.چکی)
@@ -70,7 +71,6 @@
             var canTransfer = canUndoTransfer && item.Status == AccStatusEnum.تایید_شده &&
                               item.PayType == PayTypeEnum.چکی && item.AccountancyTransfer == null && !item.Vosoled;
             var canApproveOrReject = approvalIds.Contains(item.Id);
-            var canManage = canOperate && !isDealClosed && (canEdit || canSend || canDelete);
             var canViewActions = canOperate && (canEdit || canDelete || canVosol || canTransfer || canApproveOrReject || canTransferDepositFinancial);
 
             var statusColor = item.Status switch {
@@ -169,8 +169,8 @@
 
                             switch (item.Status) {
                                 case AccStatusEnum.ثبت_اولیه:
-                                    if (canManage && canSend) {
-                                        <button data-document-permission="Accountancy.ChangeStatus" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
+                                    if (canSend) {
+                                        <button data-document-permission="Accountancy.SendToFinancial" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     } else {
                                         <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
                                     }
@@ -221,8 +221,8 @@
                                     break;
                                 case AccStatusEnum.رد_شده:
                                     <span class="fbold" style="color: @statusColor">@item.StatusTxt</span>
-                                    if (canManage && canSend) {
-                                        <button data-document-permission="Accountancy.ChangeStatus" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
+                                    if (canSend) {
+                                        <button data-document-permission="Accountancy.SendToFinancial" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAcc('@item.Id')">ارسال به مالی</button>
                                     }
 
                                     break;
@@ -249,9 +249,13 @@
     </div>
 }
 
-@if (!Model.ReadOnly && !Model.IsCustomer && (Model.CanSubmitAll || Model.CanApprovePreFactor)) {
+@if (!Model.IsCustomer && (sendIds.Count > 0 || Model.CanApprovePreFactor)) {
     <div class="invoice-list-footer gap-2">
-        @if (Model.CanSubmitAll) { <button id="changeStatusAllAccBtn" type="button" class="crm-btn crm-btn--success" onclick="changeStatusAllAcc()">ارسال همه به مالی</button> }
+        @if (sendIds.Count > 0) {
+            <button id="changeStatusAllAccBtn" type="button" class="crm-btn crm-btn--success"
+                    data-document-permission="Accountancy.SendToFinancial"
+                    data-accountancy-ids="@string.Join(",", sendIds)" onclick="changeStatusAllAcc(this)">ارسال همه به مالی</button>
+        }
         @if (Model.CanApprovePreFactor) { <button id="acceptFinancialBtn" type="button" class="crm-btn crm-btn--success" onclick="acceptFinancialFromModal()">تایید پیش‌فاکتور</button> }
     </div>
 }

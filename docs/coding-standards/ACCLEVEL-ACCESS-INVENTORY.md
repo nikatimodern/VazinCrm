@@ -9,7 +9,7 @@ Baseline: 48 entities and 285 permission keys. The baseline has 235 literal refe
 | Entity | Permission keys with a literal reference candidate | Permission keys requiring a dynamic/manual trace |
 |---|---|---|
 | ASetting | ChangeUserStatus, CreateUser, DeleteUser, Edit, EditUser, ManageAccess, ManageRoles, ManageTaxation, ResetUserPassword, RestoreAccessHistory, RestoreRecycleBin, View, ViewAccess, ViewRecycleBin, ViewUsers |  |
-| Accountancy | ChangeStatus, Create, Delete, Edit, ExportExternal, Settle, Transfer, View | ApproveDepositBarter, ApproveDepositCash, ApproveDepositCheque, ApproveDepositCredit, ApproveReturnBarter, ApproveReturnCash, ApproveReturnCheque, ApproveReturnCredit, DeleteExternal, EditExternal, SynchronizeExternal, UseWallet |
+| Accountancy | SendToFinancial, Create, Delete, Edit, ExportExternal, Settle, Transfer, View | ApproveDepositBarter, ApproveDepositCash, ApproveDepositCheque, ApproveDepositCredit, ApproveReturnBarter, ApproveReturnCash, ApproveReturnCheque, ApproveReturnCredit, DeleteExternal, EditExternal, SynchronizeExternal, UseWallet |
 | Agent |  | Create, Delete, Edit, View |
 | BankAccount | ChangeActive, Create, Delete, Edit, View |  |
 | BaseCash | Create, Delete, Edit, View |  |

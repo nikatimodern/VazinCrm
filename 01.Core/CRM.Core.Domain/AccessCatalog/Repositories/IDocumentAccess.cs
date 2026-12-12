@@ -20,7 +20,6 @@ namespace CRM.Core.Domain.AccessCatalog.Repositories;
 public interface IDocumentAccess : IDocumentReadAccess
 {
     Task<bool> CanReadDescriptionDefaultsAsync(string entity, Guid? documentId, CancellationToken ct);
-    Task<bool> CanSubmitPreFactorAccountanciesAsync(Guid preFactorId, CancellationToken ct);
     Task<bool> CanTaxationRecordAsync(string kind, Guid id, CancellationToken ct);
     Task<bool> OwnsAttachmentsAsync(Guid parentId, IEnumerable<Guid> attachmentIds, CancellationToken ct, _AttachType? type = null);
     Task<bool> CanCreateAttachmentAsync(Attachment proposal, bool parentCreated, CancellationToken ct) => CanCreateAsync(proposal, ct);

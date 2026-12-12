@@ -4,13 +4,11 @@ using AccountancyEntity = CRM.Core.Domain.Accountancies.Entities.Accountancy;
 namespace CRM.EndPoint.FrontEnd.Models.Accountancy;
 
 public class PaymentPartialVModel {
-    public bool ReadOnly { get; set; }
     public IList<AccountancyEntity> Items { get; set; }
 
     public string UserId { get; set; }
     public bool IsCreatorParent { get; set; }
     public bool CanApprovePreFactor { get; set; }
-    public bool CanSubmitAll { get; set; }
     public bool IsCustomer { get; set; }
 
     public int Type { get; set; }
