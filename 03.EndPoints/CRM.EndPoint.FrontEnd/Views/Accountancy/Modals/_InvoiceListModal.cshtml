@@ -8,25 +8,23 @@
                 <button type="button" class="btn-close invoice-list-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <div class="modal-body invoice-list-body">
-                <div id="invoiceListToolbar" class="d-flex flex-wrap justify-content-center align-items-center gap-2 d-none">
-                    @if (await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted) && await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
-                        <div id="addInvoiceBtns" class="invoice-list-actions d-flex justify-content-center align-items-center gap-2">
-                            <button class="buttonGreen0 deposit-btn py-1 d-flex align-items-center gap-2" onclick="ShowModalAddInvoice()">
-                                واریزی
-                                <svg style="width:14px;height:14px" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                @if (await DocumentAccess.HasViewAsync("Accountancy", Context.RequestAborted) && await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
+                    <div id="addInvoiceBtns" class="invoice-list-actions d-flex justify-content-center align-items-center gap-2">
+                        <button class="buttonGreen0 deposit-btn py-1 d-flex align-items-center gap-2" onclick="ShowModalAddInvoice()">
+                            واریزی
+                            <svg style="width:14px;height:14px" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        </button>
+                        @if (await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
+                            <button class="buttonCancel2 backward-btn py-1 align-items-center gap-2" onclick="ShowModalInvoice(2)">
+                                برگشتی
+                               <svg style="width:14px;height:14px" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /></svg>
                             </button>
-                            @if (await DocumentAccess.HasAsync("Accountancy", "Create", Context.RequestAborted)) {
-                                <button class="buttonCancel2 backward-btn py-1 align-items-center gap-2" onclick="ShowModalInvoice(2)">
-                                    برگشتی
-                                   <svg style="width:14px;height:14px" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /></svg>
-                                </button>
-                            }
-                        </div>
-                    }
-                    <div id="invoiceListBulkActions" class="invoice-list-actions d-flex flex-wrap align-items-center gap-2 ms-auto d-none"></div>
-                </div>
+                        }
+                    </div>
+                }
                 <div class="invoice-list-table" id="PayContentId"></div>
                 <div class="invoice-list-summary" id="PayContentSumId"></div>
+                <div id="invoiceListBulkActions" class="invoice-list-actions d-flex justify-content-end align-items-center gap-2 d-none"></div>
 
 
             </div>
