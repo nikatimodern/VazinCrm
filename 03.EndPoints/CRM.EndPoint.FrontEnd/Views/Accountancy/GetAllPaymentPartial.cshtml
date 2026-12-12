@@ -249,13 +249,10 @@
     </div>
 }
 
-@if (!Model.IsCustomer && (sendIds.Count > 0 || Model.CanApprovePreFactor)) {
+@if (!Model.IsCustomer && sendIds.Count > 0) {
     <div class="invoice-list-footer gap-2">
-        @if (sendIds.Count > 0) {
-            <button id="changeStatusAllAccBtn" type="button" class="crm-btn crm-btn--success"
-                    data-document-permission="Accountancy.SendToFinancial"
-                    data-accountancy-ids="@string.Join(",", sendIds)" onclick="changeStatusAllAcc(this)">ارسال همه به مالی</button>
-        }
-        @if (Model.CanApprovePreFactor) { <button id="acceptFinancialBtn" type="button" class="crm-btn crm-btn--success" onclick="acceptFinancialFromModal()">تایید پیش‌فاکتور</button> }
+        <button id="changeStatusAllAccBtn" type="button" class="crm-btn crm-btn--success"
+                data-document-permission="Accountancy.SendToFinancial"
+                data-accountancy-ids="@string.Join(",", sendIds)" onclick="changeStatusAllAcc(this)">ارسال همه به مالی</button>
     </div>
 }

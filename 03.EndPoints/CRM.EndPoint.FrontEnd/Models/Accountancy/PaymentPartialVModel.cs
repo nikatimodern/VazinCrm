@@ -8,7 +8,6 @@ public class PaymentPartialVModel {
 
     public string UserId { get; set; }
     public bool IsCreatorParent { get; set; }
-    public bool CanApprovePreFactor { get; set; }
     public bool IsCustomer { get; set; }
 
     public int Type { get; set; }

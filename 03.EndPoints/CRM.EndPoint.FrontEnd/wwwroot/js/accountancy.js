@@ -860,14 +860,6 @@ async function changeStatusAcc(id) {
     });
 }
 
-async function acceptFinancialFromModal() {
-    const id = pfactorID;
-    await acceptFinancial(id, () => {
-        if (Invo_type === 1 && Invo_id === id) ModalToggle("InvoiceListModalId", "hide");
-    });
-}
-
-
 async function acceptFinancial(pfId, beforeRefresh = null) {
     return await sendApiRequest({
         url: `/Factor/AcceptFinancial`,

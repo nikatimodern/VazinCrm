@@ -4,11 +4,9 @@ using CRM.Core.ApplicationServices.Abstractions.Services;
 using CRM.Core.Domain.LogSystems.Entities;
 using CRM.Framework;
 using CRM.Core.Domain.Accountancies.Entities;
-using CRM.Core.Domain.Accountancies.Enum;
 using CRM.Core.Domain.Accountancies.Repositories;
 using CRM.Core.Domain.Cartables.Enums;
 using CRM.Core.Domain.PreFactors.Entities;
-using CRM.Core.Domain.PreFactors.Enum;
 using CRM.Core.Domain.Deals.Entities;
 using CRM.Core.Domain.AppUsers.Entities;
 using CRM.Core.Domain.Querying;
@@ -17,7 +15,7 @@ using CRM.Core.ApplicationServices.Accountancies.Dtos;
 
 namespace CRM.Core.ApplicationServices.Accountancies.Queries.GetAccountancyPayments;
 public sealed record GetAccountancyPaymentsQuery(int Type, Guid Id, int PassType, bool DepositsOnly = false, bool RealizedDepositsOnly = false, bool ReturnsOnly = false) : IQuery<object>;
-public sealed class GetAccountancyPaymentsQueryHandler(IAccountancyRepository repository, CurrentActor actor, IAccountancyEffects effects, CRM.Core.Domain.AccessCatalog.Repositories.IDocumentAccess access) : IQueryHandler<GetAccountancyPaymentsQuery, object>
+public sealed class GetAccountancyPaymentsQueryHandler(IAccountancyRepository repository, CurrentActor actor, IAccountancyEffects effects) : IQueryHandler<GetAccountancyPaymentsQuery, object>
 {
     public async Task<object> HandleAsync(GetAccountancyPaymentsQuery request, CancellationToken ct)
     {
@@ -29,7 +27,6 @@ public sealed class GetAccountancyPaymentsQueryHandler(IAccountancyRepository re
         Guid? customerId = null;
         PreFactor pf = null;
         Deal deal = null;
-        var showAcceptPfBtn = false;
         var model = new PaymentPartialData
         {
             PassType = passType,
@@ -51,16 +48,13 @@ public sealed class GetAccountancyPaymentsQueryHandler(IAccountancyRepository re
             else if (type == 1 && pf != null) // pf
             {
                 model.IsCreatorParent = pf?.UserCreatorID == user.Id;
-                showAcceptPfBtn = await access.CanAsync("PreFactor", "ApproveFinancial", pf!.Id, ct) && pf?.Pftype == (int)PreFactorEnum.در_انتظار_تایید_مالی && pf.AcceptedFinancial != true && acc.All(f => f.Status == AccStatusEnum.تایید_شده);
             }
         }
 
-        model.CanApprovePreFactor = !model.IsCustomer && showAcceptPfBtn;
         return new
         {
             data = new
             {
-                showAcceptPfBtn,
                 customerId
             },
             html = await effects.RenderPaymentsAsync(model, ct)

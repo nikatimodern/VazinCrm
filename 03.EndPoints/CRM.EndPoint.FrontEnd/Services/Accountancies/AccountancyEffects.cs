@@ -18,7 +18,7 @@ namespace CRM.EndPoint.FrontEnd.Services.Accountancies;
 public sealed class AccountancyEffects(Service service, TaskServices tasks, IHubContext<TaskHub> hub, IPushQueue push, IViewRenderService views, IDocumentAccess access) : IAccountancyEffects
 {
     public int ParseNumber(string value) => TextService.convertToInt(value ?? "");
-    public Task<string> RenderPaymentsAsync(PaymentPartialData x, CancellationToken ct) => views.RenderToStringAsync("GetAllPaymentPartial", new PaymentPartialVModel { Items = x.Items, UserId = x.UserId, IsCreatorParent = x.IsCreatorParent, IsCustomer = x.IsCustomer, CanApprovePreFactor = x.CanApprovePreFactor, Type = x.Type, PassType = x.PassType });
+    public Task<string> RenderPaymentsAsync(PaymentPartialData x, CancellationToken ct) => views.RenderToStringAsync("GetAllPaymentPartial", new PaymentPartialVModel { Items = x.Items, UserId = x.UserId, IsCreatorParent = x.IsCreatorParent, IsCustomer = x.IsCustomer, Type = x.Type, PassType = x.PassType });
     public async Task RejectNotificationAsync(Accountancy acc, AppUser user, CancellationToken ct)
     {
         var sources = new System.Collections.Generic.List<RecordAccessTarget> { new("Accountancy", acc.Id) };
