@@ -94,6 +94,18 @@ const initWalletPartial = () => {
 };
 
 
+const syncInvoiceListToolbar = () => {
+    const toolbar = document.getElementById("invoiceListToolbar");
+    const bulkActions = document.getElementById("invoiceListBulkActions");
+    if (!toolbar || !bulkActions) return;
+
+    const addActions = document.getElementById("addInvoiceBtns");
+    const hasAddActions = !!addActions && !addActions.classList.contains("d-none");
+    const hasBulkActions = bulkActions.childElementCount > 0;
+    bulkActions.classList.toggle("d-none", !hasBulkActions);
+    toolbar.classList.toggle("d-none", !hasAddActions && !hasBulkActions);
+};
+
 const RefreshDataInvoice = async (id = Invo_id, type = Invo_type) => {
 
     if (!id) return;
@@ -111,8 +123,21 @@ const RefreshDataInvoice = async (id = Invo_id, type = Invo_type) => {
         FLshowLoading(false);
         return false;
     }
-    document.getElementById("PayContentId").innerHTML = paymentData.html;
+    const paymentContent = document.getElementById("PayContentId");
+    paymentContent.innerHTML = paymentData.html;
     document.getElementById("PayContentSumId").innerHTML = amountData;
+
+    const bulkActions = document.getElementById("invoiceListBulkActions");
+    if (bulkActions) {
+        bulkActions.replaceChildren();
+        const sendAllButton = paymentContent.querySelector("#changeStatusAllAccBtn");
+        if (sendAllButton) {
+            const footer = sendAllButton.parentElement;
+            bulkActions.append(sendAllButton);
+            if (footer?.childElementCount === 0) footer.remove();
+        }
+        syncInvoiceListToolbar();
+    }
     
     initPaymentPartial(passType);
     
@@ -405,6 +430,7 @@ const ShowModalListInvoice = async (id, type, ser, passType, hideAddInvoiceBtns 
     }
     
     document.getElementById("addInvoiceBtns")?.classList.toggle("d-none", hideAddInvoiceBtns); // نمایش یا عدم نمایش دکمه های واریزی و برگشتی
+    syncInvoiceListToolbar();
     /*if (!hideAddInvoiceBtns) {
         document.querySelector("#addInvoiceBtns .deposit-btn")?.classList.toggle("d-none", passType === 5); // کارتابل مالی دکمه واریزی نمایش داده نشود فقط برگشتی نمایش داده شود
     }*/
