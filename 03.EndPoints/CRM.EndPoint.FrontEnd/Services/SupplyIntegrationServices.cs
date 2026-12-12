@@ -28,9 +28,12 @@ public sealed class SupplyIntegrationServices(DateTimeServices dates, FileSaver 
     {
         if (attachment.Id != Guid.Empty)
         {
+            if (!IsSupplyFactorFilePath(attachment.Url))
+                return SupplyResult.Invalid("مسیر فایل ذخیره‌شده فاکتور تامین نامعتبر است.");
+
             try
             {
-                attachment.File = await files.ReadSupplyFactorFileAsync(attachment.Url, cancellationToken);
+                attachment.File = await files.ReadUploadedFileAsync(attachment.Url, cancellationToken);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -43,5 +46,19 @@ public sealed class SupplyIntegrationServices(DateTimeServices dates, FileSaver 
 
         var result = await ai.ProcessSupplyFactor(attachment, cancellationToken);
         return result.Success ? SupplyResult.Success(result.Data) : SupplyResult.Invalid(result.Error);
+    }
+
+    private static bool IsSupplyFactorFilePath(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        var parts = url.Replace('\\', '/').TrimStart('/').Split('/');
+        if (parts.Length != 3 || !string.Equals(parts[0], "Uploaded", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return string.Equals(parts[1], nameof(_AttachType.SupplyFactor), StringComparison.OrdinalIgnoreCase) ||
+               (string.Equals(parts[1], "ContractAtt", StringComparison.OrdinalIgnoreCase) &&
+                parts[2].StartsWith("SupplyFactor_", StringComparison.OrdinalIgnoreCase));
     }
 }

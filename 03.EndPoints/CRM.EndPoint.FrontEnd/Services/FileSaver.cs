@@ -83,29 +83,26 @@ namespace CRM.EndPoint.FrontEnd.Services {
             return data;
         }
 
-        public async Task<byte[]> ReadSupplyFactorFileAsync(string url, CancellationToken cancellationToken)
+        // The caller must authorize the file and supply its trusted stored URL.
+        public async Task<byte[]> ReadUploadedFileAsync(string url, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(url))
                 return null;
 
-            // Accept the current directory and legacy supply invoices in ContractAtt.
             var parts = url.Replace('\\', '/').TrimStart('/').Split('/');
-            if (parts.Length != 3 || !string.Equals(parts[0], "Uploaded", StringComparison.OrdinalIgnoreCase))
+            if (parts.Length < 2 || !string.Equals(parts[0], "Uploaded", StringComparison.OrdinalIgnoreCase))
                 return null;
 
-            var fileName = parts[2];
-            if (string.IsNullOrWhiteSpace(fileName) || fileName == "." || fileName == ".." ||
-                fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || fileName.Contains(':') ||
-                fileName.EndsWith('.') || fileName.EndsWith(' '))
-                return null;
+            foreach (var part in parts.Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(part) || part == "." || part == ".." ||
+                    part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || part.Contains(':') ||
+                    part.EndsWith('.') || part.EndsWith(' '))
+                    return null;
+            }
 
-            var isSupplyFolder = string.Equals(parts[1], nameof(_AttachType.SupplyFactor), StringComparison.OrdinalIgnoreCase);
-            var isLegacySupplyFile = string.Equals(parts[1], "ContractAtt", StringComparison.OrdinalIgnoreCase) &&
-                                     fileName.StartsWith("SupplyFactor_", StringComparison.OrdinalIgnoreCase);
-            if (!isSupplyFolder && !isLegacySupplyFile)
-                return null;
-
-            var fullPath = Path.Combine(appEnvironment.WebRootPath, "Uploaded", parts[1], fileName);
+            var root = Path.Combine(appEnvironment.WebRootPath, "Uploaded");
+            var fullPath = Path.Combine(root, Path.Combine(parts.Skip(1).ToArray()));
             return await File.ReadAllBytesAsync(fullPath, cancellationToken);
         }
 
