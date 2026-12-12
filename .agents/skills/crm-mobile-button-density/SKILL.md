@@ -25,6 +25,10 @@ At CSS viewport widths **up to 767px**:
 
 A button with a long or wrapped label may exceed 23px naturally. **Do not impose fixed heights that clip text, icons or validation messages.** Existing controls already smaller and working well need not be enlarged.
 
+## Modal footer exception (approved 2026-12-12)
+
+Text actions in modal footers use the shared `crm-btn--lg` size (34px minimum height, 72px minimum width, 13px font, 6px 14px padding) at every viewport. Do not reduce them to 23px. Keep cancellation, closing and navigation/back at the right of submit/confirm actions in RTL. Other text buttons remain compact. See the project UI design-system reference for semantic variants and markup.
+
 ## Permitted changes — strict scope
 
 Change **only height / min-height, font size, margin and padding** of buttons. Never change their width, max-width, colors, backgrounds, borders, radii, shadows, font families, font weights, line heights, icons/SVG dimensions, positioning, events, permissions, or JavaScript behavior as part of this skill. Do not alter surrounding cards, lists, grids, input fields or spacing between unrelated elements.
