@@ -11,6 +11,7 @@ public class ShowChatVModel
     public string CurrentUserId { get; set; }
     public Guid? FirstUnreadChatId { get; set; }
     public IReadOnlyDictionary<Guid, string> AuthorizedFileUrls { get; set; } = new Dictionary<Guid, string>();
+    public IReadOnlySet<Guid> AttachmentBlockedDeleteMessageIds { get; set; } = new HashSet<Guid>();
 }
 public class ChatGroupVModel
 {

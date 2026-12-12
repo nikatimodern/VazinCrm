@@ -15,14 +15,14 @@ IF OBJECT_ID(N'dbo.AspNetUsers', N'U') IS NULL
  OR COL_LENGTH(N'dbo.AccessRolePermissions', N'ConditionSettings') IS NULL
     THROW 51149, 'Expected current UserConnection access catalog schema was not found.', 1;
 
-DECLARE @Permissions TABLE ([Key] nvarchar(128) PRIMARY KEY, Title nvarchar(256), [Description] nvarchar(512));
+DECLARE @Permissions TABLE ([Key] nvarchar(128) PRIMARY KEY, Title nvarchar(256), [Description] nvarchar(512), SupportsScope bit NOT NULL);
 INSERT INTO @Permissions VALUES
-(N'View_AcceptedCusPreFactor', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور'),
-(N'Create_AcceptedCusPreFactor', N'ثبت پیوست تأیید دستی پیش‌فاکتور', N'ثبت پیوست تأیید دستی پیش‌فاکتور'),
-(N'Delete_AcceptedCusPreFactor', N'حذف پیوست تأیید دستی پیش‌فاکتور', N'حذف پیوست تأیید دستی پیش‌فاکتور'),
-(N'View_Chat', N'مشاهدهٔ پیوست پیام', N'مشاهدهٔ پیوست پیام'),
-(N'Create_Chat', N'ثبت پیوست پیام', N'ثبت پیوست پیام'),
-(N'Delete_Chat', N'حذف پیوست پیام', N'حذف پیوست پیام');
+(N'View_AcceptedCusPreFactor', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور',1),
+(N'Create_AcceptedCusPreFactor', N'ثبت پیوست تأیید دستی پیش‌فاکتور', N'ثبت پیوست تأیید دستی پیش‌فاکتور',1),
+(N'Delete_AcceptedCusPreFactor', N'حذف پیوست تأیید دستی پیش‌فاکتور', N'حذف پیوست تأیید دستی پیش‌فاکتور',1),
+(N'View_Chat', N'مشاهدهٔ پیوست پیام', N'مشاهدهٔ پیوست پیام',0),
+(N'Create_Chat', N'ثبت پیوست پیام', N'ثبت پیوست پیام',0),
+(N'Delete_Chat', N'حذف پیوست پیام', N'حذف پیوست پیام',0);
 
 IF @Apply = 1 AND (@ExpectedDatabase IS NULL OR DB_NAME() <> @ExpectedDatabase)
     THROW 51149, 'Set @ExpectedDatabase to the exact reviewed UserConnection database name.', 1;
@@ -67,11 +67,11 @@ BEGIN TRY
     IF EXISTS (SELECT 1 FROM dbo.AccessEntities WHERE Id = @Entity AND IsActive = 0)
         THROW 51149, 'Attachment entity is inactive; review before changing it.', 1;
     IF EXISTS (SELECT 1 FROM dbo.AccessPermissions p JOIN @Permissions v ON v.[Key] = p.[Key]
-        WHERE p.AccessEntityId = @Entity AND (p.IsActive = 0 OR p.SupportsScope = 0 OR p.GrantToAllAccounts = 1))
-        THROW 51149, 'Existing Attachment permission has incompatible activation, scope or global-grant settings.', 1;
+        WHERE p.AccessEntityId = @Entity AND (p.IsActive = 0 OR p.SupportsScope <> v.SupportsScope OR p.GrantToAllAccounts = 1))
+        THROW 51149, 'Existing Attachment permission has incompatible settings. For scoped Chat permissions run ConfigureChatAttachmentPermissions.sql first.', 1;
 
     INSERT dbo.AccessPermissions (Id, AccessEntityId, [Key], Title, [Description], IsActive, SupportsScope, GrantToAllAccounts, CreatedAtUtc)
-    SELECT NEWID(), @Entity, v.[Key], v.Title, v.[Description], 1, 1, 0, SYSUTCDATETIME()
+    SELECT NEWID(), @Entity, v.[Key], v.Title, v.[Description], 1, v.SupportsScope, 0, SYSUTCDATETIME()
     FROM @Permissions v WHERE NOT EXISTS (SELECT 1 FROM dbo.AccessPermissions p
         WHERE p.AccessEntityId = @Entity AND p.[Key] = v.[Key]);
 

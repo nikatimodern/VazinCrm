@@ -131,6 +131,23 @@ public class ChatController : Controller {
             .Select(x => new { x.EntityId, x.OriginalFilename, x.FileSize, x.Url })
             .ToListAsync(HttpContext.RequestAborted);
 
+        // Do not render a delete action when any attachment of the message is denied.
+        var blockedDeleteMessageIds = new HashSet<Guid>();
+        if (await access.HasAsync("Chat", "Delete", HttpContext.RequestAborted))
+        {
+            var ownChatIds = mainChat.Chats.Where(message => message.UserCreatorID == fromUser.Id)
+                .Select(message => message.Id).ToArray();
+            if (ownChatIds.Length > 0)
+            {
+                var files = await attachmentQuery.Where(file => ownChatIds.Contains(file.EntityId.Value))
+                    .Select(file => new { file.Id, file.EntityId }).ToListAsync(HttpContext.RequestAborted);
+                var allowed = await access.AllowedIdsAsync("Attachment", "Delete", files.Select(file => file.Id),
+                    HttpContext.RequestAborted);
+                blockedDeleteMessageIds.UnionWith(files.Where(file => !allowed.Contains(file.Id))
+                    .Select(file => file.EntityId.Value));
+            }
+        }
+
         var firstUnreadChatId = mainChat.Chats
             .Where(x => !x.Read && x.UserCreatorID != fromUser.Id)
             .Select(x => x.Id)
@@ -188,7 +205,8 @@ public class ChatController : Controller {
             Groups = groups,
             CurrentUserId = fromUser.Id,
             FirstUnreadChatId = firstUnreadChatId,
-            AuthorizedFileUrls = authorizedFileUrls
+            AuthorizedFileUrls = authorizedFileUrls,
+            AttachmentBlockedDeleteMessageIds = blockedDeleteMessageIds
         };
 
         return PartialView(vm);

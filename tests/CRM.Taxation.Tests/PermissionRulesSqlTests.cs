@@ -904,6 +904,66 @@ public sealed partial class TaxationSqlTests
     }
 
     [TaxationSqlFact]
+    public async Task ChatAttachmentBinaryGrantsKeepConversationAndMessageOwnership()
+    {
+        await using var db = Open();
+        var connection = new SqlConnectionStringBuilder(options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString);
+        connection.InitialCatalog += "_Identity";
+        await using var users = new UserContextDb(new DbContextOptionsBuilder<UserContextDb>().UseSqlServer(connection.ConnectionString).Options);
+        await users.Database.EnsureCreatedAsync(Ct);
+        var actor = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var other = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        var stranger = new AppUser { Id = Guid.NewGuid().ToString(), IsEmployee = true };
+        users.Users.AddRange(actor, other, stranger);
+        var chatEntity = new AccessEntity { Key = "Chat", DbContextName = "Fixture", ModelFullName = "Chat" };
+        var attachmentEntity = new AccessEntity { Key = "Attachment", DbContextName = "Fixture", ModelFullName = nameof(Attachment) };
+        var grants = new[] {
+            new AccessPermission { AccessEntity = chatEntity, Key = "View", SupportsScope = false },
+            new AccessPermission { AccessEntity = attachmentEntity, Key = "View_Chat", SupportsScope = false },
+            new AccessPermission { AccessEntity = attachmentEntity, Key = "Create_Chat", SupportsScope = false },
+            new AccessPermission { AccessEntity = attachmentEntity, Key = "Delete_Chat", SupportsScope = false }
+        };
+        foreach (var user in new[] { actor, other, stranger })
+            foreach (var grant in grants)
+                users.AccessUserPermissions.Add(new() { UserId = user.Id, AccessPermission = grant,
+                    IsAllowed = true, Scope = AccessScopes.All });
+        await users.SaveChangesAsync(Ct);
+
+        var thread = new CRM.Core.Domain.Chats.Entities.MainChat { Id = Guid.NewGuid(), FromUserId = actor.Id, ToUserId = other.Id };
+        var own = new CRM.Core.Domain.Chats.Entities.Chat { Id = Guid.NewGuid(), MainChatId = thread.Id, UserCreatorID = actor.Id };
+        var received = new CRM.Core.Domain.Chats.Entities.Chat { Id = Guid.NewGuid(), MainChatId = thread.Id, UserCreatorID = other.Id };
+        var sentFile = new Attachment { Id = Guid.NewGuid(), EntityId = own.Id, UserCreatorID = actor.Id, _AttachType = _AttachType.Chat };
+        var receivedFile = new Attachment { Id = Guid.NewGuid(), EntityId = received.Id, UserCreatorID = other.Id, _AttachType = _AttachType.Chat };
+        db.AddRange(thread, own, received, sentFile, receivedFile);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        DocumentAccessService Access(AppUser user)
+        {
+            var scopes = new AccessScopeService(users);
+            return new(new RuleSubject(user.Id), scopes, db, new SalesDocumentAccess(scopes));
+        }
+
+        var access = Access(actor);
+        Assert.True(await access.CanAsync("Attachment", "View", sentFile.Id, Ct));
+        Assert.True(await access.CanAsync("Attachment", "View", receivedFile.Id, Ct));
+        Assert.True(await access.CanAsync("Attachment", "Delete", sentFile.Id, Ct));
+        Assert.False(await access.CanAsync("Attachment", "Delete", receivedFile.Id, Ct));
+        Assert.False(await Access(stranger).CanAsync("Attachment", "View", sentFile.Id, Ct));
+        Assert.False(await Access(stranger).CanAsync("Attachment", "Delete", sentFile.Id, Ct));
+        var proposed = new Attachment { EntityId = own.Id, UserCreatorID = actor.Id, _AttachType = _AttachType.Chat };
+        Assert.True(await access.CanCreateAsync(proposed, Ct));
+        proposed.EntityId = received.Id;
+        Assert.False(await access.CanCreateAsync(proposed, Ct));
+        var deny = await users.AccessUserPermissions.SingleAsync(
+            grant => grant.UserId == actor.Id && grant.AccessPermissionId == grants[1].Id, Ct);
+        deny.IsAllowed = false;
+        deny.Scope = AccessScopes.None;
+        await users.SaveChangesAsync(Ct);
+        Assert.False(await Access(actor).CanAsync("Attachment", "View", sentFile.Id, Ct));
+        Assert.False(await Access(actor).CanAsync("Attachment", "Delete", sentFile.Id, Ct));
+    }
+
+    [TaxationSqlFact]
     public async Task RelatedOrdersInheritParentReadButNotMutationScopeAndFinancialLockIsMandatory()
     {
         await using var db = Open();

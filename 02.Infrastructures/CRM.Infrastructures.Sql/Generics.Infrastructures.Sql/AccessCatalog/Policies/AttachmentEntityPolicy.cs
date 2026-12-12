@@ -77,6 +77,21 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
         var visible = query.Where(row => !row.IsDeleted && row._AttachType == type &&
             row.EntityId.HasValue && row.EntityId != Guid.Empty && parentIds.Contains(row.EntityId));
 
+        // Binary Chat grants never bypass conversation membership or message authorship.
+        if (type == _AttachType.Chat)
+        {
+            var chatGrant = await OwnersAsync(action, ct);
+            if (chatGrant.AllowedOwnerIds != null || chatGrant.ExcludedOwnerIds.Length != 0)
+                return visible.Where(row => false);
+            if (operation == "View") return visible;
+
+            var userId = Context.UserId;
+            var ownMessages = Context.Database.Chats.AsNoTracking()
+                .Where(message => !message.IsDeleted && message.UserCreatorID == userId)
+                .Select(message => (Guid?)message.Id);
+            return visible.Where(row => ownMessages.Contains(row.EntityId));
+        }
+
         if (type != _AttachType.AcceptedCusPreFactor || operation == "View")
             return await base.ApplyActionAsync(visible, action, ct);
 
@@ -111,7 +126,18 @@ internal sealed class AttachmentEntityPolicy(AccessPolicyContext context) : Rela
             return false;
 
         var owners = await OwnersAsync(action, ct);
-        if (type == _AttachType.AcceptedCusPreFactor && operation == "Create")
+        if (type == _AttachType.Chat)
+        {
+            if (owners.AllowedOwnerIds != null || owners.ExcludedOwnerIds.Length != 0 ||
+                !string.Equals(row.UserCreatorID, Context.UserId, StringComparison.OrdinalIgnoreCase))
+                return false;
+            var userId = Context.UserId;
+            if (operation != "View" && !await Context.Database.Chats.AsNoTracking().AnyAsync(
+                    message => !message.IsDeleted && message.Id == parentId &&
+                        message.UserCreatorID == userId, ct))
+                return false;
+        }
+        else if (type == _AttachType.AcceptedCusPreFactor && operation == "Create")
         {
             if (!string.Equals(row.UserCreatorID, Context.UserId, StringComparison.OrdinalIgnoreCase))
                 return false;

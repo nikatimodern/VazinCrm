@@ -20,14 +20,14 @@ IF COL_LENGTH(N'dbo.AccessPermissions', N'RuleSettings') IS NULL OR
    OBJECT_ID(N'dbo.AccessUserScopeMembers', N'U') IS NULL
     THROW 51291, 'Expected current UserConnection access catalog schema was not found.', 1;
 
-DECLARE @Keep TABLE (PermissionKey nvarchar(64) PRIMARY KEY, Title nvarchar(150) NOT NULL);
+DECLARE @Keep TABLE (PermissionKey nvarchar(64) PRIMARY KEY, Title nvarchar(150) NOT NULL, SupportsScope bit NOT NULL);
 INSERT @Keep VALUES
-    (N'View_AcceptedCusPreFactor', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور'),
-    (N'Create_AcceptedCusPreFactor', N'ثبت پیوست تأیید دستی پیش‌فاکتور'),
-    (N'Delete_AcceptedCusPreFactor', N'حذف پیوست تأیید دستی پیش‌فاکتور'),
-    (N'View_Chat', N'مشاهدهٔ پیوست پیام'),
-    (N'Create_Chat', N'ثبت پیوست پیام'),
-    (N'Delete_Chat', N'حذف پیوست پیام');
+    (N'View_AcceptedCusPreFactor', N'مشاهدهٔ پیوست تأیید دستی پیش‌فاکتور',1),
+    (N'Create_AcceptedCusPreFactor', N'ثبت پیوست تأیید دستی پیش‌فاکتور',1),
+    (N'Delete_AcceptedCusPreFactor', N'حذف پیوست تأیید دستی پیش‌فاکتور',1),
+    (N'View_Chat', N'مشاهدهٔ پیوست پیام',0),
+    (N'Create_Chat', N'ثبت پیوست پیام',0),
+    (N'Delete_Chat', N'حذف پیوست پیام',0);
 
 DECLARE @Retire TABLE (PermissionKey nvarchar(64) PRIMARY KEY);
 INSERT @Retire VALUES (N'View'), (N'Create'), (N'Delete');
@@ -108,8 +108,8 @@ BEGIN TRY
         THROW 51296, 'Unexpected Attachment permission keys exist. Review them before cleanup.', 1;
 
     IF EXISTS (SELECT 1 FROM dbo.AccessPermissions p JOIN @Keep k ON k.PermissionKey = p.[Key]
-        WHERE p.AccessEntityId = @Entity AND (p.IsActive = 0 OR p.SupportsScope = 0 OR p.GrantToAllAccounts = 1))
-        THROW 51294, 'Review inactive, unscoped or universal retained permissions before cleanup.', 1;
+        WHERE p.AccessEntityId = @Entity AND (p.IsActive = 0 OR p.SupportsScope <> k.SupportsScope OR p.GrantToAllAccounts = 1))
+        THROW 51294, 'Review incompatible retained permissions. For scoped Chat permissions run ConfigureChatAttachmentPermissions.sql first.', 1;
 
     DELETE m FROM dbo.AccessUserScopeMembers m JOIN @Obsolete o ON o.Id = m.AccessPermissionId;
     DELETE u FROM dbo.AccessUserPermissions u JOIN @Obsolete o ON o.Id = u.AccessPermissionId;
@@ -117,7 +117,7 @@ BEGIN TRY
     DELETE p FROM dbo.AccessPermissions p JOIN @Obsolete o ON o.Id = p.Id;
 
     INSERT dbo.AccessPermissions (Id, AccessEntityId, [Key], Title, [Description], IsActive, SupportsScope, GrantToAllAccounts, CreatedAtUtc)
-    SELECT NEWID(), @Entity, k.PermissionKey, k.Title, k.Title, 1, 1, 0, SYSUTCDATETIME()
+    SELECT NEWID(), @Entity, k.PermissionKey, k.Title, k.Title, 1, k.SupportsScope, 0, SYSUTCDATETIME()
     FROM @Keep k WHERE NOT EXISTS (SELECT 1 FROM dbo.AccessPermissions p
         WHERE p.AccessEntityId = @Entity AND p.[Key] = k.PermissionKey);
 
