@@ -9,6 +9,8 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace CRM.EndPoint.FrontEnd.Services {
     public class FileSaver {
@@ -79,6 +81,32 @@ namespace CRM.EndPoint.FrontEnd.Services {
         {
             var data = Encoding.ASCII.GetBytes(Str);
             return data;
+        }
+
+        public async Task<byte[]> ReadSupplyFactorFileAsync(string url, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+                return null;
+
+            // Accept the current directory and legacy supply invoices in ContractAtt.
+            var parts = url.Replace('\\', '/').TrimStart('/').Split('/');
+            if (parts.Length != 3 || !string.Equals(parts[0], "Uploaded", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            var fileName = parts[2];
+            if (string.IsNullOrWhiteSpace(fileName) || fileName == "." || fileName == ".." ||
+                fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || fileName.Contains(':') ||
+                fileName.EndsWith('.') || fileName.EndsWith(' '))
+                return null;
+
+            var isSupplyFolder = string.Equals(parts[1], nameof(_AttachType.SupplyFactor), StringComparison.OrdinalIgnoreCase);
+            var isLegacySupplyFile = string.Equals(parts[1], "ContractAtt", StringComparison.OrdinalIgnoreCase) &&
+                                     fileName.StartsWith("SupplyFactor_", StringComparison.OrdinalIgnoreCase);
+            if (!isSupplyFolder && !isLegacySupplyFile)
+                return null;
+
+            var fullPath = Path.Combine(appEnvironment.WebRootPath, "Uploaded", parts[1], fileName);
+            return await File.ReadAllBytesAsync(fullPath, cancellationToken);
         }
 
         public IList<Attachment> SaveAttachments(IList<Attachment> list, _AttachType type, string folder = null, bool removeFile = true)

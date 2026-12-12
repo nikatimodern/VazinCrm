@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CRM.Core.ApplicationServices.Supplies.Dtos;
@@ -25,6 +26,21 @@ public sealed class SupplyIntegrationServices(DateTimeServices dates, FileSaver 
 
     public async Task<SupplyResult> ProcessInvoiceAsync(Attachment attachment, CancellationToken cancellationToken)
     {
+        if (attachment.Id != Guid.Empty)
+        {
+            try
+            {
+                attachment.File = await files.ReadSupplyFactorFileAsync(attachment.Url, cancellationToken);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return SupplyResult.Invalid("فایل ذخیره‌شده فاکتور تامین قابل خواندن نیست.");
+            }
+
+            if (attachment.File == null || attachment.File.Length == 0)
+                return SupplyResult.Invalid("فایل ذخیره‌شده فاکتور تامین یافت نشد یا خالی است.");
+        }
+
         var result = await ai.ProcessSupplyFactor(attachment, cancellationToken);
         return result.Success ? SupplyResult.Success(result.Data) : SupplyResult.Invalid(result.Error);
     }

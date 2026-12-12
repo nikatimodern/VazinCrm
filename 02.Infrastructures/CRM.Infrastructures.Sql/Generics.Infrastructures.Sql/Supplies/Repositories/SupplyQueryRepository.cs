@@ -420,6 +420,24 @@ public sealed class SupplyQueryRepository(CRMContextDb db) : ISupplyQueryReposit
         }
     }
 
+    public Task<Attachment> GetSupplyFactorAttachmentAsync(Guid factorId, Guid attachmentId, CancellationToken cancellationToken)
+    {
+        return db.Attachments.AsNoTracking()
+            .Where(a => a.Id == attachmentId && a.EntityId == factorId &&
+                        a._AttachType == _AttachType.SupplyFactor && !a.IsDeleted &&
+                        db.SupplyFactors.Any(f => f.Id == factorId && !f.IsDeleted))
+            .Select(a => new Attachment
+            {
+                Id = a.Id,
+                EntityId = a.EntityId,
+                _AttachType = a._AttachType,
+                Url = a.Url,
+                OriginalFilename = a.OriginalFilename,
+                fileExten = a.fileExten
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<SupplyResult> GetSupplyFactorAsync(Guid id, CancellationToken cancellationToken)
     {
         try

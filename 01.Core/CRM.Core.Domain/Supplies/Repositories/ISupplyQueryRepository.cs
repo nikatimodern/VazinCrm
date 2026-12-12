@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CRM.Core.Domain.Attachments.Entities;
 using CRM.Core.Domain.Supplies.Models;
 
 namespace CRM.Core.Domain.Supplies.Repositories;
@@ -18,6 +19,7 @@ public interface ISupplyQueryRepository
     Task<SupplyResult> GetSupplyFactorsAsync(string search, Guid? dealId, CancellationToken cancellationToken);
     Task<SupplyResult> SearchSupplyFactorsAsync(SupplySelection model, CancellationToken cancellationToken);
     Task<SupplyResult> GetSupplyFactorAsync(Guid id, CancellationToken cancellationToken);
+    Task<Attachment> GetSupplyFactorAttachmentAsync(Guid factorId, Guid attachmentId, CancellationToken cancellationToken);
     Task<SupplyResult> GetSupplyBaseDataAsync(CancellationToken cancellationToken);
     Task<SupplyResult> GetSupplierOrdersAsync(CancellationToken cancellationToken);
     Task<SupplyResult> GetSuppliesAsync(Guid pfId, CancellationToken cancellationToken);
