@@ -1,47 +1,46 @@
 <div class="modal fade invoice-modal" id="AccountancyDetailsModalId" tabindex="-1" data-bs-focus="false" aria-labelledby="accountancyDetailsTitle">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content invoice-dialog-content">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content col-12 invoice-dialog-content">
             <div class="modalHeader-invoice" id="accountancyDetailsTitle" role="heading" aria-level="2">جزئیات صورتحساب</div>
             <div class="modal-body invoice-dialog-body">
                 <div class="modalContent-invoice">
-                    <section class="sectionBox-invoice invoice-dialog-section" aria-labelledby="accountancyDetailsTransactionTitle">
-                        <h3 class="sectionTitle-invoice" id="accountancyDetailsTransactionTitle">اطلاعات تراکنش بانکی</h3>
-                        <dl class="accountancy-details-grid">
-                            <div class="accountancy-details-amount">
-                                <dt>مبلغ (ریال)</dt>
-                                <dd data-accountancy-value="amount" dir="ltr"></dd>
-                                <dd class="accountancy-details-amount-hint" data-accountancy-value="amountHint"></dd>
-                            </div>
-                            <div class="accountancy-details-field" data-accountancy-field="status">
-                                <dt>وضعیت</dt>
-                                <dd data-accountancy-value="status"></dd>
-                            </div>
-                            <div class="accountancy-details-field" data-accountancy-field="receiveDate">
-                                <dt>تاریخ دریافت چک از مشتری</dt>
-                                <dd data-accountancy-value="receiveDate" dir="ltr"></dd>
-                            </div>
-                            <div class="accountancy-details-field">
-                                <dt data-accountancy-label="date">تاریخ پرداخت</dt>
-                                <dd data-accountancy-value="date" dir="ltr"></dd>
-                            </div>
-                            <div class="accountancy-details-field accountancy-details-wide" data-accountancy-field="bank">
-                                <dt>واریز به حساب بانکی</dt>
-                                <dd data-accountancy-value="bank"></dd>
-                            </div>
-                            <div class="accountancy-details-field accountancy-details-wide" data-accountancy-field="beneficiary">
-                                <dt>بابت بدهی به</dt>
-                                <dd data-accountancy-value="beneficiary"></dd>
-                            </div>
-                            <div class="accountancy-details-field accountancy-details-wide" data-accountancy-field="recipient">
-                                <dt data-accountancy-label="recipient">واریز به نام</dt>
-                                <dd data-accountancy-value="recipient"></dd>
-                            </div>
-                        </dl>
+                    <section class="sectionBox-invoice invoice-dialog-section beneficiaryWrapper d-none" data-accountancy-field="beneficiary" aria-labelledby="accountancyDetailsBeneficiaryTitle">
+                        <span class="sectionTitle-invoice" id="accountancyDetailsBeneficiaryTitle">بابت بدهی به</span>
+                        <div class="invoice-field">
+                            <div class="invoice-readonly-value" data-accountancy-value="beneficiary" aria-labelledby="accountancyDetailsBeneficiaryTitle"></div>
+                        </div>
                     </section>
-                    <section class="sectionBox-invoice invoice-dialog-section d-none" data-accountancy-receipts aria-labelledby="accountancyDetailsReceiptTitle">
-                        <h3 class="sectionTitle-invoice" id="accountancyDetailsReceiptTitle">رسید پرداخت</h3>
-                        <p class="accountancy-details-receipt-hint">برای مشاهده کامل، روی تصویر یا فایل کلیک کنید.</p>
-                        <div class="image-display accountancy-details-receipts"></div>
+                    <section class="sectionBox-invoice invoice-dialog-section transactionBankBox" aria-labelledby="accountancyDetailsTransactionTitle">
+                        <span class="sectionTitle-invoice" id="accountancyDetailsTransactionTitle">اطلاعات تراکنش بانکی</span>
+                        <div class="invoice-transaction-fields">
+                            <div class="ReceiveDateDiv invoice-field d-none" data-accountancy-field="receiveDate">
+                                <span class="invoice-readonly-label" id="accountancyDetailsReceiveDateLabel">تاریخ دریافت چک از مشتری</span>
+                                <div class="invoice-readonly-value" data-accountancy-value="receiveDate" aria-labelledby="accountancyDetailsReceiveDateLabel"></div>
+                            </div>
+                            <div class="transactionAmountWrapper invoice-field">
+                                <span class="invoice-readonly-label" id="accountancyDetailsAmountLabel">مبلغ (ریال)</span>
+                                <div class="invoice-readonly-value" data-accountancy-value="amount" aria-labelledby="accountancyDetailsAmountLabel"></div>
+                                <span class="currencyHint" data-accountancy-value="amountHint"></span>
+                            </div>
+                            <div class="VosolDateDiv invoice-field">
+                                <span class="invoice-readonly-label" id="accountancyDetailsDateLabel" data-accountancy-label="date">تاریخ پرداخت</span>
+                                <div class="invoice-readonly-value" data-accountancy-value="date" aria-labelledby="accountancyDetailsDateLabel"></div>
+                            </div>
+                        </div>
+                        <div class="toBankAccountWrapperTxt invoice-field d-none" data-accountancy-field="bank">
+                            <span class="invoice-readonly-label" id="accountancyDetailsBankLabel">واریز به حساب بانکی</span>
+                            <div class="invoice-readonly-value" data-accountancy-value="bank" aria-labelledby="accountancyDetailsBankLabel"></div>
+                        </div>
+                        <div class="toNameWrapper invoice-field d-none" data-accountancy-field="recipient">
+                            <span class="invoice-readonly-label" id="accountancyDetailsRecipientLabel" data-accountancy-label="recipient">واریز به نام</span>
+                            <div class="invoice-readonly-value" data-accountancy-value="recipient" aria-labelledby="accountancyDetailsRecipientLabel"></div>
+                        </div>
+                    </section>
+                    <section class="sanadPayBox sectionBox-invoice invoice-dialog-section d-none" data-accountancy-receipts aria-labelledby="accountancyDetailsReceiptTitle">
+                        <span class="sectionTitle-invoice" id="accountancyDetailsReceiptTitle">رسید پرداخت</span>
+                        <div class="accountancy-details-receipt-surface">
+                            <div class="image-display accountancy-details-receipts"></div>
+                        </div>
                     </section>
                 </div>
             </div>

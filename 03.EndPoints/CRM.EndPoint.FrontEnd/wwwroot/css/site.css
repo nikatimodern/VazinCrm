@@ -6303,21 +6303,21 @@ table tr.payment-vosoled > td {
 	cursor: pointer;
 }
 
-#InvoiceModalId .invoice-transaction-fields {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-transaction-fields {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 10px 12px;
 }
 
-#InvoiceModalId .invoice-transaction-fields:has(.ReceiveDateDiv:not(.d-none)) {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-transaction-fields:has(.ReceiveDateDiv:not(.d-none)) {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-#InvoiceModalId .invoice-field {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-field {
 	min-width: 0;
 }
 
-#InvoiceModalId .invoice-field > label {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-field > :is(label, .invoice-readonly-label) {
 	display: block;
 	margin-bottom: 5px;
 	color: #545961;
@@ -6326,7 +6326,7 @@ table tr.payment-vosoled > td {
 	text-align: right;
 }
 
-#InvoiceModalId .invoice-field :is(.form-control, .form-select, .ts-control) {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-field :is(.form-control, .form-select, .ts-control, .invoice-readonly-value) {
 	width: 100%;
 	min-height: 36px;
 	height: 36px;
@@ -6356,9 +6356,9 @@ table tr.payment-vosoled > td {
 	outline: 0;
 }
 
-#InvoiceModalId .toBankAccountWrapperSelect,
-#InvoiceModalId .toBankAccountWrapperTxt,
-#InvoiceModalId .toNameWrapper {
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .toBankAccountWrapperSelect,
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .toBankAccountWrapperTxt,
+:is(#InvoiceModalId, #AccountancyDetailsModalId) .toNameWrapper {
 	margin-top: 10px;
 }
 
@@ -6466,11 +6466,11 @@ table tr.payment-vosoled > td {
 	#InvoiceModalId .invoice-payment-options {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
-	#InvoiceModalId .invoice-transaction-fields,
-	#InvoiceModalId .invoice-transaction-fields:has(.ReceiveDateDiv:not(.d-none)) {
+	:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-transaction-fields,
+	:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-transaction-fields:has(.ReceiveDateDiv:not(.d-none)) {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	#InvoiceModalId .invoice-field :is(.form-control, .form-select, .ts-control) {
+	:is(#InvoiceModalId, #AccountancyDetailsModalId) .invoice-field :is(.form-control, .form-select, .ts-control, .invoice-readonly-value) {
 		height: 40px;
 		min-height: 40px;
 	}
@@ -6481,72 +6481,28 @@ table tr.payment-vosoled > td {
 
 
 
-/* Read-only statement details reuse the invoice dialog shell without editable controls. */
-#AccountancyDetailsModalId .modal-dialog {
-    --bs-modal-width: 640px;
-}
-
-#AccountancyDetailsModalId .accountancy-details-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 16px;
-    margin: 0;
-}
-
-#AccountancyDetailsModalId .accountancy-details-grid > div {
-    min-width: 0;
-}
-
-#AccountancyDetailsModalId .accountancy-details-grid dt {
-    margin: 0 0 4px;
-    color: #545961;
-    font-weight: normal;
-    font-size: 12px;
-}
-
-#AccountancyDetailsModalId .accountancy-details-grid dd {
-    margin: 0;
-    color: #212529;
-    font-family: IRANSansBold;
-    font-size: 13px;
+/* Read-only values follow the registration field layout without editable inputs. */
+#AccountancyDetailsModalId .invoice-field .invoice-readonly-value {
+    display: flex;
+    align-items: center;
+    height: auto;
+    background: #F7F9FA;
     overflow-wrap: anywhere;
-    text-align: start;
+    white-space: normal;
+    user-select: text;
 }
 
-#AccountancyDetailsModalId .accountancy-details-grid dd[dir="ltr"] {
-    text-align: right;
-}
-
-#AccountancyDetailsModalId .accountancy-details-amount {
-    grid-column: 1 / -1;
-    padding: 10px 12px;
-    border-radius: 7px;
-    background: var(--invoice-theme-light);
-}
-
-#AccountancyDetailsModalId .accountancy-details-amount dd:not(.accountancy-details-amount-hint) {
-    color: var(--invoice-theme);
-    font-size: 21px;
-}
-
-#AccountancyDetailsModalId .accountancy-details-grid dd.accountancy-details-amount-hint,
-#AccountancyDetailsModalId .accountancy-details-receipt-hint {
-    margin: 0;
-    color: #545961;
-    font-size: 12px;
-    font-family: IRANSans;
-}
-
-#AccountancyDetailsModalId .accountancy-details-wide {
-    grid-column: 1 / -1;
-    padding-top: 8px;
-    border-top: 1px solid var(--invoice-surface-border);
+#AccountancyDetailsModalId .accountancy-details-receipt-surface {
+    padding: 12px;
+    border: 1px solid var(--invoice-surface-border);
+    border-radius: 8px;
+    background: #F7F9FA;
 }
 
 #AccountancyDetailsModalId .accountancy-details-receipts {
     width: 100%;
-    margin: 10px 0 0;
-    justify-content: flex-start;
+    margin: 0;
+    justify-content: center;
 }
 
 #AccountancyDetailsModalId .accountancy-details-receipts .boxAttach {
@@ -6555,12 +6511,6 @@ table tr.payment-vosoled > td {
 }
 
 @media (max-width: 575.98px) {
-    #AccountancyDetailsModalId .accountancy-details-grid {
-        gap: 10px;
-    }
-    #AccountancyDetailsModalId .accountancy-details-amount dd:not(.accountancy-details-amount-hint) {
-        font-size: 18px;
-    }
     #AccountancyDetailsModalId .accountancy-details-receipts .boxAttach {
         width: 104px;
         height: 104px;

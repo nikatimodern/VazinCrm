@@ -590,8 +590,6 @@ async function showAccountancyDetails(id, parent = false) {
     const hint = modal.querySelector('[data-accountancy-value="amountHint"]');
     hint.textContent = Number.isFinite(amountNumber) ? formatAmountHint(amountNumber) : "";
     hint.classList.toggle("d-none", !hint.textContent);
-    field("status", !!accountancy.statusTxt);
-    value("status", accountancy.statusTxt);
     field("receiveDate", isCheque);
     value("receiveDate", accountancy.reciveDate);
     label("date", isCheque || payType === 3 ? "تاریخ وصول" : "تاریخ پرداخت");
@@ -609,8 +607,6 @@ async function showAccountancyDetails(id, parent = false) {
     const attachments = Array.isArray(data.listAttach) ? data.listAttach : [];
     gallery.replaceChildren(...attachments.map(file => createImageBox(file)));
     receiptSection.classList.toggle("d-none", attachments.length === 0);
-    receiptSection.querySelector("#accountancyDetailsReceiptTitle").textContent =
-        isCheque ? "تصویر چک و مستندات" : "رسید پرداخت";
 
     enableMomentumScroll(modal.querySelector(".modal-body"));
     ModalToggle(modal, "show");
